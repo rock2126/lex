@@ -1,5 +1,4 @@
-// Node >= 20. With the client dependencies installed, add jsdom@26 to NODE_PATH if needed.
-// Run from vts-client: node --test tests/tradingview-lifecycle.test.cjs
+// Run from vts-client after pnpm install --frozen-lockfile: pnpm run test:tradingview
 const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
