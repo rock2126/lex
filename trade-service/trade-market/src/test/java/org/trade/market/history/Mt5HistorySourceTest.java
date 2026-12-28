@@ -51,7 +51,7 @@ class Mt5HistorySourceTest {
     @Test void slicesTwoDayResponsesToExactHalfOpenWindowAndSorts() throws Exception {
         List<LocalDate> dates=new ArrayList<>();
         var source=new Mt5HistorySource() {
-            protected List<Bar> readDay(long l,String p,String h,int port,String s,LocalDate d,int timeout) {
+            protected List<Bar> readDay(long l,String p,String h,int port,String s,LocalDate d,int timeout,Double ref) {
                 assertEquals("EURUSD.a",s); dates.add(d);
                 return List.of(bar(d.atTime(23,59)),bar(d.atStartOfDay()));
             }
@@ -66,7 +66,7 @@ class Mt5HistorySourceTest {
         var route = route();
         route.setTimestampZone("Europe/Helsinki");
         var source = new Mt5HistorySource() {
-            protected List<Bar> readDay(long l, String p, String h, int port, String s, LocalDate d, int timeout) {
+            protected List<Bar> readDay(long l, String p, String h, int port, String s, LocalDate d, int timeout, Double ref) {
                 return List.of(bar(d.atTime(3, 30)), bar(d.atTime(7, 0)));
             }
         };
@@ -80,11 +80,11 @@ class Mt5HistorySourceTest {
 
     @Test void successfulEmptyDayIsDifferentFromFailure() throws Exception {
         var source=new Mt5HistorySource() {
-            protected List<Bar> readDay(long l,String p,String h,int port,String s,LocalDate d,int timeout) { return List.of(); }
+            protected List<Bar> readDay(long l,String p,String h,int port,String s,LocalDate d,int timeout,Double ref) { return List.of(); }
         };
         assertTrue(source.fetch(route(),route().start(),route().start()+60000,1000).bars().isEmpty());
         var failing=new Mt5HistorySource() {
-            protected List<Bar> readDay(long l,String p,String h,int port,String s,LocalDate d,int timeout) throws Exception {
+            protected List<Bar> readDay(long l,String p,String h,int port,String s,LocalDate d,int timeout,Double ref) throws Exception {
                 throw new java.util.concurrent.TimeoutException();
             }
         };

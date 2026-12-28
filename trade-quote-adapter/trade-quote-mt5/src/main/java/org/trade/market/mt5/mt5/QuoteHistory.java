@@ -163,6 +163,7 @@ public class QuoteHistory
 		boolean bVolume = false;
 		int numBars = 0;
 		LinkedList<Bar> bars = new LinkedList<Bar>();
+		LinkedList<long[]> rawOhlc = new LinkedList<long[]>();
 		BarRecord rec = new BarRecord();
 		while ((btr.BitPos <= btr.BitSize) && (numBars < hdr.NumberBars))
 		{
@@ -189,7 +190,9 @@ public class QuoteHistory
 					rec.Volume = BitConverter.ToUInt64(btr.GetRecord(8), 0);
 				}
 				btr.SkipRecords(flags, 4);
-				bars.add(RecordToBar(rec.clone(), hdr.Digits).clone());
+				BarRecord snapshot = rec.clone();
+				bars.add(RecordToBar(snapshot, hdr.Digits).clone());
+				rawOhlc.add(rawOhlc(snapshot));
 				numBars++;
 			}
 			else if (type == 1)
@@ -219,7 +222,9 @@ public class QuoteHistory
 						rec.Volume = btr.GetULong();
 					}
 					btr.SkipRecords(flags, 4);
-					bars.add(RecordToBar(rec.clone(), hdr.Digits).clone());
+					BarRecord snapshot = rec.clone();
+					bars.add(RecordToBar(snapshot, hdr.Digits).clone());
+					rawOhlc.add(rawOhlc(snapshot));
 					numBars++;
 				}
 			}
@@ -232,6 +237,7 @@ public class QuoteHistory
 			else throw new IllegalArgumentException("UNKNOWN_HISTORY_RECORD");
 		}
         if (numBars != hdr.NumberBars) throw new IllegalArgumentException("TRUNCATED_HISTORY_BARS");
+        normalizeMixedHeaderDigits(bars, rawOhlc, hdr.Digits, symbol);
 		return bars;
 		//QuoteClient.OnQuoteHistory(symbol, bars.toArray(new Bar[0]));
 		//m_Hdr.m_nBitSize = btr.m_nBitPos;
@@ -257,6 +263,75 @@ public class QuoteHistory
 		//        arrBar.SetSize(i);
 		//    }
 		//}
+	}
+
+	private long[] rawOhlc(BarRecord rec)
+	{
+		return new long[] {
+			rec.OpenPrice,
+			Math.addExact(rec.OpenPrice, rec.High),
+			Math.subtractExact(rec.OpenPrice, rec.Low),
+			Math.addExact(rec.OpenPrice, rec.Close)
+		};
+	}
+
+	private void normalizeMixedHeaderDigits(List<Bar> bars, List<long[]> rawOhlc, int hdrDigits, String symbol)
+	{
+		if (QuoteClient == null || QuoteClient.Symbols == null || bars.isEmpty()) return;
+		SymbolInfo info = QuoteClient.Symbols.GetInfo(symbol);
+		if (info == null || hdrDigits < 0 || info.Digits <= hdrDigits || info.Digits > 11) return;
+		double factor = Math.pow(10, info.Digits - hdrDigits);
+		double minBand = 0.8 * factor;
+		double maxBand = 1.25 * factor;
+		Double liveRef = QuoteClient.HistoryReferencePrice;
+		double ref = 0d;
+		if (liveRef != null && Double.isFinite(liveRef) && liveRef > 0d) {
+			ref = liveRef;
+		} else {
+			double minPos = Double.POSITIVE_INFINITY;
+			double maxPos = 0d;
+			for (Bar bar : bars) {
+				for (double p : new double[] { bar.OpenPrice, bar.HighPrice, bar.LowPrice, bar.ClosePrice }) {
+					if (p > 0d) {
+						if (p < minPos) minPos = p;
+						if (p > maxPos) maxPos = p;
+					}
+				}
+			}
+			if (Double.isFinite(minPos) && minPos > 0d) {
+				double spreadRatio = maxPos / minPos;
+				if (spreadRatio >= minBand && spreadRatio <= maxBand) ref = minPos;
+			}
+		}
+		if (ref <= 0d) return;
+		// Some MT5 history containers (e.g., Vantage DOGUSD) carry hdr.Digits < symInfo.Digits
+		// while mixing raw integers scaled at hdr.Digits and symInfo.Digits inside the same packet.
+		for (int i = 0; i < bars.size(); i++) {
+			Bar bar = bars.get(i);
+			long[] raw = rawOhlc.get(i);
+			double o = decodeIfUpscaled(raw[0], bar.OpenPrice, hdrDigits, info.Digits, ref, minBand, maxBand);
+			double h = decodeIfUpscaled(raw[1], bar.HighPrice, hdrDigits, info.Digits, ref, minBand, maxBand);
+			double l = decodeIfUpscaled(raw[2], bar.LowPrice, hdrDigits, info.Digits, ref, minBand, maxBand);
+			double c = decodeIfUpscaled(raw[3], bar.ClosePrice, hdrDigits, info.Digits, ref, minBand, maxBand);
+			if (o != bar.OpenPrice || h != bar.HighPrice || l != bar.LowPrice || c != bar.ClosePrice) {
+				bar.OpenPrice = o;
+				bar.ClosePrice = c;
+				bar.HighPrice = Math.max(Math.max(o, c), Math.max(h, l));
+				bar.LowPrice = Math.min(Math.min(o, c), Math.min(h, l));
+			}
+		}
+	}
+
+	private static double decodeIfUpscaled(long raw, double hdrValue, int hdrDigits, int symDigits,
+	                                       double ref, double minBand, double maxBand)
+	{
+		if (hdrValue > 0d) {
+			double ratio = hdrValue / ref;
+			if (ratio >= minBand && ratio <= maxBand) {
+				return ConvertTo.LongLongToDouble(symDigits, raw);
+			}
+		}
+		return hdrValue;
 	}
 
 	private Bar RecordToBar(BarRecord rec, int digits)

@@ -25,6 +25,12 @@ public final class HistoryDayReader implements AutoCloseable {
 
     public synchronized List<Bar> readDay(long login, String password, String host, int port,
                                           String symbol, LocalDate date, int timeoutMillis) throws Exception {
+        return readDay(login, password, host, port, symbol, date, timeoutMillis, null);
+    }
+
+    public synchronized List<Bar> readDay(long login, String password, String host, int port,
+                                          String symbol, LocalDate date, int timeoutMillis,
+                                          Double referencePrice) throws Exception {
         if (timeoutMillis < 1000 || timeoutMillis > 30_000 || date == null || date.getYear() < 1970
                 || date.getYear() > 2097 || symbol == null || symbol.isBlank() || symbol.length() > 31
                 || symbol.indexOf('\0') >= 0) throw new IllegalArgumentException("INVALID_HISTORY_REQUEST");
@@ -55,12 +61,14 @@ public final class HistoryDayReader implements AutoCloseable {
             }
             var request = new Request(symbol);
             current.set(request);
+            api.HistoryReferencePrice = referencePrice;
             api.RequestQuoteHistoryDay(symbol, date.getYear(), date.getMonthValue(), date.getDayOfMonth());
             return request.response.get(timeoutMillis, TimeUnit.MILLISECONDS);
         } catch (Exception failure) {
             close();
             throw failure;
         } finally {
+            if (api != null) api.HistoryReferencePrice = null;
             if (current != null) current.set(null);
         }
     }

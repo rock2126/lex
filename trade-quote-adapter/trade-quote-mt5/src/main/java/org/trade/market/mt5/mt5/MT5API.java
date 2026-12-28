@@ -496,6 +496,7 @@ public class MT5API {
 	/// Quote history event. Use RequestQuoteHistory to request history.
 	/// </summary>
 	public Event<OnQuoteHistory> OnQuoteHistory = new Event<>();
+	volatile Double HistoryReferencePrice;
 
 	/**
 	 * Server time, refreshing goes with using incoming quotes.

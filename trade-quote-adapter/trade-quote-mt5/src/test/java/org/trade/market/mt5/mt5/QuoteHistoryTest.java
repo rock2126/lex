@@ -64,13 +64,77 @@ class QuoteHistoryTest {
         byte[] huge=new byte[100];Arrays.fill(huge,(byte)255);h.BitSize=800;
         assertThrows(IllegalArgumentException.class,()->new BitReader(huge,h).GetRecord(8));
     }
-    private static byte[] response(Bits bits,int count) {
+    @Test void normalizesMixedHeaderDigitsContainerWhenHeaderDigitsLessThanSymbolDigits() {
+        MT5API api = apiWithSymbol("DOGUSD", 5);
+        // Mixed 4-digit (477) and 5-digit (4689) raw integers in one hdr.Digits=4 packet
+        Bits mixed = new Bits();
+        mixed.record(0, false); mixed.record(0, false); mixed.record(0, false);
+        mixed.record(477, true); mixed.record(0, false); mixed.record(0, false); mixed.record(0, true); mixed.record(1, false);
+        mixed.record(0, false); mixed.record(0, false); mixed.record(60, false);
+        mixed.record(4689, true); mixed.record(2, false); mixed.record(2, false); mixed.record(-1, true); mixed.record(1, false);
+        var mixedBars = new QuoteHistory(api).ParseSelect(new InBuf(response(mixed, 2, "DOGUSD", 4), 0), "DOGUSD");
+        assertEquals(0.0477d, mixedBars.get(0).OpenPrice, 1e-9);
+        assertEquals(0.04689d, mixedBars.get(1).OpenPrice, 1e-9);
+        assertEquals(0.04691d, mixedBars.get(1).HighPrice, 1e-9);
+        assertEquals(0.04687d, mixedBars.get(1).LowPrice, 1e-9);
+        assertEquals(0.04688d, mixedBars.get(1).ClosePrice, 1e-9);
+
+        // Intra-bar mix (open=469, high=4685, low=469, close=4684) keeps valid OHLC ordering
+        Bits intra = new Bits();
+        intra.record(0, false); intra.record(0, false); intra.record(0, false);
+        intra.record(469, true); intra.record(4216, false); intra.record(0, false); intra.record(4215, true); intra.record(1, false);
+        var intraBars = new QuoteHistory(api).ParseSelect(new InBuf(response(intra, 1, "DOGUSD", 4), 0), "DOGUSD");
+        assertEquals(0.0469d, intraBars.get(0).OpenPrice, 1e-9);
+        assertEquals(0.0469d, intraBars.get(0).HighPrice, 1e-9);
+        assertEquals(0.04684d, intraBars.get(0).LowPrice, 1e-9);
+        assertEquals(0.04684d, intraBars.get(0).ClosePrice, 1e-9);
+
+        // Uniform 5-digit packet inside hdr.Digits=4 uses live reference price
+        api.HistoryReferencePrice = 0.04687d;
+        Bits allFive = new Bits();
+        allFive.record(0, false); allFive.record(0, false); allFive.record(0, false);
+        allFive.record(4798, true); allFive.record(24, false); allFive.record(6, false); allFive.record(20, true); allFive.record(1, false);
+        var fiveBars = new QuoteHistory(api).ParseSelect(new InBuf(response(allFive, 1, "DOGUSD", 4), 0), "DOGUSD");
+        assertEquals(0.04798d, fiveBars.get(0).OpenPrice, 1e-9);
+        assertEquals(0.04818d, fiveBars.get(0).ClosePrice, 1e-9);
+
+        // Uniform 4-digit packet inside hdr.Digits=4 stays at 0.0464 even with live reference
+        Bits allFour = new Bits();
+        allFour.record(0, false); allFour.record(0, false); allFour.record(0, false);
+        allFour.record(464, true); allFour.record(1, false); allFour.record(0, false); allFour.record(1, true); allFour.record(1, false);
+        var fourBars = new QuoteHistory(api).ParseSelect(new InBuf(response(allFour, 1, "DOGUSD", 4), 0), "DOGUSD");
+        assertEquals(0.0464d, fourBars.get(0).OpenPrice, 1e-9);
+        assertEquals(0.0465d, fourBars.get(0).ClosePrice, 1e-9);
+
+        // Matching hdr.Digits == symInfo.Digits is completely untouched
+        Bits matching = new Bits();
+        matching.record(0, false); matching.record(0, false); matching.record(0, false);
+        matching.record(4740, true); matching.record(20, false); matching.record(0, false); matching.record(10, true); matching.record(1, false);
+        var matchBars = new QuoteHistory(api).ParseSelect(new InBuf(response(matching, 1, "DOGUSD", 5), 0), "DOGUSD");
+        assertEquals(0.0474d, matchBars.get(0).OpenPrice, 1e-9);
+        assertEquals(0.0475d, matchBars.get(0).ClosePrice, 1e-9);
+    }
+
+    private static MT5API apiWithSymbol(String name, int digits) {
+        var api = new MT5API(1L, "", "localhost", 443);
+        var info = new SymbolInfo();
+        info.Name = name;
+        info.Digits = digits;
+        api.Symbols.Infos = new SymbolInfo[] { info };
+        return api;
+    }
+
+    private static byte[] response(Bits bits, int count) {
+        return response(bits, count, "EURUSD", 2);
+    }
+
+    private static byte[] response(Bits bits, int count, String symbol, int digits) {
         byte[] data=bits.bytes();
         ByteBuffer b=ByteBuffer.allocate(6+129+data.length).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(0).putShort((short)1);int start=b.position();
-        b.putShort((short)129);b.put("EURUSD".getBytes(StandardCharsets.UTF_16LE));
+        b.putShort((short)129);b.put(symbol.getBytes(StandardCharsets.UTF_16LE));
         b.position(start+72);b.putInt(data.length).putInt(data.length).putInt(bits.size()).putInt(count);
-        b.put((byte)2).putInt(0).putShort((short)2).putShort((short)0).putInt(1);
+        b.put((byte)2).putInt(0).putShort((short)digits).putShort((short)0).putInt(1);
         b.position(start+129);b.put(data);return b.array();
     }
     private static class Bits {

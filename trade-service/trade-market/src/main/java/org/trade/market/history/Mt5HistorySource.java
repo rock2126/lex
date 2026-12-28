@@ -59,10 +59,12 @@ public class Mt5HistorySource {
         ZoneId zone = BrokerZone.resolve(route.getTimestampZone());
         LocalDate first = Instant.ofEpochMilli(from).atZone(zone).toLocalDate();
         LocalDate last = Instant.ofEpochMilli(to - 1).atZone(zone).toLocalDate();
+        BigDecimal liveRef = StaticCacheInfo.filterLastSymbolBidMap.get(route.getSymbol());
+        Double referencePrice = liveRef != null && liveRef.signum() > 0 ? liveRef.doubleValue() : null;
         TreeMap<Long, SaveKlineVO> result = new TreeMap<>();
         for (LocalDate date = first; !date.isAfter(last); date = date.plusDays(1)) {
             List<Bar> bars = readDay(conf.getLongValue("login"), conf.getString("password"), conf.getString("host"),
-                conf.getIntValue("port"), route.getSourceSymbol(), date, timeoutMillis);
+                conf.getIntValue("port"), route.getSourceSymbol(), date, timeoutMillis, referencePrice);
             for (SaveKlineVO bar : normalize(bars, date, zone, from, to)) {
                 long time = bar.getTimestamp();
                 if (time >= from && time < to && result.putIfAbsent(time, bar) != null)
@@ -76,6 +78,11 @@ public class Mt5HistorySource {
     protected List<Bar> readDay(long login, String password, String host, int port, String symbol,
                                 LocalDate date, int timeoutMillis) throws Exception {
         return reader.readDay(login, password, host, port, symbol, date, timeoutMillis);
+    }
+
+    protected List<Bar> readDay(long login, String password, String host, int port, String symbol,
+                                LocalDate date, int timeoutMillis, Double referencePrice) throws Exception {
+        return reader.readDay(login, password, host, port, symbol, date, timeoutMillis, referencePrice);
     }
 
     static List<SaveKlineVO> normalize(List<Bar> bars, LocalDate date, ZoneId zone) {
