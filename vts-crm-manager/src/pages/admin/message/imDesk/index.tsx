@@ -20,11 +20,12 @@ import {
 } from '@ant-design/icons'
 import { useIntl } from '@umijs/max'
 import { Alert, Avatar, Badge, Button, Card, Empty, Input, Modal, Select, Space, Switch, Tag, Tooltip, Typography } from 'antd'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 
 import { accessDenied, api, type Session } from '../../../../../../packages/im/client'
 import { eventLabel, labels, statusLabel } from '../../../../../../packages/im/copy'
 import { ThreadPane } from '../../../../../../packages/im/Thread'
+import TransferButton from './TransferButton'
 
 type Faq = { brand: string; id?: string; language: string; question: string; answer: string; revision: number; published: boolean }
 type Agent = { id: string; supervisor: boolean }
@@ -112,8 +113,6 @@ export default function ImDesk() {
     }
   }
 
-  const lastState = useRef('')
-
   useEffect(() => {
     let live = true
     let timer: ReturnType<typeof setTimeout>
@@ -199,11 +198,6 @@ export default function ImDesk() {
       document.removeEventListener('visibilitychange', load)
     }
   }, [tab, page, refresh])
-
-  function choose(s: Session) {
-    setSelected(s)
-    lastState.current = s.state + s.version
-  }
 
   async function saveFaq() {
     if (!editor || saving || !editor.question.trim() || !editor.answer.trim()) return
@@ -628,7 +622,7 @@ export default function ImDesk() {
                       type="button"
                       key={s.id}
                       className={`crm-im-session-item ${isActive ? 'is-active' : ''}`}
-                      onClick={() => choose(s)}
+                      onClick={() => setSelected(s)}
                     >
                       <Avatar size={36} icon={<UserOutlined />} className={`crm-im-session-avatar ${isGuest ? 'is-guest' : 'is-user'}`} />
                       <div className="crm-im-session-body">
@@ -642,8 +636,8 @@ export default function ImDesk() {
                           <Tag color={getStateTagColor(s.state)} className="crm-im-state-tag">
                             {statusLabel(s.state, t)}
                           </Tag>
-                          {s.reason && eventLabel(s.reason, t) !== statusLabel(s.state, t) && (
-                            <span className="crm-im-session-reason">{eventLabel(s.reason, t)}</span>
+                          {s.reason && eventLabel(s.reason, t, locale) !== statusLabel(s.state, t) && (
+                            <span className="crm-im-session-reason">{eventLabel(s.reason, t, locale)}</span>
                           )}
                           {s.language && <span className="crm-im-session-lang">{s.language}</span>}
                         </div>
@@ -684,7 +678,7 @@ export default function ImDesk() {
                       </div>
                       {selected.reason && (
                         <div className="crm-im-chat-routing">
-                          {zh ? '接待记录' : 'Routing'}：{eventLabel(selected.reason, t)} ({selected.reason})
+                          {zh ? '接待记录' : 'Routing'}：{eventLabel(selected.reason, t, locale)} ({selected.reason})
                         </div>
                       )}
                     </div>
@@ -700,11 +694,15 @@ export default function ImDesk() {
                     deskId={agent.id}
                     supervisor={agent.supervisor}
                     locale={locale}
+                    renderTransfer={(s, busy, transfer) => (
+                      <TransferButton key={s.version} sessionId={s.id} zh={zh} busy={busy} transfer={transfer} />
+                    )}
                     onChange={(s) => {
-                      if (lastState.current !== s.state + s.version) {
-                        choose(s)
-                        setRefresh((n) => n + 1)
-                      }
+                      if (s.version <= selected.version) return
+                      const moved = s.reason === 'TRANSFERRED' && s.agent !== agent.id
+                      setSelected((current) => (current?.id !== s.id ? current : moved && !agent.supervisor ? undefined : s))
+                      if (moved && tab !== 'active') setItems((rows) => rows.filter((row) => row.id !== s.id))
+                      setRefresh((n) => n + 1)
                     }}
                   />
                 </div>

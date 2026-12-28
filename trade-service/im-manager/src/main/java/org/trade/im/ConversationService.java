@@ -597,6 +597,20 @@ ORDER BY m.seq LIMIT 100
                 now());
     }
 
+    @Transactional(readOnly = true)
+    public List<TransferTarget> transferTargets(Actor staff, String sessionId, String keyword) {
+        Session s = load(staff.tenant(), sessionId, false);
+        require(staff.staff() && inQueue(staff, s), 403, "SESSION_FORBIDDEN");
+        require(s.kind().equals("SUPPORT"), 409, "SUPPORT_ONLY");
+        require(canManage(staff, s) && s.state().equals("HUMAN"), 403, "CLAIM_REQUIRED");
+        require(keyword.length() <= 128, 400, "INVALID_INPUT");
+        return identity.transferTargets(staff.tenant(), s, keyword.strip(), null);
+    }
+
+    private boolean canManage(Actor actor, Session s) {
+        return actor.staff() && (actor.supervisor() || actor.id().equals(s.agent()));
+    }
+
     public Session action(
             Actor actor, String sessionId, String action, int expected, String target) {
         Session s = load(actor.tenant(), sessionId, true);
@@ -608,7 +622,7 @@ ORDER BY m.seq LIMIT 100
                 403,
                 "SESSION_FORBIDDEN");
         require(s.version() == expected && !s.state().equals("CLOSED"), 409, "STATE_CHANGED");
-        boolean owner = actor.staff() && (actor.supervisor() || actor.id().equals(s.agent()));
+        boolean owner = canManage(actor, s);
         switch (action) {
             case "handoff" -> {
                 require(!actor.staff() && s.state().equals("AI"), 409, "STATE_CHANGED");
@@ -626,9 +640,8 @@ ORDER BY m.seq LIMIT 100
                 if (action.equals("transfer")) {
                     require(
                             target != null
-                                    && target.matches("[0-9]{1,19}")
-                                    && staffExists(actor.tenant(), target)
-                                    && allowedAgent(actor.tenant(), s.brand(), target),
+                                    && target.matches("[1-9][0-9]{0,18}")
+                                    && !identity.transferTargets(actor.tenant(), s, "", target).isEmpty(),
                             400,
                             "INVALID_AGENT");
                     change(s, "HUMAN", "u:" + target, "TRANSFERRED", actor.id());

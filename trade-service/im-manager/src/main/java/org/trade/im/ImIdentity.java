@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 
 @Service
 class ImIdentity {
@@ -77,25 +78,57 @@ class ImIdentity {
         return new Actor(actor.tenant(), actor.id(), true, level == 2, actor.brand());
     }
 
+    private static final String DESK_ROLES =
+                """
+                FROM blade_user u JOIN blade_role r ON r.tenant_id=u.tenant_id
+                  AND FIND_IN_SET(r.id,u.role_id)>0 AND r.is_deleted=0
+                WHERE u.tenant_id=? AND u.status=1 AND u.is_deleted=0 AND u.id>0
+                  AND (r.role_alias='administrator' OR EXISTS (
+                    SELECT 1 FROM blade_role_menu rm JOIN blade_menu m ON m.id=rm.menu_id
+                    WHERE rm.role_id=r.id AND m.code='msg:im-desk' AND m.is_deleted=0))
+                """;
+
     // Intersect roles selected at login with the account's current assignments. Deactivation,
     // removing a role or revoking its menu affects the next request with the same token.
     int deskLevel(String tenant, String userId, String selectedRoles) {
         return db.queryForObject(
-                """
-                SELECT COALESCE(MAX(CASE WHEN r.role_alias='administrator' THEN 2 ELSE 1 END),0)
-                FROM blade_user u JOIN blade_role r ON r.tenant_id=u.tenant_id
-                  AND FIND_IN_SET(r.id,u.role_id)>0 AND r.is_deleted=0
-                WHERE u.tenant_id=? AND u.id=? AND u.status=1 AND u.is_deleted=0
-                  AND (? IS NULL OR FIND_IN_SET(r.id,?)>0)
-                  AND (r.role_alias='administrator' OR EXISTS (
-                    SELECT 1 FROM blade_role_menu rm JOIN blade_menu m ON m.id=rm.menu_id
-                    WHERE rm.role_id=r.id AND m.code='msg:im-desk' AND m.is_deleted=0))
-                """,
+                "SELECT COALESCE(MAX(CASE WHEN r.role_alias='administrator' THEN 2 ELSE 1 END),0) "
+                        + DESK_ROLES
+                        + " AND u.id=? AND (? IS NULL OR FIND_IN_SET(r.id,?)>0)",
                 Integer.class,
                 tenant,
                 userId,
                 selectedRoles,
                 selectedRoles);
+    }
+
+    List<TransferTarget> transferTargets(String tenant, Session session, String keyword, String exactId) {
+        return db.query(
+                """
+                SELECT DISTINCT u.id,
+                  COALESCE(NULLIF(TRIM(u.name),''),NULLIF(TRIM(u.real_name),''),CAST(u.id AS CHAR)) AS display_name
+                """
+                        + DESK_ROLES
+                        + """
+                  AND CONCAT('u:',u.id)<>?
+                  AND (?='default' OR EXISTS (
+                    SELECT 1 FROM im_queue_agent q WHERE q.tenant=?
+                      AND q.brand=? AND q.actor=CONCAT('u:',u.id)))
+                  AND (? IS NULL OR CAST(u.id AS CHAR)=?)
+                  AND (LOCATE(?,CAST(u.id AS CHAR))>0 OR LOCATE(?,u.name)>0 OR LOCATE(?,u.real_name)>0)
+                ORDER BY display_name,u.id LIMIT 50
+                """,
+                (row, i) -> new TransferTarget(row.getString("id"), row.getString("display_name")),
+                tenant,
+                session.agent(),
+                session.brand(),
+                tenant,
+                session.brand(),
+                exactId,
+                exactId,
+                keyword,
+                keyword,
+                keyword);
     }
 
     @Transactional

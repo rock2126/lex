@@ -196,6 +196,12 @@ public class ImController {
         return R.data(service.desk(identity.desk(), tab, before, cursor));
     }
 
+    @GetMapping("/desk/sessions/{id}/transfer-targets")
+    public R<List<TransferTarget>> transferTargets(
+            @PathVariable String id, @RequestParam(defaultValue = "") String keyword) {
+        return R.data(service.transferTargets(identity.desk(), id, keyword));
+    }
+
     @GetMapping("/desk/me")
     public R<Map<String, Object>> me() {
         Actor actor = identity.desk();

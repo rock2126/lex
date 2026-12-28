@@ -190,6 +190,79 @@ class ImMySqlConcurrencyTest {
     }
 
     @Test
+    void transferFiltersEligibleAgentsAndPreservesTheConversation() {
+        tx.executeWithoutResult(
+                status -> {
+                    status.setRollbackOnly();
+                    long base = ThreadLocalRandom.current().nextLong(1L << 60, 1L << 61);
+                    String next = Long.toString(base + 1);
+                    Actor sender = new Actor(tenant, "u:" + base, true, false);
+                    Actor recipient = new Actor(tenant, "u:" + next, true, false);
+                    Actor admin = new Actor(tenant, "u:9", true, true);
+                    db.update(
+                            "INSERT INTO blade_role(id,tenant_id,role_alias,is_deleted)"
+                                    + " VALUES(?,?,'support',0),(?,?,'administrator',0)",
+                            base, tenant, base + 1, tenant);
+                    db.update(
+                            "INSERT INTO blade_menu(id,code,is_deleted) VALUES(?,'msg:im-desk',0)",
+                            base);
+                    db.update("INSERT INTO blade_role_menu(id,role_id,menu_id) VALUES(?,?,?)",
+                            base, base, base);
+                    db.update(
+                            """
+                            INSERT INTO blade_user(id,tenant_id,role_id,name,status,is_deleted) VALUES
+                            (?,?,?,'Sender',1,0),(?,?,?,'Robin',1,0),(?,?,?,'Supervisor',1,0),
+                            (?,?,?,'Inactive',0,0),(?,?,?,'Deleted',1,1),(?,?,NULL,'No role',1,0),
+                            (?,?,?,'Other tenant',1,0)
+                            """,
+                            base, tenant, base, base + 1, tenant, base, base + 2, tenant, base + 1,
+                            base + 3, tenant, base, base + 4, tenant, base, base + 5, tenant,
+                            base + 6, "other", base);
+                    String id = sessions.open(customer, "en-US").id();
+                    sessions.action(customer, id, "handoff", 0, null);
+                    sessions.action(sender, id, "claim", 1, null);
+                    var original = sessions.send(sender, id, "msg", "I will transfer you");
+                    var robin = new TransferTarget(next, "Robin");
+                    assertEquals(
+                            List.of(robin, new TransferTarget(Long.toString(base + 2), "Supervisor")),
+                            sessions.transferTargets(sender, id, ""));
+                    assertEquals(List.of(robin), sessions.transferTargets(admin, id, " Rob "));
+                    assertEquals(List.of(robin), sessions.transferTargets(sender, id, next));
+                    assertTrue(sessions.transferTargets(sender, id, "%").isEmpty());
+                    for (String target : List.of(Long.toString(base), "0" + next, Long.toString(base + 3))) {
+                        assertEquals(400, assertThrows(Problem.class,
+                                () -> sessions.action(sender, id, "transfer", 2, target)).code);
+                    }
+                    Session moved = sessions.action(sender, id, "transfer", 2, next);
+                    assertEquals(recipient.id(), moved.agent());
+                    assertEquals(3, moved.version());
+                    assertEquals("TRANSFERRED", moved.reason());
+                    assertEquals(409, assertThrows(Problem.class,
+                            () -> sessions.action(admin, id, "transfer", 2, Long.toString(base))).code);
+                    assertTrue(sessions.desk(sender, "mine", 0, null).isEmpty());
+                    assertEquals(List.of(moved), sessions.desk(recipient, "mine", 0, null));
+                    assertEquals(403, assertThrows(Problem.class,
+                            () -> sessions.send(sender, id, "late", "Late reply")).code);
+                    var history = sessions.thread(recipient, id, 0).messages();
+                    assertTrue(history.contains(original));
+                    assertEquals("TRANSFERRED", history.get(history.size() - 1).body());
+                    var reply = sessions.send(recipient, id, "reply", "I can help");
+                    assertEquals(List.of(reply), sessions.thread(customer, id, moved.seq()).messages());
+
+                    Actor north = new Actor(tenant, "u:81", false, false, "north");
+                    String other = sessions.open(north, "en-US").id();
+                    sessions.action(north, other, "handoff", 0, null);
+                    sessions.action(admin, other, "claim", 1, null);
+                    assertTrue(sessions.transferTargets(admin, other, "").isEmpty());
+                    sessions.grantQueue(admin, "north", next, true);
+                    assertEquals(List.of(robin), sessions.transferTargets(admin, other, ""));
+                    sessions.grantQueue(admin, "north", next, false);
+                    assertEquals(400, assertThrows(Problem.class,
+                            () -> sessions.action(admin, other, "transfer", 2, next)).code);
+                });
+    }
+
+    @Test
     void roleRevocationAndDeactivationApplyToAnExistingLogin() {
         tx.executeWithoutResult(
                 status -> {

@@ -266,7 +266,8 @@ export function labels(locale: string): typeof en {
 export function statusLabel(state: string, t: typeof en) {
   return t[state as Keys] || state
 }
-export function eventLabel(reason: string, t: typeof en) {
+export function eventLabel(reason: string, t: typeof en, deskLocale?: string) {
+  if (reason === 'TRANSFERRED' && deskLocale) return deskLocale.startsWith('zh') ? '已转交' : 'Transferred'
   const states: Record<string, string> = {
     USER_REQUEST: 'WAITING',
     NO_KNOWLEDGE: 'WAITING',

@@ -35,6 +35,8 @@ final class ImTypes {
 
     record Attachment(String name, String mediaType, int size) {}
 
+    record TransferTarget(String id, String name) {}
+
     record Message(
             long seq,
             String author,

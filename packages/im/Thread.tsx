@@ -29,6 +29,7 @@ export function ThreadPane({
   onStartNew,
   questions = [],
   deskId,
+  renderTransfer,
   supervisor = false
 }: {
   initial: Session
@@ -39,6 +40,7 @@ export function ThreadPane({
   onStartNew?: () => void
   questions?: string[]
   deskId?: string
+  renderTransfer?: (session: Session, busy: boolean, transfer: (target: string) => Promise<void>) => JSX.Element
   supervisor?: boolean
 }) {
   const t = labels(locale)
@@ -55,7 +57,6 @@ export function ThreadPane({
   const [denied, setDenied] = useState(false)
   const [seen, setSeen] = useState(0)
   const [draft, setDraft] = useState('')
-  const [target, setTarget] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
@@ -68,7 +69,9 @@ export function ThreadPane({
   const isDesk = scope === 'desk',
     ownDesk = session.agent === deskId
   const writable = session.state !== 'CLOSED' && (!isDesk || (session.state === 'HUMAN' && ownDesk))
+  const pausePolling = isDesk && busy
   useEffect(() => {
+    if (pausePolling) return
     let cancelled = false,
       running = false,
       timer: ReturnType<typeof setTimeout>
@@ -125,22 +128,23 @@ export function ThreadPane({
       window.removeEventListener('online', sync)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [prefix, scope, refresh])
+  }, [prefix, scope, refresh, pausePolling])
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [messages.length])
-  async function run(fn: () => Promise<void>) {
+  async function perform(fn: () => Promise<void>) {
     if (busy) return
     setBusy(true)
     setError('')
     try {
       await fn()
-    } catch (e) {
-      setError((e as Error).message)
     } finally {
       setBusy(false)
       setRefresh((n) => n + 1)
     }
+  }
+  function run(fn: () => Promise<void>) {
+    return perform(fn).catch((e: Error) => setError(e.message))
   }
   function selectFile(selected?: File) {
     if (!selected) return
@@ -183,12 +187,13 @@ export function ThreadPane({
       setDraft('')
     })
   }
+  async function change(name: string, target?: string) {
+    const s = await api<Session>(scope, prefix + '/actions', 'POST', { action: name, version: session.version, target })
+    setSession(s)
+    notify.current(s)
+  }
   function action(name: string) {
-    void run(async () => {
-      const s = await api<Session>(scope, prefix + '/actions', 'POST', { action: name, version: session.version, target })
-      setSession(s)
-      notify.current(s)
-    })
+    void run(() => change(name))
   }
   if (denied)
     return (
@@ -236,10 +241,7 @@ export function ThreadPane({
           <button disabled={busy} onClick={() => action('ai')}>
             {chinese ? '转回 AI' : 'Resume AI'}
           </button>
-          <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder={chinese ? '坐席用户 ID' : 'Agent user ID'} />
-          <button disabled={busy || !target.trim()} onClick={() => action('transfer')}>
-            {chinese ? '转交' : 'Transfer'}
-          </button>
+          {renderTransfer?.(session, busy, (target) => perform(() => change('transfer', target)))}
           <button disabled={busy} onClick={() => action('close')}>
             {t.end}
           </button>
@@ -278,7 +280,7 @@ export function ThreadPane({
           if (m.kind === 'SYSTEM') {
             return (
               <p className="im-event" key={m.seq}>
-                {eventLabel(m.body, t)}
+                {eventLabel(m.body, t, isDesk ? locale : undefined)}
               </p>
             )
           }

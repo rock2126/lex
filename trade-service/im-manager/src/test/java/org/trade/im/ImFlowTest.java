@@ -584,6 +584,30 @@ class ImFlowTest {
     }
 
     @Test
+    void onlyOwnersAndSupervisorsCanSearchDuringHumanSupport() {
+        String sid = commit(() -> chats.open(user, "en-US")).id();
+        assertEquals(403, assertThrows(Problem.class,
+                () -> chats.transferTargets(supervisor, sid, "")).code);
+        commit(() -> chats.action(user, sid, "handoff", 0, null));
+        assertEquals(403, assertThrows(Problem.class,
+                () -> chats.transferTargets(agent, sid, "")).code);
+        commit(() -> chats.action(agent, sid, "claim", 1, null));
+        Actor other = new Actor(user.tenant(), "u:35", true, false);
+        for (Actor unauthorized : java.util.List.of(user, other)) {
+            assertEquals(403, assertThrows(Problem.class,
+                    () -> chats.transferTargets(unauthorized, sid, "")).code);
+            assertEquals(403, assertThrows(Problem.class,
+                    () -> commit(() -> chats.action(unauthorized, sid, "transfer", 2, "22"))).code);
+        }
+        Actor outsider = new Actor("other", supervisor.id(), true, true);
+        assertEquals(404, assertThrows(Problem.class,
+                () -> chats.transferTargets(outsider, sid, "")).code);
+        commit(() -> chats.action(agent, sid, "close", 2, null));
+        assertEquals(403, assertThrows(Problem.class,
+                () -> chats.transferTargets(supervisor, sid, "")).code);
+    }
+
+    @Test
     void explicitHandoffRetryAndOfflineRecovery() {
         Session s = commit(() -> chats.open(user, "zh-CN"));
         commit(() -> chats.send(user, s.id(), "first", "转人工"));
