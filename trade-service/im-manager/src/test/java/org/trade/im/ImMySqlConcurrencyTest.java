@@ -218,6 +218,12 @@ class ImMySqlConcurrencyTest {
                             base, tenant, base, base + 1, tenant, base, base + 2, tenant, base + 1,
                             base + 3, tenant, base, base + 4, tenant, base, base + 5, tenant,
                             base + 6, "other", base);
+                    var mixedCaseBrand = new Session(
+                            id(), "Default", "SUPPORT", customer.id(), null, "HUMAN", sender.id(),
+                            "en-US", 2, 0, null, now());
+                    assertTrue(identity.transferTargets(tenant, mixedCaseBrand, "", null).isEmpty());
+                    assertTrue(identity.transferTargets(tenant, mixedCaseBrand, "", next).isEmpty());
+
                     String id = sessions.open(customer, "en-US").id();
                     sessions.action(customer, id, "handoff", 0, null);
                     sessions.action(sender, id, "claim", 1, null);

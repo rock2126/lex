@@ -111,7 +111,7 @@ class ImIdentity {
                         + DESK_ROLES
                         + """
                   AND CONCAT('u:',u.id)<>?
-                  AND (?='default' OR EXISTS (
+                  AND (? OR EXISTS (
                     SELECT 1 FROM im_queue_agent q WHERE q.tenant=?
                       AND q.brand=? AND q.actor=CONCAT('u:',u.id)))
                   AND (? IS NULL OR CAST(u.id AS CHAR)=?)
@@ -121,7 +121,7 @@ class ImIdentity {
                 (row, i) -> new TransferTarget(row.getString("id"), row.getString("display_name")),
                 tenant,
                 session.agent(),
-                session.brand(),
+                "default".equals(session.brand()),
                 tenant,
                 session.brand(),
                 exactId,
