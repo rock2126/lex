@@ -1,9 +1,23 @@
 /** Shared business icons for navigation, page headings and detail pages. */
 export const menuPresentation = {
-  '/workspace/business': 'AppstoreOutlined',
-  '/workspace/funds': 'WalletOutlined',
-  '/workspace/operations': 'BarChartOutlined',
-  '/workspace/system': 'DesktopOutlined',
+  '/workspace/clients': 'TeamOutlined',
+  '/workspace/accounts': 'IdcardOutlined',
+  '/workspace/orders': 'OrderedListOutlined',
+  '/workspace/markets': 'LineChartOutlined',
+  '/workspace/rules': 'ControlOutlined',
+  '/workspace/routing': 'SwapOutlined',
+  '/workspace/risk': 'AlertOutlined',
+  '/workspace/copy': 'CopyOutlined',
+  '/workspace/agents': 'ApartmentOutlined',
+  '/workspace/cashier': 'WalletOutlined',
+  '/workspace/channels': 'CreditCardOutlined',
+  '/workspace/reports': 'AccountBookOutlined',
+  '/workspace/analytics': 'BarChartOutlined',
+  '/workspace/messages': 'MessageOutlined',
+  '/workspace/platform': 'SettingOutlined',
+  '/workspace/access': 'SafetyCertificateOutlined',
+  '/workspace/audit': 'FileSearchOutlined',
+  '/workspace/more': 'AppstoreOutlined',
   '/symbol': 'GoldOutlined',
   '/order': 'OrderedListOutlined',
   '/order/overview': 'DashboardOutlined',
@@ -131,10 +145,7 @@ export type MenuIconName = (typeof menuPresentation)[keyof typeof menuPresentati
 const paths = Object.keys(menuPresentation).sort((a, b) => b.length - a.length)
 
 export const getMenuIconName = (pathname: string): MenuIconName => {
-  const path = pathname
-    .split(/[?#]/)[0]
-    .replace(/^\/(?:zh-CN|zh-TW|en-US|:lng)(?=\/|$)/, '')
-    .replace(/^\/workspace\/group(?=\/)/, '')
+  const path = pathname.split(/[?#]/)[0].replace(/^\/(?:zh-CN|zh-TW|en-US|:lng)(?=\/|$)/, '')
   const match = paths.find((route) => path === route || path.startsWith(`${route}/`))
   return match ? menuPresentation[match as keyof typeof menuPresentation] : 'DashboardOutlined'
 }

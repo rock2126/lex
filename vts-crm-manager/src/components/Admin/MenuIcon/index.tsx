@@ -127,6 +127,5 @@ export default function MenuIcon({ path, size = 16 }: { path: string; size?: num
 export const withMenuIcons = (menus: MenuDataItem[]): MenuDataItem[] =>
   menus.map((item) => ({
     ...item,
-    icon: <MenuIcon path={item.path || ''} />,
-    ...(item.children ? { children: withMenuIcons(item.children) } : {})
+    icon: <MenuIcon path={item.path || ''} />
   }))

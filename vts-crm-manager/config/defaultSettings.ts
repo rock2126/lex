@@ -8,7 +8,7 @@ const Settings: ProLayoutProps & { pwa?: boolean; logo?: string } = {
   navTheme: 'light',
   colorPrimary: colorBrandPrimary,
   layout: 'mix',
-  splitMenus: true,
+  splitMenus: false,
   contentWidth: 'Fluid',
   fixedHeader: true,
   fixSiderbar: true,

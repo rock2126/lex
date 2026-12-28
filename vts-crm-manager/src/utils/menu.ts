@@ -12,64 +12,28 @@ import { getPathname, replacePathnameLng } from './navigator'
  * @returns MenutData[]
  */
 export const getMenuData = (menuData: User.MenuItem[], defaultMenuData: MenuDataItem[], lng: ILanguage) => {
-  // 提取 defaultMenuData 中所有菜单的编码
-  const extractPaths = (data: any) => {
-    const codes = new Set() // 菜单编号
-    const codeMapName = new Map() // 菜单编码对应name
-    const codeMapIcon = new Map() // 菜单编码对应icon
-    const extract = (items: any) => {
-      items.forEach((item: any) => {
-        if (item.path) {
-          codes.add(item.code)
-          codeMapName.set(item.code, item.name)
-          codeMapIcon.set(item.code, item.icon)
-        }
-        if (item.routes?.length) extract(item.routes)
-      })
+  const localRoutes = new Map<string, MenuDataItem>()
+  const indexRoutes = (routes: MenuDataItem[]) => {
+    for (const route of routes) {
+      if (route.hideInMenu) continue
+      if (route.path && route.code) localRoutes.set(route.code, route)
+      const nested = route.routes || route.children
+      if (nested?.length && !route.hideChildrenInMenu) indexRoutes(nested)
     }
-    extract(data)
-    return { codes, codeMapName, codeMapIcon }
   }
+  indexRoutes(defaultMenuData)
 
-  const { codes: localDefaultCodes, codeMapName, codeMapIcon } = extractPaths(defaultMenuData)
+  const formatMenus = (items: MenuDataItem[]): MenuDataItem[] =>
+    items.flatMap((item) => {
+      const route = item.code && localRoutes.get(getPathname(item.code))
+      if (!route || item.hideInMenu || item.disabled) return []
+      const children = formatMenus(item.children || item.routes || [])
+      if ((route.routes?.length || route.children?.length) && !route.hideChildrenInMenu && !children.length) return []
+      const path = item.path?.includes(':lng') ? item.path.replace(':lng', lng) : item.path && replacePathnameLng(item.path, lng)
+      return [{ ...item, name: item.alias || route.name, icon: route.icon, path, children, routes: undefined }]
+    })
 
-  // 递归格式化菜单路径
-  const formatMenuPath = (data: any) => {
-    return (
-      data
-        .map((source: any) => {
-          const item = { ...source }
-          if (item.path) {
-            // 首次加载，路径没有被处理过
-            if (item.path.indexOf(':lng') > -1) {
-              item.path = item.path?.replace(/:lng/, lng)
-            } else {
-              // 不刷新页面更新多语言的情况，切换多语言替换当前路径
-              item.path = replacePathnameLng(item.path, lng)
-            }
-          }
-
-          // 使用菜单别名替换菜单的name，重新做国际化翻译
-          // 这里的别名alias需要在服务端配置动态菜单加上，必须和/config/routes.ts 定义的静态菜单的name一致，否则无法自动调用在locale/menu定义的翻译 menu.xx来翻译
-          item.name = item.alias
-          item.icon = codeMapIcon.get(item.code) // 获取本地config/routes.ts的icon
-
-          if (item.children?.length) {
-            item.children = formatMenuPath(item.children)
-          }
-          if (item.routes?.length) {
-            item.routes = formatMenuPath(item.routes)
-          }
-          return item
-        })
-        // 服务端配置的菜单，需要存在于本地config/routes中
-        .filter((item: any) => localDefaultCodes.has(getPathname(item.code)))
-    )
-  }
-
-  const filteredMenuData = formatMenuPath(menuData)
-
-  return filteredMenuData
+  return formatMenus(menuData)
 }
 
 /**

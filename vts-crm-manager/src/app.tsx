@@ -13,7 +13,7 @@ import defaultSettings from '../config/defaultSettings'
 import HeaderActions from './components/Admin/Header/Actions'
 import Logo from './components/Admin/Header/Logo'
 import Nav from './components/Admin/Header/Nav'
-import MenuIcon, { withMenuIcons } from './components/Admin/MenuIcon'
+import { withMenuIcons } from './components/Admin/MenuIcon'
 import Forbid from './components/Base/Forbid'
 import SwitchLanguage from './components/SwitchLanguage'
 import { DEFAULT_HOME_PAGE, DEFAULT_LOCALE, ICONFONT_URL } from './constants'
@@ -85,18 +85,7 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
   const isDark = themeMode === 'dark'
   const activePalette = isDark ? workspaceDark : workspace
   const { pageBgColor } = useModel('global')
-  const [openKeys, setOpenKeys] = useState<any[]>([])
   const [isUpdateVersion, setIsUpdateVersion] = useState<boolean>(false)
-
-  // @ts-ignore
-  const menuData = initialState?.menuData || []
-
-  useEffect(() => {
-    // 侧边菜单内容过少的时候，默认都展开
-    if (menuData.length && menuData.length <= 4) {
-      setOpenKeys(menuData.map((item) => item.path))
-    }
-  }, [menuData])
 
   useEffect(() => {
     // 窄屏收起侧栏，常规桌面保留当前业务的完整菜单
@@ -225,7 +214,6 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
         history.push(loginPath)
         return
       }
-      // Track real routes so top-level workspace clicks and browser history never create synthetic page tabs.
       stores.global.setActiveMenuPath(location.pathname)
       window.scrollTo({ top: 0, left: 0 })
 
@@ -319,24 +307,12 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
         return withMenuIcons(groupWorkspaceMenus(getMenuData(menuData || [], defaultMenuData, lng), lng))
       }
     },
-    openKeys,
-    onOpenChange: (keys: any) => {
-      setOpenKeys(keys)
-    },
     menuItemRender: (menuItemProps, defaultDom) => {
       if (menuItemProps.isUrl || !menuItemProps.path) {
         return defaultDom
       }
       return (
-        <Link
-          to={menuItemProps.workspaceGroup ? menuItemProps.workspacePath || menuItemProps.path : menuItemProps.path}
-          className="flex items-center"
-        >
-          {(menuItemProps.pro_layout_parentKeys?.length || 0) > 1 && (
-            <span className="crm-submenu-icon">
-              <MenuIcon path={menuItemProps.path} />
-            </span>
-          )}
+        <Link to={menuItemProps.path} className="flex items-center">
           {defaultDom}
         </Link>
       )

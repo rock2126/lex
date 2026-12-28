@@ -1,120 +1,148 @@
 import type { MenuDataItem } from '@ant-design/pro-components'
 
-type WorkspaceMenuItem = Omit<MenuDataItem, 'children' | 'routes'> & {
-  children?: WorkspaceMenuItem[]
+type WorkspaceMenuItem = MenuDataItem & {
+  code?: string
   routes?: WorkspaceMenuItem[]
 }
 
-type WorkspaceDefinition = { id: string; roots: string[] } | { id: string; standaloneCode: string }
+type WorkspaceDefinition = { id: string; codes: string[] } | { standaloneCode: string }
 
 const workspaces: WorkspaceDefinition[] = [
   {
-    id: 'business',
-    roots: ['customer', 'client-groups', 'agent', 'symbol', 'order', 'corporate-action', 'quote-sources', 'account-group', 'copy-trading']
+    id: 'clients',
+    codes: [
+      'customer:overview',
+      'customer:list',
+      'client-groups',
+      'customer:distribution',
+      'customer:position',
+      'customer:pending',
+      'operations:customer'
+    ]
   },
-  { id: 'funds', roots: ['payment', 'receive-payment', 'asset'] },
-  { id: 'operations', roots: ['operations', 'activity'] },
-  { id: 'im-desk', standaloneCode: 'msg:im-desk' },
   {
-    id: 'system',
-    roots: ['sys', 'system-user', 'role', 'msg', 'logs', 'settings', 'version', 'hot-symbol', 'download-center', 'prop-config', 'dict']
-  }
+    id: 'accounts',
+    codes: [
+      'account-group:overview',
+      'customer:account',
+      'account-group:distribution',
+      'account-group:real',
+      'account-group:demo',
+      'account-group:open-account-setting'
+    ]
+  },
+  { id: 'orders', codes: ['order:overview', 'order:list', 'order:pending', 'order:position', 'order:close', 'order:analysis'] },
+  {
+    id: 'markets',
+    codes: [
+      'sym',
+      'corporate-action',
+      'quote-sources:list',
+      'quote-sources:history-price',
+      'quote-sources:history-kline',
+      'quote-sources:price-stats',
+      'quote-sources:sync-history'
+    ]
+  },
+  { id: 'rules', codes: ['sys:time', 'sys:holiday', 'sys:leverage', 'sys:holding-fee'] },
+  { id: 'routing', codes: ['sys:gateway', 'sys:routing', 'sys:automation'] },
+  { id: 'risk', codes: ['operations:position-order', 'operations:close-position', 'customer:delay-user'] },
+  { id: 'copy', codes: ['copy-trading:project', 'copy-trading:take', 'copy-trading:list'] },
+  {
+    id: 'agents',
+    codes: [
+      'agent:agent-user-list',
+      'agent:agent-users',
+      'agent:agent-commission-record',
+      'agent:agent-withdrawal-record',
+      'agent:agent-system-setting'
+    ]
+  },
+  {
+    id: 'cashier',
+    codes: [
+      'payment:deposit-order',
+      'receive-payment:deposit-approve',
+      'payment:deposit-supplement',
+      'payment:withdrawal-order',
+      'payment:withdrawal-approve'
+    ]
+  },
+  {
+    id: 'channels',
+    codes: ['payment:deposit-channel', 'payment:withdrawal-channel', 'receive-payment:resource-manage', 'payment:exchange-rate']
+  },
+  {
+    id: 'reports',
+    codes: [
+      'operations:deposit',
+      'operations:withdraw',
+      'payment:customer-report',
+      'payment:channel-deposit-report',
+      'payment:channel-withdrawal-report',
+      'receive-payment:resource-report',
+      'payment:platform-report'
+    ]
+  },
+  {
+    id: 'analytics',
+    codes: [
+      'operations:dashboard',
+      'operations:statistics',
+      'operations:user-rank',
+      'operations:product-rank',
+      'operations:active-user',
+      'operations:retention',
+      'operations:channel',
+      'operations:channels',
+      'activity:first-charge-activity'
+    ]
+  },
+  { standaloneCode: 'msg:im-desk' },
+  { id: 'messages', codes: ['msg:email', 'msg:sms', 'msg:station-msg', 'msg:notification', 'msg:feedback'] },
+  { id: 'platform', codes: ['settings:brand', 'hot-symbol', 'version', 'prop-config'] },
+  { id: 'access', codes: ['system-user', 'role', 'settings:api-keys', 'sys:firewall'] },
+  { id: 'audit', codes: ['logs:admin', 'logs:personal', 'logs:client', 'logs:system-error', 'logs:sms', 'logs:email', 'download-center'] }
 ]
 
-const standaloneCodes = new Set(workspaces.flatMap((workspace) => ('standaloneCode' in workspace ? [workspace.standaloneCode] : [])))
-
-/** A workspace is a navigation group, never a new application route. */
-export const firstMenuPath = (item: WorkspaceMenuItem): string | undefined => {
-  if (item.hideInMenu || item.disabled) return undefined
-  if (item.hideChildrenInMenu) return item.path
-  const children = item.children || item.routes
-  if (children?.length) {
-    for (const child of children) {
-      const path = firstMenuPath(child)
-      if (path) return path
-    }
-    return undefined
-  }
-  return item.path
-}
-
-/** Group only menus already allowed by the server; preserve their translation keys. */
 export const groupWorkspaceMenus = (menus: WorkspaceMenuItem[], lng: string): MenuDataItem[] => {
-  const localize = (items: WorkspaceMenuItem[], parentLocale = 'menu'): MenuDataItem[] =>
-    items.map((item) => {
-      const { children, routes, ...rest } = item
+  const pages = new Map<string, MenuDataItem>()
+  const collect = (items: WorkspaceMenuItem[], parentLocale = 'menu') => {
+    for (const { children, routes, ...item } of items) {
+      if (item.hideInMenu || item.disabled) continue
       const locale = item.locale ?? `${parentLocale}.${item.name}`
-      const nested = children || routes
-      return {
-        ...rest,
-        workspaceGroup: false,
-        locale,
-        ...(nested ? { children: localize(nested, locale || parentLocale) } : {})
+      const nested = children?.length ? children : routes
+      if (nested?.length && !item.hideChildrenInMenu) {
+        collect(nested, locale || parentLocale)
+      } else if (item.code && item.path && item.name) {
+        pages.set(item.code, { ...item, locale, key: item.path })
       }
-    })
+    }
+  }
+  collect(menus)
 
-  const standaloneItems = new Map<string, MenuDataItem>()
-  const extractStandalone = (items: MenuDataItem[]): MenuDataItem[] =>
-    items.flatMap((item) => {
-      const code = String(item.code || '')
-      if (standaloneCodes.has(code)) {
-        standaloneItems.set(code, item)
-        return []
-      }
-      if (!item.children) return [item]
-      const nextChildren = extractStandalone(item.children)
-      if (nextChildren.length === item.children.length) {
-        return [{ ...item, children: nextChildren }]
-      }
-      if (!nextChildren.some(firstMenuPath)) {
-        return []
-      }
-      // Avoid prefix-matching extracted standalone routes (e.g. /:lng/msg matching /:lng/msg/im-desk).
-      const groupPath = item.path ? item.path.replace(/^(\/[^/]+)\//, '$1/workspace/group/') : item.path
-      return [{ ...item, key: groupPath || item.key, path: groupPath, children: nextChildren }]
-    })
-
-  const groups = new Map<string, MenuDataItem[]>()
-  for (const item of extractStandalone(localize(menus))) {
-    const roots = [String(item.code || '').split(':')[0], item.path?.split('/').filter(Boolean)[1]]
-    const group =
-      workspaces.find((workspace) => 'roots' in workspace && workspace.roots.some((root) => roots.includes(root)))?.id || 'system'
-    groups.set(group, [...(groups.get(group) || []), item])
+  const result: MenuDataItem[] = []
+  const addGroup = (id: string, children: MenuDataItem[]) => {
+    if (!children.length) return
+    const path = `/${lng}/workspace/${id}`
+    result.push({ key: path, path, name: id, locale: `menu.workspace.${id}`, children })
   }
 
-  return workspaces.flatMap((workspace) => {
+  for (const workspace of workspaces) {
     if ('standaloneCode' in workspace) {
-      const standalone = standaloneItems.get(workspace.standaloneCode)
-      if (!standalone || !firstMenuPath(standalone)) return []
-      return [
-        {
-          ...standalone,
-          key: standalone.key || standalone.path,
-          workspaceGroup: false
-        }
-      ]
+      const page = pages.get(workspace.standaloneCode)
+      if (page) result.push(page)
+      pages.delete(workspace.standaloneCode)
+      continue
     }
-
-    const { id, roots } = workspace
-    const children = [...(groups.get(id) || [])].sort((a, b) => {
-      const rank = (item: MenuDataItem) => {
-        const byCode = item.code ? roots.indexOf(String(item.code)) : -1
-        if (byCode >= 0) return byCode
-        return roots.indexOf(item.path?.split('/').filter(Boolean)[1] || '')
-      }
-      return rank(a) - rank(b)
-    })
-    if (!children.some(firstMenuPath)) return []
-    return [
-      {
-        key: `/${lng}/workspace/${id}`,
-        path: `/${lng}/workspace/${id}`,
-        name: id,
-        locale: `menu.workspace.${id}`,
-        workspaceGroup: true,
-        workspacePath: children.map(firstMenuPath).find(Boolean),
-        children
-      }
-    ]
-  })
+    const children: MenuDataItem[] = []
+    for (const code of workspace.codes) {
+      const page = pages.get(code)
+      if (page) children.push(page)
+      pages.delete(code)
+    }
+    addGroup(workspace.id, children)
+  }
+  addGroup('more', Array.from(pages.values()))
+  return result
 }

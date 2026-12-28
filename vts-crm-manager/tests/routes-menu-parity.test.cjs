@@ -167,20 +167,13 @@ test('every visible menu key has zh-CN, en-US, and zh-TW translations', () => {
   }
 })
 
-test('workspaceMenu groups all new System/More roots cleanly in deterministic order', () => {
-  const localizeRoute = (route) => ({
-    ...route,
-    path: route.path.replace(':lng', 'zh-CN'),
-    ...(route.routes ? { routes: route.routes.map(localizeRoute) } : {})
-  })
-  const visibleRoots = routes.filter((route) => route.name && !route.hideInMenu).map(localizeRoute)
-  const grouped = groupWorkspaceMenus(visibleRoots, 'zh-CN')
-  const systemGroup = grouped.find((group) => group.name === 'system')
-  assert.ok(systemGroup)
-  assert.deepEqual(
-    systemGroup.children.map((item) => item.code),
-    ['sys', 'system-user', 'role', 'msg', 'logs', 'settings', 'version', 'hot-symbol', 'download-center', 'prop-config']
-  )
+test('trading, platform and security settings are grouped by task across route prefixes', () => {
+  const grouped = groupWorkspaceMenus(routes, 'zh-CN')
+  const pages = (name) => grouped.find((group) => group.name === name).children.map((item) => item.code)
+  assert.deepEqual(pages('rules'), ['sys:time', 'sys:holiday', 'sys:leverage', 'sys:holding-fee'])
+  assert.deepEqual(pages('routing'), ['sys:gateway', 'sys:routing', 'sys:automation'])
+  assert.deepEqual(pages('platform'), ['settings:brand', 'hot-symbol', 'version', 'prop-config'])
+  assert.deepEqual(pages('access'), ['system-user', 'role', 'settings:api-keys', 'sys:firewall'])
 })
 
 test('DownloadCenterPopover is mounted in HeaderActions with navigation to /download-center', () => {
