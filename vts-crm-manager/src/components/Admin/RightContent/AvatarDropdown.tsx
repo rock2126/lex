@@ -97,6 +97,15 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({ menu, childre
     [setInitialState]
   )
 
+  const userId = initialState?.currentUser?.user_id
+  const { isBindGoogleAuth, onQueryIsBindGoogleAuth } = useAuthenticator()
+
+  useEffect(() => {
+    if (userId && open) {
+      onQueryIsBindGoogleAuth()
+    }
+  }, [userId, open])
+
   const loading = (
     <span className={actionClassName}>
       <Spin
@@ -113,20 +122,7 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({ menu, childre
     return loading
   }
 
-  const { currentUser, menuButtons } = initialState
-  const userId = currentUser?.user_id
-
-  // if (!currentUser || !currentUser.user_name) {
-  //   return loading
-  // }
-
-  const { isBindGoogleAuth, onQueryIsBindGoogleAuth } = useAuthenticator()
-
-  useEffect(() => {
-    if (userId && open) {
-      onQueryIsBindGoogleAuth()
-    }
-  }, [userId, open])
+  const { menuButtons } = initialState
 
   const showPersonLog = menuButtons?.some((item) => item.code === 'logs:personal')
 

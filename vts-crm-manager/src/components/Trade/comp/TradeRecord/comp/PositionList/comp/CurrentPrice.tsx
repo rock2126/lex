@@ -14,8 +14,8 @@ type IProps = {
 
 // 标记价格，当前市价行情价格
 function CurrentPrice({ item }: IProps) {
-  if (!item.symbol) return null
   const { trade } = useStores()
+  if (!item.symbol) return null
   const symbol = item.symbol
   const quoteInfo = getCurrentQuote(symbol)
   // 市价当前价格-价格需要取反方向的

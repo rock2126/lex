@@ -12,8 +12,8 @@ type IProps = {
 
 // 浮动盈亏、收益率
 function ProfitYieldRate({ item, showYieldRate = true }: IProps) {
-  if (!item.symbol) return null
   const { trade } = useStores()
+  if (!item.symbol) return null
   const positionListSymbolCalcInfo = trade.positionListSymbolCalcInfo
   // const quoteInfo = getCurrentQuote(item.symbol)
   const precision = trade.currentAccountInfo.currencyDecimal

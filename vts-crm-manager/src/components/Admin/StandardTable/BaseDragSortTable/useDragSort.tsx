@@ -40,6 +40,7 @@ const SortableRow = (props: any) => {
     ...props?.style
   }
   const { DragHandle, dragSortKey, ...rest } = props
+  const contextValue = useMemo<RowContextProps>(() => ({ setActivatorNodeRef, listeners }), [setActivatorNodeRef, listeners])
 
   // 如果存在 dragSortKey，则给 dragSortKey 所在的列注入 handle
   // 参考 https://procomponents.ant.design/components/drag-sort-table
@@ -67,8 +68,6 @@ const SortableRow = (props: any) => {
       </tr>
     )
   }
-
-  const contextValue = useMemo<RowContextProps>(() => ({ setActivatorNodeRef, listeners }), [setActivatorNodeRef, listeners])
 
   // 可以自定义展示 handle 位置
   // 参考 https://ant.design/components/table-cn#table-demo-drag-sorting-handler
