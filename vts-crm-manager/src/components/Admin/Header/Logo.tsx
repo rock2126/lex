@@ -7,8 +7,14 @@ export default function Logo() {
   const { sidebarCollapsed } = useModel('global')
   return (
     <span className="crm-brand" onClick={() => push('/')}>
-      <img src={platformAssetUrl(sidebarCollapsed ? 'img/logo-small.png' : 'img/pc-logo.svg')} alt="logo" className="crm-logo-light" />
-      <img src={platformAssetUrl('img/pc-logo-dark.svg')} alt="logo" className="crm-logo-dark" />
+      {sidebarCollapsed ? (
+        <img src={platformAssetUrl('img/logo-small.png')} alt="logo" />
+      ) : (
+        <>
+          <img src={platformAssetUrl('img/pc-logo.svg')} alt="logo" className="crm-logo-light" />
+          <img src={platformAssetUrl('img/pc-logo-dark.svg')} alt="logo" className="crm-logo-dark" />
+        </>
+      )}
     </span>
   )
 }
