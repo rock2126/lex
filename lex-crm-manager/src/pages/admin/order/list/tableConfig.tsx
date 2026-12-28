@@ -224,7 +224,7 @@ export const getColumns = (zh = true): ProColumns<Order.OrderPageListItem>[] => 
       colSize: 0.9
     },
     {
-      dataIndex: 'phoneOrEmail',
+      dataIndex: 'emailOrPhone',
       hideInSearch: false,
       hideInTable: true,
       fieldProps: {

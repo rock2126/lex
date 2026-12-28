@@ -28,6 +28,7 @@
     <select id="selectTradeRecordsPage" resultType="org.trade.core.vo.page.TradeRecordsPageVO">
         select
             distinct r.*, s.sub_symbol, s.symbol_decimal, s.img_url, s.alias,
+            g.group_name, g.group_code,
             a.id as account_id, a.name as account_name, u.account as user_account, u.name as user_name,
             bo.margin_type
         from trade_records r
@@ -46,6 +47,9 @@
         </if>
         <if test="tradeRecordsSearch.clientId != null and tradeRecordsSearch.clientId != ''">
             and a.client_id = #{tradeRecordsSearch.clientId}
+        </if>
+        <if test="tradeRecordsSearch.accountGroupId != null">
+            and g.id = #{tradeRecordsSearch.accountGroupId}
         </if>
         <if test="tradeRecordsSearch.accountId != null and tradeRecordsSearch.accountId != ''">
             and a.id = #{tradeRecordsSearch.accountId}

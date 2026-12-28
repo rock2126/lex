@@ -35,6 +35,7 @@
     <select id="selectBagOrderPage" resultType="org.trade.core.vo.page.BagOrderPageVO">
         select
             distinct b.*, s.sub_symbol, s.symbol_decimal, s.img_url, s.alias,
+            g.group_name, g.group_code,
             a.id as account_id, a.name as account_name, u.account as user_account, u.name as user_name,
             ag.add_advance_charge, ag.compel_close_ratio
         from trade_bag_order b
@@ -53,6 +54,9 @@
         </if>
         <if test="bagOrderSearch.clientId != null and bagOrderSearch.clientId != ''">
             and a.client_id = #{bagOrderSearch.clientId}
+        </if>
+        <if test="bagOrderSearch.accountGroupId != null">
+            and g.id = #{bagOrderSearch.accountGroupId}
         </if>
         <if test="bagOrderSearch.accountId != null and bagOrderSearch.accountId != ''">
             and a.id = #{bagOrderSearch.accountId}

@@ -74,6 +74,10 @@ public class OrdersPageVO extends OrdersEntity {
 	 */
 	@Schema(description = "交易账户名")
 	private String accountName;
+	@Schema(description = "账户组名称")
+	private String groupName;
+	@Schema(description = "账户组编码")
+	private String groupCode;
 	/**
 	 * 用户登录账户
 	 */

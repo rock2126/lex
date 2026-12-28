@@ -18,7 +18,7 @@ import {
 import { message } from '@/utils/message'
 import { push } from '@/utils/navigator'
 
-import AccountGroupSidebar, { type AccountGroupSelection } from '../comp/AccountGroupSidebar'
+import AccountGroupSidebar from '../comp/AccountGroupSidebar'
 import OrderContextMenu, { type ContextMenuPosition } from '../comp/OrderContextMenu'
 import {
   buildDisplayedColumnsCsv,
@@ -27,6 +27,7 @@ import {
   formatMsTimestamp,
   triggerCsvDownload
 } from '../model'
+import { useOrderGroupFilter } from '../useOrderGroupFilter'
 import { getColumns } from './tableConfig'
 
 type ModifySlTpValues = {
@@ -43,11 +44,9 @@ function PositionList() {
   const [rows, setRows] = useState<Order.BgaOrderPageListItem[]>([])
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
   const [autoRefresh, setAutoRefresh] = useState(false)
-  const [groupSelection, setGroupSelection] = useState<AccountGroupSelection>({
-    label: t('全部账户组', 'All Account Groups')
-  })
 
   const instanceRef = useRef<Instance>()
+  const { groupSelection, handleGroupSelect, groupFilterProps } = useOrderGroupFilter(instanceRef, t('全部账户组', 'All Account Groups'))
   const [searchParams] = useSearchParams()
   const bagOrderId = searchParams.get('bagOrderId')
 
@@ -74,22 +73,8 @@ function PositionList() {
     return () => clearInterval(interval)
   }, [autoRefresh, total, selectedRowKeys.length])
 
-  const handleGroupSelect = (selection: AccountGroupSelection) => {
-    setGroupSelection(selection)
-    if (selection.isSimulate) {
-      instanceRef.current?.form?.setFieldValue('isSimulate', selection.isSimulate)
-    }
-    instanceRef.current?.action?.reload()
-  }
-
-  const queryHandler = async (params: Record<string, unknown>) => {
-    const queryParams: Order.BgaOrderPageListParams = {
-      ...(params as Order.BgaOrderPageListParams)
-    }
-    if (groupSelection.groupId && !groupSelection.groupId.startsWith('root:')) {
-      queryParams.accountGroupId = groupSelection.groupId
-    }
-    const res = await getBgaOrderPage(queryParams)
+  const queryHandler = async (params: Order.BgaOrderPageListParams) => {
+    const res = await getBgaOrderPage(params)
     if (res?.data?.records?.length) {
       res.data.records = await updateBgaOrderQuoteSource(res.data.records)
     }
@@ -340,6 +325,7 @@ function PositionList() {
                 </a>
               </Space>
             )}
+            {...groupFilterProps}
             csvExport={csvExport}
             getRequestResult={(result) => {
               setRows(result.data || [])

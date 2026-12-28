@@ -12,7 +12,7 @@ import { batchCancelPendingOrders, batchRemoveOrderEntities, getOrderPage } from
 import { message } from '@/utils/message'
 import { push } from '@/utils/navigator'
 
-import AccountGroupSidebar, { type AccountGroupSelection } from '../comp/AccountGroupSidebar'
+import AccountGroupSidebar from '../comp/AccountGroupSidebar'
 import OrderContextMenu, { type ContextMenuPosition } from '../comp/OrderContextMenu'
 import {
   buildDisplayedColumnsCsv,
@@ -24,6 +24,7 @@ import {
   resolveTradeReasonLabel,
   triggerCsvDownload
 } from '../model'
+import { useOrderGroupFilter } from '../useOrderGroupFilter'
 import { getColumns } from './tableConfig'
 
 export default function OrderList() {
@@ -34,12 +35,10 @@ export default function OrderList() {
   const [total, setTotal] = useState(0)
   const [rows, setRows] = useState<Order.OrderPageListItem[]>([])
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
-  const [groupSelection, setGroupSelection] = useState<AccountGroupSelection>({
-    label: t('全部账户组', 'All Account Groups')
-  })
   const [contextMenu, setContextMenu] = useState<{ position: ContextMenuPosition; record: Order.OrderPageListItem } | null>(null)
 
   const instanceRef = useRef<Instance>()
+  const { groupSelection, handleGroupSelect, groupFilterProps } = useOrderGroupFilter(instanceRef, t('全部账户组', 'All Account Groups'))
   const [searchParams] = useSearchParams()
   const orderId = searchParams.get('orderId')
 
@@ -51,24 +50,6 @@ export default function OrderList() {
     const keySet = new Set(selectedRowKeys.map(String))
     return rows.filter((r) => keySet.has(String(r.id)))
   }, [rows, selectedRowKeys])
-
-  const handleGroupSelect = (selection: AccountGroupSelection) => {
-    setGroupSelection(selection)
-    if (selection.isSimulate) {
-      instanceRef.current?.form?.setFieldValue('isSimulate', selection.isSimulate)
-    }
-    instanceRef.current?.action?.reload()
-  }
-
-  const queryHandler = async (params: Record<string, unknown>) => {
-    const queryParams: Order.OrderPageListParams = {
-      ...(params as Order.OrderPageListParams)
-    }
-    if (groupSelection.groupId && !groupSelection.groupId.startsWith('root:')) {
-      queryParams.accountGroupId = groupSelection.groupId
-    }
-    return getOrderPage(queryParams)
-  }
 
   const handleBatchCancel = (targets: readonly Order.OrderPageListItem[]) => {
     const cancelable = targets.filter((r) => getPendingOrderGuards(r.status, r.type).canCancel)
@@ -256,12 +237,13 @@ export default function OrderList() {
                 <FormattedMessage id="common.chakan" />
               </a>
             )}
+            {...groupFilterProps}
             csvExport={csvExport}
             getRequestResult={(result) => {
               setRows(result.data || [])
               setTotal(result.total || 0)
             }}
-            action={{ query: queryHandler }}
+            action={{ query: getOrderPage }}
             getInstance={(instance) => (instanceRef.current = instance)}
           />
         </div>

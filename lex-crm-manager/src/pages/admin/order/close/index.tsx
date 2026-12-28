@@ -11,7 +11,7 @@ import { batchRemoveOrderEntities, getTradeRecordsPage } from '@/services/api/tr
 import { message } from '@/utils/message'
 import { push } from '@/utils/navigator'
 
-import AccountGroupSidebar, { type AccountGroupSelection } from '../comp/AccountGroupSidebar'
+import AccountGroupSidebar from '../comp/AccountGroupSidebar'
 import OrderContextMenu, { type ContextMenuPosition } from '../comp/OrderContextMenu'
 import {
   buildDisplayedColumnsCsv,
@@ -20,6 +20,7 @@ import {
   formatMsTimestamp,
   triggerCsvDownload
 } from '../model'
+import { useOrderGroupFilter } from '../useOrderGroupFilter'
 import { getColumns } from './tableConfig'
 
 export default function CloseOrderList() {
@@ -30,12 +31,10 @@ export default function CloseOrderList() {
   const [total, setTotal] = useState(0)
   const [rows, setRows] = useState<Order.TradeRecordsPageListItem[]>([])
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
-  const [groupSelection, setGroupSelection] = useState<AccountGroupSelection>({
-    label: t('全部账户组', 'All Account Groups')
-  })
   const [contextMenu, setContextMenu] = useState<{ position: ContextMenuPosition; record: Order.TradeRecordsPageListItem } | null>(null)
 
   const instanceRef = useRef<Instance>()
+  const { groupSelection, handleGroupSelect, groupFilterProps } = useOrderGroupFilter(instanceRef, t('全部账户组', 'All Account Groups'))
   const [searchParams] = useSearchParams()
   const tradeRecordsId = searchParams.get('tradeRecordsId')
 
@@ -47,24 +46,6 @@ export default function CloseOrderList() {
     const keySet = new Set(selectedRowKeys.map(String))
     return rows.filter((r) => keySet.has(String(r.id)))
   }, [rows, selectedRowKeys])
-
-  const handleGroupSelect = (selection: AccountGroupSelection) => {
-    setGroupSelection(selection)
-    if (selection.isSimulate) {
-      instanceRef.current?.form?.setFieldValue('isSimulate', selection.isSimulate)
-    }
-    instanceRef.current?.action?.reload()
-  }
-
-  const queryHandler = async (params: Record<string, unknown>) => {
-    const queryParams: Order.TradeRecordsPageListParams = {
-      ...(params as Order.TradeRecordsPageListParams)
-    }
-    if (groupSelection.groupId && !groupSelection.groupId.startsWith('root:')) {
-      queryParams.accountGroupId = groupSelection.groupId
-    }
-    return getTradeRecordsPage(queryParams)
-  }
 
   const handleBatchDelete = (targets: readonly Order.TradeRecordsPageListItem[]) => {
     if (!targets.length) return
@@ -231,12 +212,13 @@ export default function CloseOrderList() {
                 </a>
               )
             }}
+            {...groupFilterProps}
             csvExport={csvExport}
             getRequestResult={(result) => {
               setRows(result.data || [])
               setTotal(result.total || 0)
             }}
-            action={{ query: queryHandler }}
+            action={{ query: getTradeRecordsPage }}
             getInstance={(instance) => (instanceRef.current = instance)}
           />
         </div>

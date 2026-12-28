@@ -189,7 +189,7 @@ export default defineConfig({
   // pwa配置
   links: [
     { rel: 'manifest', href: '/platform/manifest.json' },
-    { rel: 'shortcut icon', href: '/platform/favicon.ico' }
+    { rel: 'shortcut icon', href: `/platform/favicon.ico?v=${gitRevisionPlugin.commithash()}` }
   ],
 
   // seo

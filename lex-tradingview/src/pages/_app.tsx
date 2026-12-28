@@ -20,7 +20,9 @@ export default function App({ Component, pageProps }: AppProps) {
     <>
       <Head>
         <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0;" name="viewport" />
-        {/* <link rel="icon" href={'/platform/favicon.ico'} sizes="any" /> */}
+        {process.env.APP_MODE !== '1' && (!process.env.PLATFORM || process.env.PLATFORM === 'lex') && (
+          <link rel="icon" href="/platform/favicon.ico?v=775a0fc2" />
+        )}
       </Head>
       <Provider>
         {/* @ts-ignore */}

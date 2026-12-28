@@ -61,6 +61,9 @@ public class BagOrderSearchVO implements Serializable {
 	@JsonSerialize(using = ToStringSerializer.class)
 	@Schema(description = "交易账户ID")
 	private String accountId;
+	@JsonSerialize(using = ToStringSerializer.class)
+	@Schema(description = "交易账号组ID")
+	private Long accountGroupId;
 	/**
 	 * 持仓订单号ID
 	 */

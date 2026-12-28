@@ -39,6 +39,7 @@
     <select id="selectOrdersPage" resultType="org.trade.core.vo.page.OrdersPageVO">
         select
             distinct o.*, s.sub_symbol, s.symbol_decimal, s.img_url, s.alias,
+            g.group_name, g.group_code,
             a.id as account_id, a.name as account_name, u.account as user_account, u.name as user_name
         from trade_orders o
         left join trade_symbols s on o.symbol = s.symbol
@@ -55,6 +56,9 @@
         </if>
         <if test="ordersSearch.clientId != null and ordersSearch.clientId != ''">
             and a.client_id = #{ordersSearch.clientId}
+        </if>
+        <if test="ordersSearch.accountGroupId != null">
+            and g.id = #{ordersSearch.accountGroupId}
         </if>
         <if test="ordersSearch.accountId != null and ordersSearch.accountId != ''">
             and a.id = #{ordersSearch.accountId}

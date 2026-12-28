@@ -282,7 +282,7 @@ export const getColumns = (zh = true): ProColumns<Order.TradeRecordsPageListItem
       colSize: 0.9
     },
     {
-      dataIndex: 'phoneOrEmail',
+      dataIndex: 'emailOrPhone',
       hideInSearch: false,
       hideInTable: true,
       fieldProps: {

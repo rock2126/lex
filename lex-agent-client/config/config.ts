@@ -25,7 +25,11 @@ const shouldUploadSentrySourceMaps =
   process.env.NODE_ENV === 'production' && Boolean(process.env.SENTRY_AUTH_TOKEN) && process.env.VTS_SKIP_SENTRY_UPLOAD !== '1'
 const sentryEnvironment =
   process.env.SENTRY_ENVIRONMENT ||
-  (process.env.NODE_ENV === 'production' ? (process.env.REACT_APP_ENV === 'dev' ? 'production' : process.env.REACT_APP_ENV || 'production') : 'development')
+  (process.env.NODE_ENV === 'production'
+    ? process.env.REACT_APP_ENV === 'dev'
+      ? 'production'
+      : process.env.REACT_APP_ENV || 'production'
+    : 'development')
 const sentryTracesSampleRate = process.env.SENTRY_TRACES_SAMPLE_RATE || (process.env.NODE_ENV === 'production' ? '0.1' : '0')
 
 export default defineConfig({
@@ -183,7 +187,7 @@ export default defineConfig({
   // pwa配置
   links: [
     { rel: 'manifest', href: '/platform/manifest.json' },
-    { rel: 'shortcut icon', href: '/platform/favicon.ico' }
+    { rel: 'shortcut icon', href: `/platform/favicon.ico?v=${gitRevisionPlugin.commithash()}` }
   ],
 
   // seo

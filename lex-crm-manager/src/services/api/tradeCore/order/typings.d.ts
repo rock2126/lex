@@ -178,13 +178,13 @@ declare namespace Order {
      */
     type?: API.OrderType | string
     /**	是否模拟，false真实，true模拟 */
-    isSimulate?: boolean
+    isSimulate?: boolean | 'true' | 'false'
     /** 账户组ID筛选 */
     accountGroupId?: string
     /** 订单号筛选 */
     orderId?: string
     /** 手机号或邮箱 */
-    phoneOrEmail?: string
+    emailOrPhone?: string
     /** 客户账号 */
     userAccount?: string
     /** 开始/结束时间 */
@@ -431,7 +431,7 @@ declare namespace Order {
      */
     userAccount?: string
     /**	是否模拟，false真实，true模拟 */
-    isSimulate?: boolean
+    isSimulate?: boolean | 'true' | 'false'
     /**排序字段 */
     orderByField?: string
     /**排序方式 */
@@ -439,7 +439,7 @@ declare namespace Order {
     /** 账户组ID筛选 */
     accountGroupId?: string
     /** 手机号或邮箱 */
-    phoneOrEmail?: string
+    emailOrPhone?: string
   } & API.PageParam
   // 持仓单分页-列表
   type BgaOrderPageListItem = {
@@ -639,7 +639,7 @@ declare namespace Order {
      */
     userAccount?: string
     /**	是否模拟，false真实，true模拟 */
-    isSimulate?: boolean
+    isSimulate?: boolean | 'true' | 'false'
     /** 账户组ID筛选 */
     accountGroupId?: string
     /** 持仓单号 */
@@ -647,7 +647,7 @@ declare namespace Order {
     /** 委托单号 */
     orderId?: string
     /** 手机号或邮箱 */
-    phoneOrEmail?: string
+    emailOrPhone?: string
     /** 订单模式 */
     mode?: API.OrderMode
   } & API.PageParam

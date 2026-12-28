@@ -7,7 +7,7 @@
     "build:app": "cross-env APP_MODE=1 next build && sh ./scripts/buildAfter.sh",
     "dev": "cross-env env-cmd -f .env.dev next dev",
     "dev:lex:prod": "cross-env env-cmd -f .env.lex.prod next dev",
-    "dev:lynfoo:prod": "cross-env env-cmd -f .env.lynfoo.prod next dev",
+    "dev:lynfoo:prod": "cross-env PLATFORM=lynfoo env-cmd -f .env.lynfoo.prod next dev",
     "cz": "git add . && git-cz",
     "lint": "next lint",
     "lint-staged": "npx lint-staged",

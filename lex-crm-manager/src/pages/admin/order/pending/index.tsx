@@ -17,7 +17,7 @@ import {
 import { message } from '@/utils/message'
 import { push } from '@/utils/navigator'
 
-import AccountGroupSidebar, { type AccountGroupSelection } from '../comp/AccountGroupSidebar'
+import AccountGroupSidebar from '../comp/AccountGroupSidebar'
 import OrderContextMenu, { type ContextMenuPosition } from '../comp/OrderContextMenu'
 import {
   buildDisplayedColumnsCsv,
@@ -28,6 +28,7 @@ import {
   normalizePendingStatus,
   triggerCsvDownload
 } from '../model'
+import { useOrderGroupFilter } from '../useOrderGroupFilter'
 import { getPendingColumns } from './tableConfig'
 
 type ModifyPendingFormValues = {
@@ -44,12 +45,10 @@ export default function TradingPendingOrderList() {
   const t = useCallback((zhText: string, enText: string) => (zh ? zhText : enText), [zh])
 
   const instanceRef = useRef<Instance>()
+  const { groupSelection, handleGroupSelect, groupFilterProps } = useOrderGroupFilter(instanceRef, t('全部账户组', 'All Account Groups'))
   const [total, setTotal] = useState(0)
   const [rows, setRows] = useState<Order.OrderPageListItem[]>([])
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
-  const [groupSelection, setGroupSelection] = useState<AccountGroupSelection>({
-    label: t('全部账户组', 'All Account Groups')
-  })
 
   // Modify modal state
   const [editingOrder, setEditingOrder] = useState<Order.OrderPageListItem | null>(null)
@@ -64,25 +63,7 @@ export default function TradingPendingOrderList() {
     return rows.filter((r) => keySet.has(String(r.id)))
   }, [rows, selectedRowKeys])
 
-  const handleGroupSelect = (selection: AccountGroupSelection) => {
-    setGroupSelection(selection)
-    if (selection.isSimulate) {
-      instanceRef.current?.form?.setFieldValue('isSimulate', selection.isSimulate)
-    }
-    // Preserve active table search filters when switching group
-    instanceRef.current?.action?.reload()
-  }
-
-  const queryHandler = async (params: Record<string, unknown>) => {
-    const queryParams: Order.OrderPageListParams = {
-      ...(params as Order.OrderPageListParams),
-      status: (params.status as string) || 'ENTRUST'
-    }
-    if (groupSelection.groupId && !groupSelection.groupId.startsWith('root:')) {
-      queryParams.accountGroupId = groupSelection.groupId
-    }
-    return getOrderPage(queryParams)
-  }
+  const queryHandler = (params: Order.OrderPageListParams) => getOrderPage({ ...params, status: params.status || 'ENTRUST' })
 
   const openModifyModal = (record: Order.OrderPageListItem) => {
     const guard = getPendingOrderGuards(record.status, record.type)
@@ -367,6 +348,7 @@ export default function TradingPendingOrderList() {
                 </Space>
               )
             }}
+            {...groupFilterProps}
             csvExport={csvExport}
             getRequestResult={(result) => {
               setRows(result.data || [])
