@@ -113,24 +113,51 @@ declare namespace Account {
     type?: API.MoneyRecordsType
   }
   // 交易账户-分页-参数
-  type AccountPageListParams = {
-    /**
-     * 组名称
-     */
-    name?: string
-    /**客户ID */
-    clientId?: string
-  } & API.PageParam
+  type AccountStatus = API.Status | 'FOLLOW' | 'EXPIRED' | 'CLOSED'
+  type AccountType = 'REAL' | 'DEMO' | 'CONTEST' | 'PROP'
+  type BalanceAdjustmentCode =
+    | 'DEPOSIT'
+    | 'WITHDRAWAL'
+    | 'CREDIT_IN'
+    | 'CREDIT_OUT'
+    | 'COMMISSION'
+    | 'INTEREST'
+    | 'TAX'
+    | 'DIVIDEND'
+    | 'BONUS'
+    | 'CHARGE'
+    | 'CORRECTION'
+  type AccountPageListParams = API.PageParam &
+    API.SearchTimeParams & {
+      name?: string
+      clientId?: string
+      clientAccount?: string
+      keyword?: string
+      accountIds?: string
+      groupIds?: string[]
+      statuses?: AccountStatus[]
+      currencies?: string[]
+      isTrade?: boolean
+      isSimulate?: boolean
+      noPositions?: boolean
+      stoppedOut?: boolean
+      online?: boolean
+      marginCall?: boolean
+      minBalance?: string
+      maxBalance?: string
+      orderByField?: string
+      orderBy?: 'ASC' | 'DESC'
+    }
   // 交易账户-分页-列表
   type AccountPageListItem = {
     /**
      * 账户组ID
      */
-    accountGroupId?: number
+    accountGroupId: string
     /**
      * 客户ID
      */
-    clientId?: number
+    clientId: string
     /**
      * 创建时间
      */
@@ -162,7 +189,7 @@ declare namespace Account {
     /**
      * 主键
      */
-    id?: number
+    id: string
     /**
      * 逐仓保证金
      */
@@ -186,7 +213,7 @@ declare namespace Account {
     /**
      * 余额
      */
-    money?: number
+    money?: string
     /**
      * 历史总盈亏
      */
@@ -206,7 +233,10 @@ declare namespace Account {
     /**
      * 状态
      */
-    status?: API.Status | boolean
+    status: AccountStatus
+    isTrade: boolean
+    lastTradeTime?: string
+    lastStopOutTime?: string
     /**
      * 用户账号 654321@163.com
      */
@@ -227,60 +257,100 @@ declare namespace Account {
     totalProfitLoss?: string
     /**小数位 */
     currencyDecimal?: number
+    /**账户类型 (REAL/DEMO/CONTEST/PROP) */
+    accountType?: AccountType
+    /**杠杆倍数 */
+    leverage?: number
+    /**信用金 */
+    credit?: string
+    /**净值 */
+    equity?: string
+    /**可用保证金 */
+    freeMargin?: string
+    /**保证金水平 % */
+    marginLevel?: string
+    /**当日已平仓盈亏 */
+    todayClosedProfit?: string
+    /**隔夜利息 */
+    swap?: string
+    /**手续费 */
+    commission?: string
+    /**最近访问 IP */
+    lastLoginIp?: string
+    /**国籍 */
+    country?: string
+    /**所属券商 */
+    brokerName?: string
+    /**是否在线 */
+    online?: boolean
+    /**创建时间人 */
+    createBy?: string
+    /**过期时间 */
+    expiredTime?: string
+    /**注销时间 */
+    closedTime?: string
+    /**注销原因 */
+    closeReason?: string
+    /**账户有效期（天） */
+    validityDays?: number
+    /**有效期判断基准 */
+    validityBasis?: 'LAST_VISIT' | 'REGISTERED' | 'LAST_TRADE'
+    /**最大持仓数 */
+    maxPositions?: number
+    /**最大挂单数 */
+    maxOrders?: number
+    /**下次连接修改密码 */
+    mustChangePassword?: boolean
+    /**禁止修改密码 */
+    forbidChangePassword?: boolean
+    /**OTP 绑定状态 */
+    otpBound?: boolean
+    /**总入金 */
+    totalDeposit?: string
+    /**总出金 */
+    totalWithdrawal?: string
   }
   // 交易账户-充值参数
   type RechargeParams = {
-    /**
-     * 交易账户ID
-     */
     accountId: string
-    /**
-     * 金额
-     */
-    money: number
-    /**
-     * 备注
-     */
+    money: string
     remark: string
-    /**
-     * 类型
-     */
-    type: API.MoneyRecordsType
+    type: 'DEPOSIT' | 'WITHDRAWAL'
+    adjustmentType?: BalanceAdjustmentCode
+    skipMarginCheck?: boolean
   }
-  // 交易账户-新增/修改
-  type SubmitAccount = {
-    /**
-     * 账户组ID
-     */
-    accountGroupId?: number
-    /**
-     * 主键
-     */
-    id?: number
-    /**
-     * 账户组ID
-     */
-    accountGroupId: number
-    /**
-     * 客户ID
-     */
-    clientId?: number
-    /**
-     * 启用交易
-     */
-    isTrade?: boolean
-    /**
-     * 名称
-     */
-    name?: string
-    /**
-     * 备注
-     */
+  type CreateAccount = {
+    accountGroupId: string
+    clientId: string
+    name: string
     remark?: string
-    /**
-     * 状态
-     */
+    leverage?: number
+    masterPassword?: string
+    investorPassword?: string
+  }
+  type UpdateAccount = {
+    id: string
+    isTrade?: boolean
+    name?: string
+    remark?: string
     status?: API.Status
+    accountGroupId?: string
+    leverage?: number
+    maxPositions?: number
+    maxOrders?: number
+    closeReason?: string
+    mustChangePassword?: boolean
+    forbidChangePassword?: boolean
+    masterPassword?: string
+    investorPassword?: string
+  }
+  type AccountCountSummary = {
+    accountId?: string
+    totalDeposit?: string
+    totalWithdrawal?: string
+    totalProfit?: string
+    equity?: string
+    balance?: string
   }
   // 高开低收，初始值
   type SymbolNewTicker = {

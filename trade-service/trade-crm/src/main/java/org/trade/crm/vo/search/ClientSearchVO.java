@@ -21,10 +21,12 @@ import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import lombok.NoArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.trade.crm.entity.ClientEntity;
+
 import org.trade.crm.enums.ExamineStatus;
 
 import java.io.Serializable;
@@ -42,6 +44,31 @@ import java.util.List;
 @NoArgsConstructor
 public class ClientSearchVO implements Serializable {
 	private static final long serialVersionUID = 1L;
+
+	@Pattern(regexp = "[^\\p{C}]{0,64}")
+	private String keyword;
+
+	@Pattern(regexp = "[^\\p{C}]{0,64}")
+	private String loginRegion;
+
+	@Min(0)
+	@Max(2)
+	private Integer clientStatus;
+
+	@Pattern(regexp = "PERSONAL|ORGANIZATION|FUND")
+	private String clientType;
+
+	@Pattern(regexp = "[^\\p{C}]{1,64}")
+	private String tag;
+
+	@DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+	private Date loginStartTime;
+
+	@DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+	private Date loginEndTime;
+
+	@Schema(hidden = true)
+	private String tenantId;
 
 	/**
 	 * 客户ID

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.trade.crm.mapper.ClientClosureMapper">
+    <select id="lockClient" resultType="java.lang.Long">
+        SELECT u.id FROM blade_user u JOIN crm_client c ON c.id = u.id
+        WHERE u.id = #{client} AND u.tenant_id = #{tenant} AND u.is_deleted = 0
+        AND NOT EXISTS (SELECT 1 FROM crm_manager am WHERE am.id = u.id)
+        <if test="operator != null">
+            AND EXISTS (SELECT 1 FROM crm_manager m WHERE m.id = #{operator}
+                        AND FIND_IN_SET(c.client_group_id, m.client_group))
+        </if>
+        FOR UPDATE
+    </select>
+
+    <select id="pending" resultType="java.lang.Long">
+        SELECT id FROM crm_client_closure
+        WHERE tenant_id = #{tenant} AND client_id = #{client} AND state = 'PENDING'
+        FOR UPDATE
+    </select>
+
+    <select id="blocked" resultType="java.lang.Boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM trade_account a
+            LEFT JOIN trade_account_group g ON g.id = a.account_group_id
+            WHERE a.client_id = #{client} AND a.is_deleted = 0
+            AND (COALESCE(g.is_simulate, 0) != 1 OR a.status = '2'
+                 OR EXISTS (SELECT 1 FROM trade_bag_order p WHERE p.trade_account_id = a.id AND p.status = '10')
+                 OR EXISTS (SELECT 1 FROM trade_orders o WHERE o.trade_account_id = a.id AND o.status = '20'))
+        ) OR EXISTS (
+            SELECT 1 FROM payment_deposit_order WHERE user_id = #{client} AND is_deleted = 0 AND status = 1
+        ) OR EXISTS (
+            SELECT 1 FROM payment_withdrawal_order WHERE user_id = #{client} AND is_deleted = 0 AND status IN (0, 1, 5)
+        )
+    </select>
+
+    <insert id="request">
+        INSERT INTO crm_client_closure (id, tenant_id, client_id, requested_by, requested_at, deadline, state)
+        VALUES (#{id}, #{tenant}, #{client}, #{actor}, NOW(3), DATE_ADD(NOW(3), INTERVAL 7 DAY), 'PENDING')
+    </insert>
+    <update id="resolve">
+        UPDATE crm_client_closure
+        SET state = <choose><when test="cancel">'REVOKED'</when><otherwise>'CLOSED'</otherwise></choose>,
+            resolved_by = #{actor}, resolved_at = NOW(3)
+        WHERE id = #{id} AND client_id = #{client} AND tenant_id = #{tenant} AND state = 'PENDING'
+        <choose><when test="cancel">AND deadline > NOW(3)</when><otherwise>AND deadline &lt;= NOW(3)</otherwise></choose>
+    </update>
+    <update id="closeUser">
+        UPDATE blade_user SET status = 0, is_deleted = 1, update_time = NOW(3)
+        WHERE tenant_id = #{tenant} AND id = #{client} AND is_deleted = 0
+    </update>
+    <select id="lockAccounts" resultType="java.lang.Long">
+        SELECT id FROM trade_account WHERE client_id = #{client} AND is_deleted = 0 ORDER BY id FOR UPDATE
+    </select>
+    <update id="retireDemo">
+        UPDATE trade_account a JOIN trade_account_group g ON g.id = a.account_group_id
+        SET a.is_deleted = 1, a.status = '0', a.is_trade = 0
+        WHERE a.client_id = #{client} AND a.is_deleted = 0 AND g.is_simulate = 1 AND a.status = '0' AND a.margin = 0 AND a.isolated_margin = 0
+    </update>
+</mapper>

@@ -21,6 +21,11 @@ import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.trade.core.enums.OrderMode;
+import org.trade.core.enums.AccountStatus;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.util.List;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import java.io.Serializable;
 
@@ -73,4 +78,19 @@ public class AccountSearchVO implements Serializable {
 	 */
 	@Schema(description = "是否模拟")
 	private Boolean isSimulate;
+	private Boolean isTrade;
+	private List<AccountStatus> statuses;
+	private List<Long> groupIds;
+	private List<String> currencies;
+	private List<Long> accountIds;
+	private String keyword;
+	private BigDecimal minBalance;
+	private BigDecimal maxBalance;
+	private Boolean noPositions;
+	private Boolean stoppedOut;
+	private Boolean newestFirst;
+	@DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+	private LocalDateTime startTime;
+	@DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+	private LocalDateTime endTime;
 }

@@ -1,7 +1,7 @@
 # maven #
 target
 
-logs
+/logs
 
 # windows #
 Thumbs.db
@@ -44,6 +44,10 @@ deploy/docker-compose/data/nacos/data/
 deploy/docker-compose/data/redis/data/
 deploy/docker-compose/data/rabbitmq/data/
 deploy/docker-compose/data/minio/
+deploy/docker-compose/data/xxl-job/
+deploy/docker-compose/data/*/logs/
+deploy/docker-compose/logs/
+ct4-manager-prototype/
 
 deploy/kline-tools/kline/
 __pycache__/

@@ -90,6 +90,14 @@ public class EmailTemplateServiceImpl extends BaseServiceImpl<EmailTemplateMappe
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public boolean updateTemplate(EmailTemplateDTO emailTemplateDTO) {
+		var translations = emailTemplateDTO.getTemplateLanguageAddDTOList();
+		if (translations == null || translations.isEmpty()
+			|| translations.stream().anyMatch(row -> row == null || row.getLanguage() == null || row.getLanguage().isBlank()
+				|| row.getTitle() == null || row.getTitle().isBlank() || row.getContent() == null || row.getContent().isBlank())
+			|| !"en-US".equals(translations.get(0).getLanguage())
+			|| translations.stream().map(row -> row.getLanguage()).distinct().count() != translations.size()) {
+			return false;
+		}
 		if (emailTemplateDTO.getId() == null) {
 			// 根据 code 查询记录
 			List<EmailTemplate> existingTemplates = super.getBaseMapper().selectList(

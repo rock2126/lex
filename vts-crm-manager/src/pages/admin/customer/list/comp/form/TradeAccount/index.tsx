@@ -21,5 +21,5 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
     return form
   })
 
-  return <Table getTotal={getTotal} clientId={initialValues?.id} initialValues={initialValues} />
+  return <Table getTotal={getTotal} initialValues={initialValues} />
 })

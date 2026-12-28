@@ -10,9 +10,9 @@ declare namespace EmailSend {
   type RecipientType = 'ALL_USERS' | 'CLIENT_GROUP' | 'CUSTOMER' | 'ACCOUNT_TYPE'
 
   /**
-   * 状态（SENDING待发送，SUCCESS已发送，FAIL发送失败）
+   * 状态（DRAFT草稿，PENDING待发送，SENDING发送中，SUCCESS已发送，FAIL发送失败，CANCELLED已取消）
    */
-  type SendStatus = 'SENDING' | 'SUCCESS' | 'FAIL'
+  type SendStatus = 'DRAFT' | 'PENDING' | 'SENDING' | 'SUCCESS' | 'FAIL' | 'CANCELLED'
 
   // 发送邮件-分页 参数
   type EmailSendListParams = {
@@ -63,11 +63,11 @@ declare namespace EmailSend {
     /**
      * 操作人
      */
-    createUser?: number
+    createUser?: string
     /**
      * 主键
      */
-    id?: number
+    id?: string
     /**
      * 1即时发送，0定时发送
      */
@@ -107,7 +107,7 @@ declare namespace EmailSend {
     /**
      * 修改人
      */
-    account?: number
+    account?: string
     /**
      * 用户UID，多个逗号隔开
      */

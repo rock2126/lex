@@ -33,5 +33,5 @@ public interface MessageSendRecordsMapper extends BaseMapper<MessageSendRecordsE
 	List<MessageSendRecordsEntity> findImmediateSendRecords(@Param("status") int status);
 
 	List<MessageSendRecordsEntity> findScheduledSendRecords(@Param("status") int status, @Param("currentTime") Date currentTime);
-	List<MessageSendRecordsVO> selectMessageSendRecordsPage(IPage page,@Param("dto") MessageSendRecordDTO messageSendRecordDTO);
+	List<MessageSendRecordsVO> selectMessageSendRecordsPage(IPage page,@Param("dto") MessageSendRecordDTO messageSendRecordDTO, @Param("tenantId") String tenantId);
 }

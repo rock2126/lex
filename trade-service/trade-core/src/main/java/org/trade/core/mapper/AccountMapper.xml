@@ -66,18 +66,80 @@
         <result column="is_deleted" property="isDeleted"/>
     </resultMap>
 
+    <select id="lockOpeningClient" resultType="java.lang.Integer">
+        select u.user_type from blade_user u
+        inner join crm_client c on c.id = u.id
+        where u.id = #{clientId} and u.tenant_id = #{tenantId} and u.status = 1 and u.is_deleted = 0
+          and not exists (select 1 from crm_client_closure cl where cl.client_id = c.id
+              and cl.tenant_id = u.tenant_id and cl.state = 'PENDING' for update)
+        for update
+    </select>
+
+    <select id="openingGroups" resultType="org.trade.core.entity.AccountGroupEntity">
+        select g.id, g.group_name, g.is_simulate, g.currency_unit
+        from crm_client c
+        join blade_user u on u.id = c.id and u.tenant_id = #{tenantId} and u.status = 1 and u.is_deleted = 0
+        join crm_client_group cg on cg.id = c.client_group_id and cg.tenant_id = u.tenant_id and cg.is_deleted = 0
+        join trade_account_group g on g.is_deleted = 0 and g.status = '1'
+        where c.id = #{clientId} and not exists (
+            select 1 from crm_client_closure cl where cl.client_id = c.id and cl.tenant_id = u.tenant_id and cl.state = 'PENDING'
+        )
+        and (
+            (u.user_type != 5 and find_in_set(g.id, cg.account_group_id) > 0)
+            or (u.user_type = 5 and exists (select 1 from trade_account a
+                where a.client_id = c.id and a.account_group_id = g.id and a.is_deleted = 0))
+        )
+        order by g.is_simulate, g.id
+    </select>
+
+    <select id="closureBlocked" resultType="java.lang.Boolean">
+        SELECT EXISTS (SELECT 1 FROM trade_bag_order WHERE trade_account_id = #{id} AND status = '10')
+            OR EXISTS (SELECT 1 FROM trade_orders WHERE trade_account_id = #{id} AND status = '20')
+            OR EXISTS (SELECT 1 FROM payment_deposit_order WHERE trade_account_id = #{id} AND is_deleted = 0 AND status = 1)
+            OR EXISTS (SELECT 1 FROM payment_withdrawal_order WHERE trade_account_id = #{id} AND is_deleted = 0 AND status IN (0, 1, 5))
+    </select>
+
+    <select id="lockManagedAccount" resultMap="accountResultMap">
+        select a.* from trade_account a
+        inner join blade_user u on u.id = a.client_id
+        where a.id = #{id} and a.client_id = #{clientId} and a.is_deleted = 0
+          and u.tenant_id = #{tenantId} and u.is_deleted = 0
+        for update
+    </select>
+
     <select id="selectAccountPage" resultType="org.trade.core.vo.page.AccountPageVO">
         select
-            a.*,
+            a.*, coalesce(ag.currency_decimal, 2) as currency_decimal,
+            <if test="accountSearch.newestFirst == true or accountSearch.stoppedOut == true">
+                greatest(a.create_time, coalesce((select max(greatest(o.create_time, coalesce(o.update_time,o.create_time),
+                    coalesce(o.finish_time,o.create_time))) from trade_orders o
+                    where o.trade_account_id = a.id and o.status != '40'), a.create_time)) as last_trade_time,
+            </if>
+            <if test="accountSearch.stoppedOut == true">
+                so.last_stop_out_time,
+            </if>
             ag.group_code, ag.group_name, ag.fund_transfer, ag.order_mode, ag.enable_isolated, ag.is_simulate,
             ag.add_advance_charge, ag.compel_close_ratio, ag.enable_connect, ag.enable_trade,
-            u.name as user_name, u.account as user_account, u.phone_area_code as user_phone_area_code, u.phone as user_phone, u.email as user_email,
+            coalesce(nullif(u.real_name, ''), u.name) as user_name, u.account as user_account,
+            <if test="tenantId == null">
+                u.phone_area_code as user_phone_area_code, u.phone as user_phone, u.email as user_email,
+            </if>
             (select sum(bg.profit) from trade_bag_order bg where bg.status = '20' and bg.trade_account_id = a.id) as totalProfit
         from trade_account a
         left join trade_account_group ag on a.account_group_id = ag.id
         left join crm_client c on a.client_id = c.id
         left join blade_user u on a.client_id = u.id
+        <if test="accountSearch.stoppedOut == true">
+            inner join (
+                select trade_account_id, max(finish_time) as last_stop_out_time
+                from trade_orders where create_reason = '60' and status in ('10','30') and finish_time is not null
+                group by trade_account_id
+            ) so on so.trade_account_id = a.id
+        </if>
         where a.is_deleted = 0
+        <if test="tenantId != null">
+            and u.tenant_id = #{tenantId} and u.is_deleted = 0
+        </if>
         <if test="operationId != null and operationId != ''">
             and (FIND_IN_SET(c.client_group_id, (select m.client_group from crm_manager m where m.id = #{operationId})) or c.id = #{operationId})
         </if>
@@ -97,12 +159,49 @@
             and u.account LIKE CONCAT('%', #{accountSearch.clientAccount}, '%')
         </if>
         <if test="accountSearch.orderMode != null">
-            and a.order_mode = #{accountSearch.orderMode}
+            and ag.order_mode = #{accountSearch.orderMode.code}
         </if>
         <if test="accountSearch.isSimulate != null">
             and ag.is_simulate = #{accountSearch.isSimulate}
         </if>
-        order by ag.is_simulate, a.create_time desc, a.id desc
+        <if test="accountSearch.isTrade != null">
+            and a.is_trade = #{accountSearch.isTrade}
+        </if>
+        <if test="accountSearch.statuses != null and !accountSearch.statuses.isEmpty()">
+            and a.status in
+            <foreach collection="accountSearch.statuses" item="v" open="(" separator="," close=")">#{v.code}</foreach>
+        </if>
+        <if test="accountSearch.groupIds != null and !accountSearch.groupIds.isEmpty()">
+            and a.account_group_id in
+            <foreach collection="accountSearch.groupIds" item="v" open="(" separator="," close=")">#{v}</foreach>
+        </if>
+        <if test="accountSearch.currencies != null and !accountSearch.currencies.isEmpty()">
+            and a.currency_unit in
+            <foreach collection="accountSearch.currencies" item="v" open="(" separator="," close=")">#{v}</foreach>
+        </if>
+        <if test="accountSearch.accountIds != null and !accountSearch.accountIds.isEmpty()">
+            and a.id in
+            <foreach collection="accountSearch.accountIds" item="v" open="(" separator="," close=")">#{v}</foreach>
+        </if>
+        <if test="accountSearch.keyword != null and accountSearch.keyword != ''">
+            and (a.name like concat('%', #{accountSearch.keyword}, '%')
+                or u.account like concat('%', #{accountSearch.keyword}, '%')
+                or u.real_name like concat('%', #{accountSearch.keyword}, '%')
+                or cast(a.client_id as char) = #{accountSearch.keyword})
+        </if>
+        <if test="accountSearch.minBalance != null">and a.money &gt;= #{accountSearch.minBalance}</if>
+        <if test="accountSearch.maxBalance != null">and a.money &lt;= #{accountSearch.maxBalance}</if>
+        <if test="accountSearch.startTime != null">and a.create_time &gt;= #{accountSearch.startTime}</if>
+        <if test="accountSearch.endTime != null">and a.create_time &lt;= #{accountSearch.endTime}</if>
+        <if test="accountSearch.noPositions == true">
+            and not exists (select 1 from trade_bag_order b where b.trade_account_id = a.id and b.status = '10')
+        </if>
+        order by
+        <choose>
+            <when test="accountSearch.stoppedOut == true">so.last_stop_out_time desc,</when>
+            <when test="accountSearch.newestFirst != true">ag.is_simulate,</when>
+        </choose>
+        a.create_time desc, a.id desc
     </select>
 
     <!-- 账号交易品种 -->

@@ -1,33 +1,34 @@
 import { FormattedMessage, useIntl, useParams, useRequest, useSearchParams } from '@umijs/max'
-import { Spin } from 'antd'
+import { Button, Space, Spin } from 'antd'
 import qs from 'qs'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
-import { SaveButton } from '@/components/Base/Button'
 import Hidden from '@/components/Base/Hidden'
 import Iconfont from '@/components/Base/Iconfont'
 import { useStores } from '@/context/mobxProvider'
-import useCheckTabsForm from '@/hooks/useCheckTabsForm'
 import usePageVisibility from '@/hooks/usePageVisibility'
 import { getClientDetail } from '@/services/api/crm/customer'
-import { getAccountDetail, UpdateAccount } from '@/services/api/tradeCore/account'
-import { message } from '@/utils/message'
+import { getAccountDetail } from '@/services/api/tradeCore/account'
 import { push } from '@/utils/navigator'
 
+import { SYSTEM_USER_ID } from '../../parityUtils'
+import { useAccountLabels } from '../labels'
 import Balance from './form/Balance'
+import Exposure from './form/Exposure'
 import HistoryClose from './form/HistoryClose'
 import HistoryPending from './form/HistoryPending'
 import HistoryPosition from './form/HistoryPosition'
 import Overview from './form/Overview'
 import Permission from './form/Permission'
+import Security from './form/Security'
 import Trade from './form/Trade'
 
 export default function Add() {
-  const [isPending, startTransition] = useTransition() // 切换内容，不阻塞渲染，提高整体响应性
+  const [, startTransition] = useTransition() // 切换内容，不阻塞渲染，提高整体响应性
   const { trade, ws } = useStores()
   const intl = useIntl()
-  const uploadIconRef = useRef<any>(null)
+  const text = useAccountLabels()
 
   const [activeKey, setActiveKey] = useState('Overview')
   const tabList = [
@@ -35,50 +36,55 @@ export default function Add() {
       label: intl.formatMessage({ id: 'mt.gailan' }),
       key: 'Overview',
       icon: 'qiehuan-gailan',
-      component: Overview,
-      ref: useRef()
+      component: Overview
     },
     {
       label: intl.formatMessage({ id: 'mt.quanxian' }),
       key: 'Permission',
       icon: 'qiehuan-quanxian',
-      component: Permission,
-      ref: useRef()
+      component: Permission
+    },
+    {
+      label: text('security'),
+      key: 'Security',
+      icon: 'qiehuan-quanxian',
+      component: Security
+    },
+    {
+      label: text('exposure'),
+      key: 'Exposure',
+      icon: 'qiehuan-gailan',
+      component: Exposure
     },
     {
       label: intl.formatMessage({ id: 'mt.jiaoyi' }),
       key: 'Trade',
       icon: 'qiehuan-jiaoyi',
-      component: Trade,
-      ref: useRef()
+      component: Trade
     },
     {
       label: intl.formatMessage({ id: 'mt.jieyu' }),
       key: 'Balance',
       icon: 'qiehuan-yufukuan',
-      component: Balance,
-      ref: useRef()
+      component: Balance
     },
     {
       label: intl.formatMessage({ id: 'mt.lishiweituo' }),
       key: 'HistoryPending',
       icon: 'baojia',
-      component: HistoryPending,
-      ref: useRef()
+      component: HistoryPending
     },
     {
       label: intl.formatMessage({ id: 'mt.shilichengjiao' }),
       key: 'HistoryClose',
       icon: 'chengjiaolishi',
-      component: HistoryClose,
-      ref: useRef()
+      component: HistoryClose
     },
     {
       label: intl.formatMessage({ id: 'mt.lishichicang' }),
       key: 'HistoryPosition',
       icon: 'qiehuan-huobi',
-      component: HistoryPosition,
-      ref: useRef()
+      component: HistoryPosition
     }
   ]
 
@@ -86,36 +92,40 @@ export default function Add() {
 
   const params = useParams()
   const id = params.id
-  const isEdit = !!id
 
-  // 批量提交表单
-  const { checkForm } = useCheckTabsForm({
-    tabList,
-    setActiveKey
-  })
+  const isFullScreen = [
+    'Overview',
+    'Balance',
+    'Trade',
+    'HistoryClose',
+    'Security',
+    'Exposure',
+    'Safety',
+    'HistoryPending',
+    'HistoryPosition'
+  ].includes(activeKey)
 
-  const isFullScreen = ['Overview', 'Balance', 'Trade', 'HistoryClose', 'Safety', 'HistoryPending', 'HistoryPosition'].includes(activeKey)
-
-  let [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const currentTabKey = searchParams.get('key')
 
   const { loading, data, run } = useRequest(getAccountDetail, { manual: true })
-  const info = (data?.data || {}) as Account.AccountPageListItem
+  const info = data?.data
 
-  const [clientInfo, setClientInfo] = useState({} as User.UserInfo)
+  const [clientInfo, setClientInfo] = useState<Customer.ListItem>()
+  const requestVersion = useRef(0)
 
-  const updateAccount = () => {
-    if (info.clientId) {
-      // 查询客户用户详情
-      getClientDetail({ id: info.clientId }).then((res) => {
-        if (res.success) {
-          // 进入详情页，设置当前的账户信息，在交易页面用到
-          const currentAccountInfo = (res.data?.accountList || []).find((item) => item.id === id) as unknown as User.AccountItem
-          trade.setCurrentAccountInfo(currentAccountInfo)
-          setClientInfo(res?.data as User.UserInfo)
-        }
-      })
+  const updateAccount = async () => {
+    if (!info?.clientId || info.clientId === SYSTEM_USER_ID || info.id !== id) return
+    const version = ++requestVersion.current
+    const res = await getClientDetail({ id: info.clientId })
+    if (requestVersion.current !== version) return
+    const account = res.data?.accountList?.find((item) => String(item.id) === id)
+    if (!res.success || !account) {
+      setClientInfo(undefined)
+      return
     }
+    trade.setCurrentAccountInfo(account)
+    setClientInfo(res.data)
   }
 
   useEffect(() => {
@@ -127,10 +137,11 @@ export default function Add() {
   useEffect(() => {
     updateAccount()
     return () => {
+      ++requestVersion.current
       // 退出页面，取消交易页面的行情和深度订阅
       ws.close()
     }
-  }, [info])
+  }, [info, id])
 
   usePageVisibility(
     () => {
@@ -140,7 +151,7 @@ export default function Add() {
   )
 
   useEffect(() => {
-    if (currentTabKey) {
+    if (currentTabKey && tabList.some((tab) => tab.key === currentTabKey)) {
       setActiveKey(currentTabKey)
     }
   }, [currentTabKey])
@@ -148,6 +159,8 @@ export default function Add() {
   const locationParams = useMemo(() => {
     return Object.fromEntries(searchParams.entries())
   }, [searchParams])
+
+  const hasBoundClient = Boolean(info?.clientId && info.clientId !== SYSTEM_USER_ID)
 
   const IconDom = (
     <div className="border-gray-150 border-[2px] rounded-full w-[125px] h-[125px] flex items-center justify-center">
@@ -159,47 +172,28 @@ export default function Add() {
     <PageContainer
       tabList={tabList}
       pageTitle={
-        <div>
-          <span className="text-primary text-sm">
-            <FormattedMessage id="mt.yonghuuid" />：
-          </span>
-          <span className="text-primary text-base font-semibold">{info?.userAccount}</span>
-        </div>
+        <Space>
+          <div>
+            <span className="text-primary text-sm">
+              <FormattedMessage id="mt.yonghuuid" />：
+            </span>
+            <span className="text-primary text-base font-semibold">{info?.userAccount || SYSTEM_USER_ID}</span>
+          </div>
+          {info && (
+            <Button
+              size="small"
+              onClick={() => push(hasBoundClient ? `/customer/list?keyword=${encodeURIComponent(info.clientId)}` : '/customer/list')}
+            >
+              {hasBoundClient ? '客户详情' : '新增客户'}
+            </Button>
+          )}
+        </Space>
       }
       tabPersistence
       onBack={() => {
         push(`/customer/account?${qs.stringify(locationParams)}`)
       }}
       showBack
-      renderRight={() => (
-        <>
-          {activeKey === 'Setting' && (
-            <SaveButton
-              onClick={async () => {
-                // 校验表单
-                const formData = (await checkForm()) as Account.SubmitAccount
-
-                // 表单校验成功
-                if (formData) {
-                  const status = formData.status as unknown as boolean
-                  const values = {
-                    accountGroupId: formData.accountGroupId,
-                    isTrade: formData.isTrade,
-                    status: status ? 'ENABLE' : 'DISABLED',
-                    id
-                  } as Account.SubmitAccount
-                  console.log('checkForm Success', values)
-                  const res = await UpdateAccount(values)
-                  if (res.success) {
-                    message.info(intl.formatMessage({ id: 'common.saveSuccess' }))
-                    push('/customer/account')
-                  }
-                }
-              }}
-            />
-          )}
-        </>
-      )}
       pageBgColorMode="white"
       contentStyle={{ paddingTop: isFullScreen ? 20 : 57, paddingInline: activeKey === 'Trade' ? 15 : isFullScreen ? 40 : 83 }}
       onChangeTab={(activeKey) => {
@@ -210,28 +204,30 @@ export default function Add() {
       tabActiveKey={activeKey}
     >
       <Spin spinning={loading}>
-        <div className="flex items-start">
-          {!isFullScreen && <div className="mr-[60px]">{IconDom}</div>}
-          <div style={{ width: isFullScreen ? '100%' : '75%' }}>
-            {tabList.map((item: any, idx) => {
-              const Component = item.component
-              return (
-                <Hidden show={activeKey === item.key} key={idx}>
-                  <Component
-                    ref={item.ref}
-                    iconDom={IconDom}
-                    initialValues={{
-                      ...info,
-                      clientInfo
-                    }}
-                    active={activeKey === item.key}
-                    reload={run}
-                  />
-                </Hidden>
-              )
-            })}
+        {info && id === info.id && (
+          <div className="flex items-start">
+            {!isFullScreen && <div className="mr-[60px]">{IconDom}</div>}
+            <div style={{ width: isFullScreen ? '100%' : '75%' }}>
+              {tabList.map((item) => {
+                if (item.key === 'Trade' && !clientInfo?.accountList?.some((row) => String(row.id) === id)) return null
+                const Component = item.component
+                return (
+                  <Hidden show={activeKey === item.key} key={item.key + id}>
+                    <Component
+                      iconDom={IconDom}
+                      initialValues={{
+                        ...info,
+                        clientInfo
+                      }}
+                      active={activeKey === item.key}
+                      reload={run}
+                    />
+                  </Hidden>
+                )
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </Spin>
     </PageContainer>
   )

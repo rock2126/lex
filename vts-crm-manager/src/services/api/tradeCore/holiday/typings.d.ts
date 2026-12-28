@@ -12,7 +12,7 @@ declare namespace Holiday {
     /**
      * 主键
      */
-    id?: number
+    id?: string | number
     /**
      * 每年重复
      */
@@ -29,6 +29,10 @@ declare namespace Holiday {
      * 交易品种
      */
     symbols: string
+    /**
+     * 优先级排序（可选，兼容后端扩展）
+     */
+    sortOrder?: number
   }
   // 分页
   type HolidayPageListItem = {
@@ -43,7 +47,7 @@ declare namespace Holiday {
     /**
      * 主键
      */
-    id?: number
+    id?: string | number
     /**
      * 每年重复
      */
@@ -60,6 +64,10 @@ declare namespace Holiday {
      * 交易品种
      */
     symbols: string
+    /**
+     * 优先级排序（可选）
+     */
+    sortOrder?: number
   }
   type HolidayWindow = {
     startTime: number

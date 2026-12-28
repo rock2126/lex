@@ -49,7 +49,8 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.CollectionUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.trade.core.entity.*;
 import org.trade.core.enums.*;
 import org.trade.core.mapper.AccountMapper;
@@ -71,7 +72,6 @@ import org.trade.listener.feign.IOrderListenerClient;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 交易账户 服务实现类
@@ -227,7 +227,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 	public AccountPageVO getAccountDetail(Long accountId) {
 		AccountSearchVO accountSearch = new AccountSearchVO();
 		accountSearch.setAccountId(accountId);
-		List<AccountPageVO> accountPageList = baseMapper.selectAccountPage(null, accountSearch, null);
+		List<AccountPageVO> accountPageList = baseMapper.selectAccountPage(null, accountSearch, null, null);
 		if (accountPageList != null && accountPageList.size() > 0)
 			return accountPageList.get(0);
 		else
@@ -251,18 +251,31 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 	/**
 	 * 新增账户
 	 *
-	 * @param accountCreate
-	 * @return
+	 * @param input 开户信息
+	 * @return 交易账户
 	 */
 	@Override
-	@Transactional
+	@Transactional(rollbackFor = Exception.class)
+	public AccountEntity openAccount(AccountCreateVO input) {
+		Integer userType = baseMapper.lockOpeningClient(input.getClientId(), AuthUtil.getTenantId());
+		Assert.notNull(userType, I18nUtil.language("core.account_disable"));
+		Assert.isTrue(openingGroups(input.getClientId()).stream().anyMatch(group -> group.getId().equals(input.getAccountGroupId())),
+			I18nUtil.language("core.account_add"));
+		return addAccount(input);
+	}
+
+	@Override
+	public List<AccountGroupEntity> openingGroups(Long clientId) {
+		return baseMapper.openingGroups(clientId, AuthUtil.getTenantId());
+	}
+
+	@Override
+	@Transactional(rollbackFor = Exception.class)
 	public AccountEntity addAccount(AccountCreateVO accountCreate) {
-		//校验，如果是用户user_type=5说明是代理商邀请用户，这种类型不能创建原来以外的交易账户
-		Boolean result = checkData(accountCreate);
-		Assert.isTrue(result, I18nUtil.language("core.account_add"));
-		// 查询账户组配置
-		AccountGroupEntity accountGroup = accountGroupService.getById(accountCreate.getAccountGroupId());
-		Assert.notNull(accountGroup, I18nUtil.language("validate.not_null", "accountGroup"));
+		AccountGroupEntity accountGroup = accountGroupService.getOne(new QueryWrapper<AccountGroupEntity>()
+			.eq("id", accountCreate.getAccountGroupId()).eq("is_deleted", 0).last("FOR SHARE"));
+		Assert.isTrue(accountGroup != null && accountGroup.getStatus() == UsableStatus.ENABLE,
+			I18nUtil.language("core.account_group_disable"));
 
 		// 创建交易账号
 		AccountEntity account = new AccountEntity();
@@ -283,40 +296,95 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 		} while (accountById != null);
 		account.setId(id);
 		Assert.isTrue(super.save(account), I18nUtil.language("return.save_fail"));
-		log.info("新增交易账户：{}", JSON.toJSONString(account));
+		log.info("新增交易账户：{}", account.getId());
 
 		// 是否有默认入金
-		if (accountGroup.getDefaultDeposit().compareTo(BigDecimal.ZERO) > 0) {
+		if (accountGroup.getDefaultDeposit() != null && accountGroup.getDefaultDeposit().signum() > 0) {
 			IAccountService accountService = SpringUtil.getBean(IAccountService.class);
 			accountService.accountChangeLock(account.getId(), MoneyRecordsType.GIFT, accountGroup.getDefaultDeposit(), "默认入金", "system", null);
 		}
 		return account;
 	}
 
-	private Boolean checkData(AccountCreateVO accountCreateVO) {
-		try {
-			R<User> userR = userClient.userInfoById(AuthUtil.getUserId());
-			User user = userR.getData();
-			if (user.getUserType().intValue() != 5) {
-				return Boolean.TRUE;
-			}
-			QueryWrapper<AccountEntity> queryWrapper = new QueryWrapper<>();
-			queryWrapper.eq("client_id", AuthUtil.getUserId());
-			List<AccountEntity> accountEntityList = super.list(queryWrapper);
-			if (CollectionUtils.isEmpty(accountEntityList)) {
-				return Boolean.TRUE;
-			}
-			AtomicReference<Boolean> checkFlag = new AtomicReference<>(false);
-			accountEntityList.forEach(accountEntity -> {
-				if (accountEntity.getAccountGroupId().equals(accountCreateVO.getAccountGroupId())) {
-					checkFlag.set(true);
-				}
-			});
-			return checkFlag.get();
-		} catch (Exception e) {
-			log.error("新增账户组校验失败=", e.getMessage());
-			return Boolean.TRUE;
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	@RedisLock(value = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT, type = LockType.FAIR, param = "#accountUpdate.id")
+	public boolean updateManagedAccount(AccountUpdateVO accountUpdate, Long clientId) {
+		AccountEntity current = lockOwnedAccount(accountUpdate.getId(), clientId);
+		AccountStatus next = accountUpdate.getStatus();
+		boolean permissions = next != null || accountUpdate.getIsTrade() != null;
+		Assert.isTrue(!permissions || (next != AccountStatus.FOLLOW && current.getStatus() != AccountStatus.FOLLOW),
+			I18nUtil.language("validate.no_data_permission"));
+		Assert.isTrue(accountUpdate.getAccountGroupId() == null || current.getAccountGroupId().equals(accountUpdate.getAccountGroupId()),
+			I18nUtil.language("validate.no_data_permission"));
+		AccountEntity patch = new AccountEntity();
+		patch.setId(current.getId());
+		patch.setName(accountUpdate.getName());
+		patch.setRemark(accountUpdate.getRemark());
+		patch.setStatus(next);
+		patch.setIsTrade(accountUpdate.getIsTrade());
+		if (next == current.getStatus() && patch.getName() == null && patch.getRemark() == null && patch.getIsTrade() == null) {
+			return false;
 		}
+		if (!updateById(patch)) return false;
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCommit() {
+				cacheService.clearAccount(current.getId());
+				SpringUtil.getBean(IAccountService.class).accountWsSync(getById(current.getId()));
+				if (next != null && next != current.getStatus()) {
+					sendMessageService.msgAccountStatus(current.getId(), clientId, next);
+				}
+			}
+		});
+		return true;
+	}
+
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	@RedisLock(value = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT, type = LockType.FAIR, param = "#accountId")
+	public boolean closeManagedAccount(Long accountId, Long clientId) {
+		AccountEntity account = lockOwnedAccount(accountId, clientId);
+		Assert.isTrue(account.getStatus() == AccountStatus.DISABLED, "请先禁用交易账户");
+		AccountGroupEntity group = accountGroupService.getById(account.getAccountGroupId());
+		Assert.notNull(group, I18nUtil.language("core.account_group_disable"));
+		Assert.isTrue(Boolean.TRUE.equals(group.getIsSimulate()) || account.getMoney().signum() == 0,
+			"请先转出真实账户余额");
+		Assert.isTrue(account.getMargin().signum() == 0 && account.getIsolatedMargin().signum() == 0
+			&& !baseMapper.closureBlocked(accountId), "仍有持仓、挂单、占用保证金或待处理的出入金");
+		AccountEntity patch = new AccountEntity();
+		patch.setId(accountId);
+		patch.setIsDeleted(true);
+		patch.setIsTrade(false);
+		Assert.isTrue(updateById(patch), I18nUtil.language("return.operation_fail"));
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCommit() {
+				cacheService.clearAccount(accountId);
+			}
+		});
+		return true;
+	}
+
+	private AccountEntity lockOwnedAccount(Long id, Long clientId) {
+		AccountEntity current = baseMapper.lockManagedAccount(id, clientId, AuthUtil.getTenantId());
+		Assert.notNull(current, I18nUtil.language("validate.no_data_permission"));
+		return current;
+	}
+
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	@RedisLock(value = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT, type = LockType.FAIR, param = "#input.accountId")
+	public AccountEntity adjustBalance(HandRechargeVO input, Long clientId, String orderNo) {
+		AccountEntity current = lockOwnedAccount(input.getAccountId(), clientId);
+		Assert.isTrue(current.getStatus() == AccountStatus.ENABLE, I18nUtil.language("core.account_disable"));
+		AccountGroupEntity group = accountGroupService.getById(current.getAccountGroupId());
+		Assert.notNull(group, I18nUtil.language("core.account_group_disable"));
+		int scale = group.getCurrencyDecimal() == null ? 2 : group.getCurrencyDecimal();
+		BigDecimal money = input.getMoney().stripTrailingZeros();
+		Assert.isTrue(money.scale() <= Math.min(scale, 8) && money.precision() - money.scale() <= 16,
+			I18nUtil.language("return.operation_fail"));
+		return moneyChange(current, input.getType(), input.getMoney(), input.getRemark(), AuthUtil.getUserAccount(), orderNo);
 	}
 
 	/**
@@ -383,6 +451,16 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 	private AccountEntity moneyChange(Long accountId, MoneyRecordsType moneyRecordsType, BigDecimal money, String remark, String operationUser, String orderNo) {
 		AccountEntity account = super.getOne(new QueryWrapper<AccountEntity>().eq("id", accountId).last("FOR UPDATE"));
 		Assert.notNull(account, "交易账户不存在");
+		if (moneyRecordsType == MoneyRecordsType.TRANSFER || moneyRecordsType == MoneyRecordsType.DEPOSIT_SIMULATE) {
+			Assert.isTrue(account.getStatus() != AccountStatus.DISABLED && !Boolean.TRUE.equals(account.getIsDeleted()),
+				I18nUtil.language("core.account_disable"));
+		}
+		return moneyChange(account, moneyRecordsType, money, remark, operationUser, orderNo);
+	}
+
+	private AccountEntity moneyChange(AccountEntity account, MoneyRecordsType moneyRecordsType, BigDecimal money,
+	                                 String remark, String operationUser, String orderNo) {
+		Long accountId = account.getId();
 		// 金额为负数，资金变更类型为：结余、划转、提现、跟单分润，判断余额是否充足
 		if (money.compareTo(BigDecimal.ZERO) < 0 &&
 			(moneyRecordsType == MoneyRecordsType.TRANSFER || moneyRecordsType == MoneyRecordsType.BALANCE
@@ -392,9 +470,12 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 			 * 正盈亏：可提取金额 = 账户余额 - 全仓保证金 - 逐仓保证金；
 			 * 负盈亏：可提取金额 = 账户余额 - 全仓保证金 - 逐仓保证金 + 盈亏；*/
 			R<BigDecimal> accountProfitR = orderListenerClient.accountProfit(accountId);
+			if (moneyRecordsType == MoneyRecordsType.WITHDRAWAL) {
+				Assert.isTrue(accountProfitR != null && accountProfitR.isSuccess() && accountProfitR.getData() != null,
+					I18nUtil.language("return.operation_fail"));
+			}
 			if (accountProfitR.isSuccess() && accountProfitR.getData().compareTo(BigDecimal.ZERO) < 0)
 				extractMoney = extractMoney.add(accountProfitR.getData());
-			log.info("判断余额是否充足：账户可用金额：{}， 变更金额：{}， account: {}", extractMoney, money.negate(), JSON.toJSONString(account));
 			Assert.isTrue(extractMoney.compareTo(money.negate()) >= 0, I18nUtil.language("core.money_insufficient"));
 		}
 
@@ -416,7 +497,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 		moneyRecords.setRemark(remark);
 		moneyRecords.setCreateTime(new Date());
 		Assert.isTrue(moneyRecordsService.save(moneyRecords), I18nUtil.language("return.save_fail"));
-		log.warn("【{}】余额变更：{}", moneyRecordsType.getName(), JSON.toJSONString(moneyRecords));
+		log.info("【{}】余额变更记录：{}", moneyRecordsType.getName(), moneyRecords.getId());
 		if (moneyRecordsType == MoneyRecordsType.PROFIT) {
 			// 强平后补偿负结余 开关控制
 			// 金额为负数，归0处理，如果还有其他订单未平仓，需要加上其他订单保证金
@@ -425,7 +506,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 			if (account.getMoney().compareTo(moneyZero) < 0) {
 				// 盈亏扣除金额为负，但是还有其他持仓单的情况下，不补偿负结余
 				long bagOrderSize = redisService.getBagOrderSize(accountId);
-				log.info("{} 账户金额为负数: {}, 订单量：{}", accountId, JSON.toJSONString(account), bagOrderSize);
+				log.info("负余额账户剩余订单数：{}", bagOrderSize);
 				if (bagOrderSize == 0) {
 					// 查询账户组强平后补偿负结余
 					AccountGroupEntity accountGroup = accountGroupService.getAccountGroup(account.getAccountGroupId());
@@ -442,12 +523,13 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 						moneyRecordsZero.setMoney(moneyRecordsZero.getOldBalance().negate());
 						moneyRecordsZero.setNewBalance(account.getMoney());
 						moneyRecordsZero.setAccountId(account.getId());
+						moneyRecordsZero.setUserId(account.getClientId());
 						moneyRecordsZero.setType(MoneyRecordsType.ZERO);
 						moneyRecordsZero.setOperationUser(operationUser);
 						moneyRecordsZero.setRemark("归零");
 						moneyRecordsZero.setCreateTime(new Date());
 						Assert.isTrue(moneyRecordsService.save(moneyRecordsZero), I18nUtil.language("return.save_fail"));
-						log.warn("【归零】余额变更：{}", JSON.toJSONString(moneyRecords));
+						log.info("已记录负余额补偿");
 					}
 				}
 			}
@@ -471,10 +553,19 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 	 */
 	@Override
 	public IPage<AccountPageVO> selectAccountPage(IPage<AccountPageVO> page, AccountSearchVO accountSearch) {
-		String[] userRole = AuthUtil.getUserRole().split(",");
-		List<String> userRoleList = Arrays.asList(userRole);
+		String tenantId = AuthUtil.getTenantId();
+		String roles = AuthUtil.getUserRole();
+		Long operator = AuthUtil.getUserId();
+		Assert.isTrue(operator != null && operator > 0 && roles != null && !roles.isBlank() && tenantId != null && !tenantId.isBlank(),
+			I18nUtil.language("validate.no_data_permission"));
+		List<String> assigned = Arrays.asList(roles.split(","));
+		if (assigned.contains("client")) {
+			Assert.isTrue(accountSearch.getClientId() == null || operator.equals(accountSearch.getClientId()),
+				I18nUtil.language("validate.no_data_permission"));
+			accountSearch.setClientId(operator);
+		}
 		return page.setRecords(baseMapper.selectAccountPage(page, accountSearch,
-			userRoleList.contains("ordinary") || userRoleList.contains("client") ? AuthUtil.getUserId() : null));
+			assigned.contains("ordinary") ? operator : null, tenantId));
 	}
 
 	/**

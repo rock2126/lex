@@ -99,7 +99,6 @@ export default forwardRef(({ height = 300, name, form, domId, disabled, value, o
       setEditorValue(html)
       form?.setFieldValue?.(name, html)
       onChange?.(html)
-      console.log('===html==', html)
     }
     // 自定义上传图片事件
     editor.customConfig.customUploadImg = (files: any, insert: any) => {

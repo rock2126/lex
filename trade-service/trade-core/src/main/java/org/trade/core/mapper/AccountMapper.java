@@ -19,6 +19,7 @@ package org.trade.core.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.trade.core.entity.AccountEntity;
+import org.apache.ibatis.annotations.Param;
 import org.trade.core.vo.detail.AccountCountVO;
 import org.trade.core.vo.page.AccountPageVO;
 import org.trade.core.vo.page.SymbolsPageVO;
@@ -36,6 +37,12 @@ import java.util.List;
  */
 public interface AccountMapper extends BaseMapper<AccountEntity> {
 
+	List<org.trade.core.entity.AccountGroupEntity> openingGroups(@Param("clientId") Long clientId, @Param("tenantId") String tenantId);
+
+	boolean closureBlocked(@Param("id") Long id);
+
+	Integer lockOpeningClient(@Param("clientId") Long clientId, @Param("tenantId") String tenantId);
+
 	/**
 	 * 自定义分页
 	 * @param page
@@ -43,7 +50,10 @@ public interface AccountMapper extends BaseMapper<AccountEntity> {
 	 * @param operationId
 	 * @return
 	 */
-	List<AccountPageVO> selectAccountPage(IPage page, AccountSearchVO accountSearch, Long operationId);
+	List<AccountPageVO> selectAccountPage(IPage page, @Param("accountSearch") AccountSearchVO accountSearch,
+		@Param("operationId") Long operationId, @Param("tenantId") String tenantId);
+
+	AccountEntity lockManagedAccount(@Param("id") Long id, @Param("clientId") Long clientId, @Param("tenantId") String tenantId);
 
 	/**
 	 * 账号交易品种

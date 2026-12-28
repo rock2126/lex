@@ -44,6 +44,7 @@ import org.springblade.system.enums.DictEnum;
 import org.springblade.system.enums.UserEnum;
 import org.springblade.system.excel.UserExcel;
 import org.springblade.system.feign.ISysClient;
+import org.springblade.system.feign.MessageRecipients;
 import org.springblade.system.mapper.UserMapper;
 import org.springblade.system.service.IUserDeptService;
 import org.springblade.system.service.IUserOauthService;
@@ -443,24 +444,23 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, User> implement
 	}
 
 	@Override
-	public List<User> userListByType(String userType) {
-		List<User> userList = baseMapper.selectList(null);
-		return userList;
+	public List<MessageRecipient> userListByType(String userType, Long senderId) {
+		return "1".equals(userType) ? baseMapper.selectMessageRecipients(senderId, "ALL_USERS", List.of()) : List.of();
 	}
 
 	@Override
-	public List<User> userListByClientGroup(String clientGroupIds) {
-		return baseMapper.userListByClientGroup(clientGroupIds);
+	public List<MessageRecipient> userListByClientGroup(String clientGroupIds, Long senderId) {
+		return baseMapper.selectMessageRecipients(senderId, "CLIENT_GROUP", MessageRecipients.parseIds(clientGroupIds));
 	}
 
 	@Override
-	public List<User> userListByUid(String userUid) {
-		return baseMapper.userListByUid(userUid);
+	public List<MessageRecipient> userListByUid(String userUid, Long senderId) {
+		return baseMapper.selectMessageRecipients(senderId, "CUSTOMER", MessageRecipients.parseIds(userUid));
 	}
 
 	@Override
-	public List<User> userListByAccountType(String accountGroupId) {
-		return baseMapper.userListByAccountType(accountGroupId);
+	public List<MessageRecipient> userListByAccountType(String accountGroupId, Long senderId) {
+		return baseMapper.selectMessageRecipients(senderId, "ACCOUNT_TYPE", MessageRecipients.parseIds(accountGroupId));
 	}
 
 }

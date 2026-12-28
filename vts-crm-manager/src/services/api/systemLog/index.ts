@@ -1,19 +1,59 @@
 import { request } from '@/utils/request'
 
 export type LogKind = 'admin' | 'client' | 'system-error' | 'sms' | 'email' | 'personal'
-export type LogRecord = Record<string, any>
+export type LogRecord = {
+  id?: string | number
+  createTime?: string
+  title?: string
+  exceptionName?: string
+  logData?: string
+  logId?: string
+  status?: string
+  sendChannel?: string
+  createBy?: string
+  serviceId?: string
+  method?: string
+  requestUri?: string
+  remoteIp?: string
+  time?: string | number
+  logLevel?: string
+  [key: string]: unknown
+}
 
-export async function getLogPage(kind: LogKind, params: Record<string, any>, account?: string) {
+export type LogQueryParams = {
+  current?: number
+  size?: number
+  pageSize?: number
+  startTime?: string
+  endTime?: string
+  title?: string
+  createBy?: string
+  dateRangeNoTime?: [string, string]
+}
+
+export type StructuredLogQueryParams = {
+  current?: number
+  size?: number
+  startTime?: string
+  endTime?: string
+  keyword?: string
+  level?: 'ALL' | 'INFO' | 'WARN' | 'ERROR'
+  source?: string
+  kind?: LogKind
+  account?: string
+}
+
+export async function getLogPage(kind: LogKind, params: LogQueryParams, account?: string) {
   const { current = 1, size, pageSize, startTime, endTime, title, createBy } = params
   const paging = { current, size: size || pageSize || 20 }
   if (kind === 'email') {
-    return request('/api/blade-email/emailApi/emailSend/list', {
+    return request<API.Response<API.PageResult<LogRecord>>>('/api/blade-email/emailApi/emailSend/list', {
       method: 'GET',
       params: { ...paging, startTime, endTime, title }
     })
   }
   if (kind === 'personal' && !account) return { success: true, data: { records: [], total: 0 } }
-  const filters: Record<string, any> = {
+  const filters: Record<string, unknown> = {
     ...paging,
     ...(createBy && { createBy_like: createBy }),
     ...(startTime && { createTime_ge: `${startTime} 00:00:00` }),
@@ -33,7 +73,23 @@ export async function getLogPage(kind: LogKind, params: Record<string, any>, acc
   }
   // Generic log controllers bind query values through Condition/QueryWrapper.
   const type = kind === 'system-error' ? 'error' : kind === 'sms' ? 'usual' : 'api'
-  return request(`/api/blade-log/${type}/list`, { method: 'GET', params: filters })
+  return request<API.Response<API.PageResult<LogRecord>>>(`/api/blade-log/${type}/list`, { method: 'GET', params: filters })
+}
+
+export async function getStructuredAuditLogs(params: StructuredLogQueryParams) {
+  const kind: LogKind = params.kind || 'admin'
+  const query: LogQueryParams = {
+    current: params.current || 1,
+    size: params.size || 50,
+    startTime: params.startTime,
+    endTime: params.endTime,
+    title: params.keyword,
+    createBy: params.source
+  }
+  if (params.level === 'ERROR') {
+    return getLogPage('system-error', query, params.account)
+  }
+  return getLogPage(kind, query, params.account)
 }
 
 export function logSummary(record: LogRecord): string {
@@ -41,7 +97,8 @@ export function logSummary(record: LogRecord): string {
   if (record.exceptionName) return String(record.exceptionName)
   if (record.logData) {
     try {
-      return String(JSON.parse(record.logData).description || record.logId || '')
+      const parsed = JSON.parse(String(record.logData)) as { description?: unknown }
+      return String(parsed.description || record.logId || '')
     } catch {
       return String(record.logId || '')
     }

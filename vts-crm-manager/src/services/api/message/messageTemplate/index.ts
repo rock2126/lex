@@ -41,7 +41,7 @@ export async function removeMessageTemplate(body: API.IdParam) {
 }
 
 // 消息模板-停用启用
-export async function updateSwitch(body: { id: any; sendSwitch: boolean }) {
+export async function updateSwitch(body: { id: string | number; sendSwitch: boolean }) {
   return request<API.Response>(`/api/blade-message/message/messageTemplate/updateSwitch`, {
     method: 'POST',
     data: body

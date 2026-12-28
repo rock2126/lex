@@ -1,169 +1,164 @@
 import { ProColumns, ProFormSwitch } from '@ant-design/pro-components'
-import { FormattedMessage, getIntl } from '@umijs/max'
+import { FormattedMessage, getIntl, getLocale } from '@umijs/max'
+import { Space, Tag } from 'antd'
 import { useState } from 'react'
 
 import { getEnum } from '@/constants/enum'
 import { updateABSwitch } from '@/services/api/version'
 import { message } from '@/utils/message'
 
+const LABELS = {
+  'zh-CN': {
+    pushStatus: '推送状态',
+    pushTime: '推送时间',
+    forceBadge: '强制更新',
+    promptBadge: '普通更新',
+    silentBadge: '不提示',
+    pushed: '已推送',
+    pending: '待推送',
+    deleted: '已删除'
+  },
+  'zh-TW': {
+    pushStatus: '推送狀態',
+    pushTime: '推送時間',
+    forceBadge: '強制更新',
+    promptBadge: '普通更新',
+    silentBadge: '不提示',
+    pushed: '已推送',
+    pending: '待推送',
+    deleted: '已刪除'
+  },
+  'en-US': {
+    pushStatus: 'Push Status',
+    pushTime: 'Push Time',
+    forceBadge: 'Force Update',
+    promptBadge: 'Optional',
+    silentBadge: 'Silent',
+    pushed: 'Pushed',
+    pending: 'Pending',
+    deleted: 'Deleted'
+  }
+} as const
+
 export const getColumns = (): ProColumns<Version.VersionItem>[] => {
-  const [current, setCurrent] = useState({} as Version.VersionItem)
-  const [loading, setLoading] = useState(false)
+  const [currentId, setCurrentId] = useState<string>('')
+  const [loading, setLoading] = useState<boolean>(false)
+  const locale = getLocale()
+  const t = locale === 'en-US' ? LABELS['en-US'] : locale === 'zh-TW' ? LABELS['zh-TW'] : LABELS['zh-CN']
 
   return [
     {
-      title: <FormattedMessage id="mt.mingcheng" />, // 与 antd 中基本相同，但是支持通过传入一个方法
+      title: <FormattedMessage id="mt.mingcheng" />,
       dataIndex: 'name',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
+      hideInSearch: true,
       ellipsis: true,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
       fixed: 'left',
-      width: 120
+      width: 130
     },
     {
       title: <FormattedMessage id="mt.pingtai" />,
       dataIndex: 'platform',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
+      hideInSearch: true,
+      width: 110
     },
     {
       title: <FormattedMessage id="mt.banbenhao" />,
       dataIndex: 'versionNumber',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120,
-      renderText(text, record, index, action) {
-        return text ? `v${text}` : '--'
-      }
+      hideInSearch: true,
+      width: 170,
+      render: (_, record) => (
+        <Space size={6}>
+          <span>{record.versionNumber ? `V${record.versionNumber}` : '--'}</span>
+          {record.status === 'mandatory_update' && <Tag color="error">{t.forceBadge}</Tag>}
+        </Space>
+      )
     },
     {
       title: <FormattedMessage id="mt.qudaohao" />,
       dataIndex: 'channelNumber',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      // valueEnum: getEnum().Enum.YesNo,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
+      hideInSearch: true,
+      width: 110
     },
     {
       title: <FormattedMessage id="mt.shebei" />,
       dataIndex: 'device',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120,
+      hideInSearch: true,
+      width: 100,
       valueEnum: getEnum().Enum.VersionDevice
     },
     {
       title: <FormattedMessage id="mt.zhuangtai" />,
       dataIndex: 'status',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      hideInSearch: true,
       width: 120,
-      valueEnum: getEnum().Enum.VersionStatus
+      render: (_, record) => {
+        if (record.status === 'mandatory_update') return <Tag color="error">{t.forceBadge}</Tag>
+        if (record.status === 'no_update_prompt') return <Tag color="default">{t.silentBadge}</Tag>
+        return <Tag color="processing">{t.promptBadge}</Tag>
+      }
+    },
+    {
+      title: t.pushStatus,
+      dataIndex: 'pushStatus',
+      hideInSearch: true,
+      width: 100,
+      render: (_, record) => {
+        if (record.pushStatus === 'pending') return <Tag color="warning">{t.pending}</Tag>
+        if (record.pushStatus === 'deleted') return <Tag color="default">{t.deleted}</Tag>
+        return <Tag color="success">{t.pushed}</Tag>
+      }
+    },
+    {
+      title: t.pushTime,
+      dataIndex: 'pushTime',
+      hideInSearch: true,
+      width: 180,
+      renderText: (text: string | undefined) => text || '--'
     },
     {
       title: <FormattedMessage id="mt.gengxinneirong" />,
       dataIndex: 'updateContent',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
+      hideInSearch: true,
       ellipsis: true,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
       width: 160
     },
     {
       title: <FormattedMessage id="mt.xiazaidizhi" />,
       dataIndex: 'downloadUrl',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
+      hideInSearch: true,
       ellipsis: true,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
       width: 150
     },
     {
       title: <FormattedMessage id="mt.pingbiquyu" />,
       dataIndex: 'blockedRegionsName',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
+      hideInSearch: true,
       ellipsis: true,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 150
+      width: 140
     },
     {
       title: <FormattedMessage id="mt.kaiqiweibmain" />,
       dataIndex: 'abControl',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120,
-      renderText(text, record, index, action) {
-        const isActive = record.abControl
+      hideInSearch: true,
+      width: 110,
+      render: (_, record, _index, action) => {
+        const isActive = Boolean(record.abControl)
+        const recordId = String(record.id ?? '')
         return (
           <ProFormSwitch
+            noStyle
             fieldProps={{
-              value: isActive,
-              loading: record.id === current?.id && loading,
-              onChange: (value) => {
+              checked: isActive,
+              loading: recordId === currentId && loading,
+              onChange: () => {
                 setLoading(true)
-                setCurrent(record)
+                setCurrentId(recordId)
                 updateABSwitch({
-                  abControl: isActive ? false : true,
-                  id: record.id
+                  abControl: !isActive,
+                  id: recordId
                 })
                   .then((res) => {
                     if (res.success) {
-                      // 刷新表格数据
                       action?.reload()
                       message.info(getIntl().formatMessage({ id: 'common.opSuccess' }))
                     }
@@ -182,41 +177,21 @@ export const getColumns = (): ProColumns<Version.VersionItem>[] => {
     {
       title: <FormattedMessage id="mt.beizhu" />,
       dataIndex: 'remark',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      hideInSearch: true,
+      ellipsis: true,
       width: 120
     },
     {
       title: <FormattedMessage id="mt.chuangjianzhe" />,
       dataIndex: 'createdUser',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
+      hideInSearch: true,
+      width: 110
     },
     {
       title: <FormattedMessage id="mt.gengxinshijian" />,
       dataIndex: 'updateTime',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200
+      hideInSearch: true,
+      width: 180
     }
   ]
 }

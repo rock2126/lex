@@ -1,4 +1,4 @@
-import { FormattedMessage } from '@umijs/max'
+import { FormattedMessage, useAccess } from '@umijs/max'
 import { useRef } from 'react'
 
 import StandardTable, { Instance } from '@/components/Admin/StandardTable'
@@ -12,16 +12,21 @@ type Params = API.PageParams
 
 export default function List() {
   const instanceRef = useRef<Instance>()
+  const access = useAccess()
+  const canAdd = !!access.canAdmin({ code: 'msg:email:add-channel' })
+  const canEdit = !!access.canAdmin({ code: 'msg:email:edit-channel' })
 
   return (
     <StandardTable
-      columns={getColumns()}
-      showOptionColumn
-      tableExtraRender={() => (
-        <AddButton onClick={() => push('/msg/email/add-channel')}>
-          <FormattedMessage id="mt.xinjiantongdao" />
-        </AddButton>
-      )}
+      columns={getColumns(canEdit)}
+      showOptionColumn={canEdit}
+      tableExtraRender={() =>
+        canAdd && (
+          <AddButton onClick={() => push('/msg/email/add-channel')}>
+            <FormattedMessage id="mt.xinjiantongdao" />
+          </AddButton>
+        )
+      }
       renderEditBtn={(record) => {
         return (
           <a className="!text-primary text-sm font-medium" onClick={() => push(`/msg/email/edit-channel/${record.id}`)}>
@@ -32,7 +37,7 @@ export default function List() {
       // ghost
       action={{
         query: (params) => getEmailChannelList(params),
-        del: (params) => removeEmailChannel(params)
+        del: canEdit ? (params) => removeEmailChannel(params) : undefined
       }}
       getInstance={(instance) => (instanceRef.current = instance)}
     />

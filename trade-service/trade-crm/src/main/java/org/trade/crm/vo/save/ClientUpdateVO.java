@@ -22,9 +22,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.trade.crm.enums.UsableStatus;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.PastOrPresent;
 import java.io.Serializable;
 import java.util.Date;
+import org.trade.crm.vo.ClientProfile;
+import jakarta.validation.Valid;
 
 /**
  * 经理用户 视图实体类
@@ -35,6 +41,9 @@ import java.util.Date;
 @Data
 public class ClientUpdateVO implements Serializable {
 	private static final long serialVersionUID = 1L;
+
+	@Valid
+	private ClientProfile profile;
 
 	// ------------------------------- 用户信息 -------------------------------
 
@@ -59,11 +68,16 @@ public class ClientUpdateVO implements Serializable {
 	 * 昵称
 	 */
 	@Schema(description = "昵称")
+	@Pattern(regexp = "[^\\p{C}]{1,20}")
 	private String name;
+
+	@Pattern(regexp = "[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,2}")
+	private String language;
 	/**
 	 * 真名
 	 */
 	@Schema(description = "真名")
+	@Pattern(regexp = "[^\\p{C}]{1,64}")
 	private String realName;
 	/**
 	 * 头像
@@ -89,11 +103,14 @@ public class ClientUpdateVO implements Serializable {
 	 * 生日
 	 */
 	@Schema(description = "生日")
+	@PastOrPresent
 	private Date birthday;
 	/**
 	 * 性别
 	 */
 	@Schema(description = "性别")
+	@Min(1)
+	@Max(2)
 	private Integer sex;
 	/**
 	 * 状态
@@ -113,15 +130,18 @@ public class ClientUpdateVO implements Serializable {
 	 * 国家
 	 */
 	@Schema(description = "国家")
+	@Size(max = 64)
 	private String country;
 	/**
 	 * 地址
 	 */
 	@Schema(description = "地址")
+	@Size(max = 256)
 	private String address;
 	/**
 	 * 备注
 	 */
 	@Schema(description = "备注")
+	@Size(max = 255)
 	private String remark;
 }

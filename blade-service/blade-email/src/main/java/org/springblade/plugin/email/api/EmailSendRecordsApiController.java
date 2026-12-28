@@ -24,6 +24,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
+import org.springblade.core.secure.annotation.PreAuth;
+import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.tool.api.R;
@@ -40,6 +42,7 @@ import jakarta.validation.Valid;
 
 
 @RestController
+@PreAuth(menu = "msg:email")
 @AllArgsConstructor
 @RequestMapping("emailApi/emailSend")
 @Tag(name = "发送邮件")
@@ -51,9 +54,10 @@ public class EmailSendRecordsApiController extends BladeController {
 	@GetMapping("/detail")
 	@Operation(summary = "站内信发送记录详情", description = "传入ID")
 	public R<EmailSendRecordsVO> detail(@Parameter(description = "发送站内信ID", required = true) @RequestParam Long id) {
-		QueryWrapper<EmailSendRecordsEntity> queryOneWrapper = new QueryWrapper<>();
+		QueryWrapper<EmailSendRecordsEntity> queryOneWrapper = tenantRecords();
 		queryOneWrapper.eq("id", id);
 		EmailSendRecordsEntity detail = emailSendRecordsService.getOne(queryOneWrapper);
+		if (detail == null) return R.fail("Record unavailable");
 		EmailSendRecordsVO emailSendRecordsVO = new EmailSendRecordsVO();
 		BeanUtils.copyProperties(detail, emailSendRecordsVO);
 		return R.data(emailSendRecordsVO);
@@ -81,7 +85,12 @@ public class EmailSendRecordsApiController extends BladeController {
 	@PostMapping("/remove")
 	@Operation(summary = "邮件发送记录-删除", description = "传入ids")
 	public R remove(@Parameter(description = "主键集合", required = true) @RequestParam String ids) {
-		return R.status(emailSendRecordsService.removeByIds(Func.toLongList(ids)));
+		return R.status(emailSendRecordsService.remove(tenantRecords().in("id", Func.toLongList(ids))));
 	}
 
+	private QueryWrapper<EmailSendRecordsEntity> tenantRecords() {
+		return new QueryWrapper<EmailSendRecordsEntity>()
+			.eq("is_deleted", 0)
+			.apply("create_user IN (SELECT id FROM blade_user WHERE tenant_id = {0})", AuthUtil.getTenantId());
+	}
 }

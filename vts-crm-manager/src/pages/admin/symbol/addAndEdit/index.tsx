@@ -1,6 +1,6 @@
 import { FormattedMessage, useIntl, useParams, useSearchParams } from '@umijs/max'
 import { useRequest } from 'ahooks'
-import { Spin } from 'antd'
+import { message, Spin } from 'antd'
 import { useEffect, useRef, useState, useTransition } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
@@ -8,6 +8,7 @@ import { SaveButton } from '@/components/Base/Button'
 import Hidden from '@/components/Base/Hidden'
 import IconUpload from '@/components/Base/IconUpload'
 import useCheckTabsForm from '@/hooks/useCheckTabsForm'
+import { validateVolumeRelation } from '@/pages/admin/symbol/rules'
 import { addSymbol, getSymbolDetail, updateSymbol } from '@/services/api/tradeCore/symbol'
 import {
   formatMultipleValueSubmit,
@@ -17,7 +18,6 @@ import {
   transformTradeTimeSubmit
 } from '@/utils/business'
 import { deleteEmptyProperty } from '@/utils/helpers'
-import { message } from '@/utils/message'
 
 import Currency from './form/Currency'
 import Fee from './form/Fee'
@@ -142,6 +142,13 @@ export default function Add() {
 
             // 表单校验成功
             if (formData) {
+              if (formData.minTrade !== undefined && formData.maxTrade !== undefined && formData.tradeStep !== undefined) {
+                const volCheck = validateVolumeRelation(String(formData.minTrade), String(formData.maxTrade), String(formData.tradeStep))
+                if (!volCheck.valid) {
+                  message.error(volCheck.error)
+                  return
+                }
+              }
               const { subSymbol, ...params } = formData
               const values = {
                 ...params,

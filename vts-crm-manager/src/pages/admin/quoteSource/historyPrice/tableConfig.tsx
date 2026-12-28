@@ -1,5 +1,5 @@
 import { ProColumns } from '@ant-design/pro-components'
-import { FormattedMessage, getIntl, useIntl } from '@umijs/max'
+import { FormattedMessage, getIntl } from '@umijs/max'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 
@@ -7,167 +7,121 @@ import { getEnum, optionsToEnum } from '@/constants/enum'
 import { diabledAntdDate, disabledAntdTime } from '@/utils/date'
 import { highlightText } from '@/utils/highlight'
 
-// 生成数字范围
-const range = (start: number, end: number) => {
-  const result: number[] = []
-  for (let i = start; i < end; i++) {
-    result.push(i)
-  }
-  return result
+type SymbolOption = {
+  label: string
+  value: string
 }
 
-export const getColumns = (symbolOptions: any, onSearchPrice: any, onChangeStatus: any): ProColumns<QuoteSource.SymbolPriceItem>[] => {
-  const intl = useIntl()
-  const [current, setCurrent] = useState({} as Symbol.SymbolListItem)
-  const [loading, setLoading] = useState(false)
+export const getColumns = (
+  symbolOptions: SymbolOption[],
+  onSearchPrice: (value: string) => void,
+  onChangeStatus: (value: string) => void,
+  zh = true
+): ProColumns<QuoteSource.SymbolPriceItem>[] => {
+  const t = (zhText: string, enText: string) => (zh ? zhText : enText)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
 
   return [
     {
-      title: <FormattedMessage id="mt.baojiashijian" />, // 与 antd 中基本相同，但是支持通过传入一个方法
+      title: <FormattedMessage id="mt.baojiashijian" />,
       dataIndex: 'timestamp',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      copyable: false,
+      hideInSearch: true,
       colSize: 0.9,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
       fixed: 'left',
-      width: 120,
-      renderText(text, record, index, action) {
-        return dayjs(record.timestamp).format('YYYY-MM-DD HH:mm:ss:SSS')
-      }
+      width: 195,
+      renderText: (_text, record) => dayjs(record.timestamp).format('YYYY-MM-DD HH:mm:ss.SSS')
     },
-    // {
-    //   title: <FormattedMessage id="mt.hangqingyuan" />,
-    //   dataIndex: 'quoteSourceCode',
-    //   hideInSearch: true, // 在 table的查询表单 中隐藏
-    //   ellipsis: false,
-    //   copyable: false,
-    //   fieldProps: {
-    //     placeholder: ''
-    //   },
-    //   formItemProps: {
-    //     label: '' // 去掉form label
-    //   },
-    //   width: 180
-    // },
     {
       title: <FormattedMessage id="mt.jiaoyipinzhong" />,
       dataIndex: 'symbol',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      copyable: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      hideInSearch: true,
+      width: 150,
+      renderText: (_text, record) => (record.quoteSourceCode ? `${record.quoteSourceCode}-${record.symbol}` : record.symbol)
+    },
+    {
+      title: t('最新价 (Last)', 'Last'),
+      dataIndex: 'last',
+      hideInSearch: true,
       width: 120,
-      renderText(text, record, index, action) {
-        return `${record.quoteSourceCode}-${record.symbol}`
-      }
+      render: (_dom, record) => highlightText(String(record.last ?? record.bid ?? ''), searchValue)
     },
     {
       title: <FormattedMessage id="mt.maijia1" />,
       dataIndex: 'ask',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      hideInSearch: true,
       width: 120,
       render: (text) => highlightText(String(text || ''), searchValue)
     },
     {
       title: <FormattedMessage id="mt.maijia2" />,
       dataIndex: 'bid',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      hideInSearch: true,
       width: 120,
       render: (text) => highlightText(String(text || ''), searchValue)
     },
     {
+      title: t('成交量 / 成交额', 'Vol / Turnover'),
+      dataIndex: 'volume',
+      hideInSearch: true,
+      width: 140,
+      renderText: (_text, record) => `${record.volume ?? '0'} / ${record.turnover ?? '0'}`
+    },
+    {
+      title: t('方向', 'Dir'),
+      dataIndex: 'direction',
+      hideInSearch: true,
+      width: 90,
+      renderText: (_text, record) => {
+        if (record.direction === 0) return t('主买', 'Buy')
+        if (record.direction === 1) return t('主卖', 'Sell')
+        return t('中性', 'Neutral')
+      }
+    },
+    {
       title: <FormattedMessage id="mt.zhuangtai" />,
       dataIndex: 'status',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      hideInSearch: true,
       valueEnum: getEnum().Enum.KlineHistoryPriceStatus,
-      width: 120
+      width: 110
     },
     {
       title: <FormattedMessage id="mt.hangqingyuanshijian" />,
-      dataIndex: 'timestamp2',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      copyable: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120,
+      dataIndex: 'sourceTimestamp',
+      hideInSearch: true,
+      width: 195,
       align: 'right',
-      fixed: 'right',
-      renderText(text, record, index, action) {
-        return dayjs(record.sourceTimestamp).format('YYYY-MM-DD HH:mm:ss:SSS')
-      }
+      renderText: (_text, record) => (record.sourceTimestamp ? dayjs(record.sourceTimestamp).format('YYYY-MM-DD HH:mm:ss.SSS') : '--')
     },
 
-    // 表单搜索项
+    // Search form items
     {
       dataIndex: 'queryTime',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'dateTime', // 值的类型,会生成不同的渲染器
+      valueType: 'dateTime',
       hideInSearch: false,
       hideInTable: true,
       fieldProps: {
-        format: 'YYYY-MM-DD HH',
+        format: 'YYYY-MM-DD HH:mm:ss',
         allowClear: false,
-        className: '!w-[240px]',
+        className: '!w-[230px]',
         placeholder: getIntl().formatMessage({ id: 'mt.xuanzeshijian' }),
         disabledDate: diabledAntdDate,
         disabledTime: disabledAntdTime,
-        onOpenChange: (open: boolean) => {
-          setCalendarOpen(open)
-        },
+        onOpenChange: (open: boolean) => setCalendarOpen(open),
         open: calendarOpen,
-        // 强制更新组件渲染
         key: calendarOpen ? 'open' : 'closed'
       },
       colSize: 0.9
     },
     {
       dataIndex: 'symbol',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      // valueType: 'select', // 值的类型,会生成不同的渲染器
       hideInSearch: false,
       hideInTable: true,
       valueType: 'select',
       valueEnum: optionsToEnum(symbolOptions),
       fieldProps: {
         allowClear: false,
+        showSearch: true,
         className: '!w-[180px]',
         placeholder: getIntl().formatMessage({ id: 'mt.jiaoyidui' })
       },
@@ -175,36 +129,29 @@ export const getColumns = (symbolOptions: any, onSearchPrice: any, onChangeStatu
     },
     {
       dataIndex: 'price',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
       hideInSearch: false,
       hideInTable: true,
       fieldProps: {
-        className: '!w-[200px]',
+        className: '!w-[180px]',
         placeholder: getIntl().formatMessage({ id: 'mt.bendisousuojiage' }),
-        onChange: (e) => {
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
           setSearchValue(e.target.value)
-          onSearchPrice?.(e.target.value)
+          onSearchPrice(e.target.value)
         }
       },
       colSize: 0.9
     },
     {
       dataIndex: 'status',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      // valueType: 'select', // 值的类型,会生成不同的渲染器
       hideInSearch: false,
       hideInTable: true,
       valueType: 'select',
       valueEnum: getEnum().Enum.KlineHistoryPriceStatus,
       fieldProps: {
         allowClear: true,
-        className: '!w-[180px]',
+        className: '!w-[160px]',
         placeholder: getIntl().formatMessage({ id: 'mt.bendiguolvzhuangtai' }),
-        onChange: (value) => {
-          onChangeStatus?.(value, [])
-        }
+        onChange: (value: string) => onChangeStatus(value || '')
       },
       colSize: 0.9
     }

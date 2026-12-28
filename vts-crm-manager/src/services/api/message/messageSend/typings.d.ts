@@ -62,11 +62,11 @@ declare namespace MessageSend {
     /**
      * 操作人
      */
-    createUser?: number
+    createUser?: string
     /**
      * 主键
      */
-    id?: number
+    id?: string
     /**
      * 1即时发送，0定时发送
      */
@@ -106,11 +106,31 @@ declare namespace MessageSend {
     /**
      * 修改人
      */
-    account?: number
+    account?: string
     /**
      * 用户UID，多个逗号隔开
      */
     userUid?: string
+    /**
+     * 通知类型（SYSTEM/ANNOUNCEMENT/TRADE）
+     */
+    noticeType?: 'SYSTEM' | 'ANNOUNCEMENT' | 'TRADE'
+    /**
+     * 发布渠道
+     */
+    publishChannels?: ('APP' | 'WEB' | 'PC')[]
+    /**
+     * 结束时间
+     */
+    endTime?: string
+    /**
+     * 是否置顶
+     */
+    pinned?: boolean
+    /**
+     * 是否已取消
+     */
+    cancelled?: boolean
   }
   // 新建站内信-新增
   type SubmitMessageSendParams = {
@@ -129,7 +149,7 @@ declare namespace MessageSend {
     /**
      * 主键
      */
-    id?: number
+    id?: string
     /**
      * IMMEDIATE即时发送，SCHEDULED定时发送
      */
@@ -150,5 +170,25 @@ declare namespace MessageSend {
      * 用户UID，多个逗号隔开
      */
     userUid?: string
+    /**
+     * 通知类型
+     */
+    noticeType?: 'SYSTEM' | 'ANNOUNCEMENT' | 'TRADE'
+    /**
+     * 发布渠道
+     */
+    publishChannels?: ('APP' | 'WEB' | 'PC')[]
+    /**
+     * 结束时间
+     */
+    endTime?: string
+    /**
+     * 是否置顶
+     */
+    pinned?: boolean
+    /**
+     * 模板ID
+     */
+    templateId?: string
   }
 }

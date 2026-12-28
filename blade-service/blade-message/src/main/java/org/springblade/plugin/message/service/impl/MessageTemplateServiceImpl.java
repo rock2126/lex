@@ -19,6 +19,7 @@ package org.springblade.plugin.message.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import io.jsonwebtoken.lang.Assert;
 import org.springblade.plugin.message.dto.MessageTemplateDTO;
+import org.springblade.plugin.message.enums.MessageGradeEnum;
 import org.springblade.plugin.message.dto.MessageTemplateQueryDTO;
 import org.springblade.plugin.message.dto.MessageTemplateUpdateDTO;
 import org.springblade.plugin.message.entity.MessageTemplateEntity;
@@ -80,9 +81,21 @@ public class MessageTemplateServiceImpl extends ServiceImpl<MessageTemplateMappe
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public Boolean saveOrUpdate(MessageTemplateDTO messageTemplateDTO) {
+		var translations = messageTemplateDTO.getMessageTemplateLanguageDTOList();
+		if (translations == null || translations.isEmpty()
+			|| translations.stream().anyMatch(row -> row == null || row.getLanguage() == null || row.getLanguage().isBlank()
+				|| row.getTitle() == null || row.getTitle().isBlank() || row.getContent() == null || row.getContent().isBlank())
+			|| !"en-US".equals(translations.get(0).getLanguage())
+			|| translations.stream().map(row -> row.getLanguage()).distinct().count() != translations.size()) {
+			return false;
+		}
 		MessageTemplateEntity messageTemplate = new MessageTemplateEntity();
 		BeanUtils.copyProperties(messageTemplateDTO, messageTemplate);
 		messageTemplate.setType(messageTemplateDTO.getType());
+		if (messageTemplateDTO.getId() == null) {
+			messageTemplate.setGrade(MessageGradeEnum.ORDINARY);
+			messageTemplate.setIsSave(true);
+		}
 		messageTemplate.setTitle(messageTemplateDTO.getMessageTemplateLanguageDTOList().get(0).getTitle());
 		messageTemplate.setContent(messageTemplateDTO.getMessageTemplateLanguageDTOList().get(0).getContent());
 		messageTemplate.setLanguage(messageTemplateDTO.getMessageTemplateLanguageDTOList().get(0).getLanguage());

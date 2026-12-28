@@ -24,6 +24,7 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
   const [formData, setFormData] = useState<any>({})
   const [form] = Form.useForm()
   const calculationType = Form.useWatch('calculationType', form)
+  const executionMode = Form.useWatch('executionMode', form) || 'MARKET'
 
   useImperativeHandle(ref, () => {
     return form
@@ -101,11 +102,72 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
               hiddenPrecision
             />
             {/* )} */}
+            <ProFormSelect
+              name="executionMode"
+              required
+              label="成交模式"
+              initialValue="MARKET"
+              options={[
+                { label: '市价 (Market)', value: 'MARKET' },
+                { label: '现价 (Instant)', value: 'INSTANT' }
+              ]}
+              fieldProps={{ allowClear: false }}
+            />
+            {executionMode === 'INSTANT' && (
+              <>
+                <ProFormDigit
+                  name="maxTimeDeviation"
+                  label="最大时间偏差（秒）"
+                  initialValue={7}
+                  fieldProps={{ min: 0, precision: 0, controls: false }}
+                />
+                <ProFormDigit
+                  name="maxPositiveSlippage"
+                  label="最大正滑点（points，留空不限）"
+                  fieldProps={{ min: 0, precision: 0, controls: false }}
+                />
+                <ProFormDigit
+                  name="maxNegativeSlippage"
+                  label="最大负滑点（points，留空不限）"
+                  fieldProps={{ min: 0, precision: 0, controls: false }}
+                />
+              </>
+            )}
+            <ProFormSelect
+              name="fillModes"
+              mode="multiple"
+              label="填充模式（非必填）"
+              options={[
+                { label: 'FOK (Fill or Kill)', value: 'FOK' },
+                { label: 'IOC (Immediate or Cancel)', value: 'IOC' }
+              ]}
+            />
+            <ProFormSelect
+              name="expireModes"
+              required
+              mode="multiple"
+              initialValue={['GTC']}
+              label="过期类型"
+              options={[
+                { label: '永不过期 (GTC)', value: 'GTC' },
+                { label: '今天 (Intraday)', value: 'INTRADAY' },
+                { label: '指定日 (Specified Day)', value: 'SPECIFIED_DAY' },
+                { label: '自定义 (Specified)', value: 'SPECIFIED' }
+              ]}
+            />
             <ProFormDigit
               required
               name="limitStopLevel"
               label={intl.formatMessage({ id: 'mt.xianjiahetingsunjibie' })}
-              fieldProps={{ suffix: 'PT', controls: false }}
+              fieldProps={{ suffix: 'PT', controls: false, min: 0, precision: 0 }}
+              maxLength={15}
+              hiddenPrecision={false}
+            />
+            <ProFormDigit
+              name="freezeLevel"
+              label="冻结级别 (points)"
+              initialValue={0}
+              fieldProps={{ suffix: 'PT', controls: false, min: 0, precision: 0 }}
               maxLength={15}
               hiddenPrecision={false}
             />

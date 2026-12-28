@@ -1,13 +1,13 @@
 import { EditableFormInstance, ProFormInstance } from '@ant-design/pro-components'
 import { getIntl, useIntl } from '@umijs/max'
-import { Form } from 'antd'
+import { Form, message } from 'antd'
 import { NamePath } from 'antd/es/form/interface'
 import { FormInstance } from 'antd/lib'
 import React, { useRef, useState } from 'react'
 
 import EditableTable from '@/components/Admin/StandardTable/EditableTable'
+import { LEVERAGE_RULE_CAP, validateLeverageTierCount } from '@/pages/admin/symbol/rules'
 import { isTruthy } from '@/utils'
-import { message } from '@/utils/message'
 
 import { getColumns } from './tableConfig'
 
@@ -59,6 +59,10 @@ export default ({ title, form, name }: IProps) => {
             if (!values?.length) {
               return Promise.reject(intl.formatMessage({ id: 'mt.qingwanshanxiefudonggangganfengxiankongzhi' }))
             }
+            const capCheck = validateLeverageTierCount(values)
+            if (!capCheck.valid) {
+              return Promise.reject(new Error(capCheck.error))
+            }
             return Promise.resolve()
           }
         }
@@ -80,6 +84,11 @@ export default ({ title, form, name }: IProps) => {
         scroll={{ y: 300 }}
         tableExtraRender={() => title}
         checkRowSaveBefore={(record) => {
+          const allRows = (form.getFieldValue(name) as unknown[] | undefined) || []
+          if (allRows.length > LEVERAGE_RULE_CAP) {
+            message.error(`浮动杠杆层级最多支持 ${LEVERAGE_RULE_CAP} 条`)
+            return true
+          }
           if (!record.bag_nominal_value || !isTruthy(record?.maxMinMap?.lever_start_value) || !record?.maxMinMap?.lever_end_value) {
             message.info(getIntl().formatMessage({ id: 'mt.qingwanshanbiaodanxiang' }))
             return true

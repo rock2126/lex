@@ -10,6 +10,7 @@ import SpreadFormItem from '@/components/Admin/Form/SpreadFormItem'
 import SymbolFormTreeSelect from '@/components/Admin/Form/SymbolFormTreeSelect'
 import { getEnum } from '@/constants/enum'
 import { useEnv } from '@/context/envProvider'
+import { validateSymbolCodeAndSuffix } from '@/pages/admin/symbol/rules'
 import { getSymbolCategory } from '@/services/api/common'
 import { getSymbolTree } from '@/services/api/quoteSource'
 
@@ -122,6 +123,54 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
             ]}
           />
           <ProFormText required maxLength={60} name="alias" label={intl.formatMessage({ id: 'mt.pingzhongbieming' })} />
+          <ProFormText
+            maxLength={10}
+            name="codeSuffix"
+            label="代码后缀（最多 10 字符）"
+            placeholder="如 .pro / .us"
+            rules={[
+              {
+                validator(_rule, value) {
+                  if (!value) return Promise.resolve()
+                  const currentSym = form.getFieldValue('symbol') || 'SYM'
+                  const check = validateSymbolCodeAndSuffix(String(currentSym), String(value))
+                  return check.valid ? Promise.resolve() : Promise.reject(new Error(check.error))
+                }
+              }
+            ]}
+          />
+          <ProFormSelect
+            name="listingStatus"
+            label="发行状态"
+            initialValue="LISTED"
+            options={[
+              { label: '已上市', value: 'LISTED' },
+              { label: '已退市', value: 'DELISTED' }
+            ]}
+          />
+          <ProFormSelect
+            name="priceType"
+            label="价格类型"
+            initialValue="SPOT"
+            options={[
+              { label: '现货', value: 'SPOT' },
+              { label: '期货', value: 'FUTURES' },
+              { label: '期权', value: 'OPTIONS' }
+            ]}
+          />
+          <ProFormText
+            maxLength={64}
+            name="sourceSymbol"
+            label="源品种 (Source)"
+            placeholder="留空或填自身则使用自身行情"
+            disabled={Number(initialValues?.openPositionCount || 0) > 0}
+            tooltip={
+              Number(initialValues?.openPositionCount || 0) > 0
+                ? '当前品种下存在持仓订单，无法更改 source！'
+                : '可复用源品种经网关偏移后的实时与历史行情'
+            }
+          />
+          <ProFormText maxLength={32} name="isin" label="ISIN" placeholder="可选" />
           <SymbolFormTreeSelect
             label={intl.formatMessage({ id: 'mt.suoshuzubie' })}
             fieldProps={{
@@ -163,7 +212,7 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
             name="symbolDecimal"
             required
             label={intl.formatMessage({ id: 'mt.xiaoshuwei' })}
-            options={Array.from({ length: 9 }, (k, v) => ({ label: String(v), value: String(v) }))}
+            options={Array.from({ length: 17 }, (_k, v) => ({ label: String(v), value: String(v) }))}
           />
           <SpreadFormItem form={form} />
           <ProFormSelect

@@ -1,29 +1,28 @@
+import { useAccess } from '@umijs/max'
+import { useEffect, useMemo } from 'react'
+
 import StandardTable from '@/components/Admin/StandardTable'
+import { sortClientAccounts } from '@/pages/admin/customer/parityUtils'
 
 import { getColumns } from './tableConfig'
 
-type Params = API.PageParams
-type IProps = {
+type Props = {
   getTotal?: (total: number) => void
-  /**客户列表ID */
-  clientId: any
   initialValues?: Customer.ListItem
 }
 
-function Table({ getTotal, clientId, initialValues }: IProps) {
+export default function Table({ getTotal, initialValues }: Props) {
+  const access = useAccess()
+  const accounts = useMemo(() => sortClientAccounts(initialValues?.accountList || []), [initialValues?.accountList])
+  useEffect(() => {
+    getTotal?.(accounts.length)
+  }, [accounts.length, getTotal])
   return (
-    <StandardTable
-      columns={getColumns()}
+    <StandardTable<User.AccountItem>
+      columns={getColumns(access.canAction('customer:account:edit'))}
       hideSearch
-      // ghost
-      // action={{
-      //   query: (params) => getAccountPageList({ ...params, clientId })
-      // }}
-      getRequestResult={(res) => getTotal?.(res.total)}
-      // @ts-ignore
-      dataSource={initialValues?.accountList || []}
+      pagination={false}
+      dataSource={accounts}
     />
   )
 }
-
-export default Table

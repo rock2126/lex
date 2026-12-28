@@ -5,16 +5,13 @@ import StandardTable, { Instance } from '@/components/Admin/StandardTable'
 import { AddButton } from '@/components/Base/Button'
 import { getMessageSendList, removeMessageSend } from '@/services/api/message/messageSend'
 
-import ModalForm from './ModalForm'
+import SendModal from '../../comp/SendModal'
 import { getColumns } from './tableConfig'
-
-type Params = API.PageParams
 
 export default function List() {
   const tableRef = useRef<Instance>(null)
-  const [modalInfo, setModalInfo] = useState<MessageSend.MessageSendListItem>({})
+  const [modalInfo, setModalInfo] = useState<MessageSend.MessageSendListItem | null>()
   const reload = () => tableRef.current?.action?.reload?.()
-  const modalRef = useRef<any>(null)
 
   return (
     <>
@@ -24,19 +21,18 @@ export default function List() {
         tableExtraRender={() => (
           <AddButton
             onClick={() => {
-              modalRef.current?.show()
+              setModalInfo(null)
             }}
           >
             <FormattedMessage id="mt.xinzhenggonggao" />
           </AddButton>
         )}
-        renderEditBtn={(record: any) => {
+        renderEditBtn={(record) => {
           return (
             <a
               className="!text-primary text-sm font-medium"
               onClick={() => {
                 setModalInfo(record)
-                modalRef.current?.show()
               }}
             >
               <FormattedMessage id="common.chakan" />
@@ -50,7 +46,9 @@ export default function List() {
         }}
         ref={tableRef}
       />
-      <ModalForm info={modalInfo} reload={reload} onClose={() => setModalInfo({})} ref={modalRef} />
+      {modalInfo !== undefined && (
+        <SendModal channel="station-msg" info={modalInfo} reload={reload} onClose={() => setModalInfo(undefined)} />
+      )}
     </>
   )
 }

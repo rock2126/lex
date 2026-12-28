@@ -1,68 +1,112 @@
 import { ProFormText } from '@ant-design/pro-components'
-import { FormattedMessage, useIntl } from '@umijs/max'
-import { Col, Form, Row } from 'antd'
+import { FormattedMessage } from '@umijs/max'
+import { Col, Form, FormInstance, message, Row, Select } from 'antd'
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 
 import { transferWeekDay } from '@/constants/enum'
+import { SessionRange, validateDailyInitTime } from '@/pages/admin/symbol/rules'
+import { groupBy } from '@/utils'
 import { formatTimeStr } from '@/utils/business'
 
 import EditModal from './comp/EditModal'
 
-type IProps = {
-  style?: React.CSSProperties
-  onFieldsChange?: (changedFields: any, allFields: any) => void
-  onValuesChange?: (values: any) => void
-  initialValues?: any
+type WeekDayKey = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+
+type TradeTimeRow = {
+  weekDay: WeekDayKey
+  trade: number[]
+  price: number[]
+  isAlone: boolean
 }
 
-export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValues }: IProps, ref) => {
-  const intl = useIntl()
-  const [formData, setFormData] = useState<any>({})
+type TradeTimeTabProps = {
+  style?: React.CSSProperties
+  onFieldsChange?: (changedFields: unknown, allFields: unknown) => void
+  onValuesChange?: (values: Record<string, unknown>) => void
+  initialValues?: Record<string, unknown>
+  tabList?: Array<{ key: string; ref?: React.RefObject<FormInstance | undefined> }>
+}
+
+const DEFAULT_ROWS: TradeTimeRow[] = [
+  { weekDay: 'MONDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
+  { weekDay: 'TUESDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
+  { weekDay: 'WEDNESDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
+  { weekDay: 'THURSDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
+  { weekDay: 'FRIDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
+  { weekDay: 'SATURDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
+  { weekDay: 'SUNDAY', trade: [0, 1440], price: [0, 1440], isAlone: false }
+]
+
+const TIMEZONE_OPTIONS = [
+  'UTC+12:00',
+  'UTC+11:00',
+  'UTC+10:00',
+  'UTC+09:00',
+  'UTC+08:00',
+  'UTC+07:00',
+  'UTC+03:00',
+  'UTC+02:00',
+  'UTC+00:00',
+  'UTC-04:00',
+  'UTC-05:00'
+].map((tz) => ({ label: tz, value: tz }))
+
+export default forwardRef<FormInstance, TradeTimeTabProps>(({ style, onFieldsChange, onValuesChange, initialValues, tabList }, ref) => {
+  const [formData, setFormData] = useState<Record<string, unknown>>({})
   const [form] = Form.useForm()
-  const [rows, setRows] = useState<any[]>([])
+  const [rows, setRows] = useState<TradeTimeRow[]>(DEFAULT_ROWS)
 
-  useImperativeHandle(ref, () => {
-    return form
-  })
+  useImperativeHandle(ref, () => form)
 
   useEffect(() => {
-    // 转换交易时间配置
-    if (initialValues?.tradeTimeConf) {
-      const tradeTimeConf = initialValues.tradeTimeConf
-      setRows(tradeTimeConf)
+    if (Array.isArray(initialValues?.tradeTimeConf) && initialValues.tradeTimeConf.length > 0) {
+      setRows(initialValues.tradeTimeConf as TradeTimeRow[])
     }
-  }, [initialValues])
+    if (initialValues?.exchangeTimeZone) {
+      form.setFieldValue('exchangeTimeZone', initialValues.exchangeTimeZone)
+    }
+  }, [initialValues, form])
 
   useEffect(() => {
-    // 默认值
-    setRows([
-      { weekDay: 'MONDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
-      { weekDay: 'TUESDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
-      { weekDay: 'WEDNESDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
-      { weekDay: 'THURSDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
-      { weekDay: 'FRIDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
-      { weekDay: 'SATURDAY', trade: [0, 1440], price: [0, 1440], isAlone: false },
-      { weekDay: 'SUNDAY', trade: [0, 1440], price: [0, 1440], isAlone: false }
-    ])
-  }, [])
-
-  useEffect(() => {
-    // 实时设置表单值
     form.setFieldValue('tradeTimeConf', rows)
-  }, [rows])
+  }, [rows, form])
+
+  const quotePriceForm = tabList?.find((item) => item?.key === 'QuotePrice')?.ref?.current
+
+  const handleRowUpdated = (weekDay: string, values: { isAlone: boolean; price: number[]; trade: number[] }) => {
+    const nextRows = rows.map((row) =>
+      row.weekDay === weekDay
+        ? {
+            ...row,
+            price: values.price,
+            trade: values.trade,
+            isAlone: values.isAlone
+          }
+        : row
+    )
+
+    const dailyInitTime =
+      (quotePriceForm?.getFieldValue(['quotationConf', 'klineRuleConf', 'dailyInitTime']) as string | undefined) || '00:00'
+    const weeklySessions: SessionRange[][] = nextRows.map((r) =>
+      groupBy(r.price || [], 2).map((pair) => ({
+        start: Number(pair[0] || 0),
+        end: Number(pair[1] || 0)
+      }))
+    )
+    const initCheck = validateDailyInitTime(dailyInitTime, weeklySessions)
+    if (!initCheck.valid) {
+      message.error('行情时间不能与初始化时间重叠')
+      return
+    }
+    setRows(nextRows)
+  }
 
   return (
     <Form
-      onFinish={async (values) => {
-        // console.log('onFinish values', values)
-      }}
-      onFinishFailed={(errorInfo) => {
-        // console.log('onFinishFailed', errorInfo)
-      }}
-      onValuesChange={async (values) => {
-        const newValues = { ...formData, ...values }
-        setFormData(newValues)
-        onValuesChange?.(newValues)
+      onValuesChange={(_, allValues) => {
+        const next = { ...formData, ...allValues }
+        setFormData(next)
+        onValuesChange?.(next)
       }}
       onFieldsChange={(changedFields, allFields) => {
         onFieldsChange?.(changedFields, allFields)
@@ -73,8 +117,13 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
       style={style}
     >
       <div className="flex items-start flex-col w-full">
-        <div className="text-base font-semibold pb-7">
-          <FormattedMessage id="mt.symbol.shezhidanrijiaoyishijianduan.biaoti" />
+        <div className="w-full flex items-center justify-between pb-5">
+          <div className="text-base font-semibold">
+            <FormattedMessage id="mt.symbol.shezhidanrijiaoyishijianduan.biaoti" />
+          </div>
+          <Form.Item name="exchangeTimeZone" label="交易所时区" initialValue="UTC+08:00" className="mb-0">
+            <Select style={{ width: 160 }} options={TIMEZONE_OPTIONS} />
+          </Form.Item>
         </div>
         <div className="w-full grid border border-gray-220 rounded-[15px]">
           <Row className="border-b border-gray-150">
@@ -91,10 +140,10 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
               <FormattedMessage id="common.op" />
             </Col>
           </Row>
-          {rows.map((item, idx) => {
-            const weekDayName = transferWeekDay(item?.weekDay)
+          {rows.map((item) => {
+            const weekDayName = transferWeekDay(item.weekDay)
             return (
-              <Row key={idx} className="border-b last:border-none border-gray-150">
+              <Row key={item.weekDay} className="border-b last:border-none border-gray-150">
                 <Col className="text-sm text-center py-[10px] text-primary border-r border-gray-150" span={4}>
                   {weekDayName}
                 </Col>
@@ -114,18 +163,8 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
                     ...item,
                     weekDayName
                   }}
-                  onFinish={(values: any) => {
-                    // console.log('values', values)
-                    setRows((data) =>
-                      data.map((v) => {
-                        if (v.weekDay === item.weekDay && values?.price?.length) {
-                          v.trade = values.trade
-                          v.price = values.price
-                          v.isAlone = values.isAlone
-                        }
-                        return v
-                      })
-                    )
+                  onFinish={(values) => {
+                    handleRowUpdated(item.weekDay, values)
                   }}
                 />
               </Row>
@@ -133,7 +172,6 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
           })}
         </div>
       </div>
-      {/* 隐藏表单提交 */}
       <ProFormText hidden name="tradeTimeConf" />
     </Form>
   )

@@ -24,6 +24,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.tool.api.R;
@@ -56,6 +57,7 @@ import java.util.Map;
  * @since 2024-09-20
  */
 @RestController
+@PreAuth(menu = "msg:station-msg")
 @AllArgsConstructor
 @RequestMapping("message/messageTemplate")
 @Tag(name = "消息模版接口")
@@ -138,6 +140,7 @@ public class MessageTemplateController extends BladeController {
 	/**
 	 * 消息模版 新增或修改
 	 */
+	@PreAuth("hasMenu(#messageTemplateDTO.id == null ? 'msg:station-msg:add-template' : 'msg:station-msg:edit-template')")
 	@PostMapping("/submit")
 	@ApiOperationSupport(order = 6)
 	@Operation(summary = "消息模版-新增或修改", description = "传入messageTemplate")
@@ -148,6 +151,7 @@ public class MessageTemplateController extends BladeController {
 	/**
 	 * 消息模版 删除
 	 */
+	@PreAuth(menu = "msg:station-msg:edit-template")
 	@PostMapping("/remove")
 	@ApiOperationSupport(order = 7)
 	@Operation(summary = "消息模版-删除", description = "传入ids")
@@ -155,6 +159,7 @@ public class MessageTemplateController extends BladeController {
 		return R.status(messageTemplateService.removeByIds(Func.toLongList(ids)));
 	}
 
+	@PreAuth(menu = "msg:station-msg:edit-template")
 	@PostMapping("/updateSwitch")
 	@Operation(summary = "发送开关", description = "传入开关状态true false")
 	public R updateSwitch(@Valid @RequestBody MessageTemplateUpdateDTO messageTemplateUpdateDTO) {

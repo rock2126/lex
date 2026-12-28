@@ -1,67 +1,71 @@
+import { EditOutlined } from '@ant-design/icons'
 import { ProCard } from '@ant-design/pro-components'
-import { FormattedMessage, useParams } from '@umijs/max'
+import { FormattedMessage, useIntl, useParams } from '@umijs/max'
 import { useRequest } from 'ahooks'
-import { Spin } from 'antd'
+import { Button, Descriptions, Empty, Space, Spin, Table, Tabs, Tag } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import Big from 'big.js'
 import { observer } from 'mobx-react'
-import { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
 import StandardTable from '@/components/Admin/StandardTable'
 import { getEnum } from '@/constants/enum'
 import { useStores } from '@/context/mobxProvider'
-import { getOrderAllDetail, getOrderDetail } from '@/services/api/tradeCore/order'
+import { getOrderAllDetail } from '@/services/api/tradeCore/order'
 import { formatNum } from '@/utils'
 import { removeEmptyChildren } from '@/utils/tree'
 
-import OrderDrawer from '../OrderDrawer'
-import { getColumns } from './tableConfig'
-
-type Params = API.PageParams
+import {
+  calculateSlippagePoints,
+  calculateTotalPnl,
+  formatMsTimestamp,
+  normalizePendingStatus,
+  type OrderEditableValues,
+  type OrderEntityKind,
+  resolveSourceLabel,
+  resolveTradeReasonLabel
+} from '../../model'
+import OrderDrawer, { type OrderInfo } from '../OrderDrawer'
+import InlineEditModal, { type InlineEditAuditEntry } from './InlineEditModal'
+import { getColumns, type OrderDetailTreeRow } from './tableConfig'
 
 type IProps = {
   /**订单类型：订单管理、持仓单、成交单 */
   type: 'order' | 'position' | 'close'
 }
 
-export const transferTableData = (info: Order.OrderDetailListItem | undefined) => {
+export const transferTableData = (info: Order.OrderDetailListItem | undefined): OrderDetailTreeRow => {
+  const positionId = String(info?.id ?? '')
   return {
-    // 第一层：持仓单
     ...info,
-    row_key: `${info?.id}_${info?.tradeAccountId}`, // id可能不是唯一的，使用row_key自定义id
+    row_key: `pos_${positionId}_${info?.tradeAccountId ?? ''}`,
     tradePrice: info?.closePrice,
-    // 第一层、第三层 createReason也没有字段
-    tradingVolume: info?.orderVolume, // 统一三层的字段一致
-    row_type: 'position', // 弹窗类型标识
-    direction: getEnum().Enum.TradeBuySell[info?.buySell as string]?.text, // 交易方向
-    price: formatNum(info?.startPrice), // 持仓单：开仓均价
+    tradingVolume: info?.orderVolume,
+    row_type: 'position',
+    direction: getEnum().Enum.TradeBuySell[info?.buySell as string]?.text,
+    price: formatNum(info?.startPrice),
     accountDetail: {
-      userAccount: info?.userAccount,
-      // @ts-ignore
-      clientId: info?.userId,
-      ...info?.accountDetail
+      ...(info?.accountDetail || ({} as Order.OrderAccountDetail))
     },
-    // 第二层：委托单
     children: (info?.ordersInfo || []).map((item) => {
       return {
         ...item,
-        // 持仓单的accountDetail 20241114
         accountDetail: info?.accountDetail,
-        row_key: item.id,
-        row_type: 'order', // 弹窗类型标识
-        direction: getEnum().Enum.TradeBuySell[item.buySell as string]?.text, // 交易方向
-        price: item.limitPrice ? formatNum(item.limitPrice, { isTruncateDecimal: false }) : <FormattedMessage id="mt.shijia" />, // 委托单：请求价
+        row_key: `ord_${item.id ?? ''}`,
+        row_type: 'order',
+        direction: getEnum().Enum.TradeBuySell[item.buySell as string]?.text,
+        price: item.limitPrice ? formatNum(item.limitPrice, { isTruncateDecimal: false }) : <FormattedMessage id="mt.shijia" />,
         tradingVolume: item.orderVolume,
         layers: 2,
-        // 第三层：成交单
         children: (item.tradeRecordsInfo || []).map((v) => {
           return {
             ...v,
-            // 持仓单的accountDetail 20241114
             accountDetail: info?.accountDetail,
-            direction: getEnum().Enum.OrderInOut[v.inOut as string]?.text, // 交易方向
-            price: formatNum(v.inOut === 'IN' ? v.startPrice : v.tradePrice, { isTruncateDecimal: false }), // 成交单：成交价
-            row_type: 'close', // 弹窗类型标识
-            row_key: v.id,
+            direction: getEnum().Enum.OrderInOut[v.inOut as string]?.text,
+            price: formatNum(v.inOut === 'IN' ? v.startPrice : v.tradePrice, { isTruncateDecimal: false }),
+            row_type: 'close',
+            row_key: `deal_${v.id ?? ''}`,
             layers: 3
           }
         })
@@ -70,160 +74,624 @@ export const transferTableData = (info: Order.OrderDetailListItem | undefined) =
   }
 }
 
-/**订单详情：订单列表、持仓单、成交单 */
+type FlatDealRow = Order.TradeRecordsPageListItem & {
+  parentOrder?: Order.OrderPageListItem
+}
+
 function Detail({ type }: IProps) {
+  const intl = useIntl()
+  const zh = intl.locale.startsWith('zh')
+  const t = useCallback((zhText: string, enText: string) => (zh ? zhText : enText), [zh])
+
   const params = useParams()
   const id = params.id
-  const { run: queryOrderDetail, data: orderData } = useRequest(getOrderDetail, { manual: true })
   const { run, loading, data } = useRequest(getOrderAllDetail, { manual: true })
   const [pageLoading, setPageLoading] = useState(false)
-  const [expandedRowKeys, setExpandedRowKeys] = useState<any>([])
+  const [expandedRowKeys, setExpandedRowKeys] = useState<React.Key[]>([])
   const { ws } = useStores()
-  const [orderQuoteSource, setOrderQuoteSource] = useState<any>([]) // 委托单数据
+  const [orderQuoteSource, setOrderQuoteSource] = useState<OrderDetailTreeRow[]>([])
+  const [orderRawDetails, setOrderRawDetails] = useState<Order.OrderDetailListItem[]>([])
+  const [activeTab, setActiveTab] = useState<'execution' | 'request' | 'audit'>('execution')
 
-  const isOrderDetail = type === 'order' // 委托订单详情
+  // Selected entity for inspection & V2.1.0 inline editing
+  const [selectedDealIndex, setSelectedDealIndex] = useState(0)
+  const [auditEntries, setAuditEntries] = useState<InlineEditAuditEntry[]>([])
+  const [editTarget, setEditTarget] = useState<{
+    entityId: string
+    entityKind: OrderEntityKind
+    dealDirection?: 'IN' | 'OUT' | 'IN_OUT'
+    initialValues: OrderEditableValues & { tradingPnl?: string | number }
+  } | null>(null)
+  const [localOverrides, setLocalOverrides] = useState<Record<string, OrderEditableValues>>({})
+
+  const isOrderDetail = type === 'order'
   const allDetail = data?.data
-  const ordersInfo = allDetail?.ordersInfo || []
-  const info = isOrderDetail ? orderData?.data : allDetail
+  const info: Order.OrderDetailListItem | undefined = isOrderDetail ? orderRawDetails[0] : allDetail
 
-  const dataSource = isOrderDetail
-    ? // [
-      //     {
-      //       ...(orderData?.data || {}),
-      //       row_key: orderData?.data?.id,
-      //       direction: getEnum().Enum.TradeBuySell[orderData?.data?.buySell as string]?.text,
-      //       tradingVolume: `${orderData?.data?.tradingVolume}/${orderData?.data?.orderVolume}`, // 委托单订单详情的交易量展示为：实际交易手数/下单手数
-      //       price: orderData?.data?.limitPrice ? (
-      //         formatNum(orderData?.data.limitPrice, { precision: 2 })
-      //       ) : (
-      //         <FormattedMessage id="mt.shijia" />
-      //       ), // 委托单：请求价
-      //       row_type: 'order' // 弹窗类型标识
-      //     }
-      //   ]
-      orderQuoteSource
-    : [
-        // 三层结构：持仓单、委托单、成交单
-        transferTableData(info)
-      ]
+  const dataSource: OrderDetailTreeRow[] = useMemo(() => {
+    if (isOrderDetail) return orderQuoteSource
+    return info ? [transferTableData(info)] : []
+  }, [isOrderDetail, orderQuoteSource, info])
 
-  // 订单详情，根据bagOrderIds拆解依次获取订单详情
-  const getOrderDetailForQuoteSource = async () => {
-    const result: any = []
-    const bagIds = (id || '').split(',') // 委托单id可能有多个，处理传递多个的情况
-    for (let bagId of bagIds) {
-      const res = await getOrderAllDetail({ id: bagId })
-      const data = res?.data
-      result.push(transferTableData(data))
-    }
-    console.log('result', result)
-    setOrderQuoteSource(result)
-    setPageLoading(false)
-  }
-
-  useEffect(() => {
-    if (id) {
-      // setExpandedRowKeys([id])
-      if (isOrderDetail) {
-        // queryOrderDetail({ id })
-        setPageLoading(true)
-        getOrderDetailForQuoteSource()
-      } else {
-        // 持仓单/成交记录详情
-        run({ id })
+  // Flatten deals sorted ascending by timestamp (newest at bottom per `订单详情（新）`)
+  const deals: FlatDealRow[] = useMemo(() => {
+    const orders = info?.ordersInfo || []
+    const list: FlatDealRow[] = []
+    for (const ord of orders) {
+      for (const tr of ord.tradeRecordsInfo || []) {
+        list.push({ ...tr, parentOrder: ord })
       }
     }
+    return list.sort((a, b) => String(a.createTime || '').localeCompare(String(b.createTime || '')))
+  }, [info])
+
+  useEffect(() => {
+    if (deals.length > 0) {
+      // Position opens on latest deal (bottom of ascending list)
+      setSelectedDealIndex(deals.length - 1)
+    } else {
+      setSelectedDealIndex(0)
+    }
+  }, [deals.length])
+
+  const getOrderDetailForQuoteSource = useCallback(async () => {
+    const result: OrderDetailTreeRow[] = []
+    const rawList: Order.OrderDetailListItem[] = []
+    const bagIds = (id || '').split(',').filter(Boolean)
+    for (const bagId of bagIds) {
+      const res = await getOrderAllDetail({ id: bagId })
+      if (res?.data) {
+        rawList.push(res.data)
+        result.push(transferTableData(res.data))
+      }
+    }
+    setOrderRawDetails(rawList)
+    setOrderQuoteSource(result)
+    setPageLoading(false)
   }, [id])
 
   useEffect(() => {
-    // 展开
-    if (dataSource.length) {
-      setExpandedRowKeys([dataSource[0]?.row_key])
+    if (id) {
+      if (isOrderDetail) {
+        setPageLoading(true)
+        getOrderDetailForQuoteSource()
+      } else {
+        run({ id })
+      }
     }
-  }, [info])
+  }, [id, isOrderDetail, getOrderDetailForQuoteSource, run])
 
-  const orderQuoteSourceItem = orderQuoteSource[0] // 订单详情 有多条获取第一条
+  useEffect(() => {
+    if (dataSource.length) {
+      setExpandedRowKeys([dataSource[0].row_key])
+    }
+  }, [dataSource])
+
+  const selectedDeal = deals[selectedDealIndex]
+  const selectedOrder = selectedDeal?.parentOrder || info?.ordersInfo?.[0]
+
+  const positionStatus = useMemo(() => {
+    const raw = String(info?.status || '').toUpperCase()
+    if (raw === 'FINISH' || raw === 'CLOSED') return 'CLOSED'
+    if (raw === 'CANCEL' || raw === 'CANCELLED') return 'CANCELLED'
+    return 'TRADING'
+  }, [info?.status])
+
+  const isPositionFullyClosed = positionStatus === 'CLOSED'
+
+  // Weighted average open/close price & realized PnL summary across deals
+  const positionMetrics = useMemo(() => {
+    let openVolSum = new Big(0)
+    let openWeightedSum = new Big(0)
+    let closeVolSum = new Big(0)
+    let closeWeightedSum = new Big(0)
+    let realizedPnlSum = new Big(0)
+    let totalComm = new Big(0)
+    let totalSwap = new Big(0)
+
+    for (const d of deals) {
+      const vol = new Big(String(d.tradingVolume ?? 0))
+      const price = new Big(String(d.inOut === 'IN' ? d.startPrice ?? d.tradePrice ?? 0 : d.tradePrice ?? 0))
+      if (d.inOut === 'IN') {
+        openVolSum = openVolSum.plus(vol)
+        openWeightedSum = openWeightedSum.plus(vol.times(price))
+      } else {
+        closeVolSum = closeVolSum.plus(vol)
+        closeWeightedSum = closeWeightedSum.plus(vol.times(price))
+        realizedPnlSum = realizedPnlSum.plus(new Big(String(d.profit ?? 0)))
+      }
+      totalComm = totalComm.plus(new Big(String(d.handlingFees ?? 0)))
+      totalSwap = totalSwap.plus(new Big(String(d.interestFees ?? 0)))
+    }
+
+    const digits = info?.symbolDecimal ?? 2
+    const openAvg = openVolSum.gt(0) ? openWeightedSum.div(openVolSum).toFixed(digits) : info?.startPrice ? String(info.startPrice) : '--'
+    const closeAvg = closeVolSum.gt(0)
+      ? closeWeightedSum.div(closeVolSum).toFixed(digits)
+      : info?.closePrice
+      ? String(info.closePrice)
+      : '--'
+    const floatingPnl = isPositionFullyClosed ? '0.00' : new Big(String(info?.profit ?? 0)).toFixed(2)
+    const realizedPnl = realizedPnlSum.toFixed(2)
+    const commVal = deals.length > 0 ? totalComm.toFixed(2) : new Big(String(info?.handlingFees ?? 0)).toFixed(2)
+    const swapVal = deals.length > 0 ? totalSwap.toFixed(2) : new Big(String(info?.interestFees ?? 0)).toFixed(2)
+    const totalPnl = calculateTotalPnl(new Big(floatingPnl).plus(realizedPnl).toString(), commVal, swapVal, 2)
+
+    return {
+      openAvg,
+      closeAvg,
+      floatingPnl,
+      realizedPnl,
+      commVal,
+      swapVal,
+      totalPnl,
+      closedVol: closeVolSum.toFixed(2),
+      totalVol: String(info?.orderVolume ?? '0.00')
+    }
+  }, [deals, info, isPositionFullyClosed])
+
+  const openInlineEdit = (entityKind: OrderEntityKind, row?: OrderDetailTreeRow | FlatDealRow | Order.OrderPageListItem) => {
+    if (entityKind === 'position' && info) {
+      const entityId = String(info.id)
+      const override = localOverrides[`position:${entityId}`] || {}
+      setEditTarget({
+        entityId,
+        entityKind: 'position',
+        initialValues: {
+          orderType: String(override.orderType ?? (info.buySell || 'BUY')).toLowerCase(),
+          openPrice: String(override.openPrice ?? info.startPrice ?? ''),
+          volume: String(override.volume ?? info.orderVolume ?? ''),
+          stopLoss: String(override.stopLoss ?? info.stopLoss ?? ''),
+          takeProfit: String(override.takeProfit ?? info.takeProfit ?? ''),
+          remark: String(override.remark ?? info.remark ?? ''),
+          commission: String(override.commission ?? info.handlingFees ?? '0'),
+          swap: String(override.swap ?? info.interestFees ?? '0'),
+          marginRate: String(override.marginRate ?? info.marginExchangeRate ?? '1.00000000'),
+          profitRate: String(override.profitRate ?? info.profitExchangeRate ?? '1.00000000'),
+          tradingPnl: info.profit ?? 0
+        }
+      })
+      return
+    }
+
+    if (entityKind === 'deal') {
+      const target = (row as FlatDealRow) || selectedDeal
+      if (!target) return
+      const entityId = String(target.id ?? '')
+      const override = localOverrides[`deal:${entityId}`] || {}
+      const direction: 'IN' | 'OUT' | 'IN_OUT' = target.inOut === 'IN' ? 'IN' : 'OUT'
+      setEditTarget({
+        entityId,
+        entityKind: 'deal',
+        dealDirection: direction,
+        initialValues: {
+          orderType: String(override.orderType ?? target.buySell ?? info?.buySell ?? 'buy').toLowerCase(),
+          requestPrice: String(override.requestPrice ?? target.requestPrice ?? target.startPrice ?? ''),
+          openPrice: String(override.openPrice ?? target.tradePrice ?? target.startPrice ?? ''),
+          volume: String(override.volume ?? target.tradingVolume ?? ''),
+          outVolume: String(override.outVolume ?? target.outVolume ?? (direction === 'OUT' ? target.tradingVolume ?? '' : '0')),
+          stopLoss: String(override.stopLoss ?? target.stopLoss ?? ''),
+          takeProfit: String(override.takeProfit ?? target.takeProfit ?? ''),
+          remark: String(override.remark ?? target.remark ?? ''),
+          commission: String(override.commission ?? target.handlingFees ?? '0'),
+          swap: String(override.swap ?? target.interestFees ?? '0'),
+          cancelTime: String(override.cancelTime ?? target.cancelTime ?? ''),
+          cancelPrice: String(override.cancelPrice ?? target.cancelPrice ?? ''),
+          marginRate: String(target.marginExchangeRate ?? '1.00000000'),
+          profitRate: direction === 'IN' ? '0.00000000' : String(override.profitRate ?? target.profitExchangeRate ?? '1.00000000'),
+          tradingPnl: target.profit ?? 0
+        }
+      })
+      return
+    }
+
+    if (entityKind === 'order') {
+      const target = (row as Order.OrderPageListItem) || selectedOrder
+      if (!target) return
+      const entityId = String(target.id ?? '')
+      const override = localOverrides[`order:${entityId}`] || {}
+      setEditTarget({
+        entityId,
+        entityKind: 'order',
+        initialValues: {
+          orderType: String(override.orderType ?? target.buySell ?? 'buy').toLowerCase(),
+          requestPrice: String(override.requestPrice ?? target.limitPrice ?? target.requestPrice ?? ''),
+          volume: String(override.volume ?? target.orderVolume ?? ''),
+          stopLoss: String(override.stopLoss ?? target.stopLoss ?? ''),
+          takeProfit: String(override.takeProfit ?? target.takeProfit ?? ''),
+          remark: String(override.remark ?? target.remark ?? ''),
+          marginRate: String(override.marginRate ?? target.marginExchangeRate ?? '1.00000000'),
+          profitRate: String(override.profitRate ?? target.profitExchangeRate ?? '1.00000000')
+        }
+      })
+    }
+  }
+
+  const handleSavedEdit = (auditEntry: InlineEditAuditEntry, nextValues: OrderEditableValues) => {
+    setAuditEntries((prev) => [auditEntry, ...prev])
+    setLocalOverrides((prev) => ({
+      ...prev,
+      [`${auditEntry.entityKind}:${auditEntry.entityId}`]: nextValues
+    }))
+    setActiveTab('audit')
+  }
+
+  const slippagePoints = useMemo(() => {
+    if (!selectedDeal) return null
+    return calculateSlippagePoints(
+      selectedDeal.buySell || info?.buySell,
+      selectedDeal.requestPrice || selectedOrder?.limitPrice || selectedDeal.startPrice,
+      selectedDeal.tradePrice,
+      info?.symbolDecimal ?? selectedDeal.symbolDecimal ?? 2
+    )
+  }, [selectedDeal, selectedOrder, info])
+
+  const dealColumns: ColumnsType<FlatDealRow> = [
+    {
+      title: t('成交时间', 'Deal Time'),
+      dataIndex: 'createTime',
+      width: 200,
+      render: (val: string) => formatMsTimestamp(val)
+    },
+    {
+      title: 'Deal ID',
+      dataIndex: 'id',
+      width: 150,
+      render: (val: number) => `#${val}`
+    },
+    {
+      title: t('指令', 'Entry'),
+      dataIndex: 'inOut',
+      width: 90,
+      render: (val: string) => <Tag color={val === 'IN' ? 'blue' : 'green'}>{val || '--'}</Tag>
+    },
+    {
+      title: t('方向', 'Side'),
+      dataIndex: 'buySell',
+      width: 90,
+      render: (val: string) => val || info?.buySell || '--'
+    },
+    {
+      title: t('成交手数', 'Volume'),
+      dataIndex: 'tradingVolume',
+      width: 110
+    },
+    {
+      title: t('成交价', 'Deal Price'),
+      dataIndex: 'tradePrice',
+      width: 120
+    },
+    {
+      title: t('手续费', 'Comm'),
+      dataIndex: 'handlingFees',
+      width: 100
+    },
+    {
+      title: t('隔夜利息', 'Swap'),
+      dataIndex: 'interestFees',
+      width: 100
+    },
+    {
+      title: t('交易盈亏', 'PnL'),
+      dataIndex: 'profit',
+      width: 110
+    },
+    {
+      title: t('备注', 'Remark'),
+      dataIndex: 'remark',
+      ellipsis: true,
+      render: (val: string) => val || '--'
+    }
+  ]
 
   return (
     <PageContainer
       showBack
       pageTitle={
-        <div className="flex items-center">
-          <span className="text-xl text-gray">{info?.symbol}</span>
-          <span className="text-xs text-secondary pl-6">
-            <FormattedMessage id="mt.dingdan" />：{id}
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="text-xl text-primary font-semibold">
+            #{info?.id || id}, {info?.buySell || '--'} {info?.symbol || '--'}
+          </span>
+          <Tag color={positionStatus === 'TRADING' ? 'processing' : positionStatus === 'CLOSED' ? 'success' : 'default'}>
+            {positionStatus}
+          </Tag>
+          <span className="text-sm text-gray-500">
+            {info?.accountDetail?.name ? `${info.accountDetail.name} ` : ''}(#{info?.tradeAccountId || '--'}),{' '}
+            {info?.accountDetail?.groupCode || '--'}
           </span>
         </div>
+      }
+      extra={
+        <Space>
+          {info && (
+            <Button icon={<EditOutlined />} onClick={() => openInlineEdit('position')}>
+              {t('修改持仓 (V2.1.0)', 'Edit Position (V2.1.0)')}
+            </Button>
+          )}
+          {selectedDeal && (
+            <Button icon={<EditOutlined />} onClick={() => openInlineEdit('deal', selectedDeal)}>
+              {t('修改当前 Deal', 'Edit Deal')}
+            </Button>
+          )}
+          {selectedOrder && (
+            <Button icon={<EditOutlined />} onClick={() => openInlineEdit('order', selectedOrder)}>
+              {t('修改原始 Order', 'Edit Order')}
+            </Button>
+          )}
+        </Space>
       }
       pageBgColorMode="gray"
     >
       <Spin spinning={loading || pageLoading}>
-        <ProCard>
-          <div className="pb-3">
-            <div className="flex items-center">
-              <div>
-                {/* 组名 */}
-                <span className="text-primary text-lg font-semibold pr-3">
-                  {info?.accountDetail?.name || orderQuoteSourceItem?.accountDetail?.name}
-                </span>
-              </div>
-            </div>
-            <div className="text-primary text-sm pt-2">
-              {info?.accountDetail?.groupCode || orderQuoteSourceItem?.accountDetail?.groupCode}
-              <span className="pl-3">#{info?.tradeAccountId || orderQuoteSourceItem?.tradeAccountId}</span>
-            </div>
-          </div>
+        {/* Position Overview Banner (订单详情（新）) */}
+        <ProCard className="mb-4" bordered>
+          <Descriptions size="small" column={4} bordered>
+            <Descriptions.Item label={t('手数 (已平/总)', 'Volume (Closed / Total)')}>
+              {positionMetrics.closedVol} / {positionMetrics.totalVol}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('开仓均价', 'Open Avg Price')}>{positionMetrics.openAvg}</Descriptions.Item>
+            <Descriptions.Item label={t('平仓均价', 'Close Avg Price')}>{positionMetrics.closeAvg}</Descriptions.Item>
+            <Descriptions.Item label={t('订单总盈亏', 'Total PnL')}>
+              <strong className={new Big(positionMetrics.totalPnl).gte(0) ? 'text-green-600' : 'text-red-600'}>
+                {new Big(positionMetrics.totalPnl).gt(0) ? `+${positionMetrics.totalPnl}` : positionMetrics.totalPnl}
+              </strong>
+            </Descriptions.Item>
+            <Descriptions.Item label={t('持仓浮动盈亏', 'Floating PnL')}>{positionMetrics.floatingPnl}</Descriptions.Item>
+            <Descriptions.Item label={t('已平仓盈亏', 'Realized PnL')}>{positionMetrics.realizedPnl}</Descriptions.Item>
+            <Descriptions.Item label={t('手续费 / 隔夜利息', 'Comm / Swap')}>
+              {positionMetrics.commVal} / {positionMetrics.swapVal}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('保证金汇率 / 盈亏汇率', 'Margin / Profit FX Rate')}>
+              {isPositionFullyClosed
+                ? '-- / --'
+                : `${info?.marginExchangeRate || '1.00000000'} / ${info?.profitExchangeRate || '1.00000000'}`}
+            </Descriptions.Item>
+          </Descriptions>
+        </ProCard>
+
+        {/* Unified Position -> Order -> Deals Hierarchy Tree */}
+        <ProCard title={t('Position → Order → Deals 链路视图', 'Unified Position → Order → Deals Tree')} className="mb-4" bordered>
           <StandardTable
             rowKey="row_key"
-            // @ts-ignore
-            columns={getColumns()}
+            columns={getColumns(zh)}
             hideSearch
             showExpandRowStyle
             showOptionColumn
+            opColumnWidth={140}
             loading={loading}
-            // stripe={false}
             cardProps={{ ghost: true }}
             expandable={{
-              // expandRowByClick: true,
-              expandedRowKeys: expandedRowKeys,
-              onExpandedRowsChange: (expandedKeys) => {
-                console.log('expandedKeys', expandedKeys)
-                setExpandedRowKeys(expandedKeys)
-              }
+              expandedRowKeys,
+              onExpandedRowsChange: (expandedKeys) => setExpandedRowKeys([...expandedKeys])
             }}
-            renderOptionColumn={(record) => {
-              return (
-                <>
-                  <OrderDrawer
-                    trigger={
-                      <a
-                        className="!text-primary font-medium text-sm cursor-pointer z-[18] relative"
-                        onClick={() => {
-                          // 按需订阅品种行情
-                          if (info?.symbol) {
-                            ws.batchSubscribeSymbol({
-                              list: [{ quoteSourceCode: info?.quoteSourceCode, symbol: info?.symbol }]
-                            })
-                          }
-                        }}
-                      >
-                        <FormattedMessage id="common.chakan" />
-                      </a>
-                    }
-                    type={type}
-                    // @ts-ignore
-                    info={record}
-                    symbol={info?.symbol || record?.symbol}
-                  />
-                </>
-              )
-            }}
-            // ghost
-            // @ts-ignore
+            renderOptionColumn={(record) => (
+              <Space size={8}>
+                <a
+                  className="!text-primary text-sm cursor-pointer z-[18] relative"
+                  onClick={() =>
+                    openInlineEdit(record.row_type === 'close' ? 'deal' : record.row_type === 'order' ? 'order' : 'position', record)
+                  }
+                >
+                  {t('编辑', 'Edit')}
+                </a>
+                <OrderDrawer
+                  trigger={
+                    <a
+                      className="!text-primary font-medium text-sm cursor-pointer z-[18] relative"
+                      onClick={() => {
+                        if (info?.symbol) {
+                          ws.batchSubscribeSymbol({
+                            list: [{ quoteSourceCode: info?.quoteSourceCode, symbol: info?.symbol }]
+                          })
+                        }
+                      }}
+                    >
+                      <FormattedMessage id="common.chakan" />
+                    </a>
+                  }
+                  type={type}
+                  info={record as unknown as OrderInfo}
+                  symbol={info?.symbol || record?.symbol}
+                />
+              </Space>
+            )}
             dataSource={removeEmptyChildren(dataSource)}
           />
         </ProCard>
+
+        {/* Associated Deals list (ascending, newest at bottom) */}
+        <ProCard title={t(`关联 Deal 列表 (${deals.length})`, `Associated Deals (${deals.length})`)} className="mb-4" bordered>
+          <Table<FlatDealRow>
+            rowKey={(r, idx) => String(r.id ?? idx)}
+            size="small"
+            pagination={false}
+            columns={dealColumns}
+            dataSource={deals}
+            rowClassName={(_r, idx) => (idx === selectedDealIndex ? 'bg-blue-50 cursor-pointer' : 'cursor-pointer')}
+            onRow={(_r, idx) => ({
+              onClick: () => {
+                if (typeof idx === 'number') setSelectedDealIndex(idx)
+              }
+            })}
+          />
+        </ProCard>
+
+        {/* Tabs: Execution Result / Original Request / Audit Log */}
+        <ProCard bordered>
+          <Tabs
+            activeKey={activeTab}
+            onChange={(key) => setActiveTab(key as 'execution' | 'request' | 'audit')}
+            items={[
+              {
+                key: 'execution',
+                label: t('执行结果 (Deal)', 'Execution Result (Deal)'),
+                children: selectedDeal ? (
+                  <Descriptions bordered size="small" column={3}>
+                    <Descriptions.Item label="Deal ID">#{selectedDeal.id}</Descriptions.Item>
+                    <Descriptions.Item label={t('外部 Deal ID', 'External Deal ID')}>
+                      {selectedDeal.externalDealId || '--'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Order ID">#{selectedDeal.orderId || '--'}</Descriptions.Item>
+                    <Descriptions.Item label={t('请求价', 'Request Price')}>
+                      {selectedDeal.requestPrice || selectedOrder?.limitPrice || selectedDeal.startPrice || '--'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('成交价', 'Deal Price')}>{selectedDeal.tradePrice ?? '--'}</Descriptions.Item>
+                    <Descriptions.Item label={t('滑点 (Points)', 'Slippage (Points)')}>
+                      {slippagePoints !== null ? `${slippagePoints} points` : '--'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('原始买价（网关）', 'Raw Ask (Gateway)')}>
+                      {selectedDeal.rawAsk || info?.rawAsk || '--'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('原始卖价（网关）', 'Raw Bid (Gateway)')}>
+                      {selectedDeal.rawBid || info?.rawBid || '--'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Magic Number">{selectedDeal.magicNumber || '0'}</Descriptions.Item>
+                    <Descriptions.Item label={t('成交手数 / Out 手数', 'Deal / Out Volume')}>
+                      {selectedDeal.tradingVolume ?? '--'} /{' '}
+                      {selectedDeal.outVolume ?? (selectedDeal.inOut === 'OUT' ? selectedDeal.tradingVolume : '0')}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('手续费 (IN / OUT)', 'Commission (IN / OUT)')}>
+                      {selectedDeal.handlingFees ?? '0'} (IN: {selectedDeal.inHandlingFees ?? '0'}, OUT:{' '}
+                      {selectedDeal.outHandlingFees ?? '0'})
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('隔夜利息', 'Swap')}>{selectedDeal.interestFees ?? '0'}</Descriptions.Item>
+                    <Descriptions.Item label={t('交易盈亏 / 总盈亏', 'Trading / Total PnL')}>
+                      {selectedDeal.profit ?? '0'} /{' '}
+                      <strong>{calculateTotalPnl(selectedDeal.profit, selectedDeal.handlingFees, selectedDeal.interestFees, 2)}</strong>
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('保证金汇率', 'Margin FX Rate')}>
+                      {selectedDeal.marginExchangeRate || info?.marginExchangeRate || '1.00000000'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('盈亏汇率', 'Profit FX Rate')}>
+                      {selectedDeal.inOut === 'IN'
+                        ? '0.00000000'
+                        : selectedDeal.profitExchangeRate || info?.profitExchangeRate || '1.00000000'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('取消时间 / 取消价格', 'Cancel Time / Price')}>
+                      {selectedDeal.cancelTime
+                        ? `${formatMsTimestamp(selectedDeal.cancelTime)} / ${selectedDeal.cancelPrice ?? '--'}`
+                        : '--'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Router / Dealer">
+                      {selectedDeal.router || '--'} / {selectedDeal.dealer || '--'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('执行完成时间', 'Finish Time')}>
+                      {formatMsTimestamp(selectedDeal.finishTime || selectedDeal.createTime)}
+                    </Descriptions.Item>
+                  </Descriptions>
+                ) : (
+                  <Empty
+                    description={t(
+                      '当前无关联 Deal 记录（挂单仅展示原始请求）',
+                      'No associated deals (pending orders show original request only)'
+                    )}
+                  />
+                )
+              },
+              {
+                key: 'request',
+                label: t('原始请求 (Order)', 'Original Request (Order)'),
+                children: selectedOrder ? (
+                  <Descriptions bordered size="small" column={3}>
+                    <Descriptions.Item label="Order ID">#{selectedOrder.id}</Descriptions.Item>
+                    <Descriptions.Item label={t('外部 Order ID', 'External Order ID')}>
+                      {selectedOrder.externalOrderId || '--'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('状态', 'Status')}>
+                      <Tag>{normalizePendingStatus(selectedOrder.status)}</Tag>
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('订单类型', 'Order Type')}>
+                      {getEnum().Enum.OrderType[selectedOrder.type as string]?.text || selectedOrder.type || '--'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('请求价', 'Request Price')}>
+                      {selectedOrder.limitPrice || selectedOrder.requestPrice || t('市价', 'Market')}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('请求/已成交手数', 'Req / Filled Vol')}>
+                      {selectedOrder.orderVolume ?? '--'} / {selectedOrder.tradingVolume ?? '0'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('止损 / 止盈', 'SL / TP')}>
+                      {selectedOrder.stopLoss ?? '--'} / {selectedOrder.takeProfit ?? '--'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('交易原因 (17类)', 'Trade Reason (17)')}>
+                      <Tag color="cyan">{resolveTradeReasonLabel(selectedOrder.tradeReason || selectedOrder.createReason, zh)}</Tag>
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('来源 (11类)', 'Source (11)')}>
+                      {resolveSourceLabel(selectedOrder.source, zh)}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('发起时间', 'Initiate Time')}>
+                      {formatMsTimestamp(selectedOrder.createTime)}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('门户接收时间', 'Accept Time')}>
+                      {formatMsTimestamp(selectedOrder.acceptTime || selectedOrder.createTime)}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('执行完成时间', 'Finish Time')}>
+                      {formatMsTimestamp(selectedOrder.finishTime || selectedOrder.updateTime)}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('交易员', 'Trader')}>
+                      {selectedOrder.operatorName || selectedOrder.operatorId || 'SYSTEM'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="IP">
+                      {selectedOrder.clientIp
+                        ? `${selectedOrder.clientIp}${selectedOrder.clientIpCity ? ` (${selectedOrder.clientIpCity})` : ''}`
+                        : 'SYSTEM'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('订单备注', 'Remark')}>{selectedOrder.remark || '--'}</Descriptions.Item>
+                  </Descriptions>
+                ) : (
+                  <Empty description={t('暂无原始请求信息', 'No original request data')} />
+                )
+              },
+              {
+                key: 'audit',
+                label: t(`修改审计日志 (${auditEntries.length})`, `Audit Log (${auditEntries.length})`),
+                children:
+                  auditEntries.length > 0 ? (
+                    <div className="flex flex-col gap-3">
+                      {auditEntries.map((entry) => (
+                        <div key={entry.id} className="rounded-lg border border-gray-200 p-3 bg-gray-50/50">
+                          <div className="flex items-center justify-between text-xs text-gray-500 mb-2">
+                            <Space>
+                              <Tag color="blue">
+                                {entry.entityKind.toUpperCase()} #{entry.entityId}
+                              </Tag>
+                              <span>{entry.timestamp}</span>
+                              <span>{entry.source}</span>
+                              <span>IP: {entry.ip}</span>
+                            </Space>
+                            {entry.remark && (
+                              <span>
+                                {t('备注', 'Remark')}: {entry.remark}
+                              </span>
+                            )}
+                          </div>
+                          <ul className="m-0 pl-4 text-xs font-mono text-gray-700 space-y-1">
+                            {entry.auditLines.map((line, i) => (
+                              <li key={i}>{line}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <Empty description={t('暂无在线编辑审计记录', 'No inline edit audit entries yet')} />
+                  )
+              }
+            ]}
+          />
+        </ProCard>
       </Spin>
+
+      {editTarget && (
+        <InlineEditModal
+          open={Boolean(editTarget)}
+          entityId={editTarget.entityId}
+          entityKind={editTarget.entityKind}
+          dealDirection={editTarget.dealDirection}
+          initialValues={editTarget.initialValues}
+          onClose={() => setEditTarget(null)}
+          onSaved={handleSavedEdit}
+        />
+      )}
     </PageContainer>
   )
 }

@@ -26,6 +26,7 @@ import net.dreamlu.mica.ip2region.core.IpInfo;
 import org.springblade.core.tenant.annotation.NonDS;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.utils.DigestUtil;
+import org.springblade.system.entity.MessageRecipient;
 import org.springblade.system.entity.User;
 import org.springblade.system.entity.UserInfo;
 import org.springblade.system.entity.UserOauth;
@@ -72,8 +73,8 @@ public class UserClient implements IUserClient {
 	}
 
 	@Override
-	public R<List<User>> userListByType(String userType) {
-		return R.data(service.userListByType(userType));
+	public R<List<MessageRecipient>> userListByType(String userType, Long senderId) {
+		return R.data(service.userListByType(userType, senderId));
 	}
 
 	@Override
@@ -159,20 +160,20 @@ public class UserClient implements IUserClient {
 
 	@Override
 	@PostMapping(USER_LIST_BY_CLIENT_GROUP)
-	public R<List<User>> userListByClientGroup(String clientGroupIds) {
-		return R.data(service.userListByClientGroup(clientGroupIds));
+	public R<List<MessageRecipient>> userListByClientGroup(String clientGroupIds, Long senderId) {
+		return R.data(service.userListByClientGroup(clientGroupIds, senderId));
 	}
 
 	@Override
 	@PostMapping(USER_LIST_BY_UID)
-	public R<List<User>> userListByUserUid(String userUid) {
-		return R.data(service.userListByUid(userUid));
+	public R<List<MessageRecipient>> userListByUserUid(String userUid, Long senderId) {
+		return R.data(service.userListByUid(userUid, senderId));
 	}
 
 	@Override
 	@PostMapping(USER_LIST_BY_ACCOUNT_TYPE)
-	public R<List<User>> userListByAccountType(String accountGroupId) {
-		return  R.data(service.userListByAccountType(accountGroupId));
+	public R<List<MessageRecipient>> userListByAccountType(String accountGroupId, Long senderId) {
+		return  R.data(service.userListByAccountType(accountGroupId, senderId));
 	}
 
 }

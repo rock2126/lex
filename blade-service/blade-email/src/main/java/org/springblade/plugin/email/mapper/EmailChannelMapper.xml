@@ -18,8 +18,9 @@
 
 
     <select id="selectEmailChannelPage" resultType="org.springblade.plugin.email.vo.EmailChannelVO">
-        select * from blade_email_channel where is_deleted = 0
+        select id, channel_name, channel_type_code, create_time, status from blade_email_channel
         <where>
+            is_deleted = 0
             <if test="dto.channelName != null and dto.channelName!=''">
                 and channel_name =#{dto.channelName}
             </if>
@@ -27,6 +28,7 @@
                 and channel_type_code =#{dto.channelTypeCode}
             </if>
         </where>
+        order by create_time desc, id desc
     </select>
 
 </mapper>

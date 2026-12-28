@@ -23,6 +23,7 @@ import io.jsonwebtoken.Claims;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.jwt.JwtCrypto;
+import org.springblade.common.utils.CustomerSessions;
 import org.springblade.core.jwt.JwtUtil;
 import org.springblade.core.jwt.props.JwtProperties;
 import org.springblade.core.launch.constant.TokenConstant;
@@ -98,6 +99,21 @@ public class AuthFilter implements GlobalFilter, Ordered {
 		if (token == null || claims == null) {
 			return unAuth(resp, "请求未授权");
 		}
+		if (claims.get(TokenConstant.USER_ID) != null && claims.get(TokenConstant.TENANT_ID) != null) {
+			String finalToken = token;
+			String key = CustomerSessions.key(claims.get(TokenConstant.TENANT_ID), claims.get(TokenConstant.USER_ID));
+			return Mono.fromCallable(() -> CustomerSessions.revoked(
+					JwtUtil.getRedisTemplate().opsForValue().get(key), claims.getIssuedAt()))
+				.subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
+				.flatMap(revoked -> revoked ? unAuth(resp, "令牌已失效") :
+					checkSession(exchange, chain, claims, finalToken, path, originalRequestUrl));
+		}
+		return checkSession(exchange, chain, claims, token, path, originalRequestUrl);
+	}
+
+	private Mono<Void> checkSession(ServerWebExchange exchange, GatewayFilterChain chain, Claims claims, String token,
+			String path, String originalRequestUrl) {
+		ServerHttpResponse resp = exchange.getResponse();
 		//判断 Token 状态
 		if (jwtProperties != null && jwtProperties.getState()) {
 			String tenantId = String.valueOf(claims.get(TokenConstant.TENANT_ID));

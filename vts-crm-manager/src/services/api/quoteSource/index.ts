@@ -222,7 +222,34 @@ export async function getQuoteSourceType() {
 }
 
 export async function removeQuoteSource(body: API.IdParam) {
-  return request<API.Response<any>>(`/api/trade-market/marketApi/quoteSource/remove/remove?id=${body.id}`, {
+  return request<API.Response<boolean>>(`/api/trade-market/marketApi/quoteSource/remove/remove?id=${body.id}`, {
     method: 'POST'
+  })
+}
+
+// 历史 K 线新增/编辑（真实接口：SymbolKlineController.submit）
+export async function saveSymbolKline(body: QuoteSource.KlineMutationParams) {
+  return request<API.Response<boolean>>('/api/trade-market/market/symbolKline/submit', {
+    method: 'POST',
+    data: body,
+    skipErrorHandler: true
+  })
+}
+
+// 历史 K 线删除（真实接口：SymbolKlineController.remove，期望 @RequestParam String ids）
+export async function removeSymbolKlines(ids: readonly string[]) {
+  const normalizedIds = ids.map((id) => String(id).trim()).filter((id) => /^\d+$/.test(id))
+  if (!normalizedIds.length) {
+    return {
+      success: false,
+      code: 400,
+      msg: 'Missing persisted K-line record IDs',
+      message: 'Missing persisted K-line record IDs',
+      data: false
+    }
+  }
+  return request<API.Response<boolean>>(`/api/trade-market/market/symbolKline/remove?ids=${encodeURIComponent(normalizedIds.join(','))}`, {
+    method: 'POST',
+    skipErrorHandler: true
   })
 }

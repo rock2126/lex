@@ -24,6 +24,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
+import org.springblade.core.secure.annotation.PreAuth;
+import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.tool.api.R;
@@ -40,6 +42,7 @@ import jakarta.validation.Valid;
 
 
 @RestController
+@PreAuth(menu = "msg:station-msg")
 @AllArgsConstructor
 @RequestMapping("message/messageSend")
 @Tag(name = "发送站内信")
@@ -52,9 +55,10 @@ public class MessageSendRecordsController extends BladeController {
 	@ApiOperationSupport(order = 1)
 	@Operation(summary = "站内信发送记录详情", description = "传入ID")
 	public R<MessageSendRecordsVO> detail(@Parameter(description = "发送站内信ID", required = true) @RequestParam Long id) {
-		QueryWrapper<MessageSendRecordsEntity> queryOneWrapper = new QueryWrapper<>();
+		QueryWrapper<MessageSendRecordsEntity> queryOneWrapper = tenantRecords();
 		queryOneWrapper.eq("id", id);
 		MessageSendRecordsEntity detail = messageSendRecordsService.getOne(queryOneWrapper);
+		if (detail == null) return R.fail("Record unavailable");
 		MessageSendRecordsVO messageSendRecordsVO = new MessageSendRecordsVO();
 		BeanUtils.copyProperties(detail, messageSendRecordsVO);
 		return R.data(messageSendRecordsVO);
@@ -85,7 +89,12 @@ public class MessageSendRecordsController extends BladeController {
 	@ApiOperationSupport(order = 7)
 	@Operation(summary = "站内信发送记录-删除", description = "传入ids")
 	public R remove(@Parameter(description = "主键集合", required = true) @RequestParam String ids) {
-		return R.status(messageSendRecordsService.removeByIds(Func.toLongList(ids)));
+		return R.status(messageSendRecordsService.remove(tenantRecords().in("id", Func.toLongList(ids))));
 	}
 
+	private QueryWrapper<MessageSendRecordsEntity> tenantRecords() {
+		return new QueryWrapper<MessageSendRecordsEntity>()
+			.eq("is_deleted", 0)
+			.apply("create_user IN (SELECT id FROM blade_user WHERE tenant_id = {0})", AuthUtil.getTenantId());
+	}
 }

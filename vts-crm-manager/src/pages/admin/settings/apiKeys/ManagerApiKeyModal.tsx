@@ -1,0 +1,466 @@
+import { CopyOutlined, KeyOutlined, LockOutlined } from '@ant-design/icons'
+import { Alert, Button, Checkbox, Col, Divider, Form, Input, message, Modal, Row, Space, Switch, Tag, Typography } from 'antd'
+import React, { useEffect, useState } from 'react'
+
+import { WildcardCascader, type WildcardTreeNode } from '@/components/Admin/WildcardCascader'
+
+import {
+  type ActionPermissionMatrix,
+  API_KEY_NAME_MAX_LENGTH,
+  API_KEY_REMARK_MAX_LENGTH,
+  type ApiKeyActionVerb,
+  createDefaultActionPermissions,
+  type ManagerApiKeyPayload,
+  type ManagerApiKeyRecord,
+  normalizeActionPermissions,
+  parseIpWhitelistInput,
+  READ_ONLY_ACTION_PERMISSIONS,
+  READ_WRITE_ACTION_PERMISSIONS,
+  validateApiKeyIpWhitelist,
+  validateApiKeyScopeExpression,
+  validateApiKeyWebhookUrl,
+  validateManagerApiKeyPayload
+} from './model'
+
+const { Text } = Typography
+
+export interface ManagerApiKeyModalProps {
+  open: boolean
+  editingRecord: ManagerApiKeyRecord | null
+  accountGroupTree: readonly WildcardTreeNode[]
+  symbolGroupTree: readonly WildcardTreeNode[]
+  submitting: boolean
+  onCancel: () => void
+  onSubmit: (payload: ManagerApiKeyPayload, editingId?: string) => Promise<void>
+}
+
+interface ManagerApiKeyFormValues {
+  name: string
+  statusEnabled: boolean
+  remark?: string
+  accountGroupScope: string
+  allowTradeRequest: boolean
+  restrictSpecificAccounts: boolean
+  allowedAccountIds?: string
+  excludedAccountIds?: string
+  symbolGroupScope: string
+  ipWhitelistText: string
+  webhookUrl?: string
+}
+
+export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
+  open,
+  editingRecord,
+  accountGroupTree,
+  symbolGroupTree,
+  submitting,
+  onCancel,
+  onSubmit
+}) => {
+  const [form] = Form.useForm<ManagerApiKeyFormValues>()
+  const [actionPermissions, setActionPermissions] = useState<ActionPermissionMatrix>(createDefaultActionPermissions)
+
+  const restrictSpecificAccounts = Form.useWatch('restrictSpecificAccounts', form) ?? false
+
+  useEffect(() => {
+    if (!open) return
+    if (editingRecord) {
+      form.setFieldsValue({
+        name: editingRecord.name,
+        statusEnabled: editingRecord.status === 'ENABLED',
+        remark: editingRecord.remark ?? '',
+        accountGroupScope: editingRecord.accountGroupScope || '*',
+        allowTradeRequest: Boolean(editingRecord.allowTradeRequest),
+        restrictSpecificAccounts: Boolean(editingRecord.restrictSpecificAccounts),
+        allowedAccountIds: editingRecord.allowedAccountIds ?? '',
+        excludedAccountIds: editingRecord.excludedAccountIds ?? '',
+        symbolGroupScope: editingRecord.symbolGroupScope || '*',
+        ipWhitelistText: (editingRecord.ipWhitelist ?? []).join('\n'),
+        webhookUrl: editingRecord.webhookUrl ?? ''
+      })
+      setActionPermissions(normalizeActionPermissions(editingRecord.actionPermissions || createDefaultActionPermissions()))
+    } else {
+      form.setFieldsValue({
+        name: '',
+        statusEnabled: true,
+        remark: '',
+        accountGroupScope: '*',
+        allowTradeRequest: false,
+        restrictSpecificAccounts: false,
+        allowedAccountIds: '',
+        excludedAccountIds: '',
+        symbolGroupScope: '*',
+        ipWhitelistText: '',
+        webhookUrl: ''
+      })
+      setActionPermissions(createDefaultActionPermissions())
+    }
+  }, [open, editingRecord, form])
+
+  const handlePermissionToggle = (moduleKey: string, verbs: ApiKeyActionVerb[]) => {
+    setActionPermissions((prev) =>
+      normalizeActionPermissions({
+        ...prev,
+        [moduleKey]: verbs
+      })
+    )
+  }
+
+  const handleSelectAllPermissions = (checked: boolean) => {
+    if (checked) {
+      setActionPermissions(createDefaultActionPermissions())
+      return
+    }
+    const empty: ActionPermissionMatrix = {}
+    for (const def of [...READ_WRITE_ACTION_PERMISSIONS, ...READ_ONLY_ACTION_PERMISSIONS]) {
+      empty[def.key] = []
+    }
+    setActionPermissions(empty)
+  }
+
+  const handleOk = async () => {
+    const values = await form.validateFields()
+    const payload: ManagerApiKeyPayload = {
+      name: values.name.trim(),
+      type: 'MANAGER',
+      status: values.statusEnabled ? 'ENABLED' : 'DISABLED',
+      remark: values.remark?.trim() || '',
+      accountGroupScope: values.accountGroupScope.trim() || '*',
+      allowTradeRequest: Boolean(values.allowTradeRequest),
+      restrictSpecificAccounts: Boolean(values.restrictSpecificAccounts),
+      allowedAccountIds: values.restrictSpecificAccounts ? values.allowedAccountIds?.trim() || '' : '',
+      excludedAccountIds: values.excludedAccountIds?.trim() || '',
+      symbolGroupScope: values.symbolGroupScope.trim() || '*',
+      actionPermissions: normalizeActionPermissions(actionPermissions),
+      ipWhitelist: parseIpWhitelistInput(values.ipWhitelistText || ''),
+      webhookUrl: values.webhookUrl?.trim() || ''
+    }
+
+    const validation = validateManagerApiKeyPayload(payload)
+    if (!validation.valid) {
+      message.error(validation.message || 'API Key 参数校验未通过')
+      return
+    }
+    await onSubmit(payload, editingRecord?.id)
+  }
+
+  return (
+    <Modal
+      open={open}
+      width={860}
+      title={
+        <Space>
+          <KeyOutlined />
+          <span>{editingRecord ? '编辑 API KEY - Manager' : '新增 API KEY - Manager'}</span>
+          <Tag color="blue">Manager</Tag>
+        </Space>
+      }
+      okText={editingRecord ? '保存配置' : '创建并生成密钥'}
+      cancelText="取消"
+      confirmLoading={submitting}
+      onCancel={onCancel}
+      onOk={handleOk}
+      destroyOnClose
+    >
+      <Form form={form} layout="vertical" requiredMark="optional">
+        <Divider orientation="left" style={{ marginTop: 4 }}>
+          基本信息
+        </Divider>
+        <Row gutter={16}>
+          {editingRecord ? (
+            <Col span={8}>
+              <Form.Item label="ID（不可修改）">
+                <Input value={editingRecord.id} disabled />
+              </Form.Item>
+            </Col>
+          ) : null}
+          <Col span={editingRecord ? 10 : 14}>
+            <Form.Item
+              label="名称"
+              name="name"
+              rules={[
+                { required: true, message: '请输入 API Key 名称' },
+                { max: API_KEY_NAME_MAX_LENGTH, message: `名称最多 ${API_KEY_NAME_MAX_LENGTH} 字符` }
+              ]}
+            >
+              <Input placeholder="例如：清结算对账服务 / 风控同步" maxLength={API_KEY_NAME_MAX_LENGTH} />
+            </Form.Item>
+          </Col>
+          <Col span={6}>
+            <Form.Item label="类型">
+              <Input value="Manager" disabled />
+            </Form.Item>
+          </Col>
+          <Col span={editingRecord ? 24 : 4}>
+            <Form.Item label="状态" name="statusEnabled" valuePropName="checked" tooltip="禁用后该 API Key 所有调用均返回“权限不足”">
+              <Switch checkedChildren="启用" unCheckedChildren="禁用" />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Form.Item
+          label="备注"
+          name="remark"
+          rules={[{ max: API_KEY_REMARK_MAX_LENGTH, message: `备注最多 ${API_KEY_REMARK_MAX_LENGTH} 字符` }]}
+        >
+          <Input.TextArea rows={2} maxLength={API_KEY_REMARK_MAX_LENGTH} showCount placeholder="可选，说明调用方归属与用途" />
+        </Form.Item>
+
+        <Divider orientation="left">数据权限</Divider>
+        <Form.Item
+          label="交易账户（组）范围"
+          name="accountGroupScope"
+          rules={[
+            { required: true, message: '请配置交易账户组表达式' },
+            {
+              validator: async (_, val: string) => {
+                const check = validateApiKeyScopeExpression(val || '', '交易账户（组）')
+                if (!check.valid) throw new Error(check.message)
+              }
+            }
+          ]}
+          extra="支持通配符 * 与排除规则 !（例如 Real/*, !Real/VIP/*），默认 * 表示全部账户组"
+        >
+          <WildcardCascader
+            treeData={accountGroupTree}
+            multiple
+            showPreviewButton
+            previewModalTitle="浏览生效账户组"
+            placeholder="选择或输入通配符表达式，如 Real/*, !Demo/*"
+          />
+        </Form.Item>
+
+        <Row gutter={16}>
+          <Col span={12}>
+            <Form.Item name="allowTradeRequest" valuePropName="checked">
+              <Checkbox>允许执行交易请求</Checkbox>
+            </Form.Item>
+          </Col>
+          <Col span={12}>
+            <Form.Item name="restrictSpecificAccounts" valuePropName="checked">
+              <Checkbox>仅允许访问指定的账户</Checkbox>
+            </Form.Item>
+          </Col>
+        </Row>
+
+        {restrictSpecificAccounts ? (
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                label="允许访问的交易账户 ID（逗号分隔）"
+                name="allowedAccountIds"
+                rules={[{ required: true, message: '勾选“仅允许访问指定的账户”后必须填写账户 ID' }]}
+              >
+                <Input placeholder="例如：100001,100002" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="排除交易账户 ID（可选，逗号分隔）" name="excludedAccountIds">
+                <Input placeholder="例如：100099" />
+              </Form.Item>
+            </Col>
+          </Row>
+        ) : null}
+
+        <Form.Item
+          label="品种组范围"
+          name="symbolGroupScope"
+          rules={[
+            { required: true, message: '请配置品种组表达式' },
+            {
+              validator: async (_, val: string) => {
+                const check = validateApiKeyScopeExpression(val || '', '品种组')
+                if (!check.valid) throw new Error(check.message)
+              }
+            }
+          ]}
+          extra="支持级联多选与通配符（例如 Forex/*, Metals/*）"
+        >
+          <WildcardCascader
+            treeData={symbolGroupTree}
+            multiple
+            showPreviewButton
+            previewModalTitle="浏览生效品种"
+            placeholder="选择或输入品种通配符表达式，如 Forex/*, Metals/*"
+          />
+        </Form.Item>
+
+        <Divider orientation="left">
+          <Space>
+            <span>行为权限</span>
+            <Button type="link" size="small" onClick={() => handleSelectAllPermissions(true)}>
+              全选
+            </Button>
+            <Button type="link" size="small" onClick={() => handleSelectAllPermissions(false)}>
+              清空
+            </Button>
+          </Space>
+        </Divider>
+
+        <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+          读写模块（编辑含新增/修改/删除，勾选编辑自动包含查看）：
+        </Text>
+        <Row gutter={[12, 8]} style={{ marginBottom: 12 }}>
+          {READ_WRITE_ACTION_PERMISSIONS.map((perm) => (
+            <Col xs={24} sm={12} md={8} key={perm.key}>
+              <div
+                style={{
+                  border: '1px solid #f0f0f0',
+                  borderRadius: 6,
+                  padding: '6px 10px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}
+              >
+                <Text>{perm.label}</Text>
+                <Checkbox.Group
+                  value={actionPermissions[perm.key] ?? []}
+                  onChange={(vals) => handlePermissionToggle(perm.key, vals as ApiKeyActionVerb[])}
+                  options={[
+                    { label: '查看', value: 'VIEW' },
+                    { label: '编辑', value: 'EDIT' }
+                  ]}
+                />
+              </div>
+            </Col>
+          ))}
+        </Row>
+
+        <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+          只读模块（仅支持查看）：
+        </Text>
+        <Row gutter={[12, 8]} style={{ marginBottom: 12 }}>
+          {READ_ONLY_ACTION_PERMISSIONS.map((perm) => (
+            <Col xs={24} sm={12} md={6} key={perm.key}>
+              <div
+                style={{
+                  border: '1px solid #f0f0f0',
+                  borderRadius: 6,
+                  padding: '6px 10px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}
+              >
+                <Text>{perm.label}</Text>
+                <Checkbox
+                  checked={(actionPermissions[perm.key] ?? []).includes('VIEW')}
+                  onChange={(e) => handlePermissionToggle(perm.key, e.target.checked ? ['VIEW'] : [])}
+                >
+                  查看
+                </Checkbox>
+              </div>
+            </Col>
+          ))}
+        </Row>
+
+        <Divider orientation="left">安全与集成</Divider>
+        <Form.Item
+          label="IP 白名单（CIDR / 单 IP，每行一个或用逗号分隔）"
+          name="ipWhitelistText"
+          rules={[
+            {
+              validator: async (_, val: string) => {
+                const check = validateApiKeyIpWhitelist(val || '')
+                if (!check.valid) throw new Error(check.message)
+              }
+            }
+          ]}
+          extra="示例：192.168.0.1/24 或 203.0.113.10；留空表示不限制来源 IP"
+        >
+          <Input.TextArea
+            rows={3}
+            placeholder="192.168.0.1/24&#10;203.0.113.10"
+          />
+        </Form.Item>
+
+        <Form.Item
+          label="Webhooks（POST 回调 URL）"
+          name="webhookUrl"
+          rules={[
+            {
+              validator: async (_, val: string) => {
+                const check = validateApiKeyWebhookUrl(val)
+                if (!check.valid) throw new Error(check.message)
+              }
+            }
+          ]}
+        >
+          <Input placeholder="https://example.com/webhooks/vts-manager" allowClear />
+        </Form.Item>
+      </Form>
+    </Modal>
+  )
+}
+
+export interface OneTimeSecretModalProps {
+  open: boolean
+  keyName: string
+  secretValue: string | null
+  onClose: () => void
+}
+
+/**
+ * Displays the newly generated / rotated API Key secret ONCE in memory.
+ * Secret is never written to localStorage / sessionStorage / cookies and is cleared on close.
+ */
+export const OneTimeSecretModal: React.FC<OneTimeSecretModalProps> = ({ open, keyName, secretValue, onClose }) => {
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setCopied(false)
+    }
+  }, [open, secretValue])
+
+  const handleCopy = async () => {
+    if (!secretValue) return
+    try {
+      await navigator.clipboard.writeText(secretValue)
+      setCopied(true)
+      message.success('API KEY 已复制到剪贴板，请妥善保管')
+    } catch {
+      message.error('剪贴板复制失败，请手动选中复制')
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      title={
+        <Space>
+          <LockOutlined />
+          <span>保存您的 Manager API KEY</span>
+        </Space>
+      }
+      footer={[
+        <Button key="copy" type="primary" icon={<CopyOutlined />} onClick={handleCopy}>
+          {copied ? '已复制 API KEY' : '复制 API KEY'}
+        </Button>,
+        <Button key="close" onClick={onClose}>
+          我已安全保存，关闭窗口
+        </Button>
+      ]}
+      onCancel={onClose}
+      maskClosable={false}
+      destroyOnClose
+    >
+      <Space direction="vertical" size={12} style={{ width: '100%' }}>
+        <Alert
+          type="warning"
+          showIcon
+          message="此密钥仅展示一次，关闭后将无法再次查看"
+          description="系统不会在浏览器本地存储（localStorage/sessionStorage）缓存明文密钥；如遗失请使用“重置密钥”重新生成。"
+        />
+        <div>
+          <Text type="secondary">名称：</Text>
+          <Text strong>{keyName}</Text>
+        </div>
+        <Input.TextArea value={secretValue || ''} readOnly autoSize={{ minRows: 2, maxRows: 4 }} />
+      </Space>
+    </Modal>
+  )
+}
+
+export default ManagerApiKeyModal

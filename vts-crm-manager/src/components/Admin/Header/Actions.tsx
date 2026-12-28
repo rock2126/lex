@@ -1,5 +1,5 @@
 import { GlobalOutlined } from '@ant-design/icons'
-import { getAllLocales, useIntl } from '@umijs/max'
+import { getAllLocales, useIntl, useModel } from '@umijs/max'
 import { Button, Dropdown } from 'antd'
 import { observer } from 'mobx-react'
 
@@ -8,6 +8,8 @@ import { useLang } from '@/context/languageProvider'
 import { useStores } from '@/context/mobxProvider'
 import { useTheme } from '@/context/themeProvider'
 import { getEnv } from '@/env'
+import DownloadCenterPopover from '@/pages/admin/downloadCenter/DownloadCenterPopover'
+import { push } from '@/utils/navigator'
 
 import { AvatarDropdown } from '../RightContent/AvatarDropdown'
 
@@ -50,16 +52,19 @@ function MoonIcon() {
 
 function HeaderActions() {
   const { global } = useStores()
+  const { initialState } = useModel('@@initialState')
   const { lng, setLng } = useLang()
   const { theme, setTheme } = useTheme()
   const intl = useIntl()
   const isDark = theme === 'dark'
   const zh = intl.locale.startsWith('zh')
   const themeTooltip = isDark ? (zh ? '切换浅色模式' : 'Switch to light mode') : zh ? '切换深色模式' : 'Switch to dark mode'
+  const currentUserId = initialState?.currentUser?.user_id ? String(initialState.currentUser.user_id) : undefined
 
   return (
     <div className="crm-header-actions">
       <span className="crm-timezone">{global.timeZone || 'GMT+8'}</span>
+      <DownloadCenterPopover currentUserId={currentUserId} onOpenFullCenter={() => push('/download-center')} />
       <Button
         type="text"
         shape="circle"

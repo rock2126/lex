@@ -1,6 +1,6 @@
 import { FormattedMessage, history, useIntl, useLocation, useParams } from '@umijs/max'
 import { useRequest } from 'ahooks'
-import { Spin } from 'antd'
+import { message, Modal, Spin } from 'antd'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
@@ -8,11 +8,11 @@ import { SaveButton } from '@/components/Base/Button'
 import Hidden from '@/components/Base/Hidden'
 import Iconfont from '@/components/Base/Iconfont'
 import useCheckTabsForm from '@/hooks/useCheckTabsForm'
-import { getEmailTemplateDetail, submitEmailTemplate } from '@/services/api/email/emailTemplate'
-import { message } from '@/utils/message'
+import { getEmailTemplateDetail, getEmailTemplateList, submitEmailTemplate, updateSwitch } from '@/services/api/email/emailTemplate'
 
+import TemplateLanguages from '../../../comp/TemplateLanguages'
+import { findConflictingEnabledTemplates } from '../../../comp/templateRules'
 import BaseConfig from './form/BaseConfig'
-import LanageConfig from './form/LanageConfig'
 
 export default function Add() {
   const [isPending, startTransition] = useTransition() // 切换内容，不阻塞渲染，提高整体响应性
@@ -35,7 +35,7 @@ export default function Add() {
       label: intl.formatMessage({ id: 'mt.guojihuapeizhi' }),
       key: 'Lanage',
       icon: 'zhanghujieshao',
-      component: LanageConfig,
+      component: TemplateLanguages,
       ref: useRef()
     }
   ]
@@ -74,37 +74,73 @@ export default function Add() {
       renderRight={() => (
         <SaveButton
           onClick={async () => {
-            // 校验表单
-            const formData = (await checkForm()) as any
+            const formData = (await checkForm()) as
+              | (EmailTemplate.SubmitEmailTemplateParams & {
+                  templateLanguageAddDTOList?: EmailTemplate.TemplateLanguageAddDTOListItem[]
+                })
+              | false
 
-            console.log('formData', formData)
-
-            // 表单校验成功
             if (formData) {
-              const { templateLanguageAddDTOList, ...params } = formData
-              const values = {
-                ...params,
-                templateLanguageAddDTOList: templateLanguageAddDTOList?.map((item: any) => ({
+              const { templateLanguageAddDTOList, ...restParams } = formData
+              const values: EmailTemplate.SubmitEmailTemplateParams = {
+                ...restParams,
+                templateLanguageAddDTOList: templateLanguageAddDTOList?.map((item) => ({
                   ...item,
-                  // 使用base64编码
-                  // content: Base64.encode(item.content)
-                  content: encodeURIComponent(item.content)
+                  content: encodeURIComponent(item.content || '')
                 })),
-                id
-              } as any
-
-              console.log('checkForm Success', values)
-
-              setSaveLoading(true)
-              const res = await submitEmailTemplate(values)
-              if (res.success) {
-                message.info(intl.formatMessage({ id: 'common.saveSuccess' }))
-                history.back()
+                id: id ? (id as unknown as number) : undefined
               }
-              setSaveLoading(false)
+
+              const persist = async (conflicts: EmailTemplate.EmailTemplateListItem[]) => {
+                setSaveLoading(true)
+                try {
+                  for (const item of conflicts) {
+                    if (item.id === undefined) continue
+                    const disableRes = await updateSwitch({ id: item.id, sendSwitch: false })
+                    if (!disableRes?.success) {
+                      message.error(disableRes?.message || '停用旧模板失败')
+                      return
+                    }
+                  }
+                  const res = await submitEmailTemplate(values)
+                  if (res?.success) {
+                    message.info(intl.formatMessage({ id: 'common.saveSuccess' }))
+                    history.back()
+                  }
+                } finally {
+                  setSaveLoading(false)
+                }
+              }
+
+              if (values.sendSwitch && values.code) {
+                setSaveLoading(true)
+                const listRes = await getEmailTemplateList({ current: 1, size: 200, code: values.code })
+                setSaveLoading(false)
+                if (!listRes?.success) {
+                  message.error(listRes?.message || '校验同类型模板失败')
+                  return
+                }
+                const conflicts = findConflictingEnabledTemplates(listRes.data?.records || [], { id, code: values.code }, 'email')
+                if (conflicts.length > 0) {
+                  const isZh = intl.locale.startsWith('zh')
+                  Modal.confirm({
+                    title: isZh
+                      ? '该类型已存在有效的邮件模板，是否替换？'
+                      : 'An active email template already exists for this type. Replace it?',
+                    content: isZh
+                      ? `确认后将停用原有模板（${conflicts.map((item) => item.title || item.id).join('、')}）并保存当前模板。`
+                      : `Confirming will disable (${conflicts.map((item) => item.title || item.id).join(', ')}) and save this template.`,
+                    onOk: () => persist(conflicts)
+                  })
+                  return
+                }
+              }
+
+              await persist([])
             }
           }}
           loading={saveLoading}
+          disabled={loading || (!isAdd && !info.id)}
         />
       )}
       pageBgColorMode="white"
@@ -128,7 +164,7 @@ export default function Add() {
                     return (
                       <Component
                         ref={item.ref}
-                        tabList={tabList}
+                        email={true}
                         initialValues={{
                           ...info
                         }}

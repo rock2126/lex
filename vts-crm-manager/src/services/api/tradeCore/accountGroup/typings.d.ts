@@ -1,15 +1,91 @@
 declare namespace AccountGroup {
   // 交易账户组-新增
   type SubmitAccountGroupParams = {
-    id?: number
+    id?: number | string
+    /**
+     * 账户组根类型（Demo / Real / Contest / Prop）
+     */
+    rootType?: 'Demo' | 'Real' | 'Contest' | 'Prop'
+    /**
+     * 所属组目录 ID
+     */
+    directoryId?: string
+    /**
+     * 所属组目录路径
+     */
+    directoryPath?: string
+    /**
+     * 组别名多语言
+     */
+    aliasLocales?: Record<string, string>
     /**
      * 追加预付款比例
      */
-    addAdvanceCharge?: number
+    addAdvanceCharge?: number | string
     /**
      * 强制平仓比例
      */
-    compelCloseRatio?: number
+    compelCloseRatio?: number | string
+    /**
+     * 保证金比例设置方式：% | $
+     */
+    marginLevelMode?: 'PERCENT' | 'EQUITY'
+    /**
+     * 强平完全锁仓的账户
+     */
+    stopOutFullLocked?: boolean
+    /**
+     * 触发负余额保护后扣除全部信用金
+     */
+    deductCreditOnNegBalance?: boolean
+    /**
+     * 浮动杠杆开关与模板
+     */
+    enableFloatingLeverage?: boolean
+    floatingLeverageTemplate?: string
+    /**
+     * 费用模式：SWAP（隔夜利息）| HOLDING（持仓费）| NONE（都不收）
+     */
+    feeMode?: 'SWAP' | 'HOLDING' | 'NONE'
+    enableHoldingFee?: boolean
+    /**
+     * 自动考虑假期
+     */
+    autoConsiderHoliday?: boolean
+    /**
+     * 连接后展示风险警告窗口
+     */
+    riskWarningOnConnect?: boolean
+    /**
+     * 默认杠杆（如 500 表示 1:500）
+     */
+    defaultLeverage?: number
+    /**
+     * 最大持仓数量 / 最大挂单数量
+     */
+    maxPositionCount?: number
+    maxPendingCount?: number
+    /**
+     * 闲置期（天）
+     */
+    idleDays?: number
+    /**
+     * 账户有效期（0 表示不限，正整数表示天数，支持 Demo/Real/Contest/Prop）
+     */
+    expiryDays?: number
+    /**
+     * 有效期判断基准
+     */
+    expiryBasis?: 'LAST_ACCESS' | 'REGISTER' | 'LAST_TRADE'
+    /**
+     * Contest 比赛开始/结束时间
+     */
+    contestStartTime?: string
+    contestEndTime?: string
+    /**
+     * 手续费规则（多配置加总）
+     */
+    commissionRules?: CommissionRuleItem[]
     /**
      * 货币小数位
      */
@@ -50,10 +126,6 @@ declare namespace AccountGroup {
      * 组名称
      */
     groupName?: string
-    /**
-     * 主键
-     */
-    id?: number
     /**
      * 订单模式
      */
@@ -234,7 +306,7 @@ declare namespace AccountGroup {
     /**
      * 账户组id
      */
-    accountGroupId: any
+    accountGroupId: string | number | undefined
   } & API.PageParam
   // 交易账户组关联产品-分页-列表
   type AccountGroupSymbolPageListItem = {
@@ -353,17 +425,48 @@ declare namespace AccountGroup {
     usableHistory?: string
     /**区分真实和模拟账户 */
     isSimulate?: boolean
+    rootType?: 'Demo' | 'Real' | 'Contest' | 'Prop'
+    directoryId?: string
   }
   // 交易账户组-分页-列表
   type AccountGroupPageListItem = {
     /**
+     * 主键
+     */
+    id?: number
+    rootType?: 'Demo' | 'Real' | 'Contest' | 'Prop'
+    directoryId?: string
+    directoryPath?: string
+    aliasLocales?: Record<string, string>
+    marginLevelMode?: 'PERCENT' | 'EQUITY'
+    stopOutFullLocked?: boolean
+    deductCreditOnNegBalance?: boolean
+    enableFloatingLeverage?: boolean
+    floatingLeverageTemplate?: string
+    feeMode?: 'SWAP' | 'HOLDING' | 'NONE'
+    enableHoldingFee?: boolean
+    autoConsiderHoliday?: boolean
+    riskWarningOnConnect?: boolean
+    defaultLeverage?: number
+    maxPositionCount?: number
+    maxPendingCount?: number
+    idleDays?: number
+    expiryDays?: number
+    expiryBasis?: 'LAST_ACCESS' | 'REGISTER' | 'LAST_TRADE'
+    contestStartTime?: string
+    contestEndTime?: string
+    accountCount?: number
+    openPositionCount?: number
+    sortOrder?: number
+    commissionRules?: CommissionRuleItem[]
+    /**
      * 追加预付款比例
      */
-    addAdvanceCharge?: number
+    addAdvanceCharge?: number | string
     /**
      * 强制平仓比例
      */
-    compelCloseRatio?: number
+    compelCloseRatio?: number | string
     /**
      * 货币小数位
      */
@@ -404,10 +507,6 @@ declare namespace AccountGroup {
      * 组名称
      */
     groupName?: string
-    /**
-     * 主键
-     */
-    id?: number
     /**
      * 订单模式
      */
@@ -491,10 +590,50 @@ declare namespace AccountGroup {
     /**
      * 主键id
      */
-    id: number
+    id: number | string
     /**
      * 是否默认配置
      */
     isDefault: boolean
+  }
+
+  type CommissionRuleItem = {
+    id: string
+    name: string
+    symbolPattern: string
+    calcType: 'FIXED_AMOUNT' | 'FIXED_POINTS' | 'NOTIONAL_PCT'
+    payTiming: 'OPEN' | 'CLOSE' | 'BOTH'
+    feeValue: string
+    minFee?: string
+    remark?: string
+  }
+
+  type GroupDirectoryItem = {
+    id: string
+    parentId?: string
+    name: string
+    rootType: 'Demo' | 'Real' | 'Contest' | 'Prop'
+    isRoot?: boolean
+    groupCount?: number
+    accountCount?: number
+    sortOrder?: number
+    children?: GroupDirectoryItem[]
+  }
+
+  type SubmitGroupDirectoryParams = {
+    id?: string
+    parentId: string
+    name: string
+    rootType: 'Demo' | 'Real' | 'Contest' | 'Prop'
+  }
+
+  type BatchUpdateAccountGroupParams = {
+    ids: string[]
+    patch: Partial<SubmitAccountGroupParams>
+  }
+
+  type SortAccountGroupSymbolsParams = {
+    accountGroupId: string
+    orderedIds: string[]
   }
 }

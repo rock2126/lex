@@ -69,8 +69,6 @@ export default function Add() {
             // 校验表单
             const formData = await checkForm()
 
-            console.log('formData', formData)
-
             // 表单校验成功
             if (formData) {
               const { configInfo, ...params } = formData as any
@@ -91,8 +89,6 @@ export default function Add() {
                 id
               }
 
-              console.log('checkForm Success', values)
-
               setSaveLoading(true)
               const res = await submitEmailChannel(values)
               if (res.success) {
@@ -103,6 +99,7 @@ export default function Add() {
             }
           }}
           loading={saveLoading}
+          disabled={loading || (!isAdd && !info.id)}
         />
       )}
       pageBgColorMode="white"

@@ -8,16 +8,16 @@ import { getColumns } from './tableConfig'
 
 type Params = API.PageParams
 
-export default forwardRef((props, ref) => {
+export default forwardRef(({ scale }: { scale: number }, ref) => {
   const query = useParams()
   const instanceRef = useRef<Instance>()
 
-  useImperativeHandle(ref, () => {
-    return instanceRef?.current?.action
-  })
+  useImperativeHandle(ref, () => ({
+    reload: () => instanceRef.current?.action?.reload()
+  }))
   return (
     <StandardTable
-      columns={getColumns()}
+      columns={getColumns(scale)}
       ghost
       searchFormBgColor="#fff"
       action={{

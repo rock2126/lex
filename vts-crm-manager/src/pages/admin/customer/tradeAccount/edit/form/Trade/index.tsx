@@ -3,6 +3,7 @@ import { forwardRef } from 'react'
 import Trade from '@/components/Trade'
 
 import StatisticCard from '../../../../../../../components/Trade/comp/StatisticCard'
+import { useAccountLabels } from '../../../labels'
 
 type IProps = {
   style?: React.CSSProperties
@@ -13,7 +14,9 @@ type IProps = {
 }
 
 export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValues, active }: IProps, ref) => {
+  const text = useAccountLabels()
   if (!active) return null
+  if (initialValues?.status !== 'ENABLE' || initialValues?.isTrade !== true) return <div>{text('readonly')}</div>
   return (
     <div>
       <div className="mb-3">

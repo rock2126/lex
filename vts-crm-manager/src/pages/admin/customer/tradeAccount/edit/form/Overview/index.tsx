@@ -1,16 +1,17 @@
 import { FormattedMessage, useIntl } from '@umijs/max'
-import { Form } from 'antd'
+import { Form, Tag } from 'antd'
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 
 import { getEnum } from '@/constants/enum'
 import { useStores } from '@/context/mobxProvider'
+import { resolveAccountType } from '@/pages/admin/customer/parityUtils'
 
 type IProps = {
   style?: React.CSSProperties
   onFieldsChange?: (changedFields: any, allFields: any) => void
   onValuesChange?: (values: any) => void
   initialValues?: Account.AccountPageListItem & {
-    clientInfo: User.UserInfo
+    clientInfo?: Customer.ListItem
   }
   iconDom?: React.ReactNode
   active?: boolean
@@ -36,8 +37,6 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
 
   // 当前账户占用的保证金 = 逐仓保证金 + 全仓保证金（可用保证金）
   const occupyMargin = Number(initialValues?.margin || 0) + Number(initialValues?.isolatedMargin || 0)
-
-  console.log('initialValues', initialValues)
 
   return (
     <>
@@ -76,28 +75,53 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
                   <div className="text-primary text-sm pb-3">
                     <FormattedMessage id="mt.jiaoyizhanghao" />：{initialValues?.id}
                   </div>
-                  {initialValues?.userPhone && (
-                    <div className="text-primary text-sm pb-3">
-                      <FormattedMessage id="mt.shoujihao" />：{initialValues?.userPhoneAreaCode + ' ' + initialValues?.userPhone}
-                    </div>
+                  <div className="text-primary text-sm pb-3">
+                    <FormattedMessage id="mt.suoshukehu" />：{initialValues?.userName} #{initialValues?.clientId}
+                  </div>
+                  <div className="text-primary text-sm pb-3">
+                    <FormattedMessage id="mt.zhuangtai" />：
+                    <FormattedMessage
+                      id={
+                        initialValues?.status === 'FOLLOW' ? 'mt.gendan' : initialValues?.status === 'ENABLE' ? 'mt.qiyong' : 'mt.jinyong'
+                      }
+                    />{' '}
+                    {(initialValues?.status === 'EXPIRED' || initialValues?.status === 'CLOSED') && (
+                      <Tag color={initialValues.status === 'EXPIRED' ? 'orange' : 'red'}>
+                        {initialValues.status === 'EXPIRED' ? '已过期' : '已注销'}
+                      </Tag>
+                    )}
+                  </div>
+                  {initialValues?.status === 'EXPIRED' && (
+                    <div className="text-primary text-sm pb-3">过期时间：{initialValues.expiredTime || '—'}</div>
                   )}
-                  {initialValues?.userEmail && (
+                  {initialValues?.status === 'CLOSED' && (
                     <div className="text-primary text-sm pb-3">
-                      <FormattedMessage id="mt.youxiang" />：{initialValues?.userEmail}
+                      注销时间：{initialValues.closedTime || '—'}（原因：{initialValues.closeReason || '—'}）
                     </div>
                   )}
                   <div className="text-primary text-sm pb-3">
-                    <FormattedMessage id="mt.zhuceshijian" />：{initialValues?.createTime}
+                    <FormattedMessage id="mt.beizhu" />：{initialValues?.remark || '-'}
+                  </div>
+                  <div className="text-primary text-sm pb-3">
+                    <FormattedMessage id="mt.kaihushijian" />：{initialValues?.createTime}
+                  </div>
+                  <div className="text-primary text-sm pb-3">
+                    最近交易时间：{initialValues?.lastTradeTime || initialValues?.createTime || '—'}
                   </div>
                   <div className="text-primary text-sm">
-                    <FormattedMessage id="mt.zuijinfangwen" />：{initialValues?.clientInfo.userInfo?.lastLoginTime}
+                    <FormattedMessage id="mt.zuijinfangwen" />：{initialValues?.lastVisitedTime}
                   </div>
                   <div className="text-primary font-semibold text-lg py-5">
                     <FormattedMessage id="mt.zhanghuzubiexinxi" />
                   </div>
                   <div className="text-primary text-sm pb-3">
-                    <FormattedMessage id="mt.zhanghuleixing" />：
-                    {initialValues?.isSimulate ? <FormattedMessage id="mt.moni" /> : <FormattedMessage id="mt.zhenshi" />}
+                    <FormattedMessage id="mt.zhanghuleixing" />：{initialValues ? resolveAccountType(initialValues) : '—'}（
+                    {initialValues?.isSimulate ? <FormattedMessage id="mt.moni" /> : <FormattedMessage id="mt.zhenshi" />}）
+                  </div>
+                  <div className="text-primary text-sm pb-3">
+                    账户有效期（随账户组，只读）：
+                    {initialValues?.validityDays ? `${initialValues.validityDays} 天` : '不限'}
+                    {initialValues?.validityBasis ? ` · 基准：${initialValues.validityBasis}` : ''}
                   </div>
                   <div className="text-primary text-sm pb-3">
                     <FormattedMessage id="mt.zubie" />：{initialValues?.groupCode}

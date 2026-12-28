@@ -13,19 +13,20 @@
 
     <select id="findImmediateSendRecords" resultType="org.springblade.plugin.message.entity.MessageSendRecordsEntity">
         SELECT * FROM blade_message_send_records
-        WHERE status = #{status} AND immediate_send = 1
+        WHERE is_deleted = 0 AND status = #{status} AND immediate_send = 1
     </select>
 
     <select id="findScheduledSendRecords" resultType="org.springblade.plugin.message.entity.MessageSendRecordsEntity">
         SELECT * FROM blade_message_send_records
-        WHERE status = #{status} AND immediate_send = 0 AND
+        WHERE is_deleted = 0 AND status = #{status} AND immediate_send = 0 AND
         <![CDATA[
         scheduled_time <= #{currentTime}
          ]]>
     </select>
 
     <select id="selectMessageSendRecordsPage" resultType="org.springblade.plugin.message.vo.MessageSendRecordsVO">
-        select m.* from blade_message_send_records m
+        select m.*, sender.account from blade_message_send_records m
+        join blade_user sender on sender.id = m.create_user and sender.tenant_id = #{tenantId}
         <where>
             <if test="dto.startTime != null">
                 <![CDATA[ AND m.scheduled_time >= #{dto.startTime} ]]>

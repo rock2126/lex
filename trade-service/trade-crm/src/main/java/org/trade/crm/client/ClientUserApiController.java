@@ -75,7 +75,9 @@ public class ClientUserApiController extends BladeController {
 	@ApiOperationSupport(order = 10)
 	@Operation(summary = "客户用户-详情", description = "传入")
 	public R<ClientDetailVO> detail() {
-		return R.data(clientService.detail(AuthUtil.getUserId()));
+		ClientDetailVO detail = clientService.detail(AuthUtil.getUserId());
+		detail.setProfile(null);
+		return R.data(detail);
 	}
 
 	/**

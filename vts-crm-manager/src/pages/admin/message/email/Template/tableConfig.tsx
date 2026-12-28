@@ -1,15 +1,49 @@
 import { ProColumns, ProFormSwitch } from '@ant-design/pro-components'
 import { FormattedMessage, getIntl, useIntl } from '@umijs/max'
+import { message, Modal } from 'antd'
 import { useState } from 'react'
 
 import { getEnum, ILanguage, LanguageMap } from '@/constants/enum'
 import { getMessageTemplateCode } from '@/services/api/common'
-import { updateSwitch } from '@/services/api/email/emailTemplate'
-import { message } from '@/utils/message'
+import { getEmailTemplateList, updateSwitch } from '@/services/api/email/emailTemplate'
 
-export const getColumns = (): ProColumns<EmailTemplate.EmailTemplateListItem>[] => {
+import { findConflictingEnabledTemplates } from '../../comp/templateRules'
+
+export const getColumns = (canEdit: boolean): ProColumns<EmailTemplate.EmailTemplateListItem>[] => {
+  const intl = useIntl()
+  const isZh = intl.locale.startsWith('zh')
   const [current, setCurrent] = useState({} as EmailTemplate.EmailTemplateListItem)
   const [loading, setLoading] = useState(false)
+
+  const executeToggle = async (
+    record: EmailTemplate.EmailTemplateListItem,
+    nextState: boolean,
+    conflicts: EmailTemplate.EmailTemplateListItem[],
+    reload?: () => void
+  ) => {
+    if (record.id === undefined) return
+    setLoading(true)
+    setCurrent(record)
+    try {
+      for (const item of conflicts) {
+        if (item.id === undefined) continue
+        const disableRes = await updateSwitch({ id: item.id, sendSwitch: false })
+        if (!disableRes?.success) {
+          message.error(disableRes?.message || (isZh ? '停用旧模板失败，已中止替换' : 'Failed to disable existing template'))
+          return
+        }
+      }
+      const res = await updateSwitch({ sendSwitch: nextState, id: record.id })
+      if (res?.success) {
+        reload?.()
+        message.info(getIntl().formatMessage({ id: 'common.opSuccess' }))
+      }
+    } finally {
+      setTimeout(() => {
+        setLoading(false)
+      }, 300)
+    }
+  }
 
   return [
     {
@@ -94,27 +128,44 @@ export const getColumns = (): ProColumns<EmailTemplate.EmailTemplateListItem>[] 
         return (
           <ProFormSwitch
             fieldProps={{
-              value: isActive,
+              checked: isActive,
+              disabled: !canEdit || loading,
               loading: record.id === current?.id && loading,
-              onChange: (value) => {
+              onChange: async () => {
+                if (!canEdit || loading || record.id === undefined) return
+                const nextState = !isActive
+                if (!nextState) {
+                  await executeToggle(record, false, [], () => action?.reload())
+                  return
+                }
                 setLoading(true)
                 setCurrent(record)
-                updateSwitch({
-                  sendSwitch: isActive ? false : true,
-                  id: record.id
-                })
-                  .then((res) => {
-                    if (res.success) {
-                      // 刷新表格数据
-                      action?.reload()
-                      message.info(getIntl().formatMessage({ id: 'common.opSuccess' }))
-                    }
-                  })
-                  .finally(() => {
-                    setTimeout(() => {
-                      setLoading(false)
-                    }, 300)
-                  })
+                try {
+                  const listRes = await getEmailTemplateList({ current: 1, size: 200, code: record.code })
+                  if (!listRes?.success) {
+                    message.error(listRes?.message || (isZh ? '校验同类型模板状态失败' : 'Failed to verify active templates'))
+                    return
+                  }
+                  const conflicts = findConflictingEnabledTemplates(listRes.data?.records || [], record, 'email')
+                  if (conflicts.length > 0) {
+                    setLoading(false)
+                    Modal.confirm({
+                      title: isZh
+                        ? '该类型已存在有效的邮件模板，是否替换？'
+                        : 'An active email template already exists for this type. Replace it?',
+                      content: isZh
+                        ? `确认后将停用原有模板（${conflicts.map((item) => item.title || item.id).join('、')}）并启用当前模板。`
+                        : `Confirming will disable (${conflicts
+                            .map((item) => item.title || item.id)
+                            .join(', ')}) and enable this template.`,
+                      onOk: () => executeToggle(record, true, conflicts, () => action?.reload())
+                    })
+                    return
+                  }
+                  await executeToggle(record, true, [], () => action?.reload())
+                } finally {
+                  setLoading(false)
+                }
               }
             }}
           />

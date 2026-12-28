@@ -1,316 +1,184 @@
 import { ProColumns } from '@ant-design/pro-components'
-import { FormattedMessage, useIntl } from '@umijs/max'
+import { useIntl } from '@umijs/max'
+import { Tag } from 'antd'
+import Big from 'big.js'
 
-import { getAccountGroupPageList } from '@/services/api/tradeCore/accountGroup'
-import { formatNum } from '@/utils'
-import { cn } from '@/utils/cn'
+import { push } from '@/utils/navigator'
 
-export const getColumns = (): ProColumns<Customer.ListItem>[] => {
+import { maskIp, resolveAccountType } from '../../parityUtils'
+import { useAccountLabels } from '../labels'
+
+type Row = Account.AccountPageListItem
+
+export function useColumns(groups: AccountGroup.AccountGroupPageListItem[], canEdit: boolean, stoppedOut: boolean): ProColumns<Row>[] {
+  const intl = useIntl()
+  const text = useAccountLabels()
+  const label = (id: string) => intl.formatMessage({ id })
+  const statuses = {
+    ENABLE: { text: label('mt.qiyong'), status: 'Success' },
+    DISABLED: { text: label('mt.jinyong'), status: 'Default' },
+    FOLLOW: { text: label('mt.gendan'), status: 'Processing' },
+    EXPIRED: { text: text('expired'), status: 'Warning' },
+    CLOSED: { text: text('closed'), status: 'Error' }
+  }
+  const multiple = { mode: 'multiple', maxTagCount: 'responsive', showSearch: true, optionFilterProp: 'label' }
+  const currencies = Array.from(new Set(groups.map((group) => group.currencyUnit).filter(Boolean)))
+
   return [
     {
-      title: (
-        <span>
-          <FormattedMessage id="mt.yonghuuid" />/<FormattedMessage id="mt.jiaoyizhanghao" />
-        </span>
-      ), // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: 'userId',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      // fixed: 'left',
-      width: 240,
-      renderText(text, record, index, action) {
-        return <span className="z-[18] relative">{text || ' '}</span>
-      },
-      onCell: (record) => {
-        return {
-          onClick: (e) => {
-            e.stopPropagation()
-          }
-        }
-      }
-    },
-    {
-      title: <FormattedMessage id="mt.shouji" />,
-      dataIndex: ['userInfo', 'phone'],
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200,
-      renderText(text, record, index, action) {
-        // @ts-ignore
-        return <span className="z-[18] relative">{text}</span>
-      },
-      onCell: (record) => {
-        return {
-          onClick: (e) => {
-            e.stopPropagation()
-          }
-        }
-      }
-    },
-    {
-      title: <FormattedMessage id="mt.youxiang" />,
-      dataIndex: ['userInfo', 'email'],
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200,
-      renderText(text, record, index, action) {
-        // @ts-ignore
-        return <span className="z-[18] relative">{text}</span>
-      },
-      onCell: (record) => {
-        return {
-          onClick: (e) => {
-            e.stopPropagation()
-          }
-        }
-      }
-    },
-    {
-      title: <FormattedMessage id="mt.mingcheng" />,
-      dataIndex: 'name',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200,
-      renderText(text, record, index, action) {
-        // @ts-ignore
-        return <span className="z-[18] relative">{text}</span>
-      }
-    },
-    {
-      title: <FormattedMessage id="mt.yue" />,
-      dataIndex: 'money',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 150,
-      renderText(text, record, index, action) {
-        return <span className="z-[18] relative !font-dingpro-medium">{formatNum(text, { precision: 2 })}</span>
-      }
-    },
-    {
-      title: <FormattedMessage id="mt.zhanghuzu" />,
-      dataIndex: 'groupName',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200,
-      renderText(text, record, index, action) {
-        // @ts-ignore
-        const isSimulate = record.isSimulate
-        // @ts-ignore
-        const tagName = record.isChild ? (
-          <span
-            className={cn(
-              'flex h-5 min-w-[42px] items-center justify-center rounded px-1 !text-xs font-normal text-white',
-              isSimulate ? 'bg-green' : 'bg-blue-500'
-            )}
-          >
-            {isSimulate ? <FormattedMessage id="mt.moni" /> : <FormattedMessage id="mt.zhenshi" />}
-          </span>
-        ) : (
-          ''
-        )
-        // @ts-ignore
-        return (
-          <div className="relative z-[18] flex items-center gap-x-2">
-            {/* @ts-ignore */}
-            {record.isChild ? text : ''}
-            {tagName}
-          </div>
-        )
-      }
-    },
-    {
-      title: <FormattedMessage id="mt.zhanghushu" />,
-      dataIndex: 'num',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 150,
-      renderText(text, record, index, action) {
-        const num = record.children?.length
-        return num ? (
-          <div className="relative z-[18] flex items-center">
-            <img src="/img/account.png" width={16} height={16} />
-            <span className="pl-[2px]">{num}</span>
-          </div>
-        ) : (
-          ' '
-        )
-      }
-    },
-
-    // 表单搜索项
-    // @TODO 暂时没有
-    // {
-    //   dataIndex: 'accountGroupId',
-    //   filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-    //   onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-    //   valueType: 'select', // 值的类型,会生成不同的渲染器
-    //   hideInSearch: false,
-    //   hideInTable: true,
-    //   // request: async () => {
-    //   //   const res = await getAccountGroupPageList({ current: 1, size: 999 })
-    //   //   return (res.data?.records || []).map((item) => ({
-    //   //     ...item,
-    //   //     value: item.id,
-    //   //     label: item.groupName
-    //   //   }))
-    //   // },
-    //   fieldProps: {
-    //     showSearch: true,
-    //     placeholder: <FormattedMessage id="mt.zhanghuzu" />
-    //   },
-    //   renderFormItem: () => <AccountGroupSelectFormItem size="middle" required={false} />
-    // },
-    // {
-    //   dataIndex: 'type',
-    //   filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-    //   onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-    //   valueType: 'select', // 值的类型,会生成不同的渲染器
-    //   hideInSearch: false,
-    //   hideInTable: true,
-    //   valueEnum: {
-    //     // 值的枚举，会自动转化把值当成 key 来取出要显示的内容
-    // OP_BUY: { text: <FormattedMessage id="mt.mairu" /> },
-    // OP_SELL: { text: <FormattedMessage id="mt.maichu" /> }
-    //   },
-    //   fieldProps: {
-    //     showSearch: true,
-    //     placeholder: <FormattedMessage id="mt.xuanzezubie" />
-    //   }
-    // },
-
-    // @TODO 缺少字段 核对一下
-    // {
-    //   dataIndex: 'accountGroupId',
-    //   hideInTable: true,
-    //   hideInSearch: false,
-    //   formItemProps: {
-    //     label: '' // 去掉form label
-    //   },
-    //   fieldProps: {
-    //     placeholder: useIntl().formatMessage({ id: 'mt.shuruzhanghu' })
-    //   }
-    // },
-    // {
-    //   dataIndex: 'name',
-    //   hideInTable: true,
-    //   hideInSearch: false,
-    //   formItemProps: {
-    //     label: '' // 去掉form label
-    //   },
-    //   fieldProps: {
-    //     placeholder: useIntl().formatMessage({ id: 'mt.xingming' })
-    //   }
-    // },
-    {
-      dataIndex: 'accountGroupId',
+      title: text('account'),
+      dataIndex: 'accountIds',
       hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      fieldProps: {
-        mode: 'multiple',
-        // 响应式
-        maxTagCount: 'responsive',
-        className: '!w-[250px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.zhanghuzu' })
-      },
+      fieldProps: { placeholder: text('numbers') },
+      formItemProps: { rules: [{ pattern: /^\s*\d+(?:\s*,\s*\d+)*\s*$/, message: text('numbers') }] }
+    },
+    { title: label('mt.suoshukehu'), dataIndex: 'keyword', hideInTable: true, fieldProps: { placeholder: text('search') } },
+    {
+      title: label('mt.zhanghuzu'),
+      dataIndex: 'groupIds',
       valueType: 'select',
-      search: {
-        transform: (value) => {
-          return (value || []).join(',')
-        }
-      },
-      request: async () => {
-        const res = await getAccountGroupPageList({ current: 1, size: 999 })
-        return (res.data?.records || []).map((item) => ({
-          ...item,
-          value: item.id,
-          label: item.groupName
-        }))
-      },
-      colSize: 0.9
+      hideInTable: true,
+      fieldProps: { ...multiple, options: groups.map((group) => ({ label: group.groupName, value: String(group.id) })) }
     },
     {
-      dataIndex: 'userAccount',
+      title: label('mt.zhuangtai'),
+      dataIndex: 'statuses',
+      valueType: 'select',
       hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      fieldProps: {
-        className: '!w-[140px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.yonghuuid' })
-      },
-      colSize: 0.9
+      valueEnum: statuses,
+      fieldProps: multiple
     },
     {
-      dataIndex: 'tradeAccountId',
+      title: label('mt.huobidanwei'),
+      dataIndex: 'currencies',
+      valueType: 'select',
       hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      fieldProps: {
-        className: '!w-[140px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.jiaoyizhanghao' })
-      },
-      colSize: 0.9
+      fieldProps: { ...multiple, options: currencies.map((value) => ({ label: value, value })) }
     },
     {
-      dataIndex: 'emailOrPhone',
+      title: label('mt.zhanghuleixing'),
+      dataIndex: 'isSimulate',
+      valueType: 'select',
       hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      fieldProps: {
-        className: '!w-[140px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.phoneOrEmail' })
-      },
-      colSize: 0.9
-    }
+      valueEnum: { true: label('mt.moni'), false: label('mt.zhenshi') }
+    },
+    {
+      title: label('mt.qiyongjiaoyi'),
+      dataIndex: 'isTrade',
+      valueType: 'select',
+      hideInTable: true,
+      valueEnum: { true: label('mt.shi'), false: label('mt.fou') }
+    },
+    { title: label('mt.kaihushijian'), dataIndex: 'dateRange', valueType: 'dateRange', hideInTable: true },
+    ...(['minBalance', 'maxBalance'] as const).map((key) => ({
+      title: text(key === 'minBalance' ? 'min' : 'max'),
+      dataIndex: key,
+      hideInTable: true,
+      formItemProps: { rules: [{ pattern: /^-?\d{1,16}(?:\.\d{1,8})?$/, message: text('invalid') }] }
+    })),
+    {
+      title: text('account'),
+      dataIndex: 'id',
+      fixed: 'left',
+      width: 166,
+      hideInSearch: true,
+      disable: true,
+      render: (_, row) => (canEdit ? <a onClick={() => push('/customer/account/edit/' + row.id)}>{row.id}</a> : row.id)
+    },
+    { title: label('mt.yonghuuid'), dataIndex: 'userAccount', width: 145, hideInSearch: true },
+    { title: label('mt.suoshukehu'), dataIndex: 'userName', width: 145, hideInSearch: true },
+    { title: label('mt.zhanghumingcheng'), dataIndex: 'name', width: 155, hideInSearch: true },
+    {
+      title: text('accountType'),
+      dataIndex: 'accountType',
+      width: 100,
+      hideInSearch: true,
+      render: (_, row) => {
+        const type = resolveAccountType(row)
+        const color = type === 'REAL' ? 'green' : type === 'DEMO' ? 'blue' : type === 'CONTEST' ? 'purple' : 'gold'
+        return <Tag color={color}>{type}</Tag>
+      }
+    },
+    { title: label('mt.zhuangtai'), dataIndex: 'status', width: 108, hideInSearch: true, valueEnum: statuses },
+    {
+      title: label('mt.zhanghuzu'),
+      dataIndex: 'groupName',
+      width: 185,
+      hideInSearch: true,
+      render: (_, row) => [row.groupName, label(row.isSimulate ? 'mt.moni' : 'mt.zhenshi')].join(' · ')
+    },
+    {
+      title: label('mt.yue'),
+      dataIndex: 'money',
+      width: 148,
+      align: 'right',
+      hideInSearch: true,
+      render: (_, row) =>
+        row.money === null || row.money === undefined
+          ? '-'
+          : Big(row.money).toFixed(row.currencyDecimal ?? 2) + ' ' + (row.currencyUnit || '')
+    },
+    {
+      title: text('floatingPnl'),
+      dataIndex: 'totalProfitLoss',
+      width: 125,
+      align: 'right',
+      hideInSearch: true,
+      render: (_, row) =>
+        row.totalProfitLoss === null || row.totalProfitLoss === undefined ? '-' : Big(row.totalProfitLoss).toFixed(row.currencyDecimal ?? 2)
+    },
+    {
+      title: text('marginLevel'),
+      dataIndex: 'marginLevel',
+      width: 120,
+      align: 'right',
+      hideInSearch: true,
+      render: (_, row) => (row.marginLevel ? `${Big(row.marginLevel).toFixed(2)}%` : '-')
+    },
+    {
+      title: text('leverage'),
+      dataIndex: 'leverage',
+      width: 90,
+      align: 'right',
+      hideInSearch: true,
+      render: (_, row) => (row.leverage ? `1:${row.leverage}` : '-')
+    },
+    {
+      title: text('swap'),
+      dataIndex: 'swap',
+      width: 105,
+      align: 'right',
+      hideInSearch: true,
+      render: (_, row) => (row.swap !== undefined && row.swap !== null ? Big(row.swap).toFixed(row.currencyDecimal ?? 2) : '-')
+    },
+    {
+      title: text('commission'),
+      dataIndex: 'commission',
+      width: 105,
+      align: 'right',
+      hideInSearch: true,
+      render: (_, row) =>
+        row.commission !== undefined && row.commission !== null ? Big(row.commission).toFixed(row.currencyDecimal ?? 2) : '-'
+    },
+    {
+      title: text('lastStopOut'),
+      dataIndex: 'lastStopOutTime',
+      width: 185,
+      hideInSearch: true,
+      hideInTable: !stoppedOut,
+      sorter: (a, b) => (a.lastStopOutTime || '').localeCompare(b.lastStopOutTime || ''),
+      defaultSortOrder: stoppedOut ? 'descend' : undefined
+    },
+    { title: label('mt.kaihushijian'), dataIndex: 'createTime', width: 178, hideInSearch: true },
+    { title: text('lastTrade'), dataIndex: 'lastTradeTime', width: 178, hideInSearch: true },
+    { title: label('mt.zuijinfangwen'), dataIndex: 'lastVisitedTime', width: 178, hideInSearch: true },
+    {
+      title: text('lastIp'),
+      dataIndex: 'lastLoginIp',
+      width: 155,
+      hideInSearch: true,
+      renderText: (_, row) => (row.lastLoginIp ? maskIp(row.lastLoginIp) : '-')
+    },
+    { title: label('mt.beizhu'), dataIndex: 'remark', width: 175, hideInSearch: true, ellipsis: true }
   ]
 }

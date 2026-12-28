@@ -24,7 +24,45 @@ declare namespace Symbol {
   // 新增、修改交易品种
   type SubmitSymbolParams = {
     /**主键id */
-    id?: number
+    id?: number | string
+    /**代码后缀（最多 10 字符） */
+    codeSuffix?: string
+    /**13 语言名称映射 */
+    localeNames?: Record<string, string>
+    /**ISIN */
+    isin?: string
+    /**发行状态（已上市 / 已退市） */
+    listingStatus?: 'LISTED' | 'DELISTED'
+    /**价格类型 */
+    priceType?: 'SPOT' | 'FUTURES' | 'OPTIONS'
+    /**价格单位 */
+    priceUnit?: string
+    /**参考源品种 */
+    sourceSymbol?: string
+    /**成交模式 */
+    executionMode?: 'MARKET' | 'INSTANT'
+    /**现价模式最大时间偏差（秒） */
+    maxTimeDeviation?: number
+    /**现价模式最大正滑点（points） */
+    maxPositiveSlippage?: number
+    /**现价模式最大负滑点（points） */
+    maxNegativeSlippage?: number
+    /**冻结级别（points） */
+    freezeLevel?: number
+    /**填充模式 */
+    fillModes?: Array<'FOK' | 'IOC'>
+    /**过期模式 */
+    expireModes?: Array<'GTC' | 'INTRADAY' | 'SPECIFIED_DAY' | 'SPECIFIED'>
+    /**交易所时区 */
+    exchangeTimeZone?: string
+    /**每日行情初始化时间 HH:mm */
+    dailyInitTime?: string
+    /**特殊时段配置 */
+    specialSessions?: Record<string, Array<{ start: string; end: string }>>
+    /**当前持仓数（用于前端锁定校验） */
+    openPositionCount?: number
+    /**排序号 */
+    sortOrder?: number
     /**
      * 别名
      */
@@ -171,6 +209,12 @@ declare namespace Symbol {
     transactionFeeConf?: TransactionFeeConf
     /**品种分类，用于展示在个人中心前台的 */
     classify?: string
+    /**订阅品种 */
+    subSymbol?: string | null
+    /**订单类型 */
+    orderType?: string | string[]
+    /**报价大小 */
+    quotationSize?: string | number
   }
 
   // 点差配置
@@ -204,15 +248,86 @@ declare namespace Symbol {
   // 报价配置
   type QuotationConf = {
     /**普通过滤级别 */
-    ordinary: number
+    ordinary?: number
     /**过滤次数 */
-    filterNum: number
+    filterNum?: number
     /**丢弃过滤级别 */
-    discard: number
+    discard?: number
     /**最小点差 */
-    minSpread: number
+    minSpread?: number
     /**最大点差 */
-    maxSpread: number
+    maxSpread?: number
+    /**图表绘制模式 */
+    chartMode?: 'BID' | 'ASK' | 'LAST' | 'MID'
+    /**是否允许负数价格 */
+    allowNegativePrice?: boolean
+    /**延迟行情（分钟 0~1440） */
+    delayQuoteMinutes?: number
+    /**价格偏移（points） */
+    priceOffsetPoints?: string
+    /**价格中断超时（秒） */
+    priceBreakSeconds?: number
+    /**3 级价格过滤配置 */
+    priceFilter?: {
+      l1Points?: number
+      l1Ticks?: number
+      l2Points?: number
+      l2Ticks?: number
+      l3Points?: number
+    }
+    /**跳空状态检测配置 */
+    gapConf?: {
+      gapPoints?: number
+      clearTicks?: number
+    }
+    /**K线绘制规则 */
+    klineRuleConf?: KlineRuleConf
+  }
+
+  type KlineRuleConf = {
+    roundStartTime?: boolean
+    forbidCrossSession?: boolean
+    crossDayTradeDate?: 'START_DAY' | 'END_DAY'
+    noQuoteMode?: 'CONTINUOUS' | 'BREAK'
+    mergeBeforeSession?: boolean
+    mergeAfterSession?: boolean
+    keepOutOfSessionQuotes?: boolean
+    dailyInitTime?: string
+  }
+
+  type BatchUpdateSymbolParams = {
+    ids: string[]
+    patch: Partial<SubmitSymbolParams>
+  }
+
+  type BatchUpdateResult = {
+    totalCount: number
+    successCount: number
+    failedCount: number
+    failedIds?: string[]
+  }
+
+  type CopySymbolParams = {
+    id: string
+    symbol: string
+    codeSuffix?: string
+  }
+
+  type MoveSymbolsParams = {
+    ids: string[]
+    targetSymbolGroupId: string
+  }
+
+  type SortSymbolsParams = {
+    symbolGroupId?: string
+    orderedIds: string[]
+  }
+
+  type ExcelImportResult = {
+    totalCount: number
+    successCount: number
+    failedCount: number
+    failedDownloadUrl?: string
   }
 
   // 库存费配置（JSON）
@@ -323,7 +438,27 @@ declare namespace Symbol {
     /**
      * 主键
      */
-    id?: number
+    id?: number | string
+    codeSuffix?: string
+    localeNames?: Record<string, string>
+    isin?: string
+    listingStatus?: 'LISTED' | 'DELISTED'
+    priceType?: 'SPOT' | 'FUTURES' | 'OPTIONS'
+    priceUnit?: string
+    sourceSymbol?: string
+    executionMode?: 'MARKET' | 'INSTANT'
+    maxTimeDeviation?: number
+    maxPositiveSlippage?: number
+    maxNegativeSlippage?: number
+    freezeLevel?: number
+    fillModes?: Array<'FOK' | 'IOC'>
+    expireModes?: Array<'GTC' | 'INTRADAY' | 'SPECIFIED_DAY' | 'SPECIFIED'>
+    exchangeTimeZone?: string
+    dailyInitTime?: string
+    openPositionCount?: number
+    sortOrder?: number
+    classify?: string
+    subSymbol?: string
     /**
      * 图标
      */
@@ -472,6 +607,24 @@ declare namespace Symbol {
     transactionFeeConf?: Symbol.TransactionFeeConf
     /**报价大小 */
     quotationSize?: string
+    /**冻结级别（points） */
+    freezeLevel?: number
+    /**成交模式 */
+    executionMode?: 'MARKET' | 'INSTANT'
+    /**现价模式最大时间偏差 */
+    maxTimeDeviation?: number
+    /**现价模式最大正滑点 */
+    maxPositiveSlippage?: number
+    /**现价模式最大负滑点 */
+    maxNegativeSlippage?: number
+    /**填充模式 */
+    fillModes?: Array<'FOK' | 'IOC'>
+    /**过期模式 */
+    expireModes?: Array<'GTC' | 'INTRADAY' | 'SPECIFIED_DAY' | 'SPECIFIED'>
+    /**每日行情初始化时间 */
+    dailyInitTime?: string
+    /**交易所时区 */
+    exchangeTimeZone?: string
   }
   // 全部品种Item列表
   type AllSymbolItem = {

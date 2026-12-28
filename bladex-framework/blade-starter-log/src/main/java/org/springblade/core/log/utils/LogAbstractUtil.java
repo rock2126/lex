@@ -55,7 +55,7 @@ public class LogAbstractUtil {
 			logAbstract.setUserAgent(request.getHeader(WebUtil.USER_AGENT_HEADER));
 			logAbstract.setRequestUri(UrlUtil.getPath(request.getRequestURI()));
 			logAbstract.setMethod(request.getMethod());
-			logAbstract.setParams(WebUtil.getRequestContent(request));
+			logAbstract.setParams(privatePayload(request.getRequestURI()) ? StringPool.EMPTY : WebUtil.getRequestContent(request));
 			logAbstract.setCreateBy(AuthUtil.getUserAccount(request));
 		}
 	}
@@ -76,5 +76,9 @@ public class LogAbstractUtil {
 		if (logAbstract.getParams() == null) {
 			logAbstract.setParams(StringPool.EMPTY);
 		}
+	}
+	public static boolean privatePayload(String uri) {
+		return uri != null && (uri.contains("/crmApi/client/") || uri.contains("/crmClient/")
+			|| uri.contains("/coreApi/account/") || uri.contains("/paymentApi/report/funding/"));
 	}
 }

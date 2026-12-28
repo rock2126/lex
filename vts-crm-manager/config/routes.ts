@@ -116,6 +116,13 @@ export default [
     code: 'order', // 需要与后台配置的菜单编号code一致
     routes: [
       {
+        path: '/:lng/order/overview',
+        component: './admin/tradeAnalysis/Overview',
+        access: 'canAdmin',
+        name: 'overview',
+        code: 'order:overview'
+      },
+      {
         path: '/:lng/order/list',
         component: './admin/order/list',
         access: 'canAdmin', // 权限配置
@@ -128,6 +135,13 @@ export default [
         access: 'canAdmin', // 权限配置
         hideInMenu: true,
         code: 'order:list:view' // 需要与后台配置的菜单编号code一致
+      },
+      {
+        path: '/:lng/order/pending',
+        component: './admin/order/pending',
+        access: 'canAdmin',
+        name: 'pending',
+        code: 'order:pending'
       },
       {
         path: '/:lng/order/close',
@@ -156,6 +170,13 @@ export default [
         access: 'canAdmin', // 权限配置
         hideInMenu: true,
         code: 'order:position:view' // 需要与后台配置的菜单编号code一致
+      },
+      {
+        path: '/:lng/order/analysis',
+        component: './admin/tradeAnalysis/Analysis',
+        access: 'canAdmin',
+        name: 'analysis',
+        code: 'order:analysis'
       }
     ]
   },
@@ -209,6 +230,20 @@ export default [
         name: 'history-kline',
         access: 'canAdmin', // 权限配置
         code: 'quote-sources:history-kline' // 需要与后台配置的菜单编号code一致
+      },
+      {
+        path: '/:lng/quote-sources/price-stats',
+        component: './admin/quoteSource/priceStats',
+        name: 'price-stats',
+        access: 'canAdmin',
+        code: 'quote-sources:price-stats'
+      },
+      {
+        path: '/:lng/quote-sources/sync-history',
+        component: './admin/quoteSource/syncHistory',
+        name: 'sync-history',
+        access: 'canAdmin',
+        code: 'quote-sources:sync-history'
       }
     ]
   },
@@ -218,6 +253,20 @@ export default [
     icon: 'icon-caidan-kehuguanli',
     code: 'customer', // 需要与后台配置的菜单编号code一致
     routes: [
+      {
+        path: '/:lng/customer/overview',
+        component: './admin/customer/insights/OverviewPage',
+        name: 'overview',
+        access: 'canAdmin',
+        code: 'customer:overview'
+      },
+      {
+        path: '/:lng/customer/distribution',
+        component: './admin/customer/insights/DistributionPage',
+        name: 'distribution',
+        access: 'canAdmin',
+        code: 'customer:distribution'
+      },
       {
         path: '/:lng/customer/list',
         component: './admin/customer/list',
@@ -283,6 +332,20 @@ export default [
     code: 'account-group', // 需要与后台配置的菜单编号code一致
     routes: [
       {
+        path: '/:lng/account-group/overview',
+        component: './admin/accountOverview/Overview',
+        name: 'overview',
+        access: 'canAdmin',
+        code: 'account-group:overview'
+      },
+      {
+        path: '/:lng/account-group/distribution',
+        component: './admin/accountOverview/Distribution',
+        name: 'distribution',
+        access: 'canAdmin',
+        code: 'account-group:distribution'
+      },
+      {
         path: '/:lng/account-group/demo',
         component: './admin/accountGroup/demo',
         name: 'demo',
@@ -337,8 +400,23 @@ export default [
         hideInMenu: true,
         access: 'canAdmin', // 权限配置
         code: 'account-group:real:edit' // 需要与后台配置的菜单编号code一致
+      },
+      {
+        path: '/:lng/account-group/open-account-setting',
+        component: './admin/openAccountSetting',
+        name: 'open-account-setting',
+        access: 'canAdmin',
+        code: 'account-group:open-account-setting'
       }
     ]
+  },
+  {
+    path: '/:lng/role',
+    name: 'role',
+    icon: 'icon-caidan-jingliguanli',
+    access: 'canAdmin',
+    component: './admin/role',
+    code: 'role'
   },
   {
     path: '/:lng/system-user',
@@ -370,14 +448,6 @@ export default [
       //   access: 'canAdmin', // 权限配置
       //   code: 'sys:dashboard' // 需要与后台配置的菜单编号code一致
       // },
-      // 暂时没有交互
-      // {
-      //   path: '/:lng/sys/firewall',
-      //   component: './admin/system/firewall',
-      //   name: 'firewall',
-      //   access: 'canAdmin', // 权限配置
-      //   code: 'sys:firewall', // 需要与后台配置的菜单编号code一致
-      // },
       {
         path: '/:lng/sys/time',
         component: './admin/system/timeSetting',
@@ -391,6 +461,48 @@ export default [
         name: 'holiday',
         access: 'canAdmin', // 权限配置
         code: 'sys:holiday' // 需要与后台配置的菜单编号code一致
+      },
+      {
+        path: '/:lng/sys/leverage',
+        component: './admin/system/leverage',
+        name: 'leverage',
+        access: 'canAdmin',
+        code: 'sys:leverage'
+      },
+      {
+        path: '/:lng/sys/holding-fee',
+        component: './admin/system/holdingFee',
+        name: 'holding-fee',
+        access: 'canAdmin',
+        code: 'sys:holding-fee'
+      },
+      {
+        path: '/:lng/sys/gateway',
+        component: './admin/system/gateway',
+        name: 'gateway',
+        access: 'canAdmin',
+        code: 'sys:gateway'
+      },
+      {
+        path: '/:lng/sys/routing',
+        component: './admin/system/routing',
+        name: 'routing',
+        access: 'canAdmin',
+        code: 'sys:routing'
+      },
+      {
+        path: '/:lng/sys/automation',
+        component: './admin/system/automation',
+        name: 'automation',
+        access: 'canAdmin',
+        code: 'sys:automation'
+      },
+      {
+        path: '/:lng/sys/firewall',
+        component: './admin/system/firewall',
+        name: 'firewall',
+        access: 'canAdmin',
+        code: 'sys:firewall'
       }
     ]
   },
@@ -406,12 +518,14 @@ export default [
     path: '/:lng/client-groups/add',
     access: 'canAdmin', // 权限配置
     component: './admin/clientGroup/submitForm',
+    hideInMenu: true,
     code: 'client-groups:add' // 需要与后台配置的菜单编号code一致
   },
   {
     path: '/:lng/client-groups/edit/:id',
     access: 'canAdmin', // 权限配置
     component: './admin/clientGroup/submitForm',
+    hideInMenu: true,
     code: 'client-groups:edit' // 需要与后台配置的菜单编号code一致
   },
   {
@@ -420,13 +534,13 @@ export default [
     icon: 'icon-xiaoxiguanli',
     code: 'msg', // 需要与后台配置的菜单编号code一致
     routes: [
-      // {
-      //   path: '/:lng/msg/sms',
-      //   component: './admin/message/sms',
-      //   name: 'sms',
-      //   access: 'canAdmin', // 权限配置
-      //   code: 'msg:sms' // 需要与后台配置的菜单编号code一致
-      // },
+      {
+        path: '/:lng/msg/sms',
+        component: './admin/message/sms',
+        name: 'sms',
+        access: 'canAdmin',
+        code: 'msg:sms'
+      },
       {
         path: '/:lng/msg/email',
         component: './admin/message/email',
@@ -438,6 +552,7 @@ export default [
         path: '/:lng/msg/email/add-template',
         component: './admin/message/email/Template/submitForm',
         name: 'email',
+        hideInMenu: true,
         access: 'canAdmin', // 权限配置
         code: 'msg:email:add-template' // 需要与后台配置的菜单编号code一致
       },
@@ -445,6 +560,7 @@ export default [
         path: '/:lng/msg/email/edit-template/:id',
         component: './admin/message/email/Template/submitForm',
         name: 'email',
+        hideInMenu: true,
         access: 'canAdmin', // 权限配置
         code: 'msg:email:edit-template' // 需要与后台配置的菜单编号code一致
       },
@@ -452,6 +568,7 @@ export default [
         path: '/:lng/msg/email/add-channel',
         component: './admin/message/email/Channel/submitForm',
         name: 'email',
+        hideInMenu: true,
         access: 'canAdmin', // 权限配置
         code: 'msg:email:add-channel' // 需要与后台配置的菜单编号code一致
       },
@@ -459,6 +576,7 @@ export default [
         path: '/:lng/msg/email/edit-channel/:id',
         component: './admin/message/email/Channel/submitForm',
         name: 'email',
+        hideInMenu: true,
         access: 'canAdmin', // 权限配置
         code: 'msg:email:edit-channel' // 需要与后台配置的菜单编号code一致
       },
@@ -480,6 +598,7 @@ export default [
         path: '/:lng/msg/station-msg/add-template',
         component: './admin/message/stationMessage/Template/submitForm',
         name: 'station-msg',
+        hideInMenu: true,
         access: 'canAdmin', // 权限配置
         code: 'msg:station-msg:add-template' // 需要与后台配置的菜单编号code一致
       },
@@ -487,8 +606,23 @@ export default [
         path: '/:lng/msg/station-msg/edit-template/:id',
         component: './admin/message/stationMessage/Template/submitForm',
         name: 'station-msg',
+        hideInMenu: true,
         access: 'canAdmin', // 权限配置
         code: 'msg:station-msg:edit-template' // 需要与后台配置的菜单编号code一致
+      },
+      {
+        path: '/:lng/msg/notification',
+        component: './admin/message/notification',
+        name: 'notification',
+        access: 'canAdmin',
+        code: 'msg:notification'
+      },
+      {
+        path: '/:lng/msg/feedback',
+        component: './admin/message/feedback',
+        name: 'feedback',
+        access: 'canAdmin',
+        code: 'msg:feedback'
       }
     ]
   },
@@ -587,7 +721,7 @@ export default [
       {
         path: '/:lng/operations/active-user',
         component: './admin/operations/activeUser',
-        name: 'retention',
+        name: 'active-user',
         access: 'canAdmin', // 权限配置
         code: 'operations:active-user' // 需要与后台配置的菜单编号code一致
       },
@@ -1008,6 +1142,52 @@ export default [
     component: './admin/version/submitForm',
     hideInMenu: true,
     code: 'version:edit' // 需要与后台配置的菜单编号code一致
+  },
+  {
+    path: '/:lng/settings',
+    name: 'settings',
+    icon: 'icon-caidan-shezhi',
+    code: 'settings',
+    routes: [
+      {
+        path: '/:lng/settings/api-keys',
+        component: './admin/settings/apiKeys',
+        name: 'api-keys',
+        access: 'canAdmin',
+        code: 'settings:api-keys'
+      },
+      {
+        path: '/:lng/settings/brand',
+        component: './admin/settings/brand',
+        name: 'brand',
+        access: 'canAdmin',
+        code: 'settings:brand'
+      }
+    ]
+  },
+  {
+    path: '/:lng/hot-symbol',
+    name: 'hot-symbol',
+    icon: 'icon-caidan-jiaoyipinzhong',
+    access: 'canAdmin',
+    component: './admin/hotSymbol',
+    code: 'hot-symbol'
+  },
+  {
+    path: '/:lng/download-center',
+    name: 'download-center',
+    icon: 'icon-rizhiguanli',
+    access: 'canAdmin',
+    component: './admin/downloadCenter',
+    code: 'download-center'
+  },
+  {
+    path: '/:lng/prop-config',
+    name: 'prop-config',
+    icon: 'icon-caidan-shezhi',
+    access: 'canAdmin',
+    component: './admin/propConfig',
+    code: 'prop-config'
   },
   // 活动管理
   {

@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { updateEmailStatus } from '@/services/api/email/emailChannel'
 import { message } from '@/utils/message'
 
-export const getColumns = (): ProColumns<EmailChannel.EmailChannelListItem>[] => {
+export const getColumns = (canEdit: boolean): ProColumns<EmailChannel.EmailChannelListItem>[] => {
   const [current, setCurrent] = useState({} as EmailChannel.EmailChannelListItem)
   const [loading, setLoading] = useState(false)
 
@@ -56,9 +56,11 @@ export const getColumns = (): ProColumns<EmailChannel.EmailChannelListItem>[] =>
         return (
           <ProFormSwitch
             fieldProps={{
-              value: isActive,
+              checked: isActive,
+              disabled: !canEdit || loading,
               loading: record.id === current?.id && loading,
-              onChange: (value) => {
+              onChange: () => {
+                if (!canEdit || loading) return
                 setLoading(true)
                 setCurrent(record)
                 updateEmailStatus({

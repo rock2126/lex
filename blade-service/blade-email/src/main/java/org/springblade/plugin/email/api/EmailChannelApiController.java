@@ -23,6 +23,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.tool.api.R;
@@ -40,6 +41,7 @@ import jakarta.validation.Valid;
 
 
 @RestController
+@PreAuth(menu = "msg:email")
 @AllArgsConstructor
 @RequestMapping("emailApi/emailChannel")
 @Tag(name = "邮箱通道")
@@ -48,6 +50,7 @@ public class EmailChannelApiController extends BladeController {
 	private final IEmailChannelService emailChannelService;
 
 
+	@PreAuth(menu = "msg:email:edit-channel")
 	@GetMapping("/detail")
 	@Operation(summary = "邮箱通道详情", description = "传入ID")
 	public R<EmailChannelVO> detail(@Parameter(description = "邮箱通道ID", required = true) @RequestParam String id) {
@@ -66,6 +69,7 @@ public class EmailChannelApiController extends BladeController {
 		return R.data(pages);
 	}
 
+	@PreAuth(menu = "msg:email:edit-channel")
 	@PostMapping("/updateStatus")
 	@Operation(summary = "邮箱通道-停用启用", description = "传入状态枚举")
 	public R updateStatus(@Valid @RequestBody EmailChannelUpdateDTO emailChannelUpdateDTO) {
@@ -74,6 +78,7 @@ public class EmailChannelApiController extends BladeController {
 
 
 
+	@PreAuth("hasMenu(#emailChannelAddDTO.id == null ? 'msg:email:add-channel' : 'msg:email:edit-channel')")
 	@PostMapping("/saveOrUpdate")
 	@Operation(summary = "新建修改邮件通道", description = "传入emailChannelAddDTO")
 	public R saveOrUpdate(@Valid @RequestBody EmailChannelAddDTO emailChannelAddDTO) {
@@ -83,6 +88,7 @@ public class EmailChannelApiController extends BladeController {
 
 
 
+	@PreAuth(menu = "msg:email:edit-channel")
 	@PostMapping("/remove")
 	@Operation(summary = "邮箱通道-删除", description = "传入ids")
 	public R remove(@Parameter(description = "主键集合", required = true) @RequestParam String ids) {

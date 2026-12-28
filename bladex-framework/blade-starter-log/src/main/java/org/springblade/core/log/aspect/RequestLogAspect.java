@@ -51,6 +51,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springblade.core.log.utils.LogAbstractUtil;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.InputStream;
 import java.lang.reflect.Method;
@@ -97,7 +98,7 @@ public class RequestLogAspect {
 		String requestMethod = request.getMethod();
 
 		// 放行的接口不打印日志
-		if (isSkip(requestUrl)) {
+		if (isSkip(requestUrl) || LogAbstractUtil.privatePayload(requestUrl)) {
 			return point.proceed();
 		}
 

@@ -72,30 +72,67 @@ declare namespace Order {
     /**
      * 订单号
      */
-    id?: number
+    id?: string | number
     /**
      * 止损
      */
-    stopLoss?: number
+    stopLoss?: string | number
     /**
      * 止盈
      */
-    takeProfit?: number
+    takeProfit?: string | number
+    /**
+     * 备注
+     */
+    remark?: string
+    /**
+     * V2.1.0 实体类型与字段差量审计
+     */
+    entityType?: 'position' | 'order' | 'deal'
+    orderType?: string
+    requestPrice?: string
+    openPrice?: string
+    volume?: string
+    outVolume?: string
+    commission?: string
+    swap?: string
+    cancelTime?: string
+    cancelPrice?: string
+    marginRate?: string
+    profitRate?: string
+    operationRemark?: string
+    auditDiffs?: Array<{
+      field: string
+      previousValue: string
+      newValue: string
+    }>
   }
   // 修改委托单(挂单)
   type UpdatePendingOrderParams = {
     /**
      * 委托订单号
      */
-    orderId?: number
+    orderId?: string | number
+    /**
+     * 挂单价格
+     */
+    limitPrice?: string | number
+    /**
+     * 过期时间
+     */
+    expirationTime?: string
     /**
      * 止损
      */
-    stopLoss?: number
+    stopLoss?: string | number
     /**
      * 止盈
      */
-    takeProfit?: number
+    takeProfit?: string | number
+    /**
+     * 备注
+     */
+    remark?: string
   }
 
   // 修改止盈止损参数
@@ -142,6 +179,17 @@ declare namespace Order {
     type?: API.OrderType | string
     /**	是否模拟，false真实，true模拟 */
     isSimulate?: boolean
+    /** 账户组ID筛选 */
+    accountGroupId?: string
+    /** 订单号筛选 */
+    orderId?: string
+    /** 手机号或邮箱 */
+    phoneOrEmail?: string
+    /** 客户账号 */
+    userAccount?: string
+    /** 开始/结束时间 */
+    startTime?: string
+    endTime?: string
   } & API.PageParam
 
   // 订单分页-列表
@@ -276,6 +324,25 @@ declare namespace Order {
     handlingFees?: number
     /**品种别名 */
     alias?: string
+    accountGroupId?: string
+    groupCode?: string
+    groupName?: string
+    phone?: string
+    email?: string
+    source?: string
+    dealer?: string
+    router?: string
+    externalOrderId?: string
+    requestPrice?: string
+    clientIp?: string
+    clientIpCity?: string
+    acceptTime?: string
+    finishTime?: string
+    operatorName?: string
+    tradeReason?: string
+    marginExchangeRate?: string
+    profitExchangeRate?: string
+    magicNumber?: string
   }
   type OrderAccountDetail = {
     id: string
@@ -369,6 +436,10 @@ declare namespace Order {
     orderByField?: string
     /**排序方式 */
     orderBy?: API.ORDER_BY
+    /** 账户组ID筛选 */
+    accountGroupId?: string
+    /** 手机号或邮箱 */
+    phoneOrEmail?: string
   } & API.PageParam
   // 持仓单分页-列表
   type BgaOrderPageListItem = {
@@ -514,6 +585,24 @@ declare namespace Order {
      * 品种别名
      */
     alias?: string
+    accountGroupId?: string
+    groupCode?: string
+    groupName?: string
+    phone?: string
+    email?: string
+    source?: string
+    dealer?: string
+    router?: string
+    externalOrderId?: string
+    profitExchangeRate?: string
+    rawBid?: string
+    rawAsk?: string
+    tradeReason?: string
+    cancelTime?: string
+    cancelPrice?: string
+    inHandlingFees?: string
+    outHandlingFees?: string
+    magicNumber?: string
   }
   // 成交记录-分页-参数
   type TradeRecordsPageListParams = {
@@ -551,6 +640,16 @@ declare namespace Order {
     userAccount?: string
     /**	是否模拟，false真实，true模拟 */
     isSimulate?: boolean
+    /** 账户组ID筛选 */
+    accountGroupId?: string
+    /** 持仓单号 */
+    bagOrderId?: string
+    /** 委托单号 */
+    orderId?: string
+    /** 手机号或邮箱 */
+    phoneOrEmail?: string
+    /** 订单模式 */
+    mode?: API.OrderMode
   } & API.PageParam
   // 成交记录-分页-列表
   type TradeRecordsPageListItem = {
@@ -655,6 +754,37 @@ declare namespace Order {
      * 配置
      */
     conf?: Symbol.SymbolConf
+    accountGroupId?: string
+    groupCode?: string
+    groupName?: string
+    phone?: string
+    email?: string
+    mode?: API.OrderMode
+    leverageMultiple?: number
+    source?: string
+    dealer?: string
+    router?: string
+    externalDealId?: string
+    externalOrderId?: string
+    rawBid?: string
+    rawAsk?: string
+    requestPrice?: string
+    outVolume?: string
+    stopLoss?: string | number
+    takeProfit?: string | number
+    marginExchangeRate?: string
+    profitExchangeRate?: string
+    cancelTime?: string
+    cancelPrice?: string
+    closeTime?: string
+    executeTime?: string
+    finishTime?: string
+    inHandlingFees?: string
+    outHandlingFees?: string
+    tradeReason?: string
+    recordCategory?: 'DEAL' | 'CANCELLED_ORDER' | 'BALANCE'
+    status?: string
+    magicNumber?: string
   }
   // 【全仓】追加预付款账户【敏感账户】
   type CrossHightListItem = {

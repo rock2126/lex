@@ -18,7 +18,7 @@ export async function removeSymbolGroup(body: API.IdParam) {
 }
 
 // 交易品种组-树形结构
-export async function getSymbolGroupTree(params?: any) {
+export async function getSymbolGroupTree(params?: SymbolGroup.SymbolGroupTreeParams) {
   return request<API.Response<SymbolGroup.SymbolGroupTreeItem[]>>('/api/trade-core/coreApi/symbolGroup/tree', {
     method: 'GET',
     params

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.trade.payment.mapper.FundingMapper">
+    <sql id="visibleAccounts">
+        FROM trade_account a
+        JOIN trade_account_group g ON g.id = a.account_group_id AND g.is_deleted = 0
+        JOIN crm_client c ON c.id = a.client_id
+        JOIN blade_user u ON u.id = c.id AND u.tenant_id = #{scope.tenantId} AND u.is_deleted = 0
+        JOIN blade_user op ON op.id = #{scope.operatorId} AND op.tenant_id = u.tenant_id
+            AND op.status = 1 AND op.is_deleted = 0
+        <if test="!scope.admin">
+            JOIN crm_manager manager ON manager.id = op.id AND FIND_IN_SET(c.client_group_id, manager.client_group) > 0
+        </if>
+    </sql>
+
+    <select id="groups" resultType="org.trade.payment.vo.FundingReport$Group">
+        SELECT DISTINCT g.id, g.group_name AS name
+        <include refid="visibleAccounts"/>
+        WHERE a.is_deleted = 0
+        ORDER BY name, g.id
+    </select>
+
+    <sql id="filters">
+        AND a.is_deleted = 0
+        <if test="q.groups != null and !q.groups.isEmpty()">
+            AND g.id IN
+            <foreach collection="q.groups" item="groupId" open="(" separator="," close=")">#{groupId}</foreach>
+        </if>
+        <if test="q.keyword != null">
+            AND (CONCAT('', a.id) = #{q.keyword} OR CONCAT('', c.id) = #{q.keyword}
+                OR f.order_no = #{q.keyword}
+                <if test="ledger">OR CONCAT('', f.id) = #{q.keyword}</if>)
+        </if>
+    </sql>
+
+    <sql id="payments">
+        <bind name="ledger" value="false"/>
+        <include refid="visibleAccounts"/>
+        JOIN (
+            SELECT trade_account_id, user_id, order_no, base_currency AS currency, receipt_time,
+                   'deposit' AS direction, base_receipt_amount AS amount
+            FROM payment_deposit_order
+            WHERE status = 2 AND is_deleted = 0 AND base_receipt_amount IS NOT NULL
+            UNION ALL
+            SELECT trade_account_id, user_id, order_no, base_currency, receipt_time,
+                   'withdrawal', base_order_amount
+            FROM payment_withdrawal_order
+            WHERE status = 3 AND funds_status = 1 AND is_deleted = 0 AND base_order_amount IS NOT NULL
+        ) f ON f.trade_account_id = a.id AND f.user_id = a.client_id
+        WHERE f.receipt_time IS NOT NULL AND f.currency IS NOT NULL AND f.currency != ''
+        <if test="q.currency != null">AND f.currency = #{q.currency}</if>
+        <include refid="filters"/>
+    </sql>
+
+    <sql id="selected">
+        f.receipt_time >= #{q.start} AND f.receipt_time &lt; #{q.before}
+    </sql>
+
+    <select id="totals" resultType="org.trade.payment.vo.FundingReport$Totals">
+        SELECT f.currency, f.direction, SUM(f.amount) AS lifetime,
+               SUM(CASE WHEN DATE(f.receipt_time) = CURRENT_DATE THEN f.amount ELSE 0 END) AS today,
+               SUM(CASE WHEN <include refid="selected"/> THEN f.amount ELSE 0 END) AS amount,
+               COUNT(CASE WHEN <include refid="selected"/> THEN 1 END) AS orders,
+               COUNT(DISTINCT CASE WHEN <include refid="selected"/> THEN f.user_id END) AS customers
+        <include refid="payments"/>
+        GROUP BY f.currency, f.direction
+        ORDER BY f.currency, f.direction
+    </select>
+
+    <select id="trend" resultType="org.trade.payment.vo.FundingReport$Trend">
+        SELECT f.currency, f.direction, MIN(DATE(f.receipt_time)) AS firstDate,
+               SUM(f.amount) AS amount, COUNT(*) AS orders, COUNT(DISTINCT f.user_id) AS customers
+        <include refid="payments"/>
+        AND <include refid="selected"/>
+        GROUP BY f.currency, f.direction,
+        <choose>
+            <when test="q.period.name() == 'YEAR'">YEAR(f.receipt_time)</when>
+            <when test="q.period.name() == 'QUARTER'">YEAR(f.receipt_time), QUARTER(f.receipt_time)</when>
+            <when test="q.period.name() == 'MONTH'">YEAR(f.receipt_time), MONTH(f.receipt_time)</when>
+            <when test="q.period.name() == 'WEEK'">FLOOR(TIMESTAMPDIFF(DAY, '1970-01-04', DATE(f.receipt_time)) / 7)</when>
+            <otherwise>DATE(f.receipt_time)</otherwise>
+        </choose>
+        ORDER BY firstDate
+    </select>
+
+    <select id="distribution" resultType="org.trade.payment.vo.FundingReport$Distribution">
+        SELECT currency, direction, groupId, groupName, COUNT(*) AS accounts, SUM(volume) AS amount,
+               CASE WHEN volume &lt; 1000 THEN 0 WHEN volume &lt; 5000 THEN 1
+                    WHEN volume &lt; 10000 THEN 2 WHEN volume &lt; 50000 THEN 3
+                    WHEN volume &lt; 100000 THEN 4 WHEN volume &lt; 500000 THEN 5 ELSE 6 END AS band
+        FROM (
+            SELECT f.currency, f.direction, g.id AS groupId, g.group_name AS groupName, SUM(f.amount) AS volume
+            <include refid="payments"/>
+            AND <include refid="selected"/>
+            GROUP BY f.currency, f.direction, g.id, g.group_name, a.id
+        ) volumes
+        GROUP BY currency, direction, groupId, groupName, band
+        ORDER BY currency, direction, groupId, band
+    </select>
+
+    <select id="entries" resultType="org.trade.payment.vo.FundingReport$Entry">
+        <bind name="ledger" value="true"/>
+        SELECT f.id, a.id AS accountId, c.id AS clientId, g.group_name AS groupName,
+               a.currency_unit AS currency, f.order_no AS orderNo, f.type,
+               CASE WHEN f.operation_user = 'system' THEN 'system'
+                    WHEN f.operation_user = u.account THEN 'customer'
+                    WHEN f.operation_user = 'CRM' THEN 'CRM' END AS actor,
+               f.money AS amount, f.new_balance AS balance, f.create_time AS created
+        <include refid="visibleAccounts"/>
+        JOIN trade_money_records f ON f.account_id = a.id AND (f.user_id = c.id OR (f.user_id IS NULL AND f.type = '999'))
+        WHERE f.create_time >= #{q.start} AND f.create_time &lt; #{q.before}
+        <if test="q.currency != null">AND a.currency_unit = #{q.currency}</if>
+        <if test="q.type != null">AND f.type = #{q.type}</if>
+        <include refid="filters"/>
+        ORDER BY f.create_time DESC, f.id DESC
+    </select>
+</mapper>

@@ -1,90 +1,81 @@
-import { ProFormSwitch } from '@ant-design/pro-components'
-import { FormattedMessage, useIntl } from '@umijs/max'
-import { Form } from 'antd'
-import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
+import { FormattedMessage, useAccess, useIntl } from '@umijs/max'
+import { Button, Form, Input, Modal, Switch } from 'antd'
+import { useEffect, useState } from 'react'
 
-import useStyle from '@/hooks/useStyle'
+import { UpdateAccount } from '@/services/api/tradeCore/account'
+import { message } from '@/utils/message'
 
-type IProps = {
-  style?: React.CSSProperties
-  onFieldsChange?: (changedFields: any, allFields: any) => void
-  onValuesChange?: (values: any) => void
-  initialValues?: any
+import { useAccountLabels } from '../../../labels'
+
+type Props = {
+  initialValues: Account.AccountPageListItem
+  reload: (params: API.IdParam) => void
 }
+type Values = { enabled: boolean; isTrade: boolean; name: string; remark?: string }
 
-export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValues }: IProps, ref) => {
+export default function Permission({ initialValues: account, reload }: Props) {
+  const [form] = Form.useForm<Values>()
+  const [saving, setSaving] = useState(false)
+  const canEdit = useAccess().canAction('customer:account:edit')
   const intl = useIntl()
-  const [formData, setFormData] = useState<any>({})
-  const [form] = Form.useForm()
-  const { spreadAddonClassName } = useStyle()
+  const text = useAccountLabels()
+  const { id, status, name, isTrade, remark } = account
+  const locked = status !== 'ENABLE' && status !== 'DISABLED'
 
-  useImperativeHandle(ref, () => {
-    return form
-  })
-
-  // 动态回显表单项值，不能通过initialValues回显
   useEffect(() => {
-    form.setFieldsValue(initialValues)
-  }, [initialValues])
+    form.setFieldsValue({ enabled: status === 'ENABLE', name, isTrade, remark })
+  }, [form, id, status, name, isTrade, remark])
+
+  const submit = (values: Values) => {
+    if (!id || !canEdit || saving) return
+    const patch: Account.UpdateAccount = { id }
+    if (values.name.trim() !== name) patch.name = values.name.trim()
+    if ((values.remark || '') !== (remark || '')) patch.remark = values.remark || ''
+    if (!locked && values.enabled !== (status === 'ENABLE')) patch.status = values.enabled ? 'ENABLE' : 'DISABLED'
+    if (!locked && values.isTrade !== isTrade) patch.isTrade = values.isTrade
+    if (Object.keys(patch).length === 1) return
+
+    async function save() {
+      setSaving(true)
+      try {
+        const result = await UpdateAccount(patch)
+        if (result.success) {
+          message.info(intl.formatMessage({ id: 'common.saveSuccess' }))
+          reload({ id })
+        }
+      } finally {
+        setSaving(false)
+      }
+    }
+    if (patch.status === 'DISABLED') Modal.confirm({ title: text('disable'), content: '#' + id, onOk: save })
+    else return save()
+  }
 
   return (
-    <Form
-      onFinish={async (values) => {
-        // console.log('onFinish values', values)
-      }}
-      onFinishFailed={(errorInfo) => {
-        // console.log('onFinishFailed', errorInfo)
-      }}
-      onValuesChange={async (values) => {
-        const newValues = { ...formData, ...values }
-        setFormData(newValues)
-        onValuesChange?.(newValues)
-      }}
-      onFieldsChange={(changedFields, allFields) => {
-        onFieldsChange?.(changedFields, allFields)
-      }}
-      initialValues={initialValues}
-      form={form}
-      layout="vertical"
-      style={style}
-    >
-      <div className="flex items-start flex-col w-full">
-        <div className="w-full grid grid-cols-1 gap-x-[76px] gap-y-7">
-          <div className="flex items-start flex-col gap-4">
-            <div className="flex items-center">
-              <ProFormSwitch name="status" />
-              <span className="text-primary text-sm pl-3 font-semibold">
-                <FormattedMessage id="mt.qiyongzhanghudenglu" />
-              </span>
-            </div>
-            <div className="flex items-center">
-              <ProFormSwitch name="isTrade" />
-              <span className="text-primary text-sm pl-3 font-semibold">
-                <FormattedMessage id="mt.qiyongjiaoyi" />
-              </span>
-            </div>
-            {/* @TODO 暂时不支持 */}
-            {/* <div className="flex items-center">
-              <ProFormSwitch name="isDeposit" />
-              <span className="text-primary text-sm pl-3 font-semibold">
-                <FormattedMessage id="mt.chujin" />
-              </span>
-            </div> */}
-            {/* @TODO 暂时不支持 */}
-            {/* <div className="flex items-center">
-              <ProFormSwitch name="isTransfer" />
-              <span className="text-primary text-sm pl-3 font-semibold">
-                <FormattedMessage id="mt.zijinhuazhuan" />
-              </span>
-            </div> */}
-          </div>
-          {/* <div className="w-[50%]">
-            <AccountGroupSelectFormItem form={form} />
-          </div> */}
-          {/* @TODO 交易账号密码接口暂时没有考虑 */}
-          {/* <PasswordCheckFormItem form={form} /> */}
+    <Form form={form} layout="vertical" disabled={!id || !canEdit || saving} onFinish={submit} className="max-w-lg">
+      <Form.Item name="name" label={<FormattedMessage id="mt.zhanghumingcheng" />} rules={[{ required: true, whitespace: true }]}>
+        <Input maxLength={255} />
+      </Form.Item>
+      <Form.Item name="remark" label={<FormattedMessage id="mt.beizhu" />}>
+        <Input.TextArea maxLength={1024} rows={3} />
+      </Form.Item>
+      {locked ? (
+        <div>{text('readonly')}</div>
+      ) : (
+        <div className="flex gap-7">
+          <Form.Item name="enabled" valuePropName="checked" label={<FormattedMessage id="mt.qiyongzhanghudenglu" />}>
+            <Switch />
+          </Form.Item>
+          <Form.Item name="isTrade" valuePropName="checked" label={<FormattedMessage id="mt.qiyongjiaoyi" />}>
+            <Switch />
+          </Form.Item>
         </div>
-      </div>
+      )}
+      {canEdit && (
+        <Button htmlType="submit" type="primary" loading={saving}>
+          <FormattedMessage id="common.save" />
+        </Button>
+      )}
     </Form>
   )
-})
+}

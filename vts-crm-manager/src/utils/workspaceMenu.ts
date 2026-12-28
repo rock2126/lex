@@ -15,7 +15,10 @@ const workspaces: WorkspaceDefinition[] = [
   { id: 'funds', roots: ['payment', 'receive-payment', 'asset'] },
   { id: 'operations', roots: ['operations', 'activity'] },
   { id: 'im-desk', standaloneCode: 'msg:im-desk' },
-  { id: 'system', roots: ['sys', 'system-user', 'msg', 'logs', 'version', 'dict'] }
+  {
+    id: 'system',
+    roots: ['sys', 'system-user', 'role', 'msg', 'logs', 'settings', 'version', 'hot-symbol', 'download-center', 'prop-config', 'dict']
+  }
 ]
 
 const standaloneCodes = new Set(workspaces.flatMap((workspace) => ('standaloneCode' in workspace ? [workspace.standaloneCode] : [])))

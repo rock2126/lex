@@ -184,6 +184,89 @@ export async function switchAccountGroupSymbolDefault(params?: AccountGroup.Swit
   })
 }
 
+// 交易账户组-批量修改（组合真实接口 getAccountGroupDetail + updateAccountGroup，仅覆写修改字段）
+export async function batchUpdateAccountGroups(
+  body: AccountGroup.BatchUpdateAccountGroupParams
+): Promise<API.Response<{ totalCount: number; successCount: number; failedCount: number; failedIds: string[] }>> {
+  const failedIds: string[] = []
+  let successCount = 0
+
+  for (const id of body.ids) {
+    try {
+      const detailRes = await getAccountGroupDetail({ id })
+      if (!detailRes?.success || !detailRes.data) {
+        failedIds.push(id)
+        continue
+      }
+      const detail = detailRes.data
+      const synopsisStr = typeof detail.synopsis === 'string' ? detail.synopsis : detail.synopsis ? JSON.stringify(detail.synopsis) : ''
+      const payload: AccountGroup.SubmitAccountGroupParams = {
+        ...detail,
+        ...body.patch,
+        id: detail.id ?? id,
+        isSimulate: body.patch.isSimulate !== undefined ? body.patch.isSimulate : Boolean(detail.isSimulate),
+        synopsis: body.patch.synopsis !== undefined ? body.patch.synopsis : synopsisStr
+      }
+      const updateRes = await updateAccountGroup(payload)
+      if (updateRes?.success) {
+        successCount += 1
+      } else {
+        failedIds.push(id)
+      }
+    } catch {
+      failedIds.push(id)
+    }
+  }
+
+  const msg = failedIds.length > 0 ? `批量更新完成，成功 ${successCount} 条，失败 ${failedIds.length} 条` : '操作成功'
+  return {
+    success: successCount > 0,
+    code: successCount > 0 ? 200 : 500,
+    msg,
+    message: msg,
+    data: {
+      totalCount: body.ids.length,
+      successCount,
+      failedCount: failedIds.length,
+      failedIds
+    }
+  }
+}
+
+// 交易账户组-导入 JSON（组合真实接口 addAccountGroup 逐条创建）
+export async function importAccountGroupsJson(
+  body: AccountGroup.SubmitAccountGroupParams[]
+): Promise<API.Response<{ totalCount: number; successCount: number; failedCount: number }>> {
+  let successCount = 0
+  let failedCount = 0
+
+  for (const item of body) {
+    try {
+      const res = await addAccountGroup(item)
+      if (res?.success) {
+        successCount += 1
+      } else {
+        failedCount += 1
+      }
+    } catch {
+      failedCount += 1
+    }
+  }
+
+  const msg = failedCount > 0 ? `导入完成：成功 ${successCount} 条，失败 ${failedCount} 条` : '导入成功'
+  return {
+    success: successCount > 0,
+    code: successCount > 0 ? 200 : 500,
+    msg,
+    message: msg,
+    data: {
+      totalCount: body.length,
+      successCount,
+      failedCount
+    }
+  }
+}
+
 // 交易账户组关联产品-删除
 export async function deleteAccountGroupSymbol(body: API.IdParam) {
   return request<API.Response>(`/api/trade-core/coreApi/accountGroup/symbol/delete?${qs.stringify(body)}`, {

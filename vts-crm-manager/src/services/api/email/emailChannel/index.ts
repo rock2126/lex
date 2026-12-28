@@ -3,7 +3,7 @@ import { request } from '@/utils/request'
 
 // 邮件通道-分页
 export async function getEmailChannelList(params: EmailChannel.ListItemParams) {
-  return request<API.Response<API.PageResult<EmailChannel.EmailChannelListItem>>>('/api//blade-email/emailApi/emailChannel/list', {
+  return request<API.Response<API.PageResult<EmailChannel.EmailChannelListItem>>>('/api/blade-email/emailApi/emailChannel/list', {
     method: 'GET',
     params
   })

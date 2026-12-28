@@ -24,6 +24,8 @@ import org.trade.crm.vo.page.ClientPageVO;
 import org.trade.crm.vo.search.ClientSearchVO;
 
 import java.util.List;
+import org.apache.ibatis.annotations.Param;
+import org.trade.crm.vo.ClientProfile;
 
 /**
  * 客户 Mapper 接口
@@ -32,6 +34,10 @@ import java.util.List;
  * @since 2024-05-20
  */
 public interface ClientMapper extends BaseMapper<ClientEntity> {
+
+	int updateClientProfile(@Param("id") Long id, @Param("profile") ClientProfile profile, @Param("source") String source);
+
+	boolean visibleGroup(@Param("id") Long id, @Param("tenantId") String tenantId, @Param("operationId") Long operationId);
 
 	/**
 	 * 自定义分页

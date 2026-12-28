@@ -30,7 +30,7 @@ import java.util.List;
 public interface EmailSendRecordsMapper extends BaseMapper<EmailSendRecordsEntity> {
 
 
-	List<EmailSendRecordsVO> selectEmailSendRecordsPage(IPage page, @Param("dto") EmailSendRecordDTO emailSendRecordDTO);
+	List<EmailSendRecordsVO> selectEmailSendRecordsPage(IPage page, @Param("dto") EmailSendRecordDTO emailSendRecordDTO, @Param("tenantId") String tenantId);
 
     List<EmailSendRecordsEntity> findImmediateSendRecords(@Param("status") int status);
 

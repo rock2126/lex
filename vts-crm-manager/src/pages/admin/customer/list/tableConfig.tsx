@@ -1,367 +1,262 @@
-import { ProColumns } from '@ant-design/pro-components'
+import type { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, useIntl } from '@umijs/max'
+import { Space, Tag } from 'antd'
+import dayjs from 'dayjs'
 
 import { getEnum } from '@/constants/enum'
-import { getClientGroupList } from '@/services/api/crm/clientGroup'
-import { formatNum } from '@/utils'
 
-export const getColumns = ({ showModal, setModalInfo, setTabActiveKey }: any): ProColumns<Customer.ListItem>[] => {
+import { maskEmail, maskIp, maskPhone, resolveCustomerStatus } from '../parityUtils'
+import { useClientLabel, useTagOptions, useTypes } from './labels'
+import { balances, displayName } from './profile'
+
+type Client = Customer.ListItem
+
+export function useColumns(open: (client: Client, tab: string) => void, masked = true): ProColumns<Client>[] {
+  const intl = useIntl()
+  const label = useClientLabel()
+  const text = (id: string) => intl.formatMessage({ id })
+  const types = useTypes()
+  const tags = useTagOptions()
+  const now = dayjs()
+  const status = { 2: label('pending'), 1: text('mt.qiyong'), 0: text('mt.jinyong'), 3: label('closed') }
+
+  const preferredContactLabels: Record<string, string> = {
+    NONE: label('none'),
+    PHONE: text('mt.shouji'),
+    EMAIL: text('mt.youxiang'),
+    SMS: label('sms'),
+    IM: label('im'),
+    WECHAT: label('wechat')
+  }
+
+  const approval = (value: API.ApproveStatus | undefined, record: Client, tab: string) => {
+    if (!value) return '—'
+    const entry = getEnum().Enum.ApproveStatus[value]
+    return (
+      <Space>
+        <span style={{ color: entry?.color }}>{entry?.text}</span>
+        {value === 'TODO' && (
+          <a onClick={() => open(record, tab)}>
+            <FormattedMessage id="mt.qushenhe" />
+          </a>
+        )}
+      </Space>
+    )
+  }
+
+  const searchText = (dataIndex: string, placeholder: string, colSize = 1): ProColumns<Client> => ({
+    dataIndex,
+    hideInTable: true,
+    colSize,
+    fieldProps: { maxLength: 64, placeholder, allowClear: true },
+    formItemProps: { rules: [{ pattern: /^[^\p{C}]{0,64}$/u }] }
+  })
+
   return [
+    { title: label('id'), dataIndex: 'id', width: 200, copyable: true, fixed: 'left', hideInSearch: true, hideInSetting: true },
+    { title: text('mt.yonghuuid'), dataIndex: ['userInfo', 'account'], hideInSearch: true, width: 125 },
     {
-      title: <FormattedMessage id="mt.clientGroupName" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: 'clientGroupId',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
+      title: text('mt.xingming'),
+      dataIndex: 'displayName',
+      hideInSearch: true,
+      width: 160,
       ellipsis: true,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      fixed: 'left',
-      width: 140,
-      valueType: 'select',
-      className: '!pl-5',
-      request: async () => {
-        const res = await getClientGroupList({ current: 1, size: 999 })
-        return (res?.data?.records || []).map((item) => {
-          return {
-            ...item,
-            label: item.groupName,
-            value: item.id
-          }
-        })
-      }
+      renderText: (_, row) => displayName(row)
     },
     {
-      title: <FormattedMessage id="mt.yonghuuid" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: ['userInfo', 'account'],
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: true,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.youxiang" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: ['userInfo', 'email'],
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: true,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200
-    },
-    {
-      title: <FormattedMessage id="mt.shouji" />, // 与 antd 中基本相同，但是支持通过传入一个方法
+      title: text('mt.shouji'),
       dataIndex: ['userInfo', 'phone'],
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200
-    },
-    // {
-    //   title: <FormattedMessage id="mt.xingming" />,
-    //   dataIndex: ['userInfo', 'name'],
-    //   hideInSearch: true, // 在 table的查询表单 中隐藏
-    //   ellipsis: false,
-    //   fieldProps: {
-    //     placeholder: ''
-    //   },
-    //   formItemProps: {
-    //     label: '' // 去掉form label
-    //   },
-    //   width: 150
-    // },
-    {
-      title: <FormattedMessage id="mt.xing" />,
-      dataIndex: ['kycAuth', 'lastName'],
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.ming" />,
-      dataIndex: ['kycAuth', 'firstName'],
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.yue" />,
-      dataIndex: 'money',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 150,
-      renderText(text, record, index, action) {
-        const accountList = record.accountList || []
-        // 不统计模拟账户
-        const totalMoney = accountList.filter((v) => !v.isSimulate).reduce((total, current) => total + Number(current.money || 0), 0)
-        return <span className="!font-dingpro-medium">{formatNum(totalMoney, { precision: 2 })}</span>
+      hideInSearch: true,
+      width: 165,
+      renderText: (_, row) => {
+        const raw = row.userInfo?.phone
+        if (!raw) return '—'
+        const display = masked ? maskPhone(raw) : raw
+        return row.userInfo?.phoneAreaCode ? `${row.userInfo.phoneAreaCode} ${display}` : display
       }
     },
     {
-      title: <FormattedMessage id="mt.shenfenyanzheng" />,
-      dataIndex: ['kycAuth', 'status'],
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200,
-      renderText(text, record, index, action) {
-        if (!text) return '‑‑'
-        const statusMap = getEnum().Enum.ApproveStatus[text]
-        const approveText = statusMap?.text
-        const color = statusMap?.color
-
+      title: text('mt.youxiang'),
+      dataIndex: ['userInfo', 'email'],
+      width: 205,
+      hideInSearch: true,
+      ellipsis: true,
+      renderText: (_, row) => {
+        const raw = row.userInfo?.email
+        if (!raw) return '—'
+        return masked ? maskEmail(raw) : raw
+      }
+    },
+    {
+      title: label('broker'),
+      dataIndex: ['profile', 'brokerName'],
+      hideInSearch: true,
+      width: 145,
+      ellipsis: true,
+      renderText: (_, row) => row.profile?.brokerName || row.groupName || '—'
+    },
+    {
+      title: text('common.status'),
+      dataIndex: 'state',
+      hideInSearch: true,
+      width: 115,
+      render: (_, row) => {
+        const state = resolveCustomerStatus(row)
+        if (state === 'CLOSED') return <Tag>{label('closed')}</Tag>
+        if (state === 'PENDING_CLOSURE') return <Tag color="orange">{label('pending')}</Tag>
+        if (state === 'ENABLE') return <Tag color="green">{status[1]}</Tag>
+        return <Tag color="red">{status[0]}</Tag>
+      }
+    },
+    { title: label('visit'), dataIndex: ['userInfo', 'lastLoginTime'], hideInSearch: true, width: 185 },
+    {
+      title: label('ip'),
+      dataIndex: ['userInfo', 'lastLoginIp'],
+      hideInSearch: true,
+      width: 210,
+      ellipsis: true,
+      renderText: (_, row) => {
+        const raw = row.userInfo?.lastLoginIp
+        if (!raw) return '—'
+        return masked ? maskIp(raw) : raw
+      }
+    },
+    { title: label('region'), dataIndex: ['userInfo', 'lastLoginAddress'], hideInSearch: true, width: 150, ellipsis: true },
+    { title: text('mt.clientGroupName'), key: 'displayGroup', dataIndex: 'groupName', hideInSearch: true, width: 140, ellipsis: true },
+    { title: text('mt.yue'), dataIndex: 'money', hideInSearch: true, width: 180, renderText: (_, row) => balances(row.accountList) },
+    {
+      title: text('mt.shenfenyanzheng'),
+      dataIndex: 'kycStatus',
+      width: 160,
+      hideInSearch: true,
+      render: (_, row) => approval(row.kycAuth?.[0]?.status, row, 'AccountInfo')
+    },
+    {
+      title: text('mt.yinhangyanzheng'),
+      dataIndex: 'bankStatus',
+      width: 160,
+      hideInSearch: true,
+      render: (_, row) => approval(row.bankCardAuth?.[0]?.status, row, 'BankCard')
+    },
+    { title: text('mt.zhuceshijian'), dataIndex: 'createTime', width: 185, hideInSearch: true },
+    {
+      title: label('sex'),
+      dataIndex: ['userInfo', 'sex'],
+      width: 85,
+      hideInSearch: true,
+      renderText: (_, row) => (row.userInfo?.sex === 1 ? label('male') : row.userInfo?.sex === 2 ? label('female') : '—')
+    },
+    {
+      title: label('birthday'),
+      dataIndex: ['userInfo', 'birthday'],
+      width: 120,
+      hideInSearch: true,
+      renderText: (_, row) => (row.userInfo?.birthday ? row.userInfo.birthday.slice(0, 10) : '—')
+    },
+    {
+      title: label('contact'),
+      dataIndex: ['profile', 'preferredContact'],
+      width: 125,
+      hideInSearch: true,
+      renderText: (_, row) => preferredContactLabels[row.profile?.preferredContact || 'NONE'] || '—'
+    },
+    { title: text('mt.guojia'), dataIndex: 'country', width: 100, hideInSearch: true },
+    { title: text('mt.yuyan'), dataIndex: ['userInfo', 'language'], width: 100, hideInSearch: true },
+    { title: label('source'), dataIndex: 'registrationSource', hideInSearch: true, width: 140 },
+    { title: label('brokerClientId'), dataIndex: ['profile', 'brokerClientId'], hideInSearch: true, width: 155, ellipsis: true },
+    { title: text('common.remark'), dataIndex: 'remark', hideInSearch: true, width: 160, ellipsis: true },
+    {
+      title: label('tags'),
+      dataIndex: 'tags',
+      hideInSearch: true,
+      width: 190,
+      render: (_, row) => {
+        const list = row.profile?.tags || []
+        if (list.length === 0) return '—'
         return (
-          <div className="flex items-center">
-            <span style={{ color }}>{approveText}</span>
-            {text === 'TODO' && (
-              <span
-                className="flex items-center justify-center bg-brand text-white rounded px-2 py-[5px] text-xs ml-2 cursor-pointer"
-                onClick={() => {
-                  setModalInfo(record)
-                  setTabActiveKey('AccountInfo')
-                  showModal()
-                }}
-              >
-                <FormattedMessage id="mt.qushenhe" />
-                <img src="/img/right-icon.png" width={14} height={14} />
-              </span>
-            )}
-          </div>
+          <Space size={[4, 4]} wrap>
+            {list.map((tag) => (
+              <Tag key={tag}>{tags.find((v) => v.value === tag)?.label ?? tag}</Tag>
+            ))}
+          </Space>
         )
       }
     },
+    searchText('keyword', label('search'), 2.5),
+    searchText('loginRegion', label('region')),
     {
-      title: <FormattedMessage id="mt.yinhangyanzheng" />,
-      dataIndex: ['bankCardAuth', 'status'],
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
+      dataIndex: 'clientStatus',
+      hideInTable: true,
+      valueType: 'select',
+      valueEnum: status,
+      fieldProps: { placeholder: text('common.status') }
+    },
+    {
+      dataIndex: 'loginPeriod',
+      hideInTable: true,
+      valueType: 'dateTimeRange',
+      colSize: 2.5,
+      search: { transform: ([loginStartTime, loginEndTime]) => ({ loginStartTime, loginEndTime }) },
       fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200,
-      renderText(text, record, index, action) {
-        if (!text) return '‑‑'
-        const statusMap = getEnum().Enum.ApproveStatus[text]
-        const approveText = statusMap?.text
-        const color = statusMap?.color
-        return (
-          <div className="flex items-center">
-            <span style={{ color }}>{approveText}</span>
-            {text === 'TODO' && (
-              <span
-                className="flex items-center justify-center bg-brand text-white rounded px-2 py-[5px] text-xs ml-2 cursor-pointer"
-                onClick={() => {
-                  setTabActiveKey('BankCard')
-                  setModalInfo(record)
-                  showModal()
-                }}
-              >
-                <FormattedMessage id="mt.qushenhe" />
-                <img src="/img/right-icon.png" width={14} height={14} />
-              </span>
-            )}
-          </div>
-        )
+        placeholder: [label('visit'), label('visit')],
+        presets: [
+          { label: label('today'), value: [now.startOf('day'), now.endOf('day')] },
+          { label: label('week'), value: [now.subtract(6, 'day').startOf('day'), now.endOf('day')] },
+          ...(
+            [
+              ['month', 1],
+              ['quarter', 3],
+              ['half', 6],
+              ['year', 12]
+            ] as const
+          ).map(([key, months]) => ({
+            label: label(key),
+            value: [now.subtract(months, 'month').startOf('day'), now.endOf('day')]
+          }))
+        ]
       }
     },
     {
-      title: <FormattedMessage id="mt.zhuceshijian" />,
-      dataIndex: 'createTime',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200
-    },
-
-    // 表单搜索项
-    {
-      dataIndex: 'groupName',
-      hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      fieldProps: {
-        className: '!w-[120px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.clientGroupName' })
-      },
-      colSize: 0.9
+      title: label('type'),
+      dataIndex: 'clientType',
+      width: 125,
+      valueType: 'select',
+      valueEnum: types,
+      fieldProps: { placeholder: label('type') }
     },
     {
-      dataIndex: 'account',
+      dataIndex: 'tags',
       hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      valueType: 'select',
       fieldProps: {
-        className: '!w-[120px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.yonghuuid' })
-      },
-      colSize: 0.9
+        mode: 'tags',
+        allowClear: true,
+        options: tags,
+        placeholder: label('tags'),
+        tokenSeparators: [',', '，']
+      }
     },
-    {
-      dataIndex: 'email',
-      hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      fieldProps: {
-        className: '!w-[120px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.youxiang' })
-      },
-      colSize: 0.9
-    },
-    {
-      dataIndex: 'phone',
-      hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      fieldProps: {
-        className: '!w-[120px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.shouji' })
-      },
-      colSize: 0.9
-    },
-    {
-      dataIndex: 'name',
-      hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      fieldProps: {
-        className: '!w-[120px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.xingming' })
-      },
-      colSize: 0.9
-    },
+    searchText('groupName', text('mt.clientGroupName')),
     {
       dataIndex: 'dateRange',
       hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
       valueType: 'dateRange',
-      fieldProps: {
-        className: '!w-[250px]',
-        placeholder: [useIntl().formatMessage({ id: 'mt.zhucekaishishijian' }), useIntl().formatMessage({ id: 'mt.zhucejieshushijian' })]
-      },
-      colSize: 0.9
+      colSize: 2,
+      fieldProps: { placeholder: [text('mt.zhucekaishishijian'), text('mt.zhucejieshushijian')] }
     },
     {
       dataIndex: 'status',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'select', // 值的类型,会生成不同的渲染器
-      hideInSearch: false,
+      valueType: 'select',
       hideInTable: true,
-      valueEnum: {
-        // TODO,SUCCESS,DISALLOW,CANCEL
-        TODO: {
-          text: <FormattedMessage id="mt.daishenhe" />
-        },
-        SUCCESS: {
-          text: <FormattedMessage id="mt.yishenhe" />
-        }
-      },
-      fieldProps: {
-        className: '!w-[120px]',
-        placeholder: <FormattedMessage id="mt.shenfenyanzheng" />
-      },
-      colSize: 0.9
+      valueEnum: getEnum().Enum.ApproveStatus,
+      fieldProps: { placeholder: text('mt.shenfenyanzheng') }
     },
-    // {
-    //   dataIndex: 'isKycAuth',
-    //   filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-    //   onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-    //   valueType: 'select', // 值的类型,会生成不同的渲染器
-    //   hideInSearch: false,
-    //   hideInTable: true,
-    //   valueEnum: {
-    //     true: {
-    //       text: <FormattedMessage id="mt.yirenzheng" />
-    //     },
-    //     false: {
-    //       text: <FormattedMessage id="mt.weirenzheng" />
-    //     }
-    //   },
-    //   fieldProps: {
-    //     className: '!w-[120px]',
-    //     placeholder: <FormattedMessage id="mt.shenfenyanzheng" />
-    //   },
-    //   colSize: 0.9
-    // },
     {
       dataIndex: 'isBankcardBind',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'select', // 值的类型,会生成不同的渲染器
-      hideInSearch: false,
+      valueType: 'select',
       hideInTable: true,
-      valueEnum: {
-        true: {
-          text: <FormattedMessage id="mt.yirenzheng" />
-        },
-        false: {
-          text: <FormattedMessage id="mt.weirenzheng" />
-        }
-      },
-      fieldProps: {
-        className: '!w-[120px]',
-        placeholder: <FormattedMessage id="mt.yinhangyanzheng" />
-      },
-      colSize: 0.9
+      valueEnum: { true: text('mt.yirenzheng'), false: text('mt.weirenzheng') },
+      fieldProps: { placeholder: text('mt.yinhangyanzheng') }
     }
   ]
 }

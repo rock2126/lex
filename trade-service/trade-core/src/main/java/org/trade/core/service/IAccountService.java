@@ -94,6 +94,16 @@ public interface IAccountService extends IService<AccountEntity> {
 	 */
 	AccountEntity addAccount(AccountCreateVO accountCreate);
 
+	AccountEntity openAccount(AccountCreateVO accountCreate);
+
+	List<org.trade.core.entity.AccountGroupEntity> openingGroups(Long clientId);
+
+	boolean closeManagedAccount(Long accountId, Long clientId);
+
+	boolean updateManagedAccount(AccountUpdateVO accountUpdate, Long clientId);
+
+	AccountEntity adjustBalance(HandRechargeVO input, Long clientId, String orderNo);
+
 	/**
 	 * 更新账户
 	 * @param accountUpdate

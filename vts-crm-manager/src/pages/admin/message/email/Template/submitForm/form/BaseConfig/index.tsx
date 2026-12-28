@@ -25,7 +25,7 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
   const messageTypeOptions = useMemo(() => {
     // @ts-ignore
     return templateCodeOptions.find((item) => item.value === code)?.sendType || []
-  }, [code])
+  }, [code, templateCodeOptions])
 
   useImperativeHandle(ref, () => {
     return form

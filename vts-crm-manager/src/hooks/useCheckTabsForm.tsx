@@ -34,7 +34,6 @@ const useCheckTabsForm = ({ tabList, setActiveKey }: IProps) => {
         })
         .catch((error: any) => {
           const { errorFields } = error || {}
-          console.log('校验失败', error)
           // @ts-ignore
           item.formErrors = errorFields.map((v: any) => ({ name: v?.name?.[0], message: v?.errors?.[0] })).filter((v: any) => v.message)
         })

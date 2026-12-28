@@ -38,8 +38,6 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
     form.setFieldsValue(initialValues)
   }, [initialValues])
 
-  console.log('channelTypeCodeOptions', channelTypeCodeOptions)
-
   return (
     <Form
       onFinish={async (values) => {
@@ -89,7 +87,7 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
                   required: true,
                   validateTrigger: 'onSubmit',
                   validator(rule, value, callback) {
-                    if (configInfo?.length && configInfo.some((item: any) => !item?.value)) {
+                    if (!configInfo?.length || configInfo.some((item: { value?: string }) => !String(item?.value ?? '').trim())) {
                       return Promise.reject(intl.formatMessage({ id: 'mt.qingbianjicanshuzhi' }))
                     }
                     return Promise.resolve()

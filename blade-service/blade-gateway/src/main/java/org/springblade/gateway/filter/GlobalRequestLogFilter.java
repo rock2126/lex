@@ -61,6 +61,10 @@ public class GlobalRequestLogFilter implements GlobalFilter, Ordered {
 		// 打印请求路径
 		String path = request.getPath().pathWithinApplication().value();
 
+		if (path.contains("/crmApi/client/") || path.contains("/crmClient/")
+			|| path.contains("/coreApi/account/") || path.contains("/paymentApi/report/funding/")) {
+			return chain.filter(exchange);
+		}
 		// 忽略 endpoint 请求
 		String endpointBasePath = endpointProperties.getBasePath();
 		if (StringUtils.isNotBlank(endpointBasePath) && path.startsWith(endpointBasePath)) {

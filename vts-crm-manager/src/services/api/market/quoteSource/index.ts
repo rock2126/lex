@@ -46,12 +46,14 @@ export async function getSymbolTicker(params: { quoteSourceCode: any }) {
     method: 'GET'
   }).then((res) => {
     if (res.success) {
-      const data: any = res.data || ''
-      const result: any = {}
+      const data: Record<string, string> = (res.data as Record<string, string>) || {}
+      const result: Record<string, QuoteSource.SymbolTicker> = {}
       Object.keys(data).forEach((key) => {
         try {
-          result[key] = JSON.parse(data[key])
-        } catch (error) {}
+          result[key] = JSON.parse(data[key]) as QuoteSource.SymbolTicker
+        } catch {
+          // ignore malformed ticker entries
+        }
       })
       stores.trade.setSymbolTicker(result)
     }

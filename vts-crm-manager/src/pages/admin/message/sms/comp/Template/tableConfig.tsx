@@ -1,34 +1,128 @@
-import { ProColumns } from '@ant-design/pro-components'
-import { FormattedMessage } from '@umijs/max'
+import { Tag, Tooltip } from 'antd'
 
-export const getColumns = (): ProColumns<any>[] => {
+import type { ProColumns } from '@/components/Admin/StandardTable'
+import type { SmsTemplateItem } from '@/services/api/sms'
+
+import {
+  getSmsProviderLabel,
+  getSmsSceneLabel,
+  isSmsEnabled,
+  SMS_PROVIDER_OPTIONS,
+  SMS_STATUS_DISABLE,
+  SMS_STATUS_ENABLE
+} from '../../smsHelpers'
+
+export function getTemplateColumns(): ProColumns<SmsTemplateItem>[] {
   return [
     {
-      title: <FormattedMessage id="mt.mubanmingcheng" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: 'OrderId',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      title: '模板名称',
+      dataIndex: 'templateName',
+      hideInSearch: true,
       fixed: 'left',
-      width: 150
+      width: 180,
+      renderText: (val: string | undefined, record: SmsTemplateItem) => val || record.smsCode
     },
     {
-      title: <FormattedMessage id="mt.neirong" />,
-      dataIndex: 'Login',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
+      title: '资源编号',
+      dataIndex: 'smsCode',
+      width: 160,
+      formItemProps: { label: '' },
       fieldProps: {
-        placeholder: ''
+        placeholder: '输入资源编号 (smsCode)',
+        allowClear: true
+      }
+    },
+    {
+      title: '通道服务商',
+      dataIndex: 'category',
+      valueType: 'select',
+      width: 160,
+      formItemProps: { label: '' },
+      fieldProps: {
+        placeholder: '选择服务商',
+        allowClear: true,
+        options: SMS_PROVIDER_OPTIONS.map((item) => ({ label: item.label, value: item.value }))
       },
-      formItemProps: {
-        label: '' // 去掉form label
+      render: (_, record) => (
+        <Tag color="geekblue" className="!m-0">
+          {getSmsProviderLabel(record.category, record.categoryName)}
+        </Tag>
+      )
+    },
+    {
+      title: '发送场景',
+      dataIndex: 'scenes',
+      hideInSearch: true,
+      width: 220,
+      render: (_, record) => (
+        <div className="flex flex-wrap gap-1">
+          {record.scenes.map((scene) => (
+            <Tag key={scene} color="blue" className="!m-0">
+              {getSmsSceneLabel(scene)}
+            </Tag>
+          ))}
+        </div>
+      )
+    },
+    {
+      title: '模板 ID',
+      dataIndex: 'templateId',
+      hideInSearch: true,
+      width: 160,
+      renderText: (val: string | undefined) => val || '—'
+    },
+    {
+      title: '短信签名',
+      dataIndex: 'signName',
+      hideInSearch: true,
+      width: 150,
+      renderText: (val: string | undefined) => val || '—'
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      valueType: 'select',
+      width: 100,
+      formItemProps: { label: '' },
+      fieldProps: {
+        placeholder: '选择状态',
+        allowClear: true,
+        options: [
+          { label: '启用', value: SMS_STATUS_ENABLE },
+          { label: '禁用', value: SMS_STATUS_DISABLE }
+        ]
       },
-      width: 300
+      render: (_, record) =>
+        isSmsEnabled(record.status) ? (
+          <Tag color="success" className="!m-0">
+            启用
+          </Tag>
+        ) : (
+          <Tag color="default" className="!m-0">
+            禁用
+          </Tag>
+        )
+    },
+    {
+      title: '模板内容',
+      dataIndex: 'content',
+      hideInSearch: true,
+      width: 260,
+      render: (_, record) =>
+        record.content ? (
+          <Tooltip title={record.content}>
+            <span className="line-clamp-1">{record.content}</span>
+          </Tooltip>
+        ) : (
+          '—'
+        )
+    },
+    {
+      title: '更新时间',
+      dataIndex: 'updateTime',
+      hideInSearch: true,
+      width: 170,
+      renderText: (val: string | undefined, record: SmsTemplateItem) => val || record.createTime || '—'
     }
   ]
 }

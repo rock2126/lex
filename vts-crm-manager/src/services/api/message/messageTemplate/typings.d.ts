@@ -51,6 +51,22 @@ declare namespace MessageTemplate {
      * 发送方式
      */
     type?: TemplateSendType
+    /**
+     * 发布渠道（APP/WEB/PC）
+     */
+    publishChannels?: ('APP' | 'WEB' | 'PC')[]
+    /**
+     * 推送位置（仅消息中心/仅APP通知栏/两者）
+     */
+    pushPosition?: 'MESSAGE_CENTER_ONLY' | 'APP_PUSH_ONLY' | 'BOTH'
+    /**
+     * 更新时间
+     */
+    updateTime?: string
+    /**
+     * 更新人
+     */
+    updateUser?: string
   }
 
   // 消息模板-新增
@@ -62,7 +78,7 @@ declare namespace MessageTemplate {
     /**
      * 消息模板ID
      */
-    id?: number
+    id?: string | number
     /**
      * 模板多语言列表
      */
@@ -79,6 +95,14 @@ declare namespace MessageTemplate {
      * 发送方式(SINGLE单发,ONCEADAY每天一次,ORDER_ONCEADAY相同订单每天一次)
      */
     type?: TemplateSendType
+    /**
+     * 发布渠道
+     */
+    publishChannels?: ('APP' | 'WEB' | 'PC')[]
+    /**
+     * 推送位置
+     */
+    pushPosition?: 'MESSAGE_CENTER_ONLY' | 'APP_PUSH_ONLY' | 'BOTH'
   }
   type MessageTemplateLanguageDTO = {
     /**

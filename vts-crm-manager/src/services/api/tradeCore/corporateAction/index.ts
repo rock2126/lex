@@ -11,13 +11,15 @@ export type CorporateActionSymbolOption = {
 
 export type CorporateActionEvent = {
   id: string
-  eventType: string
+  eventType: 'CASH_DIVIDEND' | 'STOCK_SPLIT' | 'REVERSE_SPLIT' | 'DIVIDEND_AND_SPLIT' | string
   eventName: string
   serverName: string
   symbolType: 'STOCK' | 'STOCK_INDEX' | 'STOCK_ETF'
   symbol: string
   calcTemplate: 'PER_SHARE' | 'PER_LOT'
   exDividendDate: string
+  recordDate?: string
+  paymentDate?: string
   positionCutoffTime: string
   dividendCurrency: string
   accountCurrency: string
@@ -25,6 +27,8 @@ export type CorporateActionEvent = {
   exchangeRate: number | string
   dividendAmount: number | string
   longTaxRate: number | string
+  splitRatio?: string | number
+  source?: string
   status: 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'
   snapshotCount: number
   snapshotTime?: string
@@ -32,7 +36,9 @@ export type CorporateActionEvent = {
   reviewedBy?: string
   reviewedAt?: string
   createUser?: string
+  updateUser?: string
   createTime: string
+  updateTime?: string
 }
 
 export type CorporateActionAdjustment = {
@@ -74,20 +80,24 @@ export type CorporateActionPageResult<T> = {
 
 export type SaveCorporateActionEventParams = {
   id?: string
-  eventType?: string
+  eventType?: 'CASH_DIVIDEND' | 'STOCK_SPLIT' | 'REVERSE_SPLIT' | 'DIVIDEND_AND_SPLIT' | string
   eventName: string
   serverName?: string
   symbolType: string
   symbol: string
   calcTemplate: string
   exDividendDate: string
+  recordDate?: string
+  paymentDate?: string
   positionCutoffTime: string
-  dividendCurrency: string
-  accountCurrency: string
-  currencyPrecision: number
-  exchangeRate: number
-  dividendAmount: number
-  longTaxRate: number
+  dividendCurrency?: string
+  accountCurrency?: string
+  currencyPrecision?: number
+  exchangeRate?: number | string
+  dividendAmount?: number | string
+  longTaxRate?: number | string
+  splitRatio?: string
+  source?: string
 }
 
 export async function getCorporateActionSymbols(symbolType?: string) {
@@ -185,4 +195,48 @@ export async function skipCorporateActionAdjustment(id: string) {
   return request<API.Response<boolean>>(`/api/trade-core/coreApi/corporate-action/adjustments/${id}/skip`, {
     method: 'POST'
   })
+}
+
+export type GatewaySyncResult = {
+  triggered: boolean
+  noGateway?: boolean
+  message?: string
+}
+
+// 触发拆合股/现金分红网关同步（Phase 3 后端网关同步端点上线前避免触发无效 404）
+export async function triggerCorporateActionGatewaySync(_params?: {
+  symbol?: string
+  eventTypes?: string[]
+}): Promise<API.Response<GatewaySyncResult>> {
+  return {
+    success: false,
+    code: 404,
+    msg: 'No split or cash dividend gateway configured',
+    message: 'No split or cash dividend gateway configured',
+    data: {
+      triggered: false,
+      noGateway: true
+    }
+  }
+}
+
+// 批量导入公司行动事件
+export async function batchImportCorporateActionEvents(
+  events: readonly SaveCorporateActionEventParams[]
+): Promise<{ succeeded: number; failed: Array<{ row: number; reason: string }> }> {
+  let succeeded = 0
+  const failed: Array<{ row: number; reason: string }> = []
+  for (let i = 0; i < events.length; i += 1) {
+    try {
+      const res = await saveCorporateActionEvent(events[i])
+      if (res?.success) {
+        succeeded += 1
+      } else {
+        failed.push({ row: i + 1, reason: res?.msg || 'Save failed' })
+      }
+    } catch (err) {
+      failed.push({ row: i + 1, reason: err instanceof Error ? err.message : 'Save failed' })
+    }
+  }
+  return { succeeded, failed }
 }

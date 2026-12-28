@@ -1,147 +1,135 @@
-import { ProColumns } from '@ant-design/pro-components'
-import { FormattedMessage, useIntl } from '@umijs/max'
+import { Tag } from 'antd'
 
-export const getColumns = (): ProColumns<any>[] => {
+import type { ProColumns } from '@/components/Admin/StandardTable'
+import type { SmsDeliveryReceiveStatus, SmsDeliverySendStatus, SmsLogRecord } from '@/services/api/sms'
+
+const SEND_STATUS_META: Record<SmsDeliverySendStatus, { label: string; color: string }> = {
+  PENDING: { label: '待发送', color: 'default' },
+  SENDING: { label: '发送中', color: 'processing' },
+  SUCCESS: { label: '成功', color: 'success' },
+  FAILED: { label: '失败', color: 'error' }
+}
+
+const RECEIVE_STATUS_META: Record<SmsDeliveryReceiveStatus, { label: string; color: string }> = {
+  PENDING: { label: '待发送', color: 'default' },
+  WAITING: { label: '等待返回', color: 'warning' },
+  SUCCESS: { label: '已送达', color: 'success' },
+  FAILED: { label: '接收失败', color: 'error' }
+}
+
+export function getRecordColumns(): ProColumns<SmsLogRecord>[] {
   return [
     {
-      title: <FormattedMessage id="mt.biaoti" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: 'OrderId',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      title: '发送时间',
+      dataIndex: 'createTime',
+      hideInSearch: true,
       fixed: 'left',
-      width: 240
+      width: 180
     },
     {
-      title: <FormattedMessage id="mt.neirong" />,
-      dataIndex: 'Login',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
+      title: '事件摘要',
+      dataIndex: 'summary',
+      hideInSearch: true,
       ellipsis: true,
-      copyable: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200
+      width: 220
     },
     {
-      title: <FormattedMessage id="mt.moban" />,
-      dataIndex: 'name',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
+      title: '通道 / 服务商',
+      dataIndex: 'provider',
+      hideInSearch: true,
+      width: 150
     },
     {
-      title: <FormattedMessage id="mt.shoujianren" />,
-      dataIndex: 'Command',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
+      title: '发送场景',
+      dataIndex: 'scene',
+      hideInSearch: true,
+      width: 130
     },
     {
-      title: <FormattedMessage id="mt.fasongzhuangtai" />,
-      dataIndex: 'time',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
+      title: '接收手机号',
+      dataIndex: 'recipient',
+      hideInSearch: true,
+      width: 150
     },
     {
-      title: <FormattedMessage id="mt.fasongshijian" />,
-      dataIndex: 'Lot',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200
-    },
-
-    // 表单搜索项
-    {
-      dataIndex: 'time2',
-      hideInTable: true,
-      hideInSearch: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      valueType: 'dateRange',
-      fieldProps: {
-        className: '!w-[250px]',
-        placeholder: [useIntl().formatMessage({ id: 'common.startDate' }), useIntl().formatMessage({ id: 'common.endDate' })]
-      },
-      colSize: 0.9
+      title: '地区',
+      dataIndex: 'region',
+      hideInSearch: true,
+      width: 100
     },
     {
-      dataIndex: 'muban',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'select', // 值的类型,会生成不同的渲染器
-      hideInSearch: false,
-      hideInTable: true,
-      valueEnum: {
-        // 值的枚举，会自动转化把值当成 key 来取出要显示的内容
-        OP_BUY: { text: <FormattedMessage id="mt.mairu" /> },
-        OP_SELL: { text: <FormattedMessage id="mt.maichu" /> }
-      },
-      fieldProps: {
-        showSearch: true,
-        placeholder: <FormattedMessage id="mt.xuanzemuban" />
+      title: '发送状态',
+      dataIndex: 'sendStatus',
+      hideInSearch: true,
+      width: 110,
+      render: (_, record) => {
+        const meta = SEND_STATUS_META[record.sendStatus] || SEND_STATUS_META.PENDING
+        return (
+          <Tag color={meta.color} className="!m-0">
+            {meta.label}
+          </Tag>
+        )
       }
     },
     {
-      dataIndex: 'command',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      hideInSearch: false,
-      hideInTable: true,
-      fieldProps: {
-        className: '!w-[180px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.shurushoujianren' })
-      },
-      colSize: 0.9
+      title: '接收状态',
+      dataIndex: 'receiveStatus',
+      hideInSearch: true,
+      width: 110,
+      render: (_, record) => {
+        const meta = RECEIVE_STATUS_META[record.receiveStatus] || RECEIVE_STATUS_META.WAITING
+        return (
+          <Tag color={meta.color} className="!m-0">
+            {meta.label}
+          </Tag>
+        )
+      }
     },
     {
-      dataIndex: 'status',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      hideInSearch: false,
-      hideInTable: true,
+      title: '操作人',
+      dataIndex: 'createBy',
+      width: 130,
+      formItemProps: { label: '' },
       fieldProps: {
-        placeholder: useIntl().formatMessage({ id: 'common.status' })
-      },
+        placeholder: '操作人账号',
+        allowClear: true
+      }
+    },
+    {
+      title: '关键词',
+      dataIndex: 'keyword',
+      hideInTable: true,
+      formItemProps: { label: '' },
+      fieldProps: {
+        placeholder: '搜索事件摘要 / 通道关键词',
+        allowClear: true
+      }
+    },
+    {
+      title: '日志级别',
+      dataIndex: 'logLevel',
+      hideInTable: true,
       valueType: 'select',
-      valueEnum: {
-        // 值的枚举，会自动转化把值当成 key 来取出要显示的内容
-        OP_BUY: { text: <FormattedMessage id="mt.mairu" /> },
-        OP_SELL: { text: <FormattedMessage id="mt.maichu" /> }
+      formItemProps: { label: '' },
+      fieldProps: {
+        placeholder: '选择日志级别',
+        allowClear: true,
+        options: [
+          { label: 'INFO (正常)', value: 'INFO' },
+          { label: 'WARN (警告)', value: 'WARN' },
+          { label: 'ERROR (失败)', value: 'ERROR' }
+        ]
+      }
+    },
+    {
+      title: '时间范围',
+      dataIndex: 'dateRangeNoTime',
+      valueType: 'dateRange',
+      hideInTable: true,
+      formItemProps: { label: '' },
+      fieldProps: {
+        placeholder: ['开始日期', '结束日期'],
+        style: { width: '100%' }
       }
     }
   ]

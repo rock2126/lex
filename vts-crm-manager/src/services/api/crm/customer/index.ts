@@ -20,26 +20,17 @@ export async function updateClient(body: Customer.AddOrUpdateParams) {
 
 // 客户用户-分页
 export async function getClientList(params: Customer.ListItemParams) {
-  if (params?.isKycAuth) {
-    params.isKycAuth = params?.isKycAuth === 'true' ? true : false
-  }
-  if (params.isBankcardBind) {
-    params.isBankcardBind = params?.isBankcardBind === 'true' ? true : false
-  }
+  const { tags, ...rest } = params
+  const normalizedTag = Array.isArray(tags) && tags.length > 0 ? tags.join(',') : rest.tag
   return request<API.Response<API.PageResult<Customer.ListItem>>>('/api/trade-crm/crmApi/client/list', {
     method: 'GET',
-    params
+    params: {
+      ...rest,
+      tag: normalizedTag
+    }
   }).then((res) => {
     if (res.success && res.data?.records?.length) {
-      res.data.records = res.data.records.map((item) => {
-        // @ts-ignore
-        item.kycAuth = item.kycAuth?.[0]
-        // @ts-ignore
-        item.bankCardAuth = item.bankCardAuth?.[0]
-        // @ts-ignore
-        item.createTime = item.userInfo?.createTime
-        return item
-      })
+      res.data.records = res.data.records.map((item) => ({ ...item, createTime: item.userInfo?.createTime }))
     }
     return res
   })
@@ -53,22 +44,15 @@ export async function getClientDetail(params: API.IdParam) {
   }).then((res) => {
     if (res.success && res?.data) {
       const data = res.data
-      // @ts-ignore
-      data.kycAuth = data.kycAuth?.[0]
-      // @ts-ignore
-      data.bankCardAuth = data.bankCardAuth?.[0]
-
-      if (data?.accountList?.length) {
-        data.accountList = data.accountList.map((item) => {
-          if (item.synopsis) {
-            item.synopsis = JSON.parse(item.synopsis as any)
-            // 兼容旧数据
-            if (!Array.isArray(item.synopsis)) {
-              item.synopsis = []
-            }
+      for (const item of data.accountList || []) {
+        if (typeof item.synopsis === 'string') {
+          try {
+            const value: unknown = JSON.parse(item.synopsis)
+            item.synopsis = Array.isArray(value) ? value : []
+          } catch {
+            item.synopsis = []
           }
-          return item
-        })
+        }
       }
 
       res.data = data

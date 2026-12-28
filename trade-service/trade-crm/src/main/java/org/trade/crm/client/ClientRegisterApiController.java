@@ -16,14 +16,13 @@
  */
 package org.trade.crm.client;
 
-import com.alibaba.fastjson2.JSON;
+import org.springblade.core.tool.utils.WebUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.github.xiaoymin.knife4j.annotations.ApiOperationSupport;
 import io.jsonwebtoken.lang.Assert;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springblade.common.utils.I18nUtil;
 import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.tool.api.R;
@@ -53,10 +52,20 @@ import java.util.List;
  */
 @RestController
 @AllArgsConstructor
-@Slf4j
 @RequestMapping("crmClient/register")
 @Tag(name = "客户用户注册接口")
 public class ClientRegisterApiController extends BladeController {
+
+	private static String registrationSource() {
+		var request = WebUtil.getRequest();
+		if (request == null) return "Other";
+		String platform = request.getHeader("X-VTS-Platform");
+		if ("Android".equalsIgnoreCase(platform)) return "Android";
+		if ("iOS".equalsIgnoreCase(platform)) return "iOS";
+		String agent = request.getHeader("User-Agent");
+		if (agent == null || !agent.contains("Mozilla/")) return "Other";
+		return agent.contains("Mobile") || agent.contains("Android") ? "H5" : "Web";
+	}
 
 	private final IClientService clientService;
 	private final IClientGroupService clientGroupService;
@@ -105,6 +114,7 @@ public class ClientRegisterApiController extends BladeController {
 
 		ClientSaveVO clientSave = new ClientSaveVO();
 		clientSave.setClientGroupId(clientGroup.getId());
+		clientSave.setRegistrationSource(registrationSource());
 		clientSave.setEmail(clientRegusterSubmitVO.getEmailOrPhone());
 		clientSave.setPassword(clientRegusterSubmitVO.getPassword());
 		clientSave.setCountry(clientRegusterSubmitVO.getCountry());
@@ -125,15 +135,14 @@ public class ClientRegisterApiController extends BladeController {
 	@ApiOperationSupport(order = 11)
 	@Operation(summary = "客户用户-手机注册", description = "传入")
 	public R<Boolean> submitPhone(@Valid @RequestBody ClientRegusterSubmitVO clientRegusterSubmitVO) {
-		log.info("手机注册入参={}", JSON.toJSON(clientRegusterSubmitVO));
 		ClientGroupEntity clientGroup = registrationGroup(clientRegusterSubmitVO.getCode(), RegisterWay.PHONE);
 		// 验证码校验
 		String dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + clientRegusterSubmitVO.getEmailOrPhone();
 		Integer validateCode = (Integer) redisTemplate.opsForValue().get(dataKey);
-		log.info("注册手机号={},缓存验证码={},输入验证码={}", clientRegusterSubmitVO.getEmailOrPhone(),validateCode,clientRegusterSubmitVO.getValidateCode());
 		userService.checkPhoneValidateCode(clientRegusterSubmitVO.getValidateCode(), validateCode);
 		ClientSaveVO clientSave = new ClientSaveVO();
 		clientSave.setClientGroupId(clientGroup.getId());
+		clientSave.setRegistrationSource(registrationSource());
 		clientSave.setPhoneAreaCode(clientRegusterSubmitVO.getPhoneAreaCode());
 		clientSave.setPhone(clientRegusterSubmitVO.getEmailOrPhone());
 		clientSave.setPassword(clientRegusterSubmitVO.getPassword());
@@ -183,7 +192,6 @@ public class ClientRegisterApiController extends BladeController {
 		String emailOrPhone = clientForgePasswordVO.getEmailOrPhone();
 		String dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + clientForgePasswordVO.getEmailOrPhone();
 		Integer validateCode = (Integer) redisTemplate.opsForValue().get(dataKey);
-		log.info("忘记密码手机号={},缓存验证码={},输入验证码={}", clientForgePasswordVO.getEmailOrPhone(),validateCode,clientForgePasswordVO.getValidateCode());
 		userService.checkPhoneValidateCode(clientForgePasswordVO.getValidateCode(), validateCode);
 
 		// 查询用户

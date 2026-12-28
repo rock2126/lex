@@ -1,6 +1,6 @@
-import { FormattedMessage, history, useIntl, useLocation, useParams } from '@umijs/max'
+import { FormattedMessage, history, useIntl, useParams } from '@umijs/max'
 import { useRequest } from 'ahooks'
-import { Spin } from 'antd'
+import { message, Modal, Spin } from 'antd'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
@@ -8,20 +8,24 @@ import { SaveButton } from '@/components/Base/Button'
 import Hidden from '@/components/Base/Hidden'
 import Iconfont from '@/components/Base/Iconfont'
 import useCheckTabsForm from '@/hooks/useCheckTabsForm'
-import { getMessageTemplateDetail, submitMessageTemplate } from '@/services/api/message/messageTemplate'
-import { message } from '@/utils/message'
+import {
+  getMessageTemplateDetail,
+  getMessageTemplateList,
+  submitMessageTemplate,
+  updateSwitch
+} from '@/services/api/message/messageTemplate'
 
+import TemplateLanguages from '../../../comp/TemplateLanguages'
+import { findConflictingEnabledTemplates, validatePushChannelsAndPosition } from '../../../comp/templateRules'
 import BaseConfig from './form/BaseConfig'
-import LanageConfig from './form/LanageConfig'
 
 export default function Add() {
-  const [isPending, startTransition] = useTransition() // 切换内容，不阻塞渲染，提高整体响应性
+  const [isPending, startTransition] = useTransition()
   const intl = useIntl()
-  const uploadIconRef = useRef<any>(null)
+  const isZh = intl.locale.startsWith('zh')
   const [saveLoading, setSaveLoading] = useState(false)
   const [activeKey, setActiveKey] = useState('BaseConfig')
-  const { pathname } = useLocation()
-  const isDepositChannel = pathname.indexOf('payment/deposit-channel') !== -1
+  void isPending
 
   const tabList = [
     {
@@ -35,7 +39,7 @@ export default function Add() {
       label: intl.formatMessage({ id: 'mt.guojihuapeizhi' }),
       key: 'Lanage',
       icon: 'zhanghujieshao',
-      component: LanageConfig,
+      component: TemplateLanguages,
       ref: useRef()
     }
   ]
@@ -74,30 +78,79 @@ export default function Add() {
       renderRight={() => (
         <SaveButton
           onClick={async () => {
-            // 校验表单
-            const formData = await checkForm()
+            const formData = (await checkForm()) as MessageTemplate.SubmitMessageTemplateParams | false
+            if (!formData) return
 
-            console.log('formData', formData)
-
-            // 表单校验成功
-            if (formData) {
-              const values = {
-                ...formData,
-                id
-              } as any
-
-              console.log('checkForm Success', values)
-
-              setSaveLoading(true)
-              const res = await submitMessageTemplate(values)
-              if (res.success) {
-                message.info(intl.formatMessage({ id: 'common.saveSuccess' }))
-                history.back()
-              }
-              setSaveLoading(false)
+            const english = formData.messageTemplateLanguageDTOList?.find((item) => item.language === 'en-US')
+            const check = validatePushChannelsAndPosition(
+              formData.publishChannels,
+              formData.pushPosition,
+              formData.sendSwitch,
+              english?.title,
+              english?.content
+            )
+            if (!check.valid) {
+              message.error(
+                isZh
+                  ? '请至少选择一个发布渠道与推送位置，且启用模板时英文标题和内容不能为空'
+                  : 'Select at least one channel and push position, and fill English title/content when enabled'
+              )
+              return
             }
+
+            const values: MessageTemplate.SubmitMessageTemplateParams = {
+              ...formData,
+              id: id || undefined
+            }
+
+            const persist = async (conflicts: MessageTemplate.MessageTemplateListItem[]) => {
+              setSaveLoading(true)
+              try {
+                for (const item of conflicts) {
+                  if (item.id === undefined) continue
+                  const disableRes = await updateSwitch({ id: item.id, sendSwitch: false })
+                  if (!disableRes?.success) {
+                    message.error(disableRes?.message || (isZh ? '停用旧模板失败' : 'Failed to disable existing template'))
+                    return
+                  }
+                }
+                const res = await submitMessageTemplate(values)
+                if (res?.success) {
+                  message.info(intl.formatMessage({ id: 'common.saveSuccess' }))
+                  history.back()
+                }
+              } finally {
+                setSaveLoading(false)
+              }
+            }
+
+            if (values.sendSwitch && values.code) {
+              setSaveLoading(true)
+              const listRes = await getMessageTemplateList({ current: 1, size: 200 })
+              setSaveLoading(false)
+              if (!listRes?.success) {
+                message.error(listRes?.message || (isZh ? '校验同场景模板失败' : 'Failed to verify active scene templates'))
+                return
+              }
+              const conflicts = findConflictingEnabledTemplates(listRes.data?.records || [], { id, code: values.code }, 'station')
+              if (conflicts.length > 0) {
+                Modal.confirm({
+                  title: isZh
+                    ? '该发送场景已存在启用的站内信模板，是否替换？'
+                    : 'An active template already exists for this scene. Replace it?',
+                  content: isZh
+                    ? `确认后将停用原有模板（${conflicts.map((item) => item.title || item.id).join('、')}）并保存当前模板。`
+                    : `Confirming will disable (${conflicts.map((item) => item.title || item.id).join(', ')}) and save this template.`,
+                  onOk: () => persist(conflicts)
+                })
+                return
+              }
+            }
+
+            await persist([])
           }}
           loading={saveLoading}
+          disabled={loading || (!isAdd && !info.id)}
         />
       )}
       pageBgColorMode="white"
@@ -121,7 +174,7 @@ export default function Add() {
                     return (
                       <Component
                         ref={item.ref}
-                        tabList={tabList}
+                        email={false}
                         initialValues={{
                           ...info
                         }}

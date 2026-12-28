@@ -1,192 +1,323 @@
+import { ReloadOutlined } from '@ant-design/icons'
 import { ActionType } from '@ant-design/pro-components'
-import { FormattedMessage, useIntl, useParams } from '@umijs/max'
-import { Form } from 'antd'
-import { observer } from 'mobx-react'
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { FormattedMessage, useAccess, useIntl, useParams } from '@umijs/max'
+import { Alert, Button, Checkbox, Form, Input, message as antdMessage, Modal, Select, Space, Tag, Typography } from 'antd'
+import { useMemo, useRef, useState } from 'react'
 
-import ProFormDigit from '@/components/Admin/Form/ProFormDigit'
-import ProFormSelect from '@/components/Admin/Form/ProFormSelect'
-import ProFormText from '@/components/Admin/Form/ProFormText'
-import Button from '@/components/Base/Button'
-import { getEnum } from '@/constants/enum'
-import { useStores } from '@/context/mobxProvider'
+import StatisticCard from '@/components/Trade/comp/StatisticCard'
+import {
+  BALANCE_ADJUSTMENT_TYPES,
+  type BalanceAdjustmentType,
+  calculateWithdrawalCap,
+  DEFAULT_BALANCE_REMARKS,
+  generateConfirmCode,
+  roundPreDepositAmount,
+  safeBig,
+  validateBalanceAdjustment,
+  verifyConfirmCode
+} from '@/pages/admin/customer/parityUtils'
 import { rechargeAccount } from '@/services/api/tradeCore/account'
 import { message } from '@/utils/message'
 
-import StatisticCard from '../../../../../../../components/Trade/comp/StatisticCard'
+import { useAccountLabels } from '../../../labels'
 import Table from './comp/Table'
 
-type IProps = {
-  style?: React.CSSProperties
-  onFieldsChange?: (changedFields: any, allFields: any) => void
-  onValuesChange?: (values: any) => void
-  initialValues?: Account.AccountPageListItem
-  iconDom?: React.ReactNode
-  /**刷新详情页 */
-  reload?: (params: API.IdParam) => void
-  active?: boolean
+const CUSTOM_REMARKS_KEY = 'vts.crm.account.balance.customRemarks.v1'
+
+function loadCustomRemarks(): string[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_REMARKS_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).slice(0, 12) : []
+  } catch {
+    return []
+  }
 }
 
-export default observer(
-  forwardRef(({ style, onFieldsChange, onValuesChange, initialValues, iconDom, reload, active }: IProps, ref) => {
-    const intl = useIntl()
-    const [formData, setFormData] = useState<any>({})
-    const [form] = Form.useForm()
-    const query = useParams()
-    const tableRef = useRef<ActionType>()
-    const { trade } = useStores()
-
-    const accountId = query.id as string
-
-    useImperativeHandle(ref, () => {
-      return form
-    })
-
-    // 动态回显表单项值，不能通过initialValues回显
-    useEffect(() => {
-      form.setFieldsValue(initialValues)
-    }, [initialValues])
-
-    // const handleSubmit = async (type: 'DEPOSIT' | 'WITHDRAWAL') => {
-    //   const formatData = form.getFieldsValue()
-    //   const amount = formatData.amount
-    //   if (!amount) {
-    //     return message.info(intl.formatMessage({ id: 'mt.qingshurujine' }))
-    //   }
-    //   if (!formatData.opRemark) {
-    //     return message.info(intl.formatMessage({ id: 'mt.qingshurubeizhu' }))
-    //   }
-    //   const params = {
-    //     type: formatData.type,
-    //     remark: formatData.opRemark,
-    //     accountId,
-    //     money: Number(type === 'WITHDRAWAL' ? -amount : amount) // 出金为负数
-    //   } as Account.RechargeParams
-
-    //   const res = await rechargeAccount(params)
-    //   if (res.success) {
-    //     message.info(intl.formatMessage({ id: 'common.opSuccess' }))
-    //     form.resetFields()
-    //     // 刷新列表
-    //     tableRef?.current?.reload?.()
-    //     // 刷新详情页
-    //     reload?.({ id: accountId })
-    //   }
-    // }
-    const handleSubmit = async () => {
-      const formatData = form.getFieldsValue()
-      const amount = formatData.amount
-      if (!amount) {
-        return message.info(intl.formatMessage({ id: 'mt.qingshurujine' }))
-      }
-      if (!formatData.opRemark) {
-        return message.info(intl.formatMessage({ id: 'mt.qingshurubeizhu' }))
-      }
-      const params = {
-        type: formatData.type,
-        remark: formatData.opRemark,
-        accountId,
-        money: Number(formatData.type === 'WITHDRAWAL' ? -amount : amount) // 出金为负数
-      } as Account.RechargeParams
-
-      const res = await rechargeAccount(params)
-      if (res.success) {
-        message.info(intl.formatMessage({ id: 'common.opSuccess' }))
-        form.resetFields()
-        // 刷新列表
-        tableRef?.current?.reload?.()
-        // 刷新详情页
-        reload?.({ id: accountId })
-      }
+function persistCustomRemark(remark: string): string[] {
+  const trimmed = remark.trim()
+  if (!trimmed || (DEFAULT_BALANCE_REMARKS as readonly string[]).includes(trimmed)) {
+    return loadCustomRemarks()
+  }
+  const next = [trimmed, ...loadCustomRemarks().filter((r) => r !== trimmed)].slice(0, 12)
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(CUSTOM_REMARKS_KEY, JSON.stringify(next))
+    } catch {
+      // ignore storage errors
     }
+  }
+  return next
+}
 
-    const currencyDecimal = initialValues?.currencyDecimal
+type Props = {
+  initialValues: Account.AccountPageListItem
+  reload: (params: API.IdParam) => void
+  active: boolean
+}
 
-    // 当前账户占用的保证金 = 逐仓保证金 + 全仓保证金（可用保证金）
-    const occupyMargin = Number(initialValues?.margin || 0) + Number(initialValues?.isolatedMargin || 0)
+type Values = {
+  adjustmentType: BalanceAdjustmentType
+  amount: string
+  remark: string
+  skipMarginCheck: boolean
+}
 
-    return (
-      <>
-        <Form
-          onFinish={async (values) => {
-            // console.log('onFinish values', values)
-          }}
-          onFinishFailed={(errorInfo) => {
-            // console.log('onFinishFailed', errorInfo)
-          }}
-          onValuesChange={async (values) => {
-            const newValues = { ...formData, ...values }
-            setFormData(newValues)
-            onValuesChange?.(newValues)
-          }}
-          onFieldsChange={(changedFields, allFields) => {
-            onFieldsChange?.(changedFields, allFields)
-          }}
-          initialValues={initialValues}
+export default function Balance({ initialValues: account, reload, active }: Props) {
+  const intl = useIntl()
+  const text = useAccountLabels()
+  const [form] = Form.useForm<Values>()
+  const [saving, setSaving] = useState(false)
+  const [customRemarks, setCustomRemarks] = useState<string[]>(() => loadCustomRemarks())
+  const [pendingSubmission, setPendingSubmission] = useState<{
+    values: Values
+    signedAmount: string
+    backendType: 'DEPOSIT' | 'WITHDRAWAL'
+    confirmCode: string
+  } | null>(null)
+  const [typedCode, setTypedCode] = useState('')
+  const tableRef = useRef<ActionType>()
+  const { id } = useParams()
+  const canEdit = useAccess().canAction('customer:account:edit')
+  const scale = account.currencyDecimal ?? 2
+
+  const selectedType = Form.useWatch('adjustmentType', form) || 'DEPOSIT'
+  const rawAmount = Form.useWatch('amount', form) || ''
+  const skipMarginCheck = Form.useWatch('skipMarginCheck', form) || false
+
+  const freeMarginStr = useMemo(() => {
+    if (account.freeMargin !== undefined && account.freeMargin !== null) {
+      return safeBig(account.freeMargin).toFixed(scale)
+    }
+    const equity =
+      account.equity !== undefined && account.equity !== null
+        ? safeBig(account.equity)
+        : safeBig(account.money).plus(safeBig(account.totalProfitLoss))
+    const used = safeBig(account.margin).plus(safeBig(account.isolatedMargin))
+    return equity.minus(used).toFixed(scale)
+  }, [account, scale])
+
+  const maxWithdrawable = useMemo(
+    () => calculateWithdrawalCap(String(account.money ?? '0'), freeMarginStr, scale),
+    [account.money, freeMarginStr, scale]
+  )
+
+  const preDepositPreview = useMemo(() => {
+    if (!rawAmount || !/^-?\d{1,16}(?:\.\d{1,8})?$/.test(rawAmount.trim())) return null
+    return roundPreDepositAmount(rawAmount, scale)
+  }, [rawAmount, scale])
+
+  const remarkOptions = useMemo(
+    () => [...customRemarks, ...DEFAULT_BALANCE_REMARKS].map((item) => ({ label: item, value: item })),
+    [customRemarks]
+  )
+
+  if (!active || !id || id !== account.id) return null
+
+  const submit = (values: Values) => {
+    if (saving || !canEdit || account.status !== 'ENABLE') return
+    const check = validateBalanceAdjustment({
+      type: values.adjustmentType,
+      amount: values.amount,
+      balance: String(account.money ?? '0'),
+      freeMargin: freeMarginStr,
+      credit: String(account.credit ?? '0'),
+      scale,
+      skipMarginCheck: values.skipMarginCheck
+    })
+    if (!check.valid || !check.signedAmount) {
+      antdMessage.error(check.message || text('invalid'))
+      return
+    }
+    const meta = BALANCE_ADJUSTMENT_TYPES.find((item) => item.code === values.adjustmentType)
+    const backendType: 'DEPOSIT' | 'WITHDRAWAL' =
+      meta?.defaultDirection === 'SIGNED' ? (safeBig(check.signedAmount).lt(0) ? 'WITHDRAWAL' : 'DEPOSIT') : meta?.backendType || 'DEPOSIT'
+
+    setTypedCode('')
+    setPendingSubmission({
+      values,
+      signedAmount: check.signedAmount,
+      backendType,
+      confirmCode: generateConfirmCode(8)
+    })
+  }
+
+  const executeConfirmedAdjustment = async () => {
+    if (!pendingSubmission) return
+    if (!verifyConfirmCode(typedCode, pendingSubmission.confirmCode)) {
+      antdMessage.error('8 位确认码不匹配（区分大小写）')
+      return
+    }
+    setSaving(true)
+    try {
+      const remarkText = pendingSubmission.values.remark.trim()
+      const result = await rechargeAccount({
+        type: pendingSubmission.backendType,
+        adjustmentType: pendingSubmission.values.adjustmentType,
+        remark: remarkText,
+        accountId: id,
+        money: pendingSubmission.signedAmount,
+        skipMarginCheck: pendingSubmission.values.skipMarginCheck
+      })
+      if (result?.success) {
+        setCustomRemarks(persistCustomRemark(remarkText))
+        message.info(intl.formatMessage({ id: 'common.opSuccess' }))
+        setPendingSubmission(null)
+        form.resetFields(['amount'])
+        tableRef.current?.reload?.()
+        reload({ id })
+      } else {
+        antdMessage.error(result?.msg || intl.formatMessage({ id: 'common.opFailed' }))
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="py-5">
+        {account.currencyUnit === 'USD' ? (
+          <StatisticCard initialValues={account} />
+        ) : (
+          <div>
+            <FormattedMessage id="mt.yue" /> {account.money} {account.currencyUnit}
+          </div>
+        )}
+      </div>
+
+      {canEdit && account.status === 'ENABLE' ? (
+        <Form<Values>
           form={form}
           layout="vertical"
-          style={style}
+          onFinish={submit}
+          initialValues={{ adjustmentType: 'DEPOSIT', remark: 'Deposit', skipMarginCheck: false }}
+          disabled={saving}
         >
-          <div className="flex items-start w-full pl-[43px] py-[37px]">
-            <div className="text-base font-semibold mr-[50px]">{iconDom}</div>
-            <div className="flex flex-col w-full justify-end">
-              <div className="w-full pb-7">
-                <StatisticCard initialValues={initialValues} />
-              </div>
-              <div className="w-full grid grid-cols-4 gap-4">
-                <ProFormDigit
-                  name="amount"
-                  fieldProps={{
-                    min: 1
-                    // precision: trade.currentAccountInfo?.currencyDecimal
-                  }}
-                  label={intl.formatMessage({ id: 'mt.jine' })}
-                />
-                <ProFormSelect
-                  name="type"
-                  // required
-                  label={intl.formatMessage({ id: 'common.op' })}
-                  options={getEnum().enumToOptions('CustomerBalanceType')}
-                  // width="lg"
-                  initialValue={'DEPOSIT'} // 默认入金
-                  allowClear={false}
-                />
-                <ProFormText name="opRemark" label={intl.formatMessage({ id: 'mt.beizhu' })} />
-                <div className="flex items-end gap-3">
-                  <Button
-                    type="primary"
-                    style={{ height: 40, width: 100 }}
-                    onClick={() => {
-                      handleSubmit()
-                    }}
-                  >
-                    <FormattedMessage id="mt.biangeng" />
-                  </Button>
-                  {/* <Button
-                  type="primary"
-                  style={{ height: 40, width: 100 }}
-                  onClick={() => {
-                    handleSubmit('DEPOSIT')
-                  }}
-                >
-                  <FormattedMessage id="mt.rujin" />
-                </Button>
-                <Button
-                  type="primary"
-                  style={{ height: 40, width: 100 }}
-                  onClick={() => {
-                    handleSubmit('WITHDRAWAL')
-                  }}
-                >
-                  <FormattedMessage id="mt.chujin" />
-                </Button> */}
-                </div>
-              </div>
-            </div>
+          <div className="grid grid-cols-4 gap-4">
+            <Form.Item name="adjustmentType" label={<FormattedMessage id="common.op" />} rules={[{ required: true }]}>
+              <Select
+                options={BALANCE_ADJUSTMENT_TYPES.map((item) => ({
+                  label: item.labelZh,
+                  value: item.code
+                }))}
+                onChange={(val: BalanceAdjustmentType) => {
+                  const meta = BALANCE_ADJUSTMENT_TYPES.find((item) => item.code === val)
+                  if (meta) form.setFieldValue('remark', meta.defaultRemark)
+                }}
+              />
+            </Form.Item>
+
+            <Form.Item
+              name="amount"
+              label={<FormattedMessage id="mt.jine" />}
+              extra={
+                <Space size={8} wrap>
+                  {preDepositPreview && (
+                    <span>
+                      预存入：{preDepositPreview} {account.currencyUnit}
+                    </span>
+                  )}
+                  {selectedType === 'WITHDRAWAL' && (
+                    <span>
+                      最大可取（min(余额, 可用)）：<strong>{maxWithdrawable}</strong>
+                    </span>
+                  )}
+                </Space>
+              }
+              rules={[
+                { required: true, message: text('invalid') },
+                {
+                  validator: async (_, value: string) => {
+                    const check = validateBalanceAdjustment({
+                      type: selectedType,
+                      amount: value || '',
+                      balance: String(account.money ?? '0'),
+                      freeMargin: freeMarginStr,
+                      credit: String(account.credit ?? '0'),
+                      scale,
+                      skipMarginCheck
+                    })
+                    if (!check.valid) throw new Error(check.message || text('invalid'))
+                  }
+                }
+              ]}
+            >
+              <Input inputMode="decimal" suffix={account.currencyUnit} />
+            </Form.Item>
+
+            <Form.Item name="remark" label={<FormattedMessage id="mt.beizhu" />} rules={[{ required: true, whitespace: true }]}>
+              <Select
+                mode="tags"
+                maxCount={1}
+                options={remarkOptions}
+                onChange={(vals: string[]) => form.setFieldValue('remark', vals[vals.length - 1] || '')}
+              />
+            </Form.Item>
+
+            <Form.Item label=" ">
+              <Button type="primary" htmlType="submit" loading={saving}>
+                <FormattedMessage id="mt.biangeng" />
+              </Button>
+            </Form.Item>
           </div>
+
+          <Form.Item name="skipMarginCheck" valuePropName="checked" className="mb-4">
+            <Checkbox>在不检查保证金和账户当前余额的情况下执行余额调整操作</Checkbox>
+          </Form.Item>
         </Form>
-        <Table ref={tableRef} />
-      </>
-    )
-  })
-)
+      ) : (
+        <p>{text('readonly')}</p>
+      )}
+
+      <Table ref={tableRef} scale={scale} />
+
+      <Modal
+        open={Boolean(pendingSubmission)}
+        title={text('adjust')}
+        onCancel={() => setPendingSubmission(null)}
+        onOk={executeConfirmedAdjustment}
+        confirmLoading={saving}
+        destroyOnClose
+      >
+        {pendingSubmission && (
+          <Space direction="vertical" style={{ width: '100%' }} size={12}>
+            <Typography.Paragraph style={{ marginBottom: 0 }}>
+              账户 <strong>#{id}</strong> · 类型 <Tag color="blue">{pendingSubmission.values.adjustmentType}</Tag> · 金额{' '}
+              <strong>
+                {pendingSubmission.signedAmount} {account.currencyUnit}
+              </strong>{' '}
+              · 备注：{pendingSubmission.values.remark}
+            </Typography.Paragraph>
+            <Alert
+              type="warning"
+              showIcon
+              message={
+                <Space>
+                  <span>请输入以下 8 位区分大小写确认码：</span>
+                  <Tag color="red" style={{ fontSize: 15, letterSpacing: 2, fontFamily: 'monospace' }}>
+                    {pendingSubmission.confirmCode}
+                  </Tag>
+                  <Button
+                    size="small"
+                    icon={<ReloadOutlined />}
+                    onClick={() => setPendingSubmission((prev) => (prev ? { ...prev, confirmCode: generateConfirmCode(8) } : null))}
+                  />
+                </Space>
+              }
+              description={
+                <Input
+                  className="mt-2"
+                  placeholder="区分大小写输入 8 位确认码"
+                  value={typedCode}
+                  onChange={(e) => setTypedCode(e.target.value)}
+                />
+              }
+            />
+          </Space>
+        )}
+      </Modal>
+    </>
+  )
+}

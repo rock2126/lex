@@ -1,46 +1,162 @@
-import { DeleteOutlined, EditOutlined, FolderOutlined, MoreOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
+import {
+  ArrowDownOutlined,
+  ArrowUpOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  FolderOutlined,
+  MoreOutlined,
+  PlusOutlined,
+  SearchOutlined
+} from '@ant-design/icons'
 import { useEmotionCss } from '@ant-design/use-emotion-css'
 import { FormattedMessage, useIntl } from '@umijs/max'
-import { Button, Dropdown, Input, Skeleton, Tooltip, Tree } from 'antd'
-import { MenuInfo } from 'rc-menu/lib/interface'
-import { useEffect, useState } from 'react'
+import type { MenuProps } from 'antd'
+import { Button, Dropdown, Input, message, Modal as AntModal, Skeleton, Tag, Tooltip, Tree } from 'antd'
+import type { DataNode, TreeProps } from 'antd/es/tree'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import DeleteConfirmModal from '@/components/Base/DeleteConfirmModal'
 import Empty from '@/components/Base/Empty'
 import SelectSuffixIcon from '@/components/Base/SelectSuffixIcon'
+import {
+  CategoryTreeNode,
+  checkCategoryPositionGuard,
+  findCategoryNode,
+  getSiblingNodes,
+  INTERNAL_BROKERS_CATEGORY,
+  MAX_CATEGORY_DEPTH,
+  moveCategoryTreeNode,
+  reorderTreeSiblings,
+  resolveLocalizedName,
+  validateCategoryCreateDepth
+} from '@/pages/admin/symbol/rules'
 import { getSymbolGroupTree, removeSymbolGroup, submitSymbol } from '@/services/api/tradeCore/symbolGroup'
-import { message } from '@/utils/message'
-import { flatTreeData } from '@/utils/tree'
 
-import ModalForm from './ModalForm'
+import ModalForm, { CategoryModalFormValues } from './ModalForm'
 
-type IProps = {
+type SymbolTreeProps = {
   onChange: (key: string, path: string) => void
-  activeKeys?: any[]
+  activeKeys?: string[]
+  onTreeLoaded?: (nodes: CategoryTreeNode[]) => void
 }
 
-type GroupTreeItem = SymbolGroup.SymbolGroupTreeItem
+type AntdCategoryDataNode = DataNode & {
+  raw: CategoryTreeNode
+}
 
-const SymbolTree = ({ onChange, activeKeys }: IProps) => {
-  const [treeData, setTreeData] = useState([] as GroupTreeItem[]) // 树状结构
-  const [autoExpandParent, setAutoExpandParent] = useState(true) // 展开父级
-  const [searchValue, setSearchValue] = useState('') // 搜索值
-  const [expandedKeys, setExpandedKeys] = useState([]) // 展开的keys
-  const [selectedKeys, setSelectedKeys] = useState<any>([]) // 选中的keys
-  const [currentSelectItem, setCurrentSelectItem] = useState<any>({})
-  const [currentSelectParentId, setCurrentSelectParentId] = useState('0') // 当前选择的父级id
-  const [loading, setLoading] = useState(false)
-  const [open, setOpen] = useState(false) // 弹窗
-  const [currentMenuKey, setCurrentMenuKey] = useState('') // 当前菜单key
-  const intl = useIntl()
+function normalizeTreeNodes(items: SymbolGroup.SymbolGroupTreeItem[], parentId = '0'): CategoryTreeNode[] {
+  return (items || []).map((item, idx) => ({
+    id: String(item.id ?? ''),
+    parentId: item.parentId !== undefined ? String(item.parentId) : parentId,
+    title: item.title || '',
+    localeNames: item.localeNames,
+    iconUrl: item.iconUrl,
+    status: item.status === 'DISABLED' ? 'DISABLED' : 'ENABLE',
+    sortOrder: item.sortOrder ?? idx,
+    symbolCount: item.symbolCount,
+    openPositionCount: item.openPositionCount,
+    children: item.children?.length ? normalizeTreeNodes(item.children, String(item.id ?? '')) : []
+  }))
+}
 
-  const initData = async () => {
-    const res = await getSymbolGroupTree()
-    setTreeData((res?.data || []) as GroupTreeItem[])
-    setTimeout(() => {
-      setLoading(false)
-    }, 200)
+const CATEGORY_ORDER_STORAGE_KEY = 'vts_crm_symbol_category_order_v1'
+
+function loadSavedOrderMap(): Record<string, number> {
+  try {
+    const raw = window.localStorage.getItem(CATEGORY_ORDER_STORAGE_KEY)
+    if (!raw) return {}
+    return JSON.parse(raw) as Record<string, number>
+  } catch {
+    return {}
   }
+}
+
+function applySavedOrder(nodes: CategoryTreeNode[], orderMap: Record<string, number>): CategoryTreeNode[] {
+  return [...nodes]
+    .sort((a, b) => {
+      const oa = orderMap[a.id] ?? a.sortOrder ?? 0
+      const ob = orderMap[b.id] ?? b.sortOrder ?? 0
+      return oa - ob
+    })
+    .map((node) => ({
+      ...node,
+      children: node.children?.length ? applySavedOrder(node.children, orderMap) : []
+    }))
+}
+
+function flattenSortPayload(
+  nodes: readonly CategoryTreeNode[],
+  parentId = '0'
+): Array<{ id: string; parentId: string; sortOrder: number }> {
+  const result: Array<{ id: string; parentId: string; sortOrder: number }> = []
+  nodes.forEach((node, idx) => {
+    result.push({ id: node.id, parentId, sortOrder: idx })
+    if (node.children?.length) {
+      result.push(...flattenSortPayload(node.children, node.id))
+    }
+  })
+  return result
+}
+
+function getTreePathTitles(tree: readonly CategoryTreeNode[], targetId: string, locale: string): string[] {
+  const walk = (nodes: readonly CategoryTreeNode[], acc: string[]): string[] | null => {
+    for (const node of nodes) {
+      const label = resolveLocalizedName(node.localeNames, node.title, locale)
+      const next = [...acc, label]
+      if (node.id === targetId) return next
+      if (node.children?.length) {
+        const found = walk(node.children, next)
+        if (found) return found
+      }
+    }
+    return null
+  }
+  return walk(tree, []) || []
+}
+
+function collectMatchingExpandedKeys(tree: readonly CategoryTreeNode[], query: string, locale: string): string[] {
+  if (!query.trim()) return []
+  const q = query.trim().toLowerCase()
+  const expanded = new Set<string>()
+  const walk = (nodes: readonly CategoryTreeNode[], ancestors: string[]) => {
+    for (const node of nodes) {
+      const display = resolveLocalizedName(node.localeNames, node.title, locale).toLowerCase()
+      const hit =
+        display.includes(q) ||
+        node.title.toLowerCase().includes(q) ||
+        Object.values(node.localeNames || {}).some((v) => (v || '').toLowerCase().includes(q))
+      if (hit) {
+        ancestors.forEach((a) => expanded.add(a))
+      }
+      if (node.children?.length) {
+        walk(node.children, [...ancestors, node.id])
+      }
+    }
+  }
+  walk(tree, [])
+  return Array.from(expanded)
+}
+
+const SymbolTree = ({ onChange, activeKeys, onTreeLoaded }: SymbolTreeProps) => {
+  const intl = useIntl()
+  const currentLocale = intl.locale || 'zh-CN'
+  const [treeData, setTreeData] = useState<CategoryTreeNode[]>([])
+  const [autoExpandParent, setAutoExpandParent] = useState(true)
+  const [searchValue, setSearchValue] = useState('')
+  const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([])
+  const [selectedKeys, setSelectedKeys] = useState<React.Key[]>([])
+  const [currentSelectItem, setCurrentSelectItem] = useState<CategoryTreeNode | undefined>(undefined)
+  const [currentSelectParentId, setCurrentSelectParentId] = useState<string>('0')
+  const [loading, setLoading] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [currentMenuKey, setCurrentMenuKey] = useState<string>('')
+
+  const initData = useCallback(async () => {
+    const res = await getSymbolGroupTree()
+    const normalized = applySavedOrder(normalizeTreeNodes(res?.data || []), loadSavedOrderMap())
+    setTreeData(normalized)
+    onTreeLoaded?.(normalized)
+    setLoading(false)
+  }, [onTreeLoaded])
 
   useEffect(() => {
     if (activeKeys?.length) {
@@ -51,395 +167,388 @@ const SymbolTree = ({ onChange, activeKeys }: IProps) => {
   useEffect(() => {
     setLoading(true)
     initData()
-  }, [])
+  }, [initData])
 
-  // 根据id查找父级id
-  const getParentId = (id: string | number) => {
-    // @ts-ignore
-    const flatData = flatTreeData(treeData, 'id')
-    let item = flatData.find((v: any) => v.id === id) || {}
-    // @ts-ignore
-    return item?.parentId
-  }
-
-  // 递归查找给定id所在tree中的完整路径keys返回 => [1,2,3,4]
-  const getTreePosById = (id: any) => {
-    // @ts-ignore
-    const flatData = flatTreeData(treeData, 'id')
-    let arr = []
-    let parentId = id
-    while (parentId) {
-      let parentItem = flatData.find((v: any) => v.id === parentId) || {}
-      // @ts-ignore
-      parentId = parentItem?.parentId
-      // @ts-ignore
-      arr.unshift(parentItem)
+  const persistSortOrder = async (nextTree: CategoryTreeNode[], movedNode?: CategoryTreeNode) => {
+    setTreeData(nextTree)
+    onTreeLoaded?.(nextTree)
+    const orderMap: Record<string, number> = {}
+    flattenSortPayload(nextTree).forEach((item) => {
+      orderMap[item.id] = item.sortOrder
+    })
+    try {
+      window.localStorage.setItem(CATEGORY_ORDER_STORAGE_KEY, JSON.stringify(orderMap))
+    } catch {
+      // ignore storage errors
     }
-    return arr
+    if (movedNode) {
+      await submitSymbol({
+        id: movedNode.id,
+        groupName: movedNode.title,
+        parentId: movedNode.parentId || '0',
+        localeNames: movedNode.localeNames as Record<string, string> | undefined,
+        iconUrl: movedNode.iconUrl,
+        status: movedNode.status
+      })
+    }
   }
 
-  // 渲染下拉菜单项
-  const renderDropdownMenu = (item: any) => {
-    // 是否还需要默认后期可能需要
-    const isDefault = item.id === 'default'
-    const items: any = [
-      !isDefault && {
-        key: 'rename',
-        icon: <EditOutlined />,
-        label: (
-          <a>
-            <FormattedMessage id="mt.rename" />
-          </a>
-        )
-      },
+  const handleDeleteNode = (item: CategoryTreeNode) => {
+    const guard = checkCategoryPositionGuard(item, 'delete')
+    if (!guard.valid) {
+      message.error(guard.error || '无法删除该目录')
+      return
+    }
+    const displayName = resolveLocalizedName(item.localeNames, item.title, currentLocale)
+    AntModal.confirm({
+      title: '删除目录',
+      content: `确定要删除目录 "${displayName}" 吗？删除后该目录下的品种也将被移除。`,
+      okText: '确定',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: async () => {
+        const siblings = getSiblingNodes(treeData, item.parentId)
+        const idx = siblings.findIndex((s) => s.id === item.id)
+        const nextSibling = siblings[idx + 1] || siblings[0]
+        const res = await removeSymbolGroup({ id: item.id })
+        if (res.success) {
+          message.success('删除成功！')
+          await initData()
+          if (selectedKeys.includes(item.id)) {
+            if (nextSibling && nextSibling.id !== item.id) {
+              setSelectedKeys([nextSibling.id])
+              onChange(nextSibling.id, getTreePathTitles(treeData, nextSibling.id, currentLocale).join('_'))
+            } else {
+              setSelectedKeys([])
+              onChange('', '')
+            }
+          }
+        }
+      }
+    })
+  }
+
+  const handleMoveSibling = async (item: CategoryTreeNode, direction: 'up' | 'down') => {
+    const { tree: nextTree, moved } = reorderTreeSiblings(treeData, item.id, direction)
+    if (!moved) {
+      message.info(direction === 'up' ? '已在当前同级最顶部' : '已在当前同级最底部')
+      return
+    }
+    await persistSortOrder(nextTree)
+    message.success(direction === 'up' ? '已上移' : '已下移')
+  }
+
+  const buildDropdownMenu = (item: CategoryTreeNode): MenuProps => {
+    const isProtected = item.id === 'default' || item.title === INTERNAL_BROKERS_CATEGORY
+    const siblings = getSiblingNodes(treeData, item.parentId)
+    const idx = siblings.findIndex((s) => s.id === item.id)
+    const items: MenuProps['items'] = [
+      !isProtected
+        ? {
+            key: 'rename',
+            icon: <EditOutlined />,
+            label: '编辑类别 (13语言)'
+          }
+        : null,
       {
         key: 'sameLevel',
         icon: <PlusOutlined />,
-        label: (
-          <a>
-            <FormattedMessage id="mt.newSameLevel" />
-          </a>
-        )
+        label: <FormattedMessage id="mt.newSameLevel" />
       },
       {
         key: 'subLevel',
         icon: <PlusOutlined />,
-        label: (
-          <a>
-            <FormattedMessage id="mt.newSubLevel" />
-          </a>
-        )
+        label: <FormattedMessage id="mt.newSubLevel" />
       },
-      ...(!isDefault
-        ? [
-            {
-              type: 'divider' as const,
-              key: 'divider'
-            },
-            {
-              key: 'delete',
-              icon: <DeleteOutlined />,
-              danger: true,
-              label: (
-                <DeleteConfirmModal
-                  trigger={
-                    <a target="_blank">
-                      <FormattedMessage id="common.delete" />
-                    </a>
-                  }
-                  onConfirm={() => {
-                    onDelete(item.id)
+      !isProtected
+        ? {
+            key: 'moveUp',
+            icon: <ArrowUpOutlined />,
+            disabled: idx <= 0,
+            label: '上移'
+          }
+        : null,
+      !isProtected
+        ? {
+            key: 'moveDown',
+            icon: <ArrowDownOutlined />,
+            disabled: idx < 0 || idx >= siblings.length - 1,
+            label: '下移'
+          }
+        : null,
+      !isProtected ? { type: 'divider' as const, key: 'divider' } : null,
+      !isProtected
+        ? {
+            key: 'delete',
+            icon: <DeleteOutlined />,
+            danger: true,
+            label: <FormattedMessage id="common.delete" />
+          }
+        : null
+    ].filter(Boolean) as MenuProps['items']
 
-                    // 删除后，当前选中项需要更新
-                    if (selectedKeys.includes(item.id)) {
-                      onChange?.('', '')
-                    }
-                  }}
-                  text={() => (
-                    <span>
-                      <FormattedMessage id="mt.querenshanchuxxwenjianjia" values={{ title: item.title }} />
-                    </span>
-                  )}
-                ></DeleteConfirmModal>
-              )
-            }
-          ]
-        : [])
-      // @ts-ignore
-    ].filter((item) => item?.key)
-
-    const onMenuClick = (event: MenuInfo) => {
-      const { key } = event
-
-      // 阻止冒泡
+    const onClick: MenuProps['onClick'] = (event) => {
       event.domEvent.stopPropagation()
-
+      const { key } = event
       setCurrentMenuKey(key)
-
-      const id: any = item.id
-      switch (key) {
-        case 'rename':
-          setOpen(true)
-          setCurrentSelectItem(item)
-          // 设置当前选中的父级id
-          setCurrentSelectParentId(getParentId(id))
-          break
-        case 'sameLevel':
-          if (checkBeforeCreate(id)) {
-            setOpen(true)
-            // 设置当前选中的父级id
-            setCurrentSelectParentId(getParentId(id))
-          }
-          break
-        case 'subLevel':
-          if (checkBeforeCreate(id)) {
-            setOpen(true)
-            // 新建子级：设置父级id为当前的id
-            setCurrentSelectParentId(id)
-          }
-          break
-        case 'delete':
-          break
+      if (key === 'rename') {
+        setCurrentSelectItem(item)
+        setCurrentSelectParentId(item.parentId || '0')
+        setOpen(true)
+      } else if (key === 'sameLevel') {
+        const parentId = item.parentId || '0'
+        const depthCheck = validateCategoryCreateDepth(treeData, parentId)
+        if (!depthCheck.valid) {
+          message.error(depthCheck.error || `已达到最大支持层级（${MAX_CATEGORY_DEPTH}级）`)
+          return
+        }
+        setCurrentSelectItem(undefined)
+        setCurrentSelectParentId(parentId)
+        setOpen(true)
+      } else if (key === 'subLevel') {
+        const depthCheck = validateCategoryCreateDepth(treeData, item.id)
+        if (!depthCheck.valid) {
+          message.error(depthCheck.error || `已达到最大支持层级（${MAX_CATEGORY_DEPTH}级）`)
+          return
+        }
+        setCurrentSelectItem(undefined)
+        setCurrentSelectParentId(item.id)
+        setOpen(true)
+      } else if (key === 'moveUp') {
+        void handleMoveSibling(item, 'up')
+      } else if (key === 'moveDown') {
+        void handleMoveSibling(item, 'down')
+      } else if (key === 'delete') {
+        handleDeleteNode(item)
       }
     }
 
-    return { items, onClick: onMenuClick }
+    return { items, onClick }
   }
 
-  const checkBeforeCreate = (id: string) => {
-    const len = getTreePosById(id).length
-    if (len > 5) {
-      message.info(intl.formatMessage({ id: 'mt.createSymbolTips' }))
-      return false
+  const onCreateRootOrChild = () => {
+    const selectedId = selectedKeys[0] ? String(selectedKeys[0]) : ''
+    if (selectedId) {
+      const depthCheck = validateCategoryCreateDepth(treeData, selectedId)
+      if (!depthCheck.valid) {
+        message.error(depthCheck.error || `已达到最大支持层级（${MAX_CATEGORY_DEPTH}级）`)
+        return
+      }
+      setCurrentMenuKey('subLevel')
+      setCurrentSelectParentId(selectedId)
+    } else {
+      setCurrentMenuKey('oneLevel')
+      setCurrentSelectParentId('0')
     }
-    return true
-  }
-
-  // 独立按钮，创建一级菜单新组
-  const onCreateOneLevel = () => {
-    setCurrentMenuKey('oneLevel')
+    setCurrentSelectItem(undefined)
     setOpen(true)
   }
 
-  // 删除
-  const onDelete = (id: string) => {
-    removeSymbolGroup({ id }).then((res) => {
-      if (res.success) {
-        initData()
-      }
-    })
-  }
-
-  // 弹窗确认完成
-  const handleModalFinish = async (values: any) => {
-    console.log('values', values)
-
+  const handleModalFinish = async (values: CategoryModalFormValues) => {
     const isEdit = currentMenuKey === 'rename'
-    const id = currentSelectItem.id
-
     const res = await submitSymbol({
-      groupName: values?.title,
-      id: isEdit ? id : '', // 重命名需要带上id,
-      parentId: currentSelectParentId || '0' // 新建一级菜单传0
+      groupName: values.title,
+      id: isEdit ? currentSelectItem?.id : '',
+      parentId: currentSelectParentId || '0',
+      localeNames: values.localeNames as Record<string, string>,
+      iconUrl: values.iconUrl,
+      status: values.status
     })
     if (res.success) {
-      initData()
+      await initData()
       setOpen(false)
+      setCurrentSelectItem(undefined)
     }
   }
 
-  // 展开事件
-  const onExpand = (newExpandedKeys: any) => {
-    setExpandedKeys(newExpandedKeys)
-    setAutoExpandParent(false)
+  const handleDrop: TreeProps['onDrop'] = async (info) => {
+    const dragId = String(info.dragNode.key)
+    const dropId = String(info.node.key)
+    const dropPos = info.node.pos.split('-')
+    const relativePos = info.dropPosition - Number(dropPos[dropPos.length - 1])
+    const dropPosition: 'inside' | 'before' | 'after' = info.dropToGap ? (relativePos < 0 ? 'before' : 'after') : 'inside'
+
+    const { tree: nextTree, error } = moveCategoryTreeNode(treeData, dragId, dropId, dropPosition)
+    if (error) {
+      message.error(error)
+      return
+    }
+    const movedNode = findCategoryNode(nextTree, dragId)
+    await persistSortOrder(nextTree, movedNode)
+    message.success('目录排序已更新')
   }
 
-  // 搜索
-  const onSearch = (e: any) => {
-    const searchValue = e.target.value
-    // 把树拍平
-    // @ts-ignore
-    const data = flatTreeData(treeData, 'id')
-    const searchData = data.filter(
-      (item: any) => searchValue && item?.title && String(item.title).toLowerCase().indexOf(searchValue?.toLowerCase()) !== -1
-    )
-    // @ts-ignore
-    // 获取展开的key
-    const newExpandedKeys = Array.from(
-      new Set(
-        searchData
-          .map((item: any) => {
-            return getTreePosById(item.id).map((item: any) => item.parentId)
-          })
-          .flat()
-      )
-    )
-
-    // @ts-ignore
-    setExpandedKeys(newExpandedKeys)
-    setSearchValue(searchValue)
-    setTreeData(handleSearchList(searchValue))
+  const onSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value
+    setSearchValue(val)
+    const newExpanded = collectMatchingExpandedKeys(treeData, val, currentLocale)
+    setExpandedKeys(newExpanded)
     setAutoExpandParent(true)
-
-    // console.log('flatTreeData', data)
-    // console.log('searchData', searchData)
-    // console.log('newExpandedKeys', newExpandedKeys)
   }
 
-  // 搜索值变化对数据进行处理
-  const handleSearchList = (searchValue: any) => {
-    const loop = (data: any) => {
-      return data.map((item: any) => {
-        const strTitle = item?.title
-        const index = item.title?.toLowerCase().indexOf(searchValue?.toLowerCase())
-        const beforeStr = strTitle?.substring(0, index)
-        const afterStr = strTitle?.slice(index + searchValue.length)
-        const originValue = item.title?.substring(index, index + searchValue.length) // name被替换前的原始值和搜索值匹配的，不需要转化大小写，原样截取
+  const antdTreeData = useMemo<AntdCategoryDataNode[]>(() => {
+    const convert = (nodes: readonly CategoryTreeNode[]): AntdCategoryDataNode[] =>
+      nodes.map((node) => ({
+        key: node.id,
+        title: resolveLocalizedName(node.localeNames, node.title, currentLocale),
+        raw: node,
+        children: node.children?.length ? convert(node.children) : []
+      }))
+    return convert(treeData)
+  }, [treeData, currentLocale])
 
-        const title =
-          index > -1 ? (
-            <span>
-              {beforeStr}
-              <span className="text-brand font-semibold">{originValue || searchValue}</span>
-              {afterStr}
-            </span>
-          ) : (
-            strTitle
-          )
+  const modalSiblings = useMemo(() => getSiblingNodes(treeData, currentSelectParentId), [treeData, currentSelectParentId])
 
-        item.showName = title
-
-        // 递归处理
-        if (item?.children?.length) {
-          return { ...item, children: loop(item.children) }
+  const className = useEmotionCss(() => ({
+    '&': {
+      '.ant-tree-treenode': {
+        marginTop: 1,
+        marginBottom: 1,
+        padding: '6px 8px !important',
+        borderRadius: 8,
+        overflow: 'hidden',
+        '&.ant-tree-treenode-selected': {
+          backgroundColor: 'var(--crm-surface-subtle, #f6f6f6) !important',
+          '.dropDown': {
+            display: 'block'
+          }
+        },
+        '&:hover': {
+          backgroundColor: 'var(--crm-surface-subtle, #f6f6f6)',
+          '.dropDown': {
+            display: 'block'
+          }
         }
-        return item
-      })
-    }
-    return loop(treeData)
-  }
-
-  const className = useEmotionCss(({ token }) => {
-    return {
-      '&': {
-        '.ant-tree-treenode': {
-          marginTop: 1,
-          marginBottom: 1,
-          padding: '8px 10px !important',
-          borderRadius: 8,
-          overflow: 'hidden',
-          '&.ant-tree-treenode-selected': {
-            backgroundColor: 'var(--crm-surface-subtle, #f6f6f6) !important',
-            '.dropDown': {
-              display: 'block'
-            }
-          },
-          '&:hover': {
-            backgroundColor: 'var(--crm-surface-subtle, #f6f6f6)',
-            '.dropDown': {
-              display: 'block'
-            }
-          }
-        },
-        '.ant-tree-node-content-wrapper:hover': {
+      },
+      '.ant-tree-node-content-wrapper:hover': {
+        background: 'none !important'
+      },
+      '.ant-tree-switcher': {
+        position: 'relative',
+        top: -1,
+        width: '18px !important',
+        height: '18px !important',
+        '&:hover': {
           background: 'none !important'
-        },
-        '.ant-tree-switcher': {
-          position: 'relative',
-          top: -1,
-          width: '18px !important',
-          height: '18px !important',
-          '&:hover': {
-            background: 'none !important'
-          }
         }
       }
     }
-  })
+  }))
 
-  const modalTitle = {
+  const modalTitleMap: Record<string, React.ReactNode> = {
     oneLevel: <FormattedMessage id="mt.xinjianfenzu" />,
-    rename: <FormattedMessage id="mt.rename" />,
+    rename: '编辑类别',
     sameLevel: <FormattedMessage id="mt.newSameLevel" />,
     subLevel: <FormattedMessage id="mt.newSubLevel" />
-  }[currentMenuKey]
+  }
+
+  const renderHighlightedTitle = (text: string) => {
+    const q = searchValue.trim()
+    if (!q) return text
+    const idx = text.toLowerCase().indexOf(q.toLowerCase())
+    if (idx === -1) return text
+    return (
+      <span>
+        {text.slice(0, idx)}
+        <span className="text-brand font-semibold">{text.slice(idx, idx + q.length)}</span>
+        {text.slice(idx + q.length)}
+      </span>
+    )
+  }
 
   return (
     <div>
-      <div className="flex items-center justify-between pb-7 px-[14px]">
+      <div className="flex items-center justify-between pb-4 px-[14px]">
         <span className="text-base text-primary font-medium">
           <FormattedMessage id="mt.fileList" />
         </span>
-        <Button style={{ height: 30 }} onClick={onCreateOneLevel} disabled={loading}>
-          <FormattedMessage id="mt.newGroup" />
-        </Button>
+        <Tooltip title={`最多支持 ${MAX_CATEGORY_DEPTH} 级目录，支持拖拽排序`}>
+          <Button style={{ height: 30 }} onClick={onCreateRootOrChild} disabled={loading}>
+            + 新增类别
+          </Button>
+        </Tooltip>
       </div>
-      {!loading && treeData?.length > 0 && (
-        <div className="mx-[14px] mb-4">
+      {!loading && treeData.length > 0 && (
+        <div className="mx-[14px] mb-3">
           <Input
             placeholder={intl.formatMessage({ id: 'common.search' })}
-            suffix={
-              <Tooltip title="Extra information">
-                <SearchOutlined style={{ color: 'var(--color-text-weak, #94a3b8)' }} />
-              </Tooltip>
-            }
+            suffix={<SearchOutlined style={{ color: 'var(--color-text-weak, #94a3b8)' }} />}
             allowClear
+            value={searchValue}
             onChange={onSearch}
           />
         </div>
       )}
-      <div style={{ height: 'calc(100vh - 410px)', overflowY: 'auto', paddingRight: 14, marginLeft: 14 }}>
+      <div style={{ height: 'calc(100vh - 410px)', overflowY: 'auto', paddingRight: 10, marginLeft: 10 }}>
         <Skeleton loading={loading} />
         {!loading && (
-          <Tree
+          <Tree<AntdCategoryDataNode>
             className={className}
-            // defaultExpandedKeys={expandedKeys}
-            // draggable
-            // onDragEnter={onDragEnter}
-            // onDrop={onDrop}
+            draggable
             blockNode
-            onExpand={onExpand}
+            onDrop={handleDrop}
+            onExpand={(keys) => {
+              setExpandedKeys(keys)
+              setAutoExpandParent(false)
+            }}
             expandedKeys={expandedKeys}
             autoExpandParent={autoExpandParent}
-            // @ts-ignore
-            treeData={treeData}
-            // @ts-ignore
-            switcherIcon={({ expanded, showInput }) => {
-              return <SelectSuffixIcon style={{ opacity: 0.5, transform: `rotate(${expanded ? 0 : 270}deg)`, width: 18, height: 18 }} />
-            }}
+            treeData={antdTreeData}
+            switcherIcon={({ expanded }) => (
+              <SelectSuffixIcon style={{ opacity: 0.5, transform: `rotate(${expanded ? 0 : 270}deg)`, width: 18, height: 18 }} />
+            )}
             selectedKeys={selectedKeys}
-            onSelect={(keys, info) => {
-              // @ts-ignore
-              const key = keys[0] as string
-              // @ts-ignore
+            onSelect={(keys) => {
+              const key = keys[0] ? String(keys[0]) : ''
               setSelectedKeys(keys)
-              const pathName = key
-                ? getTreePosById(key)
-                    .map((item: any) => item.title)
-                    .join('_')
-                : ''
-
-              onChange?.(key, pathName)
-
-              console.log('onSelect', keys, info)
+              const pathName = key ? getTreePathTitles(treeData, key, currentLocale).join('_') : ''
+              onChange(key, pathName)
             }}
-            titleRender={(data) => {
-              // @ts-ignore
-              data.value = (
-                <div className="flex custom-title-wrapper">
-                  <div className="flex-1 flex items-center max-w-[220px]">
-                    <FolderOutlined style={{ fontSize: 18 }} />
-                    {/* @ts-ignore */}
-                    <span className="text-primary text-sm pl-1 truncate" title={data.title}>
-                      {/* @ts-ignore */}
-                      {data.showName || data.title}
+            titleRender={(nodeData) => {
+              const item = nodeData.raw
+              const display = resolveLocalizedName(item.localeNames, item.title, currentLocale)
+              const countLabel = typeof item.symbolCount === 'number' ? `（${item.symbolCount}）` : ''
+              const isDisabled = item.status === 'DISABLED'
+              return (
+                <div className="flex items-center justify-between custom-title-wrapper relative pr-5">
+                  <div className="flex-1 flex items-center min-w-0">
+                    <FolderOutlined style={{ fontSize: 16, opacity: isDisabled ? 0.45 : 1 }} />
+                    <span
+                      className={`text-sm pl-1 truncate ${isDisabled ? 'text-gray-400 line-through' : 'text-primary'}`}
+                      title={`${display}${countLabel}`}
+                    >
+                      {renderHighlightedTitle(display)}
+                      {countLabel}
                     </span>
+                    {isDisabled && (
+                      <Tag className="ml-1 text-[10px] leading-4 px-1" color="default">
+                        禁
+                      </Tag>
+                    )}
                   </div>
-                  <div className="pl-[10px] dropDown hidden absolute right-0">
-                    <Dropdown menu={renderDropdownMenu(data)} placement="bottomRight">
-                      <span onClick={(e) => e.preventDefault()} className="cursor-pointer">
+                  <div className="dropDown hidden absolute right-0">
+                    <Dropdown menu={buildDropdownMenu(item)} placement="bottomRight">
+                      <span onClick={(e) => e.stopPropagation()} className="cursor-pointer">
                         <MoreOutlined style={{ fontSize: 16, transform: 'rotate(90deg)' }} />
                       </span>
                     </Dropdown>
                   </div>
                 </div>
               )
-              // @ts-ignore
-              return <div>{data.value}</div>
             }}
           />
         )}
-        {!loading && treeData?.length === 0 && <Empty />}
+        {!loading && treeData.length === 0 && <Empty />}
       </div>
       <ModalForm
-        title={modalTitle}
+        title={modalTitleMap[currentMenuKey] || '编辑类别'}
         info={currentSelectItem}
+        siblings={modalSiblings}
         open={open}
         onFinish={handleModalFinish}
         onClose={() => {
           setOpen(false)
-          // 重置选择的值
-          setCurrentSelectItem({})
+          setCurrentSelectItem(undefined)
         }}
       />
     </div>

@@ -1,14 +1,16 @@
 import { FormattedMessage, useIntl } from '@umijs/max'
+import { Alert, FormInstance, Spin, Tooltip } from 'antd'
 import { md5 } from 'js-md5'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 
 import Modal from '@/components/Admin/Modal'
 import Hidden from '@/components/Base/Hidden'
-import useCheckTabsForm from '@/hooks/useCheckTabsForm'
+import AddOrEditModalForm from '@/pages/admin/customer/tradeAccount/list/AddOrEditModalForm'
 import { addClient, getClientDetail, updateClient } from '@/services/api/crm/customer'
-import { isEmail } from '@/utils'
 import { message } from '@/utils/message'
 
+import { canOpenTradeAccountForClient } from '../../parityUtils'
+import { useClientLabel } from '../labels'
 import AccountInfo from './form/AccountInfo'
 import BankCard from './form/BankCard'
 import Overview from './form/Overview'
@@ -17,14 +19,18 @@ import TradeAccount from './form/TradeAccount'
 type IProps = {
   trigger?: JSX.Element
   info?: Customer.ListItem
+  draft?: Customer.AddOrUpdateParams
   tabActiveKey?: string
   close?: () => void
   /**刷新列表 */
   reload?: () => void
 }
 
-export default forwardRef(({ trigger, info, tabActiveKey, close, reload }: IProps, ref: any) => {
+export default forwardRef(({ trigger, info, draft, tabActiveKey, close, reload }: IProps, ref: any) => {
   const intl = useIntl()
+  const label = useClientLabel()
+  const [failed, setFailed] = useState(false)
+  const profileRef = useRef<FormInstance<Customer.AddOrUpdateParams>>(null)
   const [tradeAccountNum, setTradeAccountNum] = useState(0)
   const id = info?.id
   const isAdd = !id
@@ -43,7 +49,7 @@ export default forwardRef(({ trigger, info, tabActiveKey, close, reload }: IProp
     {
       label: (
         <div>
-          {intl.formatMessage({ id: 'mt.jiaoyizhanghao' })}
+          {intl.formatMessage({ id: 'mt.jiaoyizhanghu' })}
           {tradeAccountNum ? `(${tradeAccountNum})` : ''}
         </div>
       ),
@@ -58,7 +64,7 @@ export default forwardRef(({ trigger, info, tabActiveKey, close, reload }: IProp
       key: 'AccountInfo',
       icon: 'qiehuan-zhanghuxinxi',
       component: AccountInfo,
-      ref: useRef()
+      ref: profileRef
     },
     {
       label: intl.formatMessage({ id: 'mt.yinhangka' }),
@@ -69,32 +75,39 @@ export default forwardRef(({ trigger, info, tabActiveKey, close, reload }: IProp
       hidden: isAdd
     }
   ].filter((v) => !v.hidden)
-  const [activeKey, setActiveKey] = useState(tabList[0]?.key)
+  const [selectedTab, setSelectedTab] = useState<string>()
+  const activeKey = isAdd ? 'AccountInfo' : selectedTab || tabActiveKey || 'Overview'
 
+  const [visited, setVisited] = useState<string[]>([])
   useEffect(() => {
+    if (id && activeKey) setVisited((values) => (values.includes(activeKey) ? values : [...values, activeKey]))
+  }, [id, activeKey])
+  const ready = isAdd || (clientInfo.id === id && !failed)
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    let active = true
+    setFailed(false)
+    setTradeAccountNum(0)
     if (id) {
-      getClientDetail({ id }).then((res) => {
-        if (res.success) {
-          setClientInfo(res?.data as Customer.ListItem)
-        }
-      })
+      getClientDetail({ id })
+        .then((res) => {
+          if (!active) return
+          if (res.success && res.data?.id === id) {
+            setClientInfo(res.data)
+            setTradeAccountNum(res.data.accountList?.length || 0)
+          } else setFailed(true)
+        })
+        .catch(() => {
+          if (active) setFailed(true)
+        })
     }
-  }, [id])
-
-  useEffect(() => {
-    if (tabActiveKey) {
-      setActiveKey(tabActiveKey)
+    return () => {
+      active = false
     }
-  }, [tabActiveKey])
+  }, [id, revision])
 
   useImperativeHandle(ref, () => {
     return modalRef.current
-  })
-
-  // 批量提交表单
-  const { checkForm } = useCheckTabsForm({
-    tabList,
-    setActiveKey
   })
 
   return (
@@ -113,81 +126,105 @@ export default forwardRef(({ trigger, info, tabActiveKey, close, reload }: IProp
           )}
         </div>
       }
-      // 提交数据时触发，如果返回一个 true。会关掉抽屉,如果配置了 destroyOnClose 还会重置表单
       onFinish={async () => {
-        // 校验表单
-        const formData = await checkForm()
-        let success: any = false
-        // 表单校验成功
-        if (formData) {
-          console.log('checkForm Success formData', formData)
-
-          const { email, phone, password, address, clientGroupId, name, account } = formData as Customer.AddOrUpdateParams
-          // @ts-ignore
-          const phoneAreaCode = formData.phoneAreaCode
-          const values = {
-            id,
-            email,
-            password: md5(password || ''),
-            address,
-            clientGroupId,
-            name,
-            account,
-            phoneAreaCode,
-            phone
-          } as Customer.AddOrUpdateParams
-          if (!values?.email && !values?.phone) {
-            return message.info(intl.formatMessage({ id: 'mt.youxianghedianhuabixutianyige' }))
-          }
-          if (values?.email && !isEmail(values?.email)) {
-            return message.info(intl.formatMessage({ id: 'mt.youxianggeshibuzhengque' }))
-          }
-          if (values?.phone && !phoneAreaCode) {
-            return message.info(intl.formatMessage({ id: 'mt.qingxuanzequhao' }))
-          }
-          // 处理新增客户请求
-          const reqFn = isAdd ? addClient : updateClient
-          const res = await reqFn(values)
-          success = res.success
-          if (success) {
-            message.info(intl.formatMessage({ id: 'common.saveSuccess' }))
-            // 刷新列表
-            reload?.()
-            modalRef?.current?.close()
-          }
+        if (!ready || activeKey !== 'AccountInfo' || !profileRef.current) return false
+        const form = await profileRef.current.validateFields().catch(() => undefined)
+        if (!form) return false
+        const {
+          email,
+          phone,
+          phoneAreaCode,
+          address,
+          clientGroupId,
+          clientType,
+          name,
+          realName,
+          country,
+          language,
+          birthday,
+          sex,
+          remark,
+          profile
+        } = form
+        const values: Customer.AddOrUpdateParams = {
+          id,
+          address,
+          clientGroupId,
+          clientType,
+          name: name || undefined,
+          realName: clientInfo.isKycAuth ? undefined : realName,
+          country,
+          language: language || undefined,
+          birthday: birthday ? birthday + ' 00:00:00' : undefined,
+          sex: sex === 1 || sex === 2 ? sex : undefined,
+          remark,
+          profile,
+          email: email && email !== clientInfo.userInfo?.email ? email : undefined,
+          phone: phone && phone !== clientInfo.userInfo?.phone ? phone : undefined,
+          phoneAreaCode: phone && phone !== clientInfo.userInfo?.phone ? phoneAreaCode : undefined
         }
-
-        return success // true关闭弹窗
+        if (isAdd && form.password) values.password = md5(form.password)
+        const res = await (isAdd ? addClient : updateClient)(values)
+        if (res.success) {
+          message.info(intl.formatMessage({ id: 'common.saveSuccess' }))
+          reload?.()
+        }
+        return !!res.success
       }}
       tabList={tabList}
       tabActiveKey={activeKey}
       onChangeTab={(activeKey) => {
-        setActiveKey(activeKey)
+        setSelectedTab(activeKey)
       }}
       afterClose={() => {
-        setActiveKey(tabList[0]?.key)
+        setVisited([])
+        setSelectedTab(undefined)
         close?.()
         modalRef?.current?.close()
         setClientInfo({})
       }}
-      hiddenSubmitter={['Overview', 'TradeAccount', 'BankCard'].includes(activeKey)}
+      hiddenSubmitter={!ready || activeKey !== 'AccountInfo'}
     >
-      {tabList.map((item: any, idx) => {
-        const Component = item.component
-        return (
-          <Hidden show={activeKey === item.key} key={idx}>
-            <Component
-              ref={item.ref}
-              initialValues={clientInfo}
-              getTotal={(total: number) => {
-                if (item.key === 'TradeAccount' && total) {
-                  setTradeAccountNum(total)
-                }
-              }}
-            />
-          </Hidden>
-        )
-      })}
+      {!ready && (failed ? <Alert type="error" message={label('loadFailed')} /> : <Spin />)}
+      {ready && !isAdd && ['Overview', 'TradeAccount'].includes(activeKey) && (
+        <div className="mb-4">
+          {(() => {
+            const openCheck = canOpenTradeAccountForClient(clientInfo)
+            return (
+              <Tooltip title={openCheck.allowed ? undefined : openCheck.reason}>
+                <span>
+                  <AddOrEditModalForm
+                    client={clientInfo}
+                    reload={() => {
+                      setRevision((v) => v + 1)
+                      reload?.()
+                    }}
+                  />
+                </span>
+              </Tooltip>
+            )
+          })()}
+        </div>
+      )}
+      {ready &&
+        tabList.map((item: any) => {
+          if (activeKey !== item.key && !visited.includes(item.key)) return null
+          const Component = item.component
+          return (
+            <Hidden show={activeKey === item.key} key={(id || 'new') + item.key}>
+              <Component
+                ref={item.ref}
+                initialValues={clientInfo}
+                draft={draft}
+                getTotal={(total: number) => {
+                  if (item.key === 'TradeAccount' && Number.isFinite(total)) {
+                    setTradeAccountNum(total)
+                  }
+                }}
+              />
+            </Hidden>
+          )
+        })}
     </Modal>
   )
 })

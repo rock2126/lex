@@ -6,6 +6,14 @@ import org.springblade.common.utils.I18nUtil;
 import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.trade.core.feign.IAccountClient;
+import org.springblade.system.entity.User;
+import org.trade.crm.vo.KycAuthVO;
+import org.trade.crm.vo.BankCardVO;
+import org.trade.crm.vo.page.ClientPageVO;
+import org.trade.crm.vo.search.ClientSearchVO;
+import org.springblade.core.mp.support.Query;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import java.util.List;
 import org.trade.crm.service.IClientService;
 import org.trade.crm.vo.detail.ClientDetailVO;
 import org.trade.crm.vo.save.ClientSaveVO;
@@ -34,6 +42,49 @@ class ClientApiControllerTest {
 
 		assertTrue(response.isSuccess());
 		assertSame(detail, response.getData());
+	}
+
+	@Test
+	void listAndDetailMaskContactAndNeverExposeDocumentsOrSecrets() {
+		User user = new User();
+		user.setPhone("1234567");
+		user.setEmail("alex@example.test");
+		user.setLastLoginIp("192.168.1.5");
+		user.setGoogleSecretKey("test-secret");
+		user.setPassword("test-password");
+		ClientPageVO row = new ClientPageVO();
+		row.setUserInfo(user);
+		row.setBizToken("test-token");
+		row.setIdentificationCode("test-document");
+		KycAuthVO kyc = new KycAuthVO();
+		kyc.setAuthImgsUrl("test-image");
+		BankCardVO card = new BankCardVO();
+		card.setBankCardCode("test-card");
+		row.setKycAuth(List.of(kyc));
+		row.setBankCardAuth(List.of(card));
+		var page = new Page<ClientPageVO>();
+		page.setRecords(List.of(row));
+		when(clientService.selectClientPage(any(), any())).thenReturn(page);
+
+		var result = controller.page(new ClientSearchVO(), new Query()).getData().getRecords().get(0);
+		assertEquals("123*4567", result.getUserInfo().getPhone());
+		assertEquals("a**x@example.test", result.getUserInfo().getEmail());
+		assertEquals("192.168.*.*", result.getUserInfo().getLastLoginIp());
+		assertNull(result.getBizToken());
+		assertNull(result.getIdentificationCode());
+		assertNull(result.getUserInfo().getGoogleSecretKey());
+		assertNull(result.getUserInfo().getPassword());
+		assertNull(result.getKycAuth().get(0).getAuthImgsUrl());
+		assertNull(result.getBankCardAuth().get(0).getBankCardCode());
+
+		ClientDetailVO detail = new ClientDetailVO();
+		user.setPhone("12345678901");
+		user.setLastLoginIp("2001:0db8::1");
+		detail.setUserInfo(user);
+		when(clientService.detail(100L)).thenReturn(detail);
+		var profile = controller.detail(100L).getData().getUserInfo();
+		assertEquals("123****8901", profile.getPhone());
+		assertEquals("2001:0db8:****:****:****:****", profile.getLastLoginIp());
 	}
 
 	@Test

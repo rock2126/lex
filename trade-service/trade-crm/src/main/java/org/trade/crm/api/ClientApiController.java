@@ -33,6 +33,7 @@ import org.springblade.core.tool.api.R;
 import org.springframework.web.bind.annotation.*;
 import org.trade.core.feign.IAccountClient;
 import org.trade.crm.service.IClientService;
+import org.trade.crm.service.ClientPrivacy;
 import org.trade.crm.vo.save.ClientSaveVO;
 import org.trade.crm.vo.detail.ClientDetailVO;
 import org.trade.crm.vo.page.ClientPageVO;
@@ -65,7 +66,9 @@ public class ClientApiController extends BladeController {
 	@PreAuth("hasPermission('crm:client:detail')")
 	@Operation(summary = "客户用户-详情", description = "传入manager")
 	public R<ClientDetailVO> detail(@Parameter(description = "主键id", required = true) @NotNull @RequestParam Long id) {
-		return R.data(clientService.detail(id));
+		ClientDetailVO detail = clientService.detail(id);
+		ClientPrivacy.mask(detail);
+		return R.data(detail);
 	}
 
 	/**
@@ -75,8 +78,9 @@ public class ClientApiController extends BladeController {
 	@ApiOperationSupport(order = 20)
 	@PreAuth("hasPermission('crm:client:list')")
 	@Operation(summary = "客户用户-分页", description = "传入manager")
-	public R<IPage<ClientPageVO>> page(ClientSearchVO clientSearch, Query query) {
+	public R<IPage<ClientPageVO>> page(@Valid ClientSearchVO clientSearch, Query query) {
 		IPage<ClientPageVO> pages = clientService.selectClientPage(Condition.getPage(query), clientSearch);
+		pages.getRecords().forEach(ClientPrivacy::mask);
 		return R.data(pages);
 	}
 
@@ -89,6 +93,9 @@ public class ClientApiController extends BladeController {
 	@PreAuth("hasPermission('crm:client:submit')")
 	@Operation(summary = "客户用户-新增", description = "传入manager")
 	public R submit(@Valid @RequestBody ClientSaveVO clientSaveVO) {
+		clientSaveVO.setRegistrationSource("Manager Client");
+		clientSaveVO.setUserType(null);
+		clientSaveVO.setStatus(null);
 		String uid = clientService.clientSave(clientSaveVO);
 		return R.status(uid != null);
 	}
@@ -109,11 +116,11 @@ public class ClientApiController extends BladeController {
 	/**
 	 * 客户用户-删除
 	 */
-	@ApiLog(value = "客户用户-删除")
+	@ApiLog(value = "客户用户-申请注销")
 	@PostMapping("/remove")
 	@ApiOperationSupport(order = 50)
 	@PreAuth("hasPermission('crm:client:remove')")
-	@Operation(summary = "客户用户-逻辑删除", description = "传入ids")
+	@Operation(summary = "申请注销单个客户", description = "进入七天冷静期，不立即删除")
 	public R remove(@Parameter(description = "主键集合", required = true) @NotNull @RequestParam String ids) {
 		return R.status(clientService.clientDelete(ids));
 	}

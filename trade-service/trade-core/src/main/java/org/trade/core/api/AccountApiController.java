@@ -42,6 +42,7 @@ import org.trade.core.entity.AccountEntity;
 import org.trade.core.entity.AccountGroupEntity;
 import org.trade.core.entity.MoneyRecordsEntity;
 import org.trade.core.enums.AccountFundTransfer;
+import org.trade.core.enums.AccountStatus;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import org.trade.core.enums.MoneyRecordsType;
 import org.trade.core.service.IAccountGroupService;
@@ -106,6 +107,8 @@ public class AccountApiController extends BladeController {
 		AccountGroupEntity accountGroup = accountGroupService.getAccountGroup(accountDetail.getAccountGroupId());
 		Assert.notNull(accountGroup, I18nUtil.language("validate.not_null", "accountGroup"));
 		accountDetail.setEnableQphbcfjy(accountGroup.getEnableQphbcfjy());
+		accountDetail.setUserPhone(null);
+		accountDetail.setUserEmail(null);
 		return R.data(accountDetail);
 	}
 
@@ -121,6 +124,18 @@ public class AccountApiController extends BladeController {
 		return R.data(pages);
 	}
 
+	public record OpeningGroup(String id, String groupName, boolean isSimulate, String currencyUnit) {}
+
+	@GetMapping("/openingGroups")
+	@PreAuth("hasPermission('core:account:save')")
+	@ApiOperationSupport(order = 25)
+	@Operation(summary = "查询客户可用开户组")
+	public R<List<OpeningGroup>> openingGroups(@RequestParam Long clientId) {
+		Assert.isTrue(commonService.operateClientAuth(clientId), I18nUtil.language("validate.no_data_permission"));
+		return R.data(accountService.openingGroups(clientId).stream().map(group ->
+			new OpeningGroup(group.getId().toString(), group.getGroupName(), Boolean.TRUE.equals(group.getIsSimulate()), group.getCurrencyUnit())).toList());
+	}
+
 	/**
 	 * 交易账户 新增
 	 */
@@ -129,9 +144,12 @@ public class AccountApiController extends BladeController {
 	@ApiOperationSupport(order = 30)
 	@PreAuth("hasPermission('core:account:save')")
 	@Operation(summary = "交易账户-新增", description = "传入account")
-	public R save(@Valid @RequestBody AccountCreateVO accountCreate) {
+	public R<String> save(@Valid @RequestBody AccountCreateVO accountCreate) {
 		Assert.isTrue(commonService.operateClientAuth(accountCreate.getClientId()), I18nUtil.language("validate.no_data_permission"));
-		return R.status(accountService.addAccount(accountCreate) != null);
+		Assert.notNull(accountCreate.getAccountGroupId(), I18nUtil.language("param.not_null"));
+		Assert.hasText(accountCreate.getName(), I18nUtil.language("param.not_null"));
+		accountCreate.setName(accountCreate.getName().strip());
+		return R.data(accountService.openAccount(accountCreate).getId().toString());
 	}
 
 	/**
@@ -146,13 +164,17 @@ public class AccountApiController extends BladeController {
 		AccountEntity accountVerify = accountService.getById(accountUpdate.getId());
 		Assert.notNull(accountVerify, I18nUtil.language("validate.not_null", "account"));
 		Assert.isTrue(commonService.operateClientAuth(accountVerify.getClientId()), I18nUtil.language("validate.no_data_permission"));
-		boolean update = accountService.accountUpdateLock(accountUpdate);
-
-		// 账号状态变更发送消息
-		if (accountUpdate.getStatus() != accountVerify.getStatus()) {
-			sendMessageService.msgAccountStatus(accountUpdate.getId(), accountVerify.getClientId(), accountUpdate.getStatus());
+		if (Arrays.asList(AuthUtil.getUserRole().split(",")).contains("client")) {
+			Assert.isTrue(accountUpdate.getStatus() == null && accountUpdate.getIsTrade() == null
+				&& accountUpdate.getRemark() == null, I18nUtil.language("validate.no_data_permission"));
 		}
-		return R.status(update);
+		if (accountUpdate.getName() != null) {
+			Assert.hasText(accountUpdate.getName(), I18nUtil.language("param.not_null"));
+			accountUpdate.setName(accountUpdate.getName().strip());
+		}
+		Assert.isTrue(accountUpdate.getName() != null || accountUpdate.getRemark() != null ||
+			accountUpdate.getIsTrade() != null || accountUpdate.getStatus() != null, I18nUtil.language("param.not_null"));
+		return R.status(accountService.updateManagedAccount(accountUpdate, accountVerify.getClientId()));
 	}
 
 	/**
@@ -168,11 +190,7 @@ public class AccountApiController extends BladeController {
 		Assert.notNull(accountVerify, I18nUtil.language("validate.not_null", "account"));
 		Assert.isTrue(commonService.operateClientAuth(accountVerify.getClientId()), I18nUtil.language("validate.no_data_permission"));
 
-		AccountUpdateVO accountUpdate = new AccountUpdateVO();
-		accountUpdate.setId(accountVerify.getId());
-		accountUpdate.setIsDeleted(true);
-		boolean update = accountService.accountUpdateLock(accountUpdate);
-		return R.status(update);
+		return R.status(accountService.closeManagedAccount(accountVerify.getId(), accountVerify.getClientId()));
 	}
 
 	/**
@@ -186,8 +204,14 @@ public class AccountApiController extends BladeController {
 	public R recharge(@Valid @RequestBody HandRechargeVO handRechargeVO) {
 		AccountEntity account = accountService.getAccount(handRechargeVO.getAccountId());
 		Assert.isTrue(commonService.operateClientAuth(account.getClientId()), I18nUtil.language("validate.no_data_permission"));
+		Assert.isTrue(account.getStatus() == AccountStatus.ENABLE, I18nUtil.language("core.account_disable"));
+		Assert.isTrue(!Arrays.asList(AuthUtil.getUserRole().split(",")).contains("client"), I18nUtil.language("validate.no_data_permission"));
+		Assert.hasText(handRechargeVO.getRemark(), I18nUtil.language("param.not_null"));
+		int sign = handRechargeVO.getMoney().signum();
+		Assert.isTrue((handRechargeVO.getType() == MoneyRecordsType.DEPOSIT && sign > 0)
+			|| (handRechargeVO.getType() == MoneyRecordsType.WITHDRAWAL && sign < 0), I18nUtil.language("return.operation_fail"));
 		String orderNo = handRechargeVO.getType() == MoneyRecordsType.DEPOSIT ? "manual:" + IdWorker.getIdStr() : null;
-		AccountEntity accountEntity = accountService.accountChangeLock(handRechargeVO.getAccountId(), handRechargeVO.getType(), handRechargeVO.getMoney(), handRechargeVO.getRemark(), AuthUtil.getUserAccount(), orderNo);
+		AccountEntity accountEntity = accountService.adjustBalance(handRechargeVO, account.getClientId(), orderNo);
 		if (accountEntity != null) accountService.sendMessage(handRechargeVO, orderNo);
 		return R.status(accountEntity != null);
 	}
@@ -278,6 +302,7 @@ public class AccountApiController extends BladeController {
 	@PreAuth("hasPermission('core:account:transfer')")
 	@Operation(summary = "交易账户-资金划转", description = "传入id")
 	public R transfer(@Valid @RequestBody AccountMoneyTransferVO accountMoneyTransferVO) {
+		Assert.isTrue(accountMoneyTransferVO.getMoney().signum() > 0, I18nUtil.language("return.operation_fail"));
 		Assert.isTrue(!accountMoneyTransferVO.getToAccountId().equals(accountMoneyTransferVO.getFromAccountId()), I18nUtil.language("core.in_out_account_cannot_identical"));
 		// 查询交易账户
 		AccountPageVO fromAccountDetail = accountService.getAccountDetail(accountMoneyTransferVO.getFromAccountId());
@@ -332,6 +357,7 @@ public class AccountApiController extends BladeController {
 	@Operation(summary = "交易账户-盈亏")
 	public R<BigDecimal> accountProfit(@Parameter(description = "账户ID", required = true) @RequestParam(name = "accountId",required = true) Long accountId){
 		// 查询交易账号盈亏
+		Assert.isTrue(commonService.operateAccountAuth(accountId), I18nUtil.language("validate.no_data_permission"));
 		R<BigDecimal> accountProfitR = orderListenerClient.accountProfit(accountId);
 		BigDecimal profit = BigDecimal.ZERO;
 		if (accountProfitR.isSuccess()) {

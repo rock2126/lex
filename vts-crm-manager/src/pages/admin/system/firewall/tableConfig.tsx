@@ -1,334 +1,127 @@
-import { ProColumns } from '@ant-design/pro-components'
-import { FormattedMessage } from '@umijs/max'
+import { DeleteOutlined, EditOutlined } from '@ant-design/icons'
+import { Button, Popconfirm, Space, Tag, Typography } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import React from 'react'
 
-export const getColumns = (): ProColumns<any>[] => {
+import { FIREWALL_ACTION_META, FIREWALL_RULE_STATUS_META, FIREWALL_SCOPE_META, type FirewallRuleRecord } from './model'
+
+const { Text } = Typography
+
+export interface FirewallTableColumnHandlers {
+  onEdit: (record: FirewallRuleRecord) => void
+  onDelete: (record: FirewallRuleRecord) => Promise<void>
+  busyId?: string | null
+}
+
+export function getFirewallColumns(handlers: FirewallTableColumnHandlers): ColumnsType<FirewallRuleRecord> {
   return [
     {
-      title: <FormattedMessage id="mt.orderNo" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: 'OrderId',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      fixed: 'left',
-      width: 200
-    },
-    {
-      title: <FormattedMessage id="mt.jiaoyizhanghu" />,
-      dataIndex: 'Login',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.comsumerName" />,
-      dataIndex: 'name',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    // {
-    //   title: <FormattedMessage id="mt.tradeAccountType" />,
-    //   dataIndex: 'account',
-    //   hideInSearch: true, // 在 table的查询表单 中隐藏
-    //   ellipsis: false,
-    //   fieldProps: {
-    //     placeholder: ''
-    //   },
-    //   formItemProps: {
-    //     label: '' // 去掉form label
-    //   },
-    //   width: 120
-    // },
-    {
-      title: <FormattedMessage id="mt.symbol" />,
-      dataIndex: 'Symbol',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.tradeType" />,
-      dataIndex: 'Command',
-      valueEnum: {
-        // 值的枚举，会自动转化把值当成 key 来取出要显示的内容
-        OP_BUY: { text: <FormattedMessage id="mt.mairu" /> },
-        OP_SELL: { text: <FormattedMessage id="mt.maichu" /> }
-      },
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.shoushu" />,
-      dataIndex: 'Lot',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.kaicangjiage" />,
-      dataIndex: 'OpenPrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'ClosePrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
-    },
-    {
-      title: <FormattedMessage id="mt.pingcangjia" />,
-      dataIndex: 'OrderSwaps',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      title: '规则 ID',
+      dataIndex: 'id',
+      key: 'id',
       width: 120,
-      align: 'right'
+      ellipsis: true
     },
-
-    // 表单搜索项
     {
-      dataIndex: 'symbol',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'select', // 值的类型,会生成不同的渲染器
-      hideInSearch: false,
-      hideInTable: true,
-      valueEnum: {
-        // 值的枚举，会自动转化把值当成 key 来取出要显示的内容
-        OP_BUY: { text: <FormattedMessage id="mt.mairu" /> },
-        OP_SELL: { text: <FormattedMessage id="mt.maichu" /> }
-      },
-      fieldProps: {
-        showSearch: true,
-        placeholder: <FormattedMessage id="mt.xuanzejiaoyipinzhong" />
+      title: '动作',
+      dataIndex: 'action',
+      key: 'action',
+      width: 110,
+      render: (action: FirewallRuleRecord['action']) => {
+        const meta = FIREWALL_ACTION_META[action]
+        return <Tag color={meta?.color || 'default'}>{meta?.label || action}</Tag>
       }
     },
     {
-      dataIndex: 'command',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'select', // 值的类型,会生成不同的渲染器
-      hideInSearch: false,
-      hideInTable: true,
-      valueEnum: {
-        // 值的枚举，会自动转化把值当成 key 来取出要显示的内容
-        OP_BUY: { text: <FormattedMessage id="mt.mairu" /> },
-        OP_SELL: { text: <FormattedMessage id="mt.maichu" /> }
-      },
-      fieldProps: {
-        placeholder: <FormattedMessage id="mt.xuanzejiaoyileixing" />
+      title: '生效端',
+      dataIndex: 'scope',
+      key: 'scope',
+      width: 100,
+      render: (scope: FirewallRuleRecord['scope']) => {
+        const meta = FIREWALL_SCOPE_META[scope]
+        return <Tag color={meta?.color || 'default'}>{meta?.label || scope}</Tag>
+      }
+    },
+    {
+      title: 'IP / CIDR / 范围',
+      dataIndex: 'ipExpression',
+      key: 'ipExpression',
+      width: 210,
+      render: (val: string, record) => (
+        <Text code delete={record.status === 'PENDING_DELETE'}>
+          {val}
+        </Text>
+      )
+    },
+    {
+      title: '配置状态',
+      dataIndex: 'status',
+      key: 'status',
+      width: 150,
+      render: (status: FirewallRuleRecord['status'], record) => {
+        const meta = FIREWALL_RULE_STATUS_META[status]
+        return (
+          <Space size={4}>
+            <Tag color={meta?.color || 'default'}>{meta?.label || status}</Tag>
+            {!record.enabled ? <Tag color="default">已停用</Tag> : null}
+          </Space>
+        )
+      }
+    },
+    {
+      title: '备注',
+      dataIndex: 'remark',
+      key: 'remark',
+      ellipsis: true,
+      render: (val?: string) => val || '-'
+    },
+    {
+      title: '更新人 / 时间',
+      dataIndex: 'updatedAt',
+      key: 'updatedAt',
+      width: 200,
+      render: (_: unknown, record) => (
+        <Space direction="vertical" size={0}>
+          <Text>{record.updatedBy || record.createdBy || '-'}</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {record.updatedAt || record.createdAt || '-'}
+          </Text>
+        </Space>
+      )
+    },
+    {
+      title: '操作',
+      key: 'operations',
+      fixed: 'right',
+      width: 150,
+      render: (_: unknown, record) => {
+        const isPendingDelete = record.status === 'PENDING_DELETE'
+        const isBusy = handlers.busyId === record.id
+        return (
+          <Space size={8}>
+            <Button
+              type="link"
+              size="small"
+              icon={<EditOutlined />}
+              disabled={isPendingDelete || isBusy}
+              onClick={() => handlers.onEdit(record)}
+            >
+              编辑
+            </Button>
+            <Popconfirm
+              title="确认逻辑删除该防火墙规则？"
+              description="删除后规则会标记为待删除，点击“应用生效”后正式生效。"
+              okText="确认删除"
+              cancelText="取消"
+              disabled={isPendingDelete || isBusy}
+              onConfirm={() => handlers.onDelete(record)}
+            >
+              <Button type="link" size="small" danger icon={<DeleteOutlined />} loading={isBusy} disabled={isPendingDelete}>
+                删除
+              </Button>
+            </Popconfirm>
+          </Space>
+        )
       }
     }
   ]

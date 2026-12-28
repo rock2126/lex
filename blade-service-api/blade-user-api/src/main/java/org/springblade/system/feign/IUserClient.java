@@ -19,6 +19,7 @@ package org.springblade.system.feign;
 
 import org.springblade.core.launch.constant.AppConstant;
 import org.springblade.core.tool.api.R;
+import org.springblade.system.entity.MessageRecipient;
 import org.springblade.system.entity.User;
 import org.springblade.system.entity.UserInfo;
 import org.springblade.system.entity.UserOauth;
@@ -96,7 +97,7 @@ public interface IUserClient {
 	R<User> userByAccount(@RequestParam("tenantId") String tenantId, @RequestParam("account") String account);
 
 	@GetMapping(USER_LIST_BY_TYPE)
-	R<List<User>> userListByType(@RequestParam("userType") String userType);
+	R<List<MessageRecipient>> userListByType(@RequestParam("userType") String userType, @RequestParam("senderId") Long senderId);
 
 	/**
 	 * 获取用户信息
@@ -199,11 +200,11 @@ public interface IUserClient {
 
 
 	@PostMapping(USER_LIST_BY_CLIENT_GROUP)
-	R<List<User>> userListByClientGroup(@RequestParam("clientGroupIds") String clientGroupIds);
+	R<List<MessageRecipient>> userListByClientGroup(@RequestParam("clientGroupIds") String clientGroupIds, @RequestParam("senderId") Long senderId);
 
 	@PostMapping(USER_LIST_BY_UID)
-	R<List<User>> userListByUserUid(@RequestParam("userUid")String userUid);
+	R<List<MessageRecipient>> userListByUserUid(@RequestParam("userUid")String userUid, @RequestParam("senderId") Long senderId);
 
 	@PostMapping(USER_LIST_BY_ACCOUNT_TYPE)
-	R<List<User>> userListByAccountType(@RequestParam("accountGroupId") String accountGroupId);
+	R<List<MessageRecipient>> userListByAccountType(@RequestParam("accountGroupId") String accountGroupId, @RequestParam("senderId") Long senderId);
 }

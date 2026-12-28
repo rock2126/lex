@@ -29,6 +29,10 @@ import org.trade.crm.vo.KycAuthVO;
 import org.trade.crm.vo.page.ClientAccountListVO;
 
 import java.util.List;
+import java.util.Date;
+import org.trade.crm.vo.ClientProfile;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 
 /**
  * 客户 视图实体类
@@ -40,6 +44,14 @@ import java.util.List;
 @EqualsAndHashCode(callSuper = true)
 public class ClientDetailVO extends ClientEntity {
 	private static final long serialVersionUID = 1L;
+
+	@JsonSerialize(using = ToStringSerializer.class, nullsUsing = com.fasterxml.jackson.databind.ser.std.NullSerializer.class)
+	private Long closureId;
+	private Date closureDeadline;
+	private Boolean closureDue;
+	private String registrationSource;
+	private String clientType;
+	private ClientProfile profile;
 
 	/**
 	 * 用户信息

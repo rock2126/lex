@@ -1,139 +1,174 @@
+import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons'
 import { ProColumns } from '@ant-design/pro-components'
-import { FormattedMessage } from '@umijs/max'
-import classNames from 'classnames'
-import { useState } from 'react'
+import { FormattedMessage, getLocale } from '@umijs/max'
+import { Button, Space, Switch, Tag, Tooltip } from 'antd'
 
 import { getEnum } from '@/constants/enum'
 
-export const getColumns = (): ProColumns<Holiday.HolidayPageListItem>[] => {
-  const [current, setCurrent] = useState({} as Holiday.HolidayPageListItem)
-  const [loading, setLoading] = useState(false)
+import { formatHolidayDateDisplay, formatHolidayTimeRangeDisplay, isFullDayBlockRule, parseHolidaySymbols } from './model'
+
+type GetHolidayColumnsOptions = {
+  totalCount: number
+  togglingId?: string
+  shadowedIds: ReadonlySet<string>
+  onMove: (index: number, direction: 'up' | 'down') => void
+  onToggleStatus: (record: Holiday.HolidayPageListItem, enabled: boolean) => void
+}
+
+const LABELS = {
+  'zh-CN': {
+    priority: '优先级',
+    date: '日期',
+    tradableWindow: '可交易时段',
+    annual: '每年',
+    fullDayBlock: '全天禁交易',
+    allowWindow: '允许交易',
+    moveUp: '上移优先级',
+    moveDown: '下移优先级',
+    shadowedTip: '该禁止规则位于更早的允许规则之后，对重叠品种/时段不生效'
+  },
+  'zh-TW': {
+    priority: '優先級',
+    date: '日期',
+    tradableWindow: '可交易時段',
+    annual: '每年',
+    fullDayBlock: '全天禁交易',
+    allowWindow: '允許交易',
+    moveUp: '上移優先級',
+    moveDown: '下移優先級',
+    shadowedTip: '此禁止規則位於較早的允許規則之後，對重疊品種/時段不生效'
+  },
+  'en-US': {
+    priority: 'Priority',
+    date: 'Date',
+    tradableWindow: 'Tradable Window',
+    annual: 'Annual',
+    fullDayBlock: 'Full-Day Block',
+    allowWindow: 'Allow Trading',
+    moveUp: 'Move Up',
+    moveDown: 'Move Down',
+    shadowedTip: 'Shadowed by an earlier Allow rule for overlapping dates/symbols'
+  }
+} as const
+
+export const getColumns = ({
+  totalCount,
+  togglingId,
+  shadowedIds,
+  onMove,
+  onToggleStatus
+}: GetHolidayColumnsOptions): ProColumns<Holiday.HolidayPageListItem>[] => {
+  const locale = getLocale()
+  const t = locale === 'en-US' ? LABELS['en-US'] : locale === 'zh-TW' ? LABELS['zh-TW'] : LABELS['zh-CN']
 
   return [
     {
-      title: <FormattedMessage id="common.startTime" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: 'startTime',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      title: t.priority,
+      dataIndex: 'sortOrder',
+      hideInSearch: true,
       fixed: 'left',
-      width: 150
+      width: 110,
+      render: (_, record, index) => {
+        const recordId = String(record.id ?? index)
+        const isShadowed = shadowedIds.has(recordId)
+        return (
+          <Space size={4}>
+            <Tag color={isShadowed ? 'warning' : 'default'}>#{index + 1}</Tag>
+            <Tooltip title={t.moveUp}>
+              <Button type="text" size="small" icon={<ArrowUpOutlined />} disabled={index === 0} onClick={() => onMove(index, 'up')} />
+            </Tooltip>
+            <Tooltip title={t.moveDown}>
+              <Button
+                type="text"
+                size="small"
+                icon={<ArrowDownOutlined />}
+                disabled={index >= totalCount - 1}
+                onClick={() => onMove(index, 'down')}
+              />
+            </Tooltip>
+          </Space>
+        )
+      }
     },
     {
-      title: <FormattedMessage id="common.endTime" />,
+      title: t.date,
+      dataIndex: 'startTime',
+      hideInSearch: true,
+      width: 190,
+      render: (_, record) => (
+        <Space size={6}>
+          <span>{formatHolidayDateDisplay(record)}</span>
+          {record.repeatYear && <Tag color="purple">{t.annual}</Tag>}
+        </Space>
+      )
+    },
+    {
+      title: t.tradableWindow,
       dataIndex: 'endTime',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 150
+      hideInSearch: true,
+      width: 210,
+      render: (_, record) => {
+        const fullBlock = isFullDayBlockRule(record)
+        const recordId = String(record.id ?? '')
+        const isShadowed = shadowedIds.has(recordId)
+        return (
+          <Space size={6}>
+            <Tag color={fullBlock ? 'error' : 'success'}>{fullBlock ? t.fullDayBlock : t.allowWindow}</Tag>
+            <span>{formatHolidayTimeRangeDisplay(record)}</span>
+            {isShadowed && (
+              <Tooltip title={t.shadowedTip}>
+                <Tag color="warning">!</Tag>
+              </Tooltip>
+            )}
+          </Space>
+        )
+      }
     },
     {
       title: <FormattedMessage id="mt.miaoshu" />,
       dataIndex: 'describeInfo',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 150
+      hideInSearch: true,
+      ellipsis: true,
+      width: 160
     },
     {
       title: <FormattedMessage id="mt.symbol" />,
       dataIndex: 'symbols',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 150
+      hideInSearch: true,
+      width: 220,
+      render: (_, record) => {
+        const list = parseHolidaySymbols(record.symbols)
+        if (list.length === 0) return '--'
+        return (
+          <Space wrap size={[4, 4]}>
+            {list.slice(0, 3).map((sym) => (
+              <Tag key={sym}>{sym}</Tag>
+            ))}
+            {list.length > 3 && (
+              <Tooltip title={list.join(', ')}>
+                <Tag>+{list.length - 3}</Tag>
+              </Tooltip>
+            )}
+          </Space>
+        )
+      }
     },
     {
       title: <FormattedMessage id="common.status" />,
       dataIndex: 'status',
-      valueEnum: getEnum().Enum.Status,
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120,
-      renderText(text, record, index, action) {
-        return <span className={classNames(text === 'DISABLED' ? 'text-red' : 'text-gray')}>{getEnum().Enum.Status[text].text}</span>
+      hideInSearch: true,
+      width: 110,
+      render: (_, record) => {
+        const enabled = record.status === 'ENABLE'
+        const recordId = String(record.id ?? '')
+        return <Switch checked={enabled} loading={togglingId === recordId} onChange={(checked) => onToggleStatus(record, checked)} />
       }
     },
-
-    // @TODO 暂时没接口
-    // {
-    //   title: <FormattedMessage id="mt.qiyonglianjie" />,
-    //   dataIndex: 'status',
-    //   hideInSearch: true, // 在 table的查询表单 中隐藏
-    //   ellipsis: false,
-    //   copyable: false,
-    //   fieldProps: {
-    //     placeholder: ''
-    //   },
-    //   formItemProps: {
-    //     label: '' // 去掉form label
-    //   },
-    //   width: 150,
-    //   renderText(text, record, index, action) {
-    //     const isActive = record.status === 1
-    //     return (
-    //       <ProFormSwitch
-    //         fieldProps={{
-    //           value: record.status === 1,
-    //           loading: record.id === current?.id && loading,
-    //           onChange: (value) => {
-    //             setLoading(true)
-    //             setCurrent(record)
-    //             updateManager({
-    //               status: isActive ? 1 : 0,
-    //               id: record.id
-    //             })
-    //               .then((res) => {
-    //                 if (res.success) {
-    //                   // 刷新表格数据
-    //                   action?.reload()
-    //                   message.info(getIntl().formatMessage({ id: 'common.opSuccess' }))
-    //                 }
-    //               })
-    //               .finally(() => {
-    //                 setTimeout(() => {
-    //                   setLoading(false)
-    //                 }, 300)
-    //               })
-    //           }
-    //         }}
-    //       />
-    //     )
-    //   }
-    // },
-
-    // 表单搜索项
     {
       dataIndex: 'status',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'select', // 值的类型,会生成不同的渲染器
+      filters: true,
+      onFilter: true,
+      valueType: 'select',
       hideInSearch: false,
       hideInTable: true,
       valueEnum: getEnum().Enum.Status,

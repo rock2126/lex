@@ -10,7 +10,7 @@ declare namespace QuoteSource {
   type DsType = 'PRIMEXM' | 'MT5' | 'ONEZERO'
 
   // k线类型
-  type KlineType = '1min' | '5min' | '15min' | '30min' | '60min' | '4hour' | '1day' | '1week' | '1mon'
+  type KlineType = '1sec' | '1min' | '5min' | '15min' | '30min' | '60min' | '4hour' | '1day' | '1week' | '1mon'
 
   /**
    * 状态
@@ -200,6 +200,9 @@ declare namespace QuoteSource {
   }
   // 产品K线数据-分页
   type KlineListItem = {
+    id?: string
+    symbol?: string
+    klineType?: KlineType
     /**
      * K线时间
      */
@@ -207,19 +210,22 @@ declare namespace QuoteSource {
     /**
      * 本阶段收盘价
      */
-    close?: number
+    close?: string | number
     /**
      * 本阶段最高价
      */
-    high?: number
+    high?: string | number
     /**
      * 本阶段最低价
      */
-    low?: number
+    low?: string | number
     /**
      * 本阶段开盘价
      */
-    open?: number
+    open?: string | number
+    tickVolume?: string | number
+    volume?: string | number
+    turnover?: string | number
   }
   // 获取当前交易品种最新Ticker 高开低收信息
   type SymbolNewTicker = {
@@ -268,20 +274,52 @@ declare namespace QuoteSource {
     symbol: string
   }
   type SymbolPriceItem = {
+    id?: string
     /**13位时间戳 */
-    timestamp: any
+    timestamp: number
     /**买盘[卖价] */
-    bid: any
+    bid: string
     /**卖盘[买价] */
-    ask: any
+    ask: string
+    /**最新价 */
+    last?: string
+    /**真实成交量 */
+    volume?: string
+    /**真实成交额 */
+    turnover?: string
+    /**方向 0主买 1主卖 2中性 */
+    direction?: 0 | 1 | 2
     /**行情源 */
-    quoteSourceCode: any
+    quoteSourceCode: string
     /**行情源品种 */
-    symbol: any
+    symbol: string
     /**行情源时间 */
-    sourceTimestamp: any
+    sourceTimestamp: number
     /**状态 */
-    status: any
+    status: string
+  }
+  type TickMutationParams = {
+    symbol: string
+    timestamp: number
+    bid: string
+    ask: string
+    last: string
+    volume?: string
+    turnover?: string
+    direction?: 0 | 1 | 2
+    quoteSourceCode?: string
+  }
+  type KlineMutationParams = {
+    symbol: string
+    klineType: KlineType
+    klineTime: number
+    open: string
+    high: string
+    low: string
+    close: string
+    tickVolume?: string
+    volume?: string
+    turnover?: string
   }
   // 获取行情源类型
   type QuoteSourceTypeItem = {

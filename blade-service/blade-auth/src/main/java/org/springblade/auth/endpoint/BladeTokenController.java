@@ -15,6 +15,7 @@ import org.springblade.auth.service.BladeUserDetails;
 import org.springblade.auth.service.BladeUserDetailsServiceImpl;
 import org.springblade.auth.utils.TokenUtil;
 import org.springblade.common.cache.CacheNames;
+import org.springblade.common.utils.CustomerSessions;
 import org.springblade.core.jwt.JwtUtil;
 import org.springblade.core.jwt.props.JwtProperties;
 import org.springblade.core.redis.cache.BladeRedis;
@@ -179,7 +180,9 @@ public class BladeTokenController {
 		}
 		// 解析 refresh token
 		var claims = JwtUtil.parseJWT(refreshTokenStr);
-		if (claims == null) {
+		if (claims == null || claims.get("tenant_id") == null || claims.get("user_id") == null
+				|| CustomerSessions.revoked(JwtUtil.getRedisTemplate().opsForValue().get(
+					CustomerSessions.key(claims.get("tenant_id"), claims.get("user_id"))), claims.getIssuedAt())) {
 			throw new BadCredentialsException("Invalid refresh_token");
 		}
 		// 未完成 2FA 的 refresh token 禁止换发新令牌，防止绕过二次验证

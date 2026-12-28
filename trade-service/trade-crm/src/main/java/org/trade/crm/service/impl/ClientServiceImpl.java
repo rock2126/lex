@@ -16,7 +16,10 @@
  */
 package org.trade.crm.service.impl;
 
-import com.alibaba.fastjson.JSON;
+import org.springblade.core.jwt.JwtUtil;
+import org.springblade.common.utils.CustomerSessions;
+import org.trade.crm.service.ClientPrivacy;
+import java.util.Objects;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -63,6 +66,7 @@ import org.trade.crm.entity.KycAuthEntity;
 import org.trade.crm.entity.OperationChannelRelayion;
 import org.trade.crm.enums.UsableStatus;
 import org.trade.crm.mapper.ClientMapper;
+import org.trade.crm.service.ClientClosureService;
 import org.trade.crm.mapper.OperationChannelRelayionMapper;
 import org.trade.crm.service.IClientGroupService;
 import org.trade.crm.service.IClientService;
@@ -98,6 +102,8 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 
 	@Autowired
 	private IUserClient userClient;
+	@Autowired
+	private ClientClosureService closureService;
 	@Autowired
 	private IUserSearchClient userSearchClient;
 	@Autowired
@@ -185,20 +191,17 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 	@Transactional(rollbackFor = Exception.class)
 	@RedisLock(value = RedisLockConstant.LOCK_CRM_USER, param = "#clientSaveVO.phone + '-' + #clientSaveVO.email")
 	public String clientSave(ClientSaveVO clientSaveVO) {
-		log.info("客户用户新增入参={}", JSON.toJSONString(clientSaveVO));
-		// 验证账号、邮箱、手机号是否重复
-		if (clientSaveVO.getPhone() != null && !clientSaveVO.getPhone().trim().equals("")) {
-			R<List<String>> listR = userSearchClient.selectUserAccount(new SelectUserAccountVO(clientSaveVO.getPhone(), null));
-			Assert.isTrue(listR.isSuccess(), I18nUtil.language("validate.not_null", "selectUserAccount"));
-			List<String> accountPhoneList = listR.getData();
-			Assert.isTrue(accountPhoneList.size() == 0, I18nUtil.language("crm.phone_used_already"));
-		} else clientSaveVO.setPhone(null);
-		if (clientSaveVO.getEmail() != null && !clientSaveVO.getEmail().trim().equals("")) {
-			R<List<String>> listR = userSearchClient.selectUserAccount(new SelectUserAccountVO(clientSaveVO.getEmail(), null));
-			Assert.isTrue(listR.isSuccess(), I18nUtil.language("validate.not_null", "selectUserAccount"));
-			List<String> accountEmailList = listR.getData();
-			Assert.isTrue(accountEmailList.size() == 0, I18nUtil.language("crm.email_used_already"));
-		} else clientSaveVO.setEmail(null);
+		boolean manager = "Manager Client".equals(clientSaveVO.getRegistrationSource());
+		if (manager) {
+			requireManager();
+			requireVisibleGroup(clientSaveVO.getClientGroupId());
+		}
+		String tenantId = manager ? AuthUtil.getTenantId() : "000000";
+
+		if (!StringUtils.hasText(clientSaveVO.getPhone())) clientSaveVO.setPhone(null);
+		if (!StringUtils.hasText(clientSaveVO.getEmail())) clientSaveVO.setEmail(null);
+		checkContact(clientSaveVO.getPhone(), null, "crm.phone_used_already");
+		checkContact(clientSaveVO.getEmail(), null, "crm.email_used_already");
 
 		// 生成客户UID
 		R<UserInfo> userInfoR = null;
@@ -206,7 +209,7 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 		do {
 			uid = String.valueOf(ThreadLocalRandom.current().nextInt(80000000, 90000000));
 			// 验证生成UID账号是否重复
-			userInfoR = userClient.userInfo("000000", uid);
+			userInfoR = userClient.userInfo(tenantId, uid);
 			Assert.notNull(userInfoR, I18nUtil.language("validate.not_null", "userInfoR"));
 			Assert.isTrue(userInfoR.isSuccess(), I18nUtil.language("validate.not_null", "userInfo"));
 			// null-to-empty Jackson配置会将null数据序列化为{}，故需检查UserInfo.user字段而非data本身
@@ -219,12 +222,14 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 		boolean save = super.saveOrUpdate(clientEntity);
 
 		if (save) {
+			baseMapper.updateClientProfile(clientEntity.getId(), clientSaveVO.getProfile(), clientSaveVO.getRegistrationSource());
 			// 保存用户
 			User user = new User();
 			BeanUtils.copyProperties(clientSaveVO, user);
 			user.setPhoneAreaCode(clientSaveVO.getPhoneAreaCode());
 			user.setAccount(uid);
-			user.setLanguage(LocaleContextHolder.getLocale().toLanguageTag());
+			user.setTenantId(tenantId);
+			if (!StringUtils.hasText(user.getLanguage())) user.setLanguage(LocaleContextHolder.getLocale().toLanguageTag());
 			user.setId(clientEntity.getId());
 			user.setUserType(UserEnum.WEB.getCategory());
 			if (null != clientSaveVO.getUserType()) {
@@ -243,7 +248,7 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 			CacheUtil.put(CacheKeys.USER_LANGUAGE_KEY, "", user.getId(), user.getLanguage());
 			redisTemplate.opsForValue().set(CacheKeys.USER_LANGUAGE_KEY + user.getId(), user.getLanguage());
 		}
-		log.info("客户用户新增结果={}", uid);
+
 		// 根据排序查询真实账户组和模拟账户组中的第一个，并创建交易账户，如果通过邀请码进来的，这里需要创建邀请参数的账户组
 		try {
 			//如果是代理商邀请用户类型,只有固定的交易账户组ID
@@ -252,10 +257,8 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 				AccountGroupEntity accountGroupEntity = com.alibaba.fastjson2.JSON.parseObject(stringR.getData(), AccountGroupEntity.class);
 				R<AccountEntity> accountR = accountClient.addAccount(new AccountCreateVO(clientEntity.getId(), accountGroupEntity.getId(), accountGroupEntity.getGroupName(), null));
 				if (accountR.isSuccess() && accountR.getData() != null) {
-					log.info("客户ID：{}，创建真实账户成功：{}", clientEntity.getId(), JSON.toJSONString(accountR.getData()));
 					clientSaveVO.setId(accountR.getData().getClientId());
 				} else {
-					log.error("客户ID：{}，创建真实账户失败：{}", clientEntity.getId(), JSON.toJSONString(accountR));
 					throw new IllegalArgumentException("注册失败,请稍候再试");
 				}
 			} else {
@@ -264,10 +267,8 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 					AccountGroupVO realAg = realAgList.get(0);
 					R<AccountEntity> accountR = accountClient.addAccount(new AccountCreateVO(clientEntity.getId(), realAg.getId(), realAg.getGroupName(), null));
 					if (accountR.isSuccess() && accountR.getData() != null) {
-						log.info("客户ID：{}，创建真实账户成功：{}", clientEntity.getId(), JSON.toJSONString(accountR.getData()));
 						clientSaveVO.setId(accountR.getData().getClientId());
 					} else {
-						log.error("客户ID：{}，创建真实账户失败：{}", clientEntity.getId(), JSON.toJSONString(accountR));
 						throw new IllegalArgumentException("注册失败,请稍候再试");
 					}
 				}
@@ -277,12 +278,10 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 			if (!simulateAgList.isEmpty()) {
 				AccountGroupVO simulateAg = simulateAgList.get(0);
 				R<AccountEntity> accountR = accountClient.addAccount(new AccountCreateVO(clientEntity.getId(), simulateAg.getId(), simulateAg.getGroupName(), null));
-				if (accountR.isSuccess())
-					log.info("客户ID：{}，创建模拟账户成功：{}", clientEntity.getId(), JSON.toJSONString(accountR.getData()));
-				else log.error("客户ID：{}，创建模拟账户失败：{}", clientEntity.getId(), JSON.toJSONString(accountR));
+				if (!accountR.isSuccess()) log.error("创建模拟账户失败，code={}", accountR.getCode());
 			}
 		} catch (Exception e) {
-			log.error("客户用户新增异常 Exception: ", e);
+			log.error("客户用户新增异常 {}", e.getClass().getSimpleName());
 			throw new IllegalArgumentException("注册失败,请稍候再试");
 		}
 
@@ -303,44 +302,128 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 	}
 
 	@Override
-	@Transactional
+	@Transactional(rollbackFor = Exception.class)
 	@RedisLock(value = RedisLockConstant.LOCK_CRM_USER, param = "#clientUpdateVO.id")
 	public Boolean clientUpdate(ClientUpdateVO clientUpdateVO) {
-		ClientEntity clientEntity = super.getById(clientUpdateVO.getId());
-
-		// 验证账号、邮箱、手机号是否重复
-		if (clientUpdateVO.getPhone() != null && !clientUpdateVO.getPhone().trim().equals("")) {
-			R<List<String>> listR = userSearchClient.selectUserAccount(new SelectUserAccountVO(clientUpdateVO.getPhone(), clientEntity.getId()));
-			Assert.isTrue(listR.isSuccess(), I18nUtil.language("validate.not_null", "selectUserAccount"));
-			List<String> accountPhoneList = listR.getData();
-			Assert.isTrue(accountPhoneList.size() == 0, I18nUtil.language("crm.phone_used_already"));
-		} else clientUpdateVO.setPhone(null);
-		if (clientUpdateVO.getEmail() != null && !clientUpdateVO.getEmail().trim().equals("")) {
-			R<List<String>> listR = userSearchClient.selectUserAccount(new SelectUserAccountVO(clientUpdateVO.getEmail(), clientEntity.getId()));
-			Assert.isTrue(listR.isSuccess(), I18nUtil.language("validate.not_null", "selectUserAccount"));
-			List<String> accountEmailList = listR.getData();
-			Assert.isTrue(accountEmailList.size() == 0, I18nUtil.language("crm.email_used_already"));
-		} else clientUpdateVO.setEmail(null);
-
-		// 保存客户
-		BeanUtils.copyProperties(clientUpdateVO, clientEntity);
-		boolean update = super.saveOrUpdate(clientEntity);
-
-		if (update) {
-			// 保存用户
-			User user = new User();
-			BeanUtils.copyProperties(clientUpdateVO, user);
-			user.setPhoneAreaCode(clientUpdateVO.getPhoneAreaCode());
-			R<Boolean> updateUserR = userClient.updateUser(user);
-			Assert.isTrue(updateUserR.getCode() == 200 && updateUserR.getData(), updateUserR.getMsg());
+		requireManager();
+		ClientSearchVO query = new ClientSearchVO();
+		Assert.notNull(clientUpdateVO.getId(), I18nUtil.language("validate.not_null", "id"));
+		query.setClientId(clientUpdateVO.getId());
+		List<ClientPageVO> rows = selectClientPage(new Page<>(1, 1, false), query).getRecords();
+		Assert.isTrue(!rows.isEmpty(), I18nUtil.language("validate.not_null", "client"));
+		ClientPageVO clientEntity = rows.get(0);
+		User current = clientEntity.getUserInfo();
+		Assert.isTrue(current != null && clientUpdateVO.getId().equals(current.getId())
+			&& AuthUtil.getTenantId().equals(current.getTenantId()), "Invalid client");
+		if (clientUpdateVO.getStatus() != null) {
+			Assert.isTrue(clientEntity.getClosureId() == null, "Client closure pending");
+			return changeStatus(current, clientUpdateVO.getStatus());
 		}
-		return update;
+		if (clientUpdateVO.getClientGroupId() != null && !clientUpdateVO.getClientGroupId().equals(clientEntity.getClientGroupId())) {
+			requireVisibleGroup(clientUpdateVO.getClientGroupId());
+		}
+		if (Boolean.TRUE.equals(clientEntity.getIsKycAuth())) clientUpdateVO.setRealName(null);
+		normalizeContacts(clientUpdateVO, current);
+
+		checkContact(clientUpdateVO.getPhone(), clientEntity.getId(), "crm.phone_used_already");
+		checkContact(clientUpdateVO.getEmail(), clientEntity.getId(), "crm.email_used_already");
+
+		ClientEntity changes = new ClientEntity();
+		BeanUtils.copyProperties(clientUpdateVO, changes);
+		if (changes.getClientGroupId() != null || changes.getAddress() != null || changes.getCountry() != null || changes.getRemark() != null) {
+			Assert.isTrue(super.updateById(changes), I18nUtil.language("validate.not_null", "client"));
+		}
+		var profile = clientUpdateVO.getProfile();
+		if (profile != null && (profile.getTags() != null || profile.getPreferredContact() != null || profile.getWechat() != null)) {
+			baseMapper.updateClientProfile(clientEntity.getId(), profile, null);
+		}
+		User user = new User();
+		BeanUtils.copyProperties(clientUpdateVO, user, "password", "status");
+		updateProfile(user);
+		if (user.getLanguage() != null && !user.getLanguage().equals(current.getLanguage())) {
+			CacheUtil.put(CacheKeys.USER_LANGUAGE_KEY, "", user.getId(), user.getLanguage());
+			redisTemplate.opsForValue().set(CacheKeys.USER_LANGUAGE_KEY + user.getId(), user.getLanguage());
+		}
+		return true;
+	}
+
+	private void updateProfile(User user) {
+		user.setTenantId(AuthUtil.getTenantId());
+		R<Boolean> result = userClient.updateUserInfo(user);
+		Assert.isTrue(result.isSuccess() && Boolean.TRUE.equals(result.getData()), result.getMsg());
+	}
+
+	private boolean changeStatus(User current, UsableStatus status) {
+		Assert.isTrue(!current.getId().equals(AuthUtil.getUserId()), "Cannot change own status");
+		Assert.isTrue(Integer.valueOf(1).equals(current.getStatus()) || Integer.valueOf(0).equals(current.getStatus()), "Invalid client status");
+		Integer target = Integer.valueOf(status.getCode());
+		if (!target.equals(current.getStatus())) {
+			User changes = new User();
+			changes.setId(current.getId());
+			changes.setStatus(target);
+			updateProfile(changes);
+		}
+		if (status == UsableStatus.DISABLED) {
+			JwtUtil.getRedisTemplate().opsForValue().set(CustomerSessions.key(current.getTenantId(), current.getId()),
+				Long.toString(System.currentTimeMillis()));
+			JwtUtil.removeAccessToken(current.getTenantId(), current.getId().toString());
+			JwtUtil.removeRefreshToken(current.getTenantId(), current.getId().toString());
+		}
+		return true;
+	}
+
+	private static void requireManager() {
+		String roles = AuthUtil.getUserRole();
+		Long actor = AuthUtil.getUserId();
+		Assert.isTrue(actor != null && actor > 0 && StringUtils.hasText(AuthUtil.getTenantId())
+			&& StringUtils.hasText(roles) && !Arrays.asList(roles.split(",")).contains("client"), "Invalid CRM operator");
+	}
+
+	private void requireVisibleGroup(Long groupId) {
+		Assert.isTrue(groupId != null && baseMapper.visibleGroup(groupId, AuthUtil.getTenantId(), scopedOperator()),
+			I18nUtil.language("validate.not_null", "clientGroupId"));
+	}
+
+	private static Long scopedOperator() {
+		String role = AuthUtil.getUserRole();
+		Assert.isTrue(StringUtils.hasText(role), "Missing role");
+		List<String> roles = Arrays.asList(role.split(","));
+		if (!roles.contains("ordinary") && !roles.contains("client")) return null;
+		return Objects.requireNonNull(AuthUtil.getUserId());
+	}
+
+	private void checkContact(String value, Long clientId, String duplicateMessage) {
+		if (value == null) return;
+		R<List<String>> result = userSearchClient.selectUserAccount(new SelectUserAccountVO(value, clientId));
+		Assert.isTrue(result.isSuccess() && result.getData() != null, I18nUtil.language("validate.not_null", "selectUserAccount"));
+		Assert.isTrue(result.getData().isEmpty(), I18nUtil.language(duplicateMessage));
+	}
+
+	private static void normalizeContacts(ClientUpdateVO changes, User current) {
+		String phone = changes.getPhone();
+		if (!StringUtils.hasText(phone) || phone.equals(ClientPrivacy.phone(current.getPhone()))) {
+			if (StringUtils.hasText(phone)) {
+				Assert.isTrue(changes.getPhoneAreaCode() == null || changes.getPhoneAreaCode().equals(current.getPhoneAreaCode()), "Invalid area code");
+			}
+			changes.setPhone(null);
+			changes.setPhoneAreaCode(null);
+		} else {
+			Assert.isTrue(phone.matches("[0-9]{8,15}"), "Invalid phone");
+			Assert.isTrue(changes.getPhoneAreaCode() != null && changes.getPhoneAreaCode().matches("[+][0-9]{1,4}"), "Invalid area code");
+		}
+		String email = changes.getEmail();
+		if (!StringUtils.hasText(email) || email.equals(ClientPrivacy.email(current.getEmail()))) {
+			changes.setEmail(null);
+		} else {
+			Assert.isTrue(email.length() >= 6 && email.length() <= 45 && email.matches("[^@*\\s]+@[^@*\\s]+[.][^@*\\s]+"), "Invalid email");
+		}
 	}
 
 	@Override
 	public Boolean clientDelete(String ids) {
-		R<Boolean> booleanR = userClient.removeUser(ids);
-		return booleanR.isSuccess() && booleanR.getData();
+		Assert.isTrue(ids != null && ids.matches("[1-9][0-9]{0,18}"), "请逐个客户申请注销");
+		closureService.transition(Long.parseLong(ids), ClientClosureService.Action.REQUEST, null);
+		return true;
 	}
 
 	@Override
@@ -361,15 +444,15 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 
 	@Override
 	public IPage<ClientPageVO> selectClientPage(IPage<ClientPageVO> page, ClientSearchVO clientSearch) {
-		String[] userRole = AuthUtil.getUserRole().split(",");
-		List<String> userRoleList = Arrays.asList(userRole);
+		String tenantId = AuthUtil.getTenantId();
+		Assert.isTrue(StringUtils.hasText(tenantId), "Missing tenant");
+		clientSearch.setTenantId(tenantId);
 		if (!StringUtils.isEmpty(clientSearch.getAccountGroupId())) {
 			String[] accountGroupIds = clientSearch.getAccountGroupId().split(",");
 			List<Long> accountGroupIdList = Arrays.stream(accountGroupIds).map(Long::valueOf).collect(Collectors.toList());
 			clientSearch.setAccountGroupIdList(accountGroupIdList);
 		}
-		List<ClientPageVO> clientPageVOList = baseMapper.selectClientPage(page, clientSearch,
-			userRoleList.contains("ordinary") || userRoleList.contains("client") ? AuthUtil.getUserId() : null);
+		List<ClientPageVO> clientPageVOList = baseMapper.selectClientPage(page, clientSearch, scopedOperator());
 		return page.setRecords(clientPageVOList);
 	}
 

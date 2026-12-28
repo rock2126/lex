@@ -22,6 +22,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.springblade.core.mp.base.BaseService;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.tool.api.R;
+import org.springblade.system.entity.MessageRecipient;
 import org.springblade.system.entity.User;
 import org.springblade.system.entity.UserInfo;
 import org.springblade.system.entity.UserOauth;
@@ -209,11 +210,11 @@ public interface IUserService extends BaseService<User> {
 
 	List<User> UserInfoByIdList(List<Long> userIdList);
 
-	List<User> userListByType(String userType);
+	List<MessageRecipient> userListByType(String userType, Long senderId);
 
-	List<User> userListByClientGroup(String clientGroupIds);
+	List<MessageRecipient> userListByClientGroup(String clientGroupIds, Long senderId);
 
-	List<User> userListByUid(String userUid);
+	List<MessageRecipient> userListByUid(String userUid, Long senderId);
 
-	List<User> userListByAccountType(String accountGroupId);
+	List<MessageRecipient> userListByAccountType(String accountGroupId, Long senderId);
 }

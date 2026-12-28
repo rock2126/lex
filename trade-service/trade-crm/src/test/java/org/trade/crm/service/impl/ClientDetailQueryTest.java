@@ -36,6 +36,7 @@ class ClientDetailQueryTest {
         try (var auth = mockStatic(AuthUtil.class); var messages = mockStatic(I18nUtil.class)) {
             auth.when(AuthUtil::getUserRole).thenReturn("client");
             auth.when(AuthUtil::getUserId).thenReturn(101L);
+            auth.when(AuthUtil::getTenantId).thenReturn("test-tenant");
             when(mapper.selectClientPage(any(), any(), eq(101L))).thenAnswer(invocation -> {
                 IPage<?> page = invocation.getArgument(0);
                 ClientSearchVO search = invocation.getArgument(1);
@@ -59,6 +60,7 @@ class ClientDetailQueryTest {
         try (var auth = mockStatic(AuthUtil.class); var messages = mockStatic(I18nUtil.class)) {
             auth.when(AuthUtil::getUserRole).thenReturn("ordinary");
             auth.when(AuthUtil::getUserId).thenReturn(101L);
+            auth.when(AuthUtil::getTenantId).thenReturn("test-tenant");
             assertThrows(IllegalArgumentException.class, () -> service.detail(null));
             verifyNoInteractions(mapper);
             when(mapper.selectClientPage(any(), any(), eq(101L))).thenReturn(List.of());

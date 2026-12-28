@@ -22,9 +22,9 @@ export const getColumns = (): ProColumns<Symbol.SymbolListItem>[] => {
         label: '' // 去掉form label
       },
       fixed: 'left',
-      width: 115,
-      renderText(text, record, index, action) {
-        return record.symbol
+      width: 140,
+      renderText(_text, record) {
+        return record.codeSuffix ? `${record.symbol || ''}${record.codeSuffix}` : record.symbol
       }
     },
     {

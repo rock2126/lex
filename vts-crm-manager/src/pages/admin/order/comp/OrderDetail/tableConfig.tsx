@@ -1,138 +1,163 @@
 import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage } from '@umijs/max'
+import { Tag } from 'antd'
+import Big from 'big.js'
 import classNames from 'classnames'
 
-import { getEnum } from '@/constants/enum'
-import { formatNum, formatTime } from '@/utils'
+import { formatNum } from '@/utils'
 
-export const getColumns = (): ProColumns<Order.OrderDetailListItem>[] => {
+import { calculateTotalPnl, formatMsTimestamp, resolveTradeReasonLabel } from '../../model'
+
+function getMoneySign(value: string | number | null | undefined): -1 | 0 | 1 {
+  if (value === null || value === undefined || String(value).trim() === '') return 0
+  try {
+    const b = new Big(String(value).trim())
+    if (b.gt(0)) return 1
+    if (b.lt(0)) return -1
+    return 0
+  } catch {
+    return 0
+  }
+}
+
+export type OrderDetailTreeRow = {
+  id?: string | number
+  row_key: string
+  row_type: 'position' | 'order' | 'close'
+  symbol?: string
+  createTime?: string
+  updateTime?: string
+  buySell?: string
+  inOut?: string
+  direction?: string
+  price?: React.ReactNode
+  startPrice?: string | number
+  closePrice?: string | number
+  tradePrice?: string | number
+  limitPrice?: string
+  requestPrice?: string
+  orderVolume?: string | number
+  tradingVolume?: string | number
+  outVolume?: string | number
+  stopLoss?: string | number
+  takeProfit?: string | number
+  profit?: string | number
+  handlingFees?: string | number
+  interestFees?: string | number
+  createReason?: string
+  tradeReason?: string
+  remark?: string
+  status?: string
+  type?: string
+  leverageMultiple?: number
+  tradeAccountId?: string | number
+  orderId?: string | number
+  bagOrderId?: string | number
+  bagOrderIds?: string
+  marginExchangeRate?: string
+  profitExchangeRate?: string
+  accountDetail?: Order.OrderAccountDetail
+  layers?: number
+  children?: OrderDetailTreeRow[]
+}
+
+export const getColumns = (zh = true): ProColumns<OrderDetailTreeRow>[] => {
+  const t = (zhText: string, enText: string) => (zh ? zhText : enText)
+
   return [
     {
-      title: <FormattedMessage id="mt.danhao" />, // 与 antd 中基本相同，但是支持通过传入一个方法
+      title: <FormattedMessage id="mt.danhao" />,
       dataIndex: 'id',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
+      hideInSearch: true,
       ellipsis: false,
-      copyable: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      onCell: (record) => {
-        return {
-          onClick: (e) => {
-            e.stopPropagation()
-          }
+      onCell: () => ({
+        onClick: (e) => {
+          e.stopPropagation()
         }
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      // fixed: 'left',
-      width: 300
+      }),
+      width: 260,
+      render: (_dom, entity) => {
+        const badgeColor = entity.row_type === 'position' ? 'blue' : entity.row_type === 'order' ? 'purple' : 'green'
+        const badgeLabel = entity.row_type === 'position' ? 'Position' : entity.row_type === 'order' ? 'Order' : 'Deal'
+        return (
+          <span className="relative z-[18] inline-flex items-center gap-2">
+            <Tag color={badgeColor}>{badgeLabel}</Tag>
+            <span>#{entity.id ?? '--'}</span>
+          </span>
+        )
+      }
     },
-    // 客户下单时间
     {
       title: <FormattedMessage id="mt.shijian" />,
       dataIndex: 'createTime',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200,
-      render(dom, entity, index, action, schema) {
-        return <span className="relative z-[18]">{formatTime(entity.createTime) || '‑‑'}</span>
-      }
+      hideInSearch: true,
+      width: 210,
+      render: (_dom, entity) => <span className="relative z-[18]">{formatMsTimestamp(entity.createTime)}</span>
     },
     {
       title: <FormattedMessage id="mt.jiaoyiliang" />,
       dataIndex: 'tradingVolume',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      hideInSearch: true,
       width: 120,
-      renderText(text, record, index, action) {
-        return <div className="z-[18] relative">{text ? text : '‑‑'}</div>
-      }
+      renderText: (text) => <div className="z-[18] relative">{text ? String(text) : '‑‑'}</div>
     },
     {
       title: <FormattedMessage id="mt.fangxiang" />,
       dataIndex: 'direction',
-      // valueEnum: getEnum().Enum.OrderType,
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120,
-      renderText(text, record, index, action) {
-        return <span className="relative z-[18]">{text || '‑‑'}</span>
-      }
+      hideInSearch: true,
+      width: 110,
+      renderText: (text) => <span className="relative z-[18]">{text || '‑‑'}</span>
     },
     {
       title: <FormattedMessage id="mt.jiage" />,
       dataIndex: 'price',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120,
-      renderText(text, record, index, action) {
-        return <div className="z-[18] relative !font-dingpro-medium">{text || '‑‑'}</div>
-      }
+      hideInSearch: true,
+      width: 130,
+      renderText: (text) => <div className="z-[18] relative !font-dingpro-medium">{text || '‑‑'}</div>
     },
     {
       title: <FormattedMessage id="mt.yuanyin" />,
       dataIndex: 'createReason',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120,
-      renderText(text, record, index, action) {
-        return <span className="relative z-[18]">{getEnum().Enum.OrderCreateReason[text]?.text || '‑‑'}</span>
-      }
+      hideInSearch: true,
+      width: 170,
+      render: (_dom, entity) => (
+        <span className="relative z-[18]">{resolveTradeReasonLabel(entity.tradeReason || entity.createReason, zh)}</span>
+      )
     },
     {
       title: <FormattedMessage id="mt.yingkui" />,
       dataIndex: 'profit',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      hideInSearch: true,
       width: 120,
-      renderText(text, record, index, action) {
+      render: (_dom, record) => {
         const profit = record.profit
+        if (profit === undefined || profit === null) {
+          return <span className="relative z-[18]">--</span>
+        }
         const formatProfit = formatNum(profit, { precision: 2 })
-        const flag = Number(profit) > 0
-        return profit ? (
-          <span className={classNames('relative z-[18] font-semibold', flag ? 'text-green' : 'text-red')}>
-            {flag ? `+${formatProfit}` : formatProfit}
+        const sign = getMoneySign(profit)
+        return (
+          <span className={classNames('relative z-[18] font-semibold', sign > 0 ? 'text-green' : sign < 0 ? 'text-red' : '')}>
+            {sign > 0 ? `+${formatProfit}` : formatProfit}
           </span>
-        ) : (
-          <span className="relative z-[18]">--</span>
+        )
+      }
+    },
+    {
+      title: t('总盈亏', 'Total PnL'),
+      dataIndex: 'totalPnl',
+      hideInSearch: true,
+      width: 130,
+      render: (_dom, record) => {
+        if (record.profit === undefined && record.handlingFees === undefined && record.interestFees === undefined) {
+          return <span className="relative z-[18]">--</span>
+        }
+        const total = calculateTotalPnl(record.profit, record.handlingFees, record.interestFees, 2)
+        const sign = getMoneySign(total)
+        return (
+          <span className={classNames('relative z-[18] font-semibold', sign > 0 ? 'text-green' : sign < 0 ? 'text-red' : '')}>
+            {sign > 0 ? `+${total}` : total}
+          </span>
         )
       }
     }

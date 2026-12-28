@@ -1,11 +1,11 @@
 import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, useIntl } from '@umijs/max'
+import Big from 'big.js'
 import classNames from 'classnames'
 
 import { getEnum } from '@/constants/enum'
-import { formatNum } from '@/utils'
 
-export const getColumns = (): ProColumns<Account.MoneyRecordsPageListItem>[] => {
+export const getColumns = (scale: number): ProColumns<Account.MoneyRecordsPageListItem>[] => {
   return [
     {
       title: <FormattedMessage id="mt.shijian" />, // 与 antd 中基本相同，但是支持通过传入一个方法
@@ -61,7 +61,7 @@ export const getColumns = (): ProColumns<Account.MoneyRecordsPageListItem>[] => 
       },
       width: 150,
       renderText(text, record, index, action) {
-        const num = formatNum(text, { precision: 2 })
+        const num = text === null || text === undefined ? '-' : Big(text).toFixed(scale)
         return text ? (
           <span className={classNames('!font-dingpro-medium', text > 0 ? 'text-green' : 'text-red')}>{text > 0 ? '+' + num : num}</span>
         ) : (
@@ -75,7 +75,7 @@ export const getColumns = (): ProColumns<Account.MoneyRecordsPageListItem>[] => 
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: 2,
+        precision: scale,
         placeholder: ''
       },
       formItemProps: {
@@ -89,7 +89,7 @@ export const getColumns = (): ProColumns<Account.MoneyRecordsPageListItem>[] => 
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: 2,
+        precision: scale,
         placeholder: ''
       },
       formItemProps: {

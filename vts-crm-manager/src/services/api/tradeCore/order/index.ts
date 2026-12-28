@@ -169,9 +169,96 @@ export async function getOrderCrossHighList(params?: any) {
 }
 
 // 【逐仓】追加预付款订单【敏感订单】
-export async function getOrderIsolatedHighList(params?: any) {
+export async function getOrderIsolatedHighList(params?: Record<string, unknown>) {
   return request<API.Response<Order.IsolatedHighListItem[]>>('/api/trade-core/coreApi/orders/isolatedHigh', {
     method: 'GET',
     params
   })
+}
+
+export type BatchOperationSummary = {
+  succeeded: string[]
+  failed: Array<{ id: string; reason: string }>
+}
+
+// 删除订单/持仓/成交记录
+export async function removeOrderEntity(params: { id: string; entityType: 'position' | 'order' | 'deal' }) {
+  const endpointMap: Record<'position' | 'order' | 'deal', string> = {
+    position: '/api/trade-core/trade/bagOrder/remove',
+    order: '/api/trade-core/trade/orders/remove',
+    deal: '/api/trade-core/trade/tradeRecords/remove'
+  }
+  return request<API.Response<boolean>>(`${endpointMap[params.entityType]}?ids=${encodeURIComponent(params.id)}`, {
+    method: 'POST',
+    skipErrorHandler: true
+  })
+}
+
+// 批量平仓（按持仓单反向市价平仓）
+export async function batchClosePositions(positions: readonly Order.BgaOrderPageListItem[]): Promise<BatchOperationSummary> {
+  const succeeded: string[] = []
+  const failed: Array<{ id: string; reason: string }> = []
+  for (const pos of positions) {
+    const id = String(pos.id)
+    try {
+      const res = await createOrder({
+        executeOrderId: id,
+        tradeAccountId: pos.tradeAccountId,
+        symbol: pos.symbol,
+        buySell: pos.buySell === 'BUY' ? 'SELL' : 'BUY',
+        orderVolume: pos.orderVolume,
+        marginType: pos.marginType,
+        type: 'MARKET_ORDER'
+      })
+      if (res?.success) {
+        succeeded.push(id)
+      } else {
+        failed.push({ id, reason: res?.msg || 'Close failed' })
+      }
+    } catch (err) {
+      failed.push({ id, reason: err instanceof Error ? err.message : 'Close failed' })
+    }
+  }
+  return { succeeded, failed }
+}
+
+// 批量撤销挂单
+export async function batchCancelPendingOrders(orderIds: readonly string[]): Promise<BatchOperationSummary> {
+  const succeeded: string[] = []
+  const failed: Array<{ id: string; reason: string }> = []
+  for (const id of orderIds) {
+    try {
+      const res = await cancelOrder({ id })
+      if (res?.success) {
+        succeeded.push(id)
+      } else {
+        failed.push({ id, reason: res?.msg || 'Cancel failed' })
+      }
+    } catch (err) {
+      failed.push({ id, reason: err instanceof Error ? err.message : 'Cancel failed' })
+    }
+  }
+  return { succeeded, failed }
+}
+
+// 批量删除订单/持仓/成交记录
+export async function batchRemoveOrderEntities(
+  ids: readonly string[],
+  entityType: 'position' | 'order' | 'deal'
+): Promise<BatchOperationSummary> {
+  const succeeded: string[] = []
+  const failed: Array<{ id: string; reason: string }> = []
+  for (const id of ids) {
+    try {
+      const res = await removeOrderEntity({ id, entityType })
+      if (res?.success) {
+        succeeded.push(id)
+      } else {
+        failed.push({ id, reason: res?.msg || 'Delete failed' })
+      }
+    } catch (err) {
+      failed.push({ id, reason: err instanceof Error ? err.message : 'Delete failed' })
+    }
+  }
+  return { succeeded, failed }
 }

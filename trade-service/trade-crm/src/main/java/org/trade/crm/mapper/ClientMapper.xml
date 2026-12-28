@@ -19,6 +19,17 @@
         <result column="group_name" property="groupName"/>
         <result column="remark" property="remark"/>
 
+        <result column="closure_id" property="closureId"/>
+        <result column="closure_deadline" property="closureDeadline"/>
+        <result column="closure_due" property="closureDue"/>
+        <result column="registration_source" property="registrationSource"/>
+        <result column="client_type" property="clientType"/>
+        <association property="profile" javaType="org.trade.crm.vo.ClientProfile">
+            <result column="tags" property="tags" javaType="java.util.List"
+                    typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+            <result column="preferred_contact" property="preferredContact"/>
+            <result column="wechat" property="wechat"/>
+        </association>
         <association property="userInfo" javaType="org.springblade.system.entity.User">
             <result column="user_id" property="id"/>
             <result column="tenant_id" property="tenantId"/>
@@ -26,7 +37,8 @@
             <result column="create_time" property="createTime"/>
             <result column="update_user" property="updateUser"/>
             <result column="update_time" property="updateTime"/>
-            <result column="status" property="status"/>
+            <result column="user_status" property="status"/>
+            <result column="google_status" property="googleStatus"/>
             <result column="is_deleted" property="isDeleted"/>
             <result column="code" property="code"/>
             <result column="user_type" property="userType"/>
@@ -49,7 +61,7 @@
 
         <!-- 国家信息映射结果 -->
         <association property="countryInfo" javaType="org.springblade.system.entity.CountryEntity">
-            <result column="id" property="id"/>
+            <result column="country_id" property="id"/>
             <result column="abbr" property="abbr"/>
             <result column="name_en" property="nameEn"/>
             <result column="name_cn" property="nameCn"/>
@@ -79,42 +91,81 @@
         select
             a.*,
             ag.group_code, ag.group_name, ag.fund_transfer, ag.order_mode, ag.enable_isolated, ag.is_simulate,
-            ag.add_advance_charge, ag.compel_close_ratio, ag.enable_connect, ag.enable_trade, ag.currency_unit, ag.currency_decimal, ag.synopsis, ag.usable_advance_charge,
+            ag.add_advance_charge, ag.compel_close_ratio, ag.enable_connect, ag.enable_trade, ag.currency_unit, coalesce(ag.currency_decimal, 2) as currency_decimal, ag.synopsis, ag.usable_advance_charge,
             (select sum(r.profit) from trade_records r where r.trade_account_id = a.id and r.in_out = 20) as total_profit_loss
         from trade_account a
         left join trade_account_group ag on a.account_group_id = ag.id
         where a.is_deleted = 0 and a.client_id = #{id}
-        order by ag.is_simulate, a.create_time desc
+        order by ag.is_simulate, a.create_time asc, a.id asc
     </select>
 
     <select id="selectKycAuthByClientId" resultType="org.trade.crm.vo.KycAuthVO">
-        select * from crm_kyc_auth where client_id = #{id}
-        order by created_time desc limit 1
+        select * from crm_kyc_auth where client_id = #{id} and is_deleted = 0
+        order by created_time desc, id desc limit 1
     </select>
     <select id="selectBankCardByClientId" resultType="org.trade.crm.vo.BankCardVO">
-        select * from crm_bank_card where client_id = #{id}
-        order by created_time desc limit 1
+        select * from crm_bank_card where client_id = #{id} and is_deleted = 0
+        order by created_time desc, id desc limit 1
     </select>
 
     <select id="selectClientPage" resultMap="clientResultMap">
         select
-        (select g.group_name  from crm_client_group g where c.client_group_id=g.id) as group_name,
-        k.status,
-        c.*, u.*, u.id as user_id, u.last_login_time, co.*
+        (select g.group_name  from crm_client_group g where c.client_group_id=g.id and g.tenant_id=u.tenant_id and g.is_deleted=0) as group_name,
+        case when k.status in (10, 20) then k.status end as status,
+        cl.id as closure_id, cl.deadline as closure_deadline,
+        case when cl.deadline &lt;= now(3) then 1 else 0 end as closure_due,
+        c.*, u.id as user_id, u.status as user_status, u.google_status,
+        u.tenant_id, u.create_user, u.create_time, u.update_user, u.update_time, u.is_deleted,
+        u.code, u.user_type, u.account, u.name, u.real_name, u.email, u.phone, u.phone_area_code,
+        u.birthday, u.sex, u.role_id, u.dept_id, u.post_id, u.last_login_time, u.last_login_ip,
+        u.last_login_address, u.language, co.id as country_id, co.abbr, co.name_en, co.name_cn, co.name_tw, co.area_code
         from crm_client as c
-        left join blade_user as u on c.id = u.id
+        inner join blade_user as u on c.id = u.id
+        left join crm_client_closure cl on cl.tenant_id = u.tenant_id and cl.client_id = c.id and cl.state = 'PENDING'
         left join blade_country as co on c.country = co.abbr COLLATE utf8mb4_0900_ai_ci
-        LEFT JOIN (
-        SELECT client_id, status
-        FROM (
-            SELECT client_id, status,
-                   ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY created_time DESC) AS rn
-            FROM crm_kyc_auth
-        ) ranked
-        WHERE rn = 1
-        ) AS k ON c.id = k.client_id
+        left join crm_kyc_auth k on k.id = (
+            select ka.id from crm_kyc_auth ka
+            where ka.client_id = c.id and ka.is_deleted = 0
+            order by ka.created_time desc, ka.id desc limit 1
+        )
         where u.is_deleted = 0
-        <if test="operationId != null and operationId != ''">
+        and u.tenant_id = #{clientSearch.tenantId}
+        <if test="clientSearch.keyword != null and clientSearch.keyword != ''">
+            and (
+                locate(#{clientSearch.keyword}, c.id) > 0
+                or locate(#{clientSearch.keyword}, u.account) > 0
+                or locate(#{clientSearch.keyword}, u.phone) > 0
+                or locate(lower(#{clientSearch.keyword}), lower(u.email)) > 0
+                or locate(#{clientSearch.keyword}, u.name) > 0
+                or locate(#{clientSearch.keyword}, u.real_name) > 0
+                or locate(#{clientSearch.keyword}, concat_ws(' ', k.first_name, k.last_name)) > 0
+                or locate(#{clientSearch.keyword}, concat_ws(' ', c.first_name, c.last_name)) > 0
+                or exists (select 1 from trade_account a where a.client_id = c.id and a.is_deleted = 0
+                           and locate(#{clientSearch.keyword}, a.id) > 0)
+            )
+        </if>
+        <if test="clientSearch.clientStatus != null">
+            <choose>
+                <when test="clientSearch.clientStatus == 2">and cl.id is not null</when>
+                <otherwise>and cl.id is null and u.status = #{clientSearch.clientStatus}</otherwise>
+            </choose>
+        </if>
+        <if test="clientSearch.clientType != null">
+            and c.client_type = #{clientSearch.clientType}
+        </if>
+        <if test="clientSearch.tag != null and clientSearch.tag != ''">
+            and json_contains(c.tags, json_quote(#{clientSearch.tag}))
+        </if>
+        <if test="clientSearch.loginRegion != null and clientSearch.loginRegion != ''">
+            and locate(#{clientSearch.loginRegion}, u.last_login_address) > 0
+        </if>
+        <if test="clientSearch.loginStartTime != null">
+            and u.last_login_time &gt;= #{clientSearch.loginStartTime}
+        </if>
+        <if test="clientSearch.loginEndTime != null">
+            and u.last_login_time &lt;= #{clientSearch.loginEndTime}
+        </if>
+        <if test="operationId != null">
             and (FIND_IN_SET(c.client_group_id, (select m.client_group from crm_manager m where m.id = #{operationId})) or c.id = #{operationId})
         </if>
         <if test="clientSearch.clientId != null">
@@ -136,7 +187,7 @@
             and c.is_kyc_auth = #{clientSearch.isKycAuth}
         </if>
         <if test="clientSearch.name != null and clientSearch.name != ''">
-            and (k.first_name LIKE CONCAT('%', #{clientSearch.name}, '%') OR k.last_name LIKE CONCAT('%', #{clientSearch.name}, '%'))
+            and (u.name LIKE CONCAT('%', #{clientSearch.name}, '%') OR u.real_name LIKE CONCAT('%', #{clientSearch.name}, '%') OR k.first_name LIKE CONCAT('%', #{clientSearch.name}, '%') OR k.last_name LIKE CONCAT('%', #{clientSearch.name}, '%'))
         </if>
         <if test="clientSearch.email != null and clientSearch.email != ''">
             and u.email LIKE CONCAT('%', #{clientSearch.email}, '%')
@@ -157,24 +208,42 @@
             AND u.id IN(
             SELECT client_id
             FROM trade_account
-            WHERE account_group_id IN
+            WHERE is_deleted = 0 AND account_group_id IN
             <foreach item="id" index="index" collection="clientSearch.accountGroupIdList" open="(" separator="," close=")">
                 #{id}
             </foreach>
             )
         </if>
         <if test="clientSearch.tradeAccountId != null">
-            and u.id=(select client_id from trade_account where id=#{clientSearch.tradeAccountId})
+            and u.id=(select client_id from trade_account where is_deleted = 0 and id=#{clientSearch.tradeAccountId})
         </if>
         <if test="clientSearch.groupName!=null and clientSearch.groupName!=''">
-            AND (SELECT g.group_name FROM crm_client_group g WHERE c.client_group_id = g.id) = #{clientSearch.groupName}
+            AND (SELECT g.group_name FROM crm_client_group g WHERE c.client_group_id = g.id and g.tenant_id = u.tenant_id and g.is_deleted = 0) = #{clientSearch.groupName}
         </if>
-        ORDER BY
-        CASE
-        WHEN k.status = 10 THEN 0
-        ELSE 1
-        END,
-        u.create_time DESC
+        order by u.create_time desc, c.id desc
+    </select>
+
+    <update id="updateClientProfile">
+        update crm_client
+        <set>
+            <if test="source != null">registration_source = #{source},</if>
+            <if test="profile != null">
+                <if test="profile.tags != null">tags = #{profile.tags,typeHandler=com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler},</if>
+                <if test="profile.preferredContact != null">preferred_contact = #{profile.preferredContact},</if>
+                <if test="profile.wechat != null">wechat = #{profile.wechat},</if>
+            </if>
+        </set>
+        where id = #{id}
+    </update>
+
+    <select id="visibleGroup" resultType="boolean">
+        select exists (
+            select 1 from crm_client_group g
+            where g.id = #{id} and g.tenant_id = #{tenantId} and g.is_deleted = 0
+            <if test="operationId != null">
+                and find_in_set(g.id, (select m.client_group from crm_manager m where m.id = #{operationId}))
+            </if>
+        )
     </select>
 
     <!--查找账户组-->
@@ -182,7 +251,7 @@
         select ag.* from crm_client c
         left join crm_client_group cg on c.client_group_id = cg.id
         inner join trade_account_group ag on FIND_IN_SET(ag.id, cg.account_group_id)
-        where ag.is_deleted = 0 and c.id = #{clientId}
+        where ag.is_deleted = 0 and ag.status = '1' and cg.is_deleted = 0 and c.id = #{clientId}
         <if test="isSimulate != null">
             and ag.is_simulate = #{isSimulate}
         </if>

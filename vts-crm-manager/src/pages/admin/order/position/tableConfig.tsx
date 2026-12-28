@@ -1,330 +1,234 @@
 import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, getIntl, useIntl } from '@umijs/max'
+import Big from 'big.js'
 import classNames from 'classnames'
 
 import { getEnum } from '@/constants/enum'
 import { formatNum, toFixed } from '@/utils'
 
-export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
+import { calculateTotalPnl, compareWithNullPosition, formatMsTimestamp, resolveSourceLabel } from '../model'
+
+function getMoneySign(value: string | number | null | undefined): -1 | 0 | 1 {
+  if (value === null || value === undefined || String(value).trim() === '') return 0
+  try {
+    const b = new Big(String(value).trim())
+    if (b.gt(0)) return 1
+    if (b.lt(0)) return -1
+    return 0
+  } catch {
+    return 0
+  }
+}
+
+export const getColumns = (zh = true): ProColumns<Order.BgaOrderPageListItem>[] => {
+  const intl = useIntl()
+  const t = (zhText: string, enText: string) => (zh ? zhText : enText)
+
   return [
     {
       title: <FormattedMessage id="mt.chicangdanhao" />,
       dataIndex: 'id',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
+      hideInSearch: true,
       ellipsis: false,
       copyable: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
       fixed: 'left',
-      width: 200
+      width: 200,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.id, 'ascend', true)
     },
     {
       title: <FormattedMessage id="mt.jiaoyizhanghao" />,
       dataIndex: 'tradeAccountId',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      copyable: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
+      hideInSearch: true,
+      width: 120,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.tradeAccountId, 'ascend', true)
+    },
+    {
+      title: t('账户组', 'Account Group'),
+      dataIndex: 'groupCode',
+      hideInSearch: true,
+      width: 140,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.groupName || r.groupCode, 'ascend'),
+      renderText: (_text, record) => record.groupName || record.groupCode || '--'
     },
     {
       title: <FormattedMessage id="mt.yonghuuid" />,
       dataIndex: 'userAccount',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      copyable: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      hideInSearch: true,
       width: 120
     },
     {
       title: <FormattedMessage id="mt.shouji" />,
       dataIndex: 'phone',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      copyable: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
+      hideInSearch: true,
       width: 120
     },
     {
       title: <FormattedMessage id="mt.youxiang" />,
       dataIndex: 'email',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      copyable: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
+      hideInSearch: true,
+      width: 140
     },
     {
       title: <FormattedMessage id="mt.zhanghuleixing" />,
       dataIndex: 'mode',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      copyable: false,
+      hideInSearch: true,
       valueEnum: getEnum().Enum.OrderMode,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
       width: 120
     },
-    // 客户下单时间
     {
       title: <FormattedMessage id="mt.kaicangshijian" />,
       dataIndex: 'createTime',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200
+      hideInSearch: true,
+      width: 210,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.createTime, 'ascend'),
+      renderText: (_text, record) => formatMsTimestamp(record.createTime)
     },
     {
       title: <FormattedMessage id="mt.kaicangjiage" />,
       dataIndex: 'startPrice',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 150
+      hideInSearch: true,
+      width: 140,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.startPrice, 'ascend', true)
     },
     {
-      title: <FormattedMessage id="mt.symbol" />, // 与 antd 中基本相同，但是支持通过传入一个方法
+      title: <FormattedMessage id="mt.symbol" />,
       dataIndex: 'symbol',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 140,
-      fieldProps: {
-        placeholder: getIntl().formatMessage({ id: 'mt.shurubizhong' })
-      },
-      colSize: 1
+      hideInSearch: true,
+      width: 130,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.symbol, 'ascend')
     },
     {
       title: <FormattedMessage id="mt.jiaoyiliang" />,
       dataIndex: 'orderVolume',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 140
+      hideInSearch: true,
+      width: 120,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.orderVolume, 'ascend', true)
     },
     {
       title: <FormattedMessage id="mt.jiaoyifangxiang" />,
       dataIndex: 'buySell',
       valueEnum: getEnum().Enum.TradeBuySell,
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 140
+      hideInSearch: true,
+      width: 110
     },
     {
       title: <FormattedMessage id="mt.ganggan" />,
       dataIndex: 'leverageMultiple',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 140,
-      renderText(text, record, index, action) {
-        return text ? <span>{text}X</span> : '‑‑'
-      }
+      hideInSearch: true,
+      width: 110,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.leverageMultiple, 'ascend', true),
+      renderText: (text) => (text ? <span>{text}X</span> : '‑‑')
     },
     {
       title: <FormattedMessage id="mt.baozhengjin" />,
       dataIndex: 'orderMargin',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 140,
-      renderText(text, record, index, action) {
-        const orderMargin = Number(record.orderMargin || 0)
-        return formatNum(orderMargin, { precision: 2 })
-      }
+      hideInSearch: true,
+      width: 130,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.orderMargin, 'ascend', true),
+      renderText: (_text, record) => formatNum(record.orderMargin ?? '0', { precision: 2 })
     },
     {
       title: <FormattedMessage id="mt.tp" />,
       dataIndex: 'takeProfit',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 140
+      hideInSearch: true,
+      width: 120,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.takeProfit, 'ascend', true)
     },
     {
       title: <FormattedMessage id="mt.sl" />,
       dataIndex: 'stopLoss',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 140
+      hideInSearch: true,
+      width: 120,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.stopLoss, 'ascend', true)
     },
     {
       title: <FormattedMessage id="common.status" />,
       dataIndex: 'status',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
+      hideInSearch: true,
       valueEnum: getEnum().Enum.BGAStatus,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 120
+      width: 110
     },
     {
       title: <FormattedMessage id="mt.xiugaishijian" />,
       dataIndex: 'updateTime',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200
+      hideInSearch: true,
+      width: 210,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.updateTime, 'ascend'),
+      renderText: (_text, record) => formatMsTimestamp(record.updateTime)
     },
     {
       title: <FormattedMessage id="mt.yingkui" />,
       dataIndex: 'profit',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 150,
-      renderText(text, record, index, action) {
-        let profit: any = 0
-        // if (record.status === 'BAG') {
-        //   // 计算持仓中的浮动盈亏
-        //   profit = covertProfit(record, {
-        //     symbol: record.quoteSourceSymbol,
-        //     quoteSourceCode: record.quoteSourceCode,
-        //     currentQuote: record.currentQuote
-        //   })
-        // } else {
-        //   // 持仓完成不用计算
-        //   profit = toFixed(record.profit)
-        // }
-        profit = toFixed(record.profit)
-        const flag = Number(profit) > 0
-        return profit ? (
-          <span className={classNames('!font-dingpro-medium', flag ? 'text-green' : 'text-red')}>{flag ? `+${profit}` : profit}</span>
-        ) : (
-          '‑‑'
+      hideInSearch: true,
+      width: 140,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.profit, 'ascend', true),
+      renderText: (_text, record) => {
+        const profit = toFixed(record.profit)
+        if (!profit) return '‑‑'
+        const sign = getMoneySign(profit)
+        return (
+          <span className={classNames('!font-dingpro-medium', sign > 0 ? 'text-green' : sign < 0 ? 'text-red' : '')}>
+            {sign > 0 ? `+${profit}` : profit}
+          </span>
         )
       }
     },
     {
       title: <FormattedMessage id="mt.shouxufei" />,
       dataIndex: 'handlingFees',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        precision: 2,
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 140
+      hideInSearch: true,
+      width: 120,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.handlingFees, 'ascend', true)
     },
     {
       title: <FormattedMessage id="mt.kucunfei" />,
       dataIndex: 'interestFees',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        precision: 2,
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 140
+      hideInSearch: true,
+      width: 120,
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.interestFees, 'ascend', true)
+    },
+    {
+      title: t('总盈亏', 'Total PnL'),
+      dataIndex: 'totalPnl',
+      hideInSearch: true,
+      width: 145,
+      sorter: (a, b) =>
+        compareWithNullPosition(a, b, (r) => calculateTotalPnl(r.profit, r.handlingFees, r.interestFees, 2), 'ascend', true),
+      render: (_dom, record) => {
+        const totalPnl = calculateTotalPnl(record.profit, record.handlingFees, record.interestFees, 2)
+        const sign = getMoneySign(totalPnl)
+        return (
+          <span className={classNames('!font-dingpro-medium font-semibold', sign > 0 ? 'text-green' : sign < 0 ? 'text-red' : '')}>
+            {sign > 0 ? `+${totalPnl}` : totalPnl}
+          </span>
+        )
+      }
+    },
+    {
+      title: t('订单备注', 'Remark'),
+      dataIndex: 'remark',
+      hideInSearch: true,
+      width: 160,
+      ellipsis: true,
+      renderText: (_text, record) => record.remark || '--'
+    },
+    {
+      title: t('来源', 'Source'),
+      dataIndex: 'source',
+      hideInSearch: true,
+      width: 120,
+      renderText: (_text, record) => resolveSourceLabel(record.source, zh)
     },
 
-    // 表单搜索项
+    // Search items
     {
       dataIndex: 'isSimulate',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'select', // 值的类型,会生成不同的渲染器
+      valueType: 'select',
       hideInSearch: false,
       hideInTable: true,
       valueEnum: {
-        true: {
-          text: useIntl().formatMessage({ id: 'mt.moni' })
-        },
-        false: {
-          text: useIntl().formatMessage({ id: 'mt.zhenshi' })
-        }
+        true: { text: intl.formatMessage({ id: 'mt.moni' }) },
+        false: { text: intl.formatMessage({ id: 'mt.zhenshi' }) }
       },
       fieldProps: {
         className: '!w-[150px]',
@@ -335,60 +239,48 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
     },
     {
       dataIndex: 'bagOrderId',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
       hideInSearch: false,
       hideInTable: true,
       fieldProps: {
         className: '!w-[120px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.chicangdanhao' })
+        placeholder: intl.formatMessage({ id: 'mt.chicangdanhao' })
       },
       colSize: 0.9
     },
     {
       dataIndex: 'accountId',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, // 筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
       hideInSearch: false,
       hideInTable: true,
       fieldProps: {
         className: '!w-[120px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.jiaoyizhanghao' })
+        placeholder: intl.formatMessage({ id: 'mt.jiaoyizhanghao' })
       },
       colSize: 0.9
     },
     {
       dataIndex: 'userAccount',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, // 筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
       hideInSearch: false,
       hideInTable: true,
       fieldProps: {
         className: '!w-[120px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.yonghuuid' })
+        placeholder: intl.formatMessage({ id: 'mt.yonghuuid' })
       },
       colSize: 0.9
     },
     {
       dataIndex: 'phoneOrEmail',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
       hideInSearch: false,
       hideInTable: true,
       fieldProps: {
         className: '!w-[120px]',
-        placeholder: useIntl().formatMessage({ id: 'mt.phoneOrEmail' })
+        placeholder: intl.formatMessage({ id: 'mt.phoneOrEmail' })
       },
       colSize: 0.9
     },
     {
       dataIndex: 'symbol',
-      hideInSearch: false, // 在 table的查询表单 中隐藏
+      hideInSearch: false,
       hideInTable: true,
-      ellipsis: false,
-      formItemProps: {
-        label: '' // 去掉form label
-      },
       fieldProps: {
         className: '!w-[120px]',
         placeholder: getIntl().formatMessage({ id: 'mt.jiaoyipinzhong' })
@@ -397,9 +289,7 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
     },
     {
       dataIndex: 'buySell',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, // 筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'select', // 值的类型,会生成不同的渲染器
+      valueType: 'select',
       hideInSearch: false,
       hideInTable: true,
       valueEnum: getEnum().Enum.TradeBuySell,
@@ -411,9 +301,7 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
     },
     {
       dataIndex: 'status',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, // 筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'select', // 值的类型,会生成不同的渲染器
+      valueType: 'select',
       hideInSearch: false,
       hideInTable: true,
       valueEnum: getEnum().Enum.BGAStatus,
@@ -425,9 +313,7 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
     },
     {
       dataIndex: 'mode',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'select', // 值的类型,会生成不同的渲染器
+      valueType: 'select',
       hideInSearch: false,
       hideInTable: true,
       valueEnum: getEnum().Enum.OrderMode,
@@ -439,14 +325,12 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
     },
     {
       dataIndex: 'dateRange',
-      filters: true, // 表头的筛选菜单项，当值为 true 时，自动使用 valueEnum 生成
-      onFilter: true, //筛选表单，为 true 时使用 ProTable 自带的，为 false 时关闭本地筛选
-      valueType: 'dateRange', // 值的类型,会生成不同的渲染器
+      valueType: 'dateRange',
       hideInSearch: false,
       hideInTable: true,
       fieldProps: {
         className: '!w-[250px]',
-        placeholder: [useIntl().formatMessage({ id: 'common.startDate' }), useIntl().formatMessage({ id: 'common.endDate' })]
+        placeholder: [intl.formatMessage({ id: 'common.startDate' }), intl.formatMessage({ id: 'common.endDate' })]
       },
       colSize: 0.9
     }

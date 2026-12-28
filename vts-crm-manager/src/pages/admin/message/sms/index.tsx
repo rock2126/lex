@@ -1,37 +1,50 @@
-import { FormattedMessage } from '@umijs/max'
 import { useState } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
 
-import Record from './comp/Record'
-import Template from './comp/Template'
+import SmsGatewayTab from './comp/Gateway'
+import SmsRecordTab from './comp/Record'
+import SmsTemplateTab from './comp/Template'
 
-type Params = API.PageParams
+type SmsCenterTabKey = 'Gateway' | 'Template' | 'Record'
 
-export default function List() {
-  const [activeKey, setActiveKey] = useState('Record')
+export default function SmsCenterPage() {
+  const [activeKey, setActiveKey] = useState<SmsCenterTabKey>('Gateway')
+
   const tabList = [
     {
-      label: <FormattedMessage id="mt.duanxinjilu" />,
+      label: '短信网关配置',
+      key: 'Gateway',
+      icon: 'kehuzu'
+    },
+    {
+      label: '短信模板管理',
+      key: 'Template',
+      icon: 'moban'
+    },
+    {
+      label: '发送记录',
       key: 'Record',
       icon: 'a-duanxinshouye'
     }
-    // {
-    //   label: <FormattedMessage id="mt.moban" />,
-    //   key: 'Template',
-    //   icon: 'moban'
-    // }
   ]
+
   return (
     <PageContainer
       pageBgColorMode="gray"
+      pageTitle="SMS 短信"
       tabList={tabList}
-      onChangeTab={(activeKey) => {
-        setActiveKey(activeKey)
+      tabActiveKey={activeKey}
+      tabPersistence
+      onChangeTab={(key) => {
+        if (key === 'Gateway' || key === 'Template' || key === 'Record') {
+          setActiveKey(key)
+        }
       }}
     >
-      {activeKey === 'Record' && <Record />}
-      {activeKey === 'Template' && <Template />}
+      {activeKey === 'Gateway' && <SmsGatewayTab />}
+      {activeKey === 'Template' && <SmsTemplateTab />}
+      {activeKey === 'Record' && <SmsRecordTab />}
     </PageContainer>
   )
 }

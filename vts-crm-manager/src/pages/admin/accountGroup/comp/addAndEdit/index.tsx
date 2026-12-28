@@ -1,6 +1,6 @@
 import { FormattedMessage, useIntl, useLocation, useParams } from '@umijs/max'
 import { useRequest } from 'ahooks'
-import { Spin } from 'antd'
+import { message, Spin } from 'antd'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
@@ -8,11 +8,12 @@ import { SaveButton } from '@/components/Base/Button'
 import Hidden from '@/components/Base/Hidden'
 import Iconfont from '@/components/Base/Iconfont'
 import useCheckTabsForm from '@/hooks/useCheckTabsForm'
+import { validateAccountGroupExpiry, validateMarginCallAndStopOut } from '@/pages/admin/accountGroup/rules'
 import { addAccountGroup, getAccountGroupDetail, updateAccountGroup } from '@/services/api/tradeCore/accountGroup'
-import { message } from '@/utils/message'
 import { push } from '@/utils/navigator'
 
 import AccountIntro from './form/AccountIntro'
+import Fee from './form/Fee'
 import PrePay from './form/PrePay'
 import Regular from './form/Regular'
 import Symbol from './form/Symbol/index'
@@ -54,21 +55,19 @@ export default function AddAndEdit() {
       hidden: isAdd
     },
     {
+      label: intl.formatMessage({ id: 'mt.shouxufei' }),
+      key: 'Fee',
+      icon: 'shouxufei',
+      component: Fee,
+      ref: useRef()
+    },
+    {
       label: intl.formatMessage({ id: 'mt.zhanghujieshao' }),
       key: 'AccountIntro',
       icon: 'zhanghujieshao',
       component: AccountIntro,
       ref: useRef()
     }
-    // 手续费不放这里，放交易品种编辑弹窗里面了
-    // {
-    //   label: intl.formatMessage({ id: 'mt.shouxufei' }),
-    //   key: 'Fee',
-    //   icon: 'shouxufei',
-    //   component: Fee,
-    //   ref: useRef(),
-    //   hidden: isAdd
-    // }
   ].filter((item) => !item.hidden)
 
   // 批量提交表单
@@ -102,7 +101,7 @@ export default function AddAndEdit() {
       pageTitle={isAdd ? <FormattedMessage id="mt.addAccount" /> : <FormattedMessage id="mt.editAccount" />}
       renderRight={() => (
         <>
-          {['Regular', 'PrePay', 'AccountIntro'].includes(activeKey) && (
+          {['Regular', 'PrePay', 'Fee', 'AccountIntro'].includes(activeKey) && (
             <SaveButton
               onClick={async () => {
                 // 校验表单
@@ -110,17 +109,33 @@ export default function AddAndEdit() {
 
                 // 表单校验成功
                 if (formData) {
-                  // 账户组前缀
-                  const groupCodePrefix = isDemoAccount ? 'demo/' : 'real/'
-
-                  console.log('formData.synopsis', formData.synopsis)
+                  const mcCheck = validateMarginCallAndStopOut(formData.addAdvanceCharge, formData.compelCloseRatio)
+                  if (!mcCheck.valid) {
+                    message.error(mcCheck.error)
+                    setActiveKey('PrePay')
+                    return
+                  }
+                  const rootType = formData.rootType || (isDemoAccount ? 'Demo' : 'Real')
+                  const expiryCheck = validateAccountGroupExpiry({
+                    rootType,
+                    expiryDays: formData.expiryDays,
+                    expiryBasis: formData.expiryBasis,
+                    contestStartTime: formData.contestStartTime,
+                    contestEndTime: formData.contestEndTime
+                  })
+                  if (!expiryCheck.valid) {
+                    message.error(expiryCheck.error)
+                    setActiveKey('Regular')
+                    return
+                  }
 
                   const values = {
                     ...formData,
                     id: info?.id,
-                    isSimulate: isDemoAccount,
+                    rootType,
+                    isSimulate: rootType === 'Demo',
+                    enableHoldingFee: formData.feeMode === 'HOLDING',
                     synopsis: formData.synopsis ? JSON.stringify(formData.synopsis) : ''
-                    // groupCode: `${groupCodePrefix}${formData.groupCode}`
                   } as AccountGroup.SubmitAccountGroupParams
 
                   console.log('checkForm Success', values)

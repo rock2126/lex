@@ -21,6 +21,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.ibatis.annotations.Param;
 import org.springblade.core.tool.api.R;
+import org.springblade.system.entity.MessageRecipient;
 import org.springblade.system.entity.User;
 import org.springblade.system.excel.UserExcel;
 
@@ -77,9 +78,6 @@ public interface UserMapper extends BaseMapper<User> {
 	 */
 	List<Long> selectUserId(String accountEmailPhone, Long clientId);
 
-   List<User> userListByClientGroup(String clientGroupIds);
-
-	List<User> userListByUid(String userUid);
-
-	List<User> userListByAccountType(String accountGroupId);
+	List<MessageRecipient> selectMessageRecipients(@Param("senderId") Long senderId, @Param("scope") String scope,
+									   @Param("ids") List<Long> ids);
 }

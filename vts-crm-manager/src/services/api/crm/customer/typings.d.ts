@@ -1,9 +1,45 @@
 declare namespace Customer {
+  type ClientType = 'PERSONAL' | 'ORGANIZATION' | 'FUND'
+  type Profile = {
+    preferredContact?: 'NONE' | 'PHONE' | 'EMAIL' | 'SMS' | 'IM' | 'WECHAT'
+    wechat?: string
+    tags?: string[]
+    brokerName?: string
+    brokerClientId?: string
+    companyName?: string
+    registrationRegion?: string
+    registrationNumber?: string
+    registrationDate?: string
+    registrationAddress?: string
+    registrationAuthority?: string
+    licenseNumber?: string
+    issuingAuthority?: string
+    vatId?: string
+    emirLei?: string
+    thirdPartyBindings?: {
+      google?: string
+      facebook?: string
+      appleId?: string
+      fastbull?: string
+      wechat?: string
+    }
+  }
   type ListItemParams = {
+    tag?: string
+    tags?: string[]
+    broker?: string
+    clientType?: ClientType
     /**
      * 客户ID
      */
-    clientId?: number
+    clientId?: string
+    keyword?: string
+    loginRegion?: string
+    loginStartTime?: string
+    loginEndTime?: string
+    clientStatus?: number
+    accountGroupId?: string
+    tradeAccountId?: string
     /**
      * 邮箱
      */
@@ -35,6 +71,17 @@ declare namespace Customer {
   } & API.PageParam
   // 客户分页
   type ListItem = {
+    closureId?: string
+    closureDeadline?: string
+    closureDue?: boolean
+    registrationSource?: string
+    clientType?: ClientType
+    profile?: Profile
+    country?: string
+    firstName?: string
+    lastName?: string
+    groupName?: string
+    createTime?: string
     /**
      * 客户交易账户
      */
@@ -51,7 +98,7 @@ declare namespace Customer {
     /**
      * 客户组ID
      */
-    clientGroupId?: number
+    clientGroupId?: string
     /**
      * 主键
      */
@@ -78,6 +125,11 @@ declare namespace Customer {
     remark?: string
     /**用户信息 */
     userInfo?: {
+      lastLoginIp?: string
+      lastLoginTime?: string
+      lastLoginAddress?: string
+      language?: string
+      googleStatus?: number
       /**
        * 账号
        */
@@ -126,10 +178,6 @@ declare namespace Customer {
        * 昵称
        */
       name?: string
-      /**
-       * 密码
-       */
-      password?: string
       /**
        * 手机
        */
@@ -258,14 +306,19 @@ declare namespace Customer {
   }
   // 修改或新增
   type AddOrUpdateParams = {
+    profile?: Profile
+    clientType?: ClientType
     /**
      * 主健ID
      */
-    id?: number
+    id?: string
     /**
      * 账号
      */
-    account: string
+    account?: string
+    country?: string
+    language?: string
+    status?: 'ENABLE' | 'DISABLED'
     /**
      * 地址
      */
@@ -281,7 +334,7 @@ declare namespace Customer {
     /**
      * 客户组ID
      */
-    clientGroupId?: number
+    clientGroupId?: string
     /**
      * 邮箱
      */

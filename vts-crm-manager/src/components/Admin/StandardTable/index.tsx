@@ -512,7 +512,6 @@ const StandardTableComp: ForwardRefRenderFunction<StandardTableRef, IStandardTab
             }
           },
           onCalendarChange: (value: any) => {
-            console.log('val', value)
             dateRangeRef.current = value
           },
           // 监听日期选择面板打开状态
@@ -718,8 +717,6 @@ const StandardTableComp: ForwardRefRenderFunction<StandardTableRef, IStandardTab
             }
           })
         }
-
-        console.log('reqParams', reqParams)
 
         beforeSearchSubmit?.(reqParams)
 

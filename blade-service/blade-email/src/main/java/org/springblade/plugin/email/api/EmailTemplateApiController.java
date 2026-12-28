@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.cache.utils.CacheUtil;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
@@ -42,6 +43,7 @@ import static org.springblade.plugin.email.constant.EmailConstant.EMAIL_CACHE;
  * @since 2020-02-24
  */
 @RestController
+@PreAuth(menu = "msg:email")
 @AllArgsConstructor
 @RequestMapping("/emailApi/template")
 @Tag(name = "邮件内容模版接口")
@@ -95,6 +97,7 @@ public class EmailTemplateApiController extends BladeController {
 	/**
 	 * 新增或修改 邮件内容模版
 	 */
+	@PreAuth("hasMenu(#emailTemplateDTO.id == null ? 'msg:email:add-template' : 'msg:email:edit-template')")
 	@PostMapping("/submit")
 	@ApiOperationSupport(order = 6)
 	@Operation(summary = "新增或修改", description = "传入template")
@@ -107,6 +110,7 @@ public class EmailTemplateApiController extends BladeController {
 	/**
 	 * 删除 邮件内容模版
 	 */
+	@PreAuth(menu = "msg:email:edit-template")
 	@PostMapping("/remove")
 	@ApiOperationSupport(order = 7)
 	@Operation(summary = "逻辑删除", description = "传入ids")
@@ -116,6 +120,7 @@ public class EmailTemplateApiController extends BladeController {
 		return R.status(templateService.removeUser(ids));
 	}
 
+	@PreAuth(menu = "msg:email:edit-template")
 	@PostMapping("/updateSwitch")
 	@Operation(summary = "发送开关", description = "传入开关状态true false")
 	public R updateSwitch(@Valid @RequestBody EmailTemplateUpdateDTO emailTemplateUpdateDTO) {
