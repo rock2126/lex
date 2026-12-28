@@ -16,10 +16,12 @@
  */
 package org.springblade.system.handler;
 
+import lombok.RequiredArgsConstructor;
 import org.springblade.core.secure.BladeUser;
 import org.springblade.core.secure.handler.IPermissionHandler;
 import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.tool.utils.WebUtil;
+import org.springblade.system.feign.IApiScopeClient;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -32,7 +34,10 @@ import static org.springblade.system.cache.ApiScopeCache.permissionPath;
  *
  * @author Chill
  */
+@RequiredArgsConstructor
 public class ApiScopePermissionHandler implements IPermissionHandler {
+
+	private final IApiScopeClient apiScopeClient;
 
 	@Override
 	public boolean permissionAll() {
@@ -62,13 +67,7 @@ public class ApiScopePermissionHandler implements IPermissionHandler {
 
 	@Override
 	public boolean hasMenu(String permission) {
-		HttpServletRequest request = WebUtil.getRequest();
-		BladeUser user = AuthUtil.getUser();
-		if (request == null || user == null) {
-			return false;
-		}
-		List<String> codes = permissionCode(permission, user.getRoleId());
-		return codes != null && codes.size() != 0;
+		return AuthUtil.hasAuth() && apiScopeClient.hasMenu(permission);
 	}
 
 }

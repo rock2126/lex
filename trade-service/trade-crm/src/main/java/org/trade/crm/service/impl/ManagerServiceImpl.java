@@ -32,6 +32,7 @@ import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.utils.StringUtil;
 import org.springblade.core.tool.utils.WebUtil;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import java.util.concurrent.TimeUnit;
 import org.springblade.system.entity.User;
 import org.springblade.system.entity.UserInfo;
@@ -194,6 +195,11 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 	private static final int TWO_FACTOR_BIND_SECRET_TTL_SECONDS = 900;
 	private static final int TWO_FACTOR_MAX_FAIL_ATTEMPTS = 5;
 	private static final int TWO_FACTOR_FAIL_WINDOW_SECONDS = 300;
+	private static final RedisScript<Long> RECORD_TWO_FACTOR_FAILURE = RedisScript.of("""
+		local count = redis.call('INCR', KEYS[1])
+		if count == 1 then redis.call('EXPIRE', KEYS[1], %d) end
+		return count
+		""".formatted(TWO_FACTOR_FAIL_WINDOW_SECONDS), Long.class);
 
 	/**
 	 * 校验目标用户归属：默认仅允许本人操作，超级管理员可代为管理其他系统用户
@@ -217,16 +223,10 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 		if (redisTemplate == null || userId == null) {
 			return;
 		}
-		Object raw = redisTemplate.opsForValue().get(TWO_FACTOR_FAIL_COUNT_PREFIX + userId);
-		if (raw != null) {
-			try {
-				int fails = Integer.parseInt(String.valueOf(raw));
-				if (fails >= TWO_FACTOR_MAX_FAIL_ATTEMPTS) {
-					throw new ServiceException("验证码错误次数过多，请 5 分钟后再试");
-				}
-			} catch (NumberFormatException ignored) {
-				// ignore malformed counter
-			}
+		// INCR 写入十进制字符串，GETRANGE 按字符串读取，避免 JWT 模板的 JDK 值反序列化。
+		String count = redisTemplate.opsForValue().get(TWO_FACTOR_FAIL_COUNT_PREFIX + userId, 0, -1);
+		if (StringUtil.isNotBlank(count) && Long.parseLong(count) >= TWO_FACTOR_MAX_FAIL_ATTEMPTS) {
+			throw new ServiceException("验证码错误次数过多，请 5 分钟后再试");
 		}
 	}
 
@@ -235,11 +235,7 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 		if (redisTemplate == null || userId == null) {
 			return;
 		}
-		String key = TWO_FACTOR_FAIL_COUNT_PREFIX + userId;
-		Long count = redisTemplate.opsForValue().increment(key, 1);
-		if (count != null && count == 1L) {
-			redisTemplate.expire(key, TWO_FACTOR_FAIL_WINDOW_SECONDS, TimeUnit.SECONDS);
-		}
+		redisTemplate.execute(RECORD_TWO_FACTOR_FAILURE, List.of(TWO_FACTOR_FAIL_COUNT_PREFIX + userId));
 	}
 
 	private void clearTwoFactorFailure(Long userId) {

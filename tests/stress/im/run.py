@@ -196,7 +196,7 @@ def main():
         threading.Thread(target=fixture.serve_forever, daemon=True).start()
         stack.callback(fixture.shutdown)
         fixture_url = f"http://127.0.0.1:{fixture.server_port}"
-        logs = Path(tempfile.mkdtemp(prefix="vts-im-acceptance-"))
+        logs = Path(tempfile.mkdtemp(prefix="lex-im-acceptance-"))
         print(f"Local service logs: {logs}", flush=True)
         ws_port = port()
 

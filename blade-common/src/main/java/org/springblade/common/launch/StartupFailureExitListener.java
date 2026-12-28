@@ -70,7 +70,7 @@ public class StartupFailureExitListener implements ApplicationListener<Applicati
 			return;
 		}
 		Thread failedThread = Thread.currentThread();
-		Thread watchdog = new Thread(() -> waitAndForceExit(failedThread), "vts-startup-failure-exit");
+		Thread watchdog = new Thread(() -> waitAndForceExit(failedThread), "lex-startup-failure-exit");
 		watchdog.setDaemon(true);
 		watchdog.start();
 	}
@@ -102,7 +102,7 @@ public class StartupFailureExitListener implements ApplicationListener<Applicati
 				appName, haltTimeoutMillis, FAILURE_EXIT_CODE, FAILURE_EXIT_CODE);
 			System.err.println(haltMessage);
 			haltAction.accept(FAILURE_EXIT_CODE);
-		}, "vts-startup-failure-halt");
+		}, "lex-startup-failure-halt");
 		haltWatchdog.setDaemon(true);
 		haltWatchdog.start();
 

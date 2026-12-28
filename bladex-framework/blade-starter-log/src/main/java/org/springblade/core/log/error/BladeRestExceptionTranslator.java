@@ -42,6 +42,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -76,10 +77,9 @@ public class BladeRestExceptionTranslator {
 	}
 
 	@ExceptionHandler(SecureException.class)
-	@ResponseStatus(HttpStatus.UNAUTHORIZED)
-	public R handleError(SecureException e) {
-		log.error("认证异常", e);
-		return R.fail(e.getResultCode(), e.getMessage());
+	public ResponseEntity<R<?>> handleError(SecureException e) {
+		HttpStatus status = e.getResultCode() == ResultCode.REQ_REJECT ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED;
+		return ResponseEntity.status(status).body(R.fail(e.getResultCode(), e.getMessage()));
 	}
 
 	@ExceptionHandler(Throwable.class)

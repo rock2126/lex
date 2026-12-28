@@ -1,4 +1,4 @@
--- Idempotent MySQL 8.0 DDL for VTS trade-agent (19 agent_* tables)
+-- Idempotent MySQL 8.0 DDL for LEX trade-agent (19 agent_* tables)
 -- Preserves 6-decimal monetary/commission precision (e.g. 0.0004 * 10 = 0.0040)
 -- and enforces commission idempotency on (order_no, agent_id, rebate_type).
 -- Enum columns store the exact MyBatis-Plus @EnumValue (INT codes / lowercase level_mode strings).

@@ -46,10 +46,10 @@ local_port() {
   docker port "$1" "$2/tcp" | awk -F: '{print $NF}'
 }
 db_port=$(local_port "$db_id" 3306)
-export VTS_SQL_TEST_URL="jdbc:mysql://127.0.0.1:$db_port/bladex?allowPublicKeyRetrieval=true&useSSL=false"
-export VTS_SQL_TEST_PASSWORD="$MYSQL_ROOT_PASSWORD"
+export LEX_SQL_TEST_URL="jdbc:mysql://127.0.0.1:$db_port/bladex?allowPublicKeyRetrieval=true&useSSL=false"
+export LEX_SQL_TEST_PASSWORD="$MYSQL_ROOT_PASSWORD"
 unset MYSQL_PWD MYSQL_ROOT_PASSWORD
-export VTS_SYMBOL_CACHE_TEST_PORT VTS_MT5_ROUTING_TEST_PORT
-VTS_SYMBOL_CACHE_TEST_PORT=$(local_port "$cache_id" 6379)
-VTS_MT5_ROUTING_TEST_PORT=$(local_port "$route_id" 6379)
+export LEX_SYMBOL_CACHE_TEST_PORT LEX_MT5_ROUTING_TEST_PORT
+LEX_SYMBOL_CACHE_TEST_PORT=$(local_port "$cache_id" 6379)
+LEX_MT5_ROUTING_TEST_PORT=$(local_port "$route_id" 6379)
 "$@"

@@ -1,5 +1,5 @@
 -- ============================================================================
--- VTS CRM & Trade-Service Wave-3 Parity Schema
+-- LEX CRM & Trade-Service Wave-3 Parity Schema
 -- Modules: trade-crm, trade-core, trade-market
 -- Tables carry tenant_id, is_deleted, audit columns, and tenant-scoped indexes.
 -- ============================================================================

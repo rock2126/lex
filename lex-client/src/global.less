@@ -1,0 +1,467 @@
+/* stylelint-disable */
+@import './styles/index.less';
+
+.iconfont {
+  font-size: 16px;
+  font-family: 'iconfont' !important;
+  font-style: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/**数字字体-常规**/
+@font-face {
+  font-family: dingpro-regular;
+  src: url('/fonts/DINPro-Regular.woff') format('opentype');
+}
+
+/**数字字体-加粗**/
+@font-face {
+  font-family: dingpro-medium;
+  src: url('/fonts/DINPro-Medium.woff') format('opentype');
+}
+
+/**鸿蒙字体-常规**/
+// @font-face {
+//   font-family: hms-regular;
+//   src: url('/fonts/HarmonyOS_Sans_Regular.woff') format('truetype');
+// }
+/**鸿蒙字体-粗体**/
+// @font-face {
+//   font-family: hms-bold;
+//   src: url('/fonts/HarmonyOS_Sans_Medium.woff') format('truetype');
+// }
+/**鸿蒙字体-细体**/
+// @font-face {
+//   font-family: hms-thin;
+//   src: url('/fonts/HarmonyOS_Sans_Light.woff') format('truetype');
+// }
+
+// /**平方字体-中等字体**/
+// @font-face {
+//   font-family: pf-medium;
+//   src: url('/fonts/PingFangMedium.woff2') format('truetype');
+// }
+// /**平方字体-加粗字体**/
+// @font-face {
+//   font-family: pf-bold;
+//   src: url('/fonts/PingFangBold.woff2') format('truetype');
+// }
+
+// ===== 使用鸿蒙代替苹方字体，减少字体包大小 ======
+
+/**平方字体-中等字体**/
+@font-face {
+  font-family: pf-medium;
+  src: url('/fonts/HarmonyOS_Sans_Regular.woff') format('truetype');
+}
+/**平方字体-加粗字体**/
+@font-face {
+  font-family: pf-bold;
+  src: url('/fonts/HarmonyOS_Sans_Medium.woff') format('truetype');
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-family); // 全局使用平方字体
+  // 用这个样式去覆盖antd的样式，滚动条样式就可以继续被伪类修改了 https://github.com/ant-design/ant-design/issues/47592
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+*,
+:before,
+:after {
+  -webkit-box-sizing: border-box;
+  box-sizing: border-box;
+  border-color: currentColor;
+  border-style: solid;
+  border-width: 0;
+}
+
+body,
+html {
+  color: var(--color-text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+// 只在移动端（小于 1200px）应用这些样式
+@media screen and (max-width: 1200px) {
+  body,
+  html {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    touch-action: manipulation; /* 禁止缩放手势 */
+    overscroll-behavior: none; /* 防止滚动导致缩放 */
+  }
+}
+
+.colorWeak {
+  filter: invert(80%);
+}
+
+.ant-layout {
+  min-height: 100vh;
+}
+.ant-pro-sider.ant-layout-sider.ant-pro-sider-fixed {
+  left: unset;
+}
+
+canvas {
+  display: block;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+.proCardDivider {
+  position: relative;
+  &::after {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 10px;
+    height: 30px;
+    border-right: 1px solid #eee;
+    transform: translateY(-50%);
+    content: '';
+  }
+}
+
+/**
+.proFormSegmented {
+  .ant-segmented-item.ant-segmented-item-selected {
+    color: #fff;
+    background: #051c2c;
+    border-radius: 20px;
+  }
+}
+***/
+
+@media (max-width: 768px) {
+  .ant-table {
+    width: 100%;
+    overflow-x: auto;
+    &-thead > tr,
+    &-tbody > tr {
+      > th,
+      > td {
+        white-space: pre;
+        > span {
+          display: block;
+        }
+      }
+    }
+  }
+  .ant-tabs-nav-wrap {
+    padding-left: 10px !important;
+  }
+}
+
+// 滚动条样式
+/*谷歌、safari、qq浏览器、360浏览器滚动条样式*/
+/*定义滚动条高宽及背景 高宽分别对应横竖滚动条的尺寸*/
+&::-webkit-scrollbar {
+  width: 4px;
+  height: 0;
+  background-color: #f5f5f5;
+}
+.ant-table-container {
+  ::-webkit-scrollbar {
+    height: 10px !important;
+  }
+}
+/*定义滚动条轨道 内阴影+圆角*/
+&::-webkit-scrollbar-track {
+  background-color: #fff;
+  border-radius: 10px;
+  box-shadow: inset 0 0 6px rgba(239, 239, 239, 0.1);
+}
+/*定义滑块 内阴影+圆角*/
+&::-webkit-scrollbar-thumb {
+  background-color: rgba(239, 239, 239, 1);
+  border-radius: 10px;
+  box-shadow: inset 0 0 6px rgba(239, 239, 239, 1);
+}
+/*滑块效果*/
+&::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 5px;
+  box-shadow: inset 0 0 5px rgba(239, 239, 239, 1);
+}
+
+.rotate {
+  animation: rotateAnimation 2s linear infinite;
+}
+
+// 入金提示
+.tooltipBoxDeposit {
+  animation: shake 2s linear infinite;
+  .contentBox {
+    position: relative;
+    padding-left: 10px;
+    img {
+      position: absolute;
+      top: -12px;
+      left: -40px;
+      width: 50px;
+      height: 46px;
+    }
+  }
+  :global {
+    .ant-tooltip-inner {
+      box-shadow: none;
+    }
+  }
+}
+
+@keyframes rotateAnimation {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shake {
+  0% {
+    transform: translateX(0);
+  } /* 初始位置为原点 */
+  50% {
+    transform: translateX(-5px);
+  } /* X轴向左移动10像素并逆时针旋转3度 */
+  100% {
+    transform: translateX(0);
+  } /* 结束位置返回原点 */
+}
+
+/* Chrome, Safari and Opera */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* IE, Edge and Firefox */
+.no-scrollbar {
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
+}
+
+// webapp custom message & trade notification card
+.webapp-custom-message {
+  .adm-toast-main {
+    top: 64px !important;
+    width: calc(100% - 24px) !important;
+    max-width: 380px !important;
+    padding: 0 !important;
+    overflow: hidden;
+    color: var(--color-text-primary) !important;
+    background: var(--trade-surface-color, var(--dropdown-bg)) !important;
+    border: 1px solid var(--trade-border-color, var(--border-primary-color));
+    border-radius: 12px !important;
+    box-shadow: var(--trade-panel-shadow, 0px 10px 24px rgba(15, 23, 42, 0.14));
+  }
+  .adm-auto-center-content {
+    width: 100%;
+  }
+}
+
+.lex-mobile-toast {
+  .adm-toast-main {
+    max-width: calc(100vw - 32px) !important;
+    padding: 9px 14px !important;
+    color: var(--color-text-primary) !important;
+    background: var(--trade-surface-color, var(--dropdown-bg)) !important;
+    border: 1px solid var(--trade-border-color, var(--border-primary-color));
+    border-radius: 10px !important;
+    box-shadow: var(--trade-panel-shadow, 0px 8px 20px rgba(15, 23, 42, 0.12));
+  }
+  &__inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  &__text {
+    color: var(--color-text-primary);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+}
+
+.ant-segmented:focus-visible {
+  outline: none !important;
+}
+
+img {
+  // 禁止长按图片选择
+  pointer-events: none !important;
+}
+
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+/* Firefox */
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+// Global dark mode overrides for admin layout, header, sider, tabs, ledgers, and loader
+html.dark {
+  background: #161a1e;
+  color: #f8fafc;
+
+  body {
+    background: #161a1e;
+    color: #f8fafc;
+
+    .ant-layout,
+    .ant-layout-content,
+    .ant-pro-layout,
+    .ant-pro-layout .ant-pro-layout-content,
+    .ant-pro-layout .ant-pro-layout-bg-list {
+      background: #161a1e !important;
+    }
+
+    .ant-layout-header,
+    .ant-pro-layout-header,
+    .ant-pro-layout .ant-pro-layout-header,
+    .ant-pro-global-header,
+    .ant-pro-top-nav-header {
+      background: #161a1e !important;
+      border-bottom: 1px solid #262c33 !important;
+    }
+
+    .ant-pro-sider,
+    .ant-layout-sider,
+    .ant-layout-sider-children,
+    .ant-layout-sider .ant-menu,
+    .ant-pro-sider .ant-menu {
+      background: #161a1e !important;
+      border-color: #262c33 !important;
+    }
+
+    .ant-layout-sider .ant-menu-item,
+    .ant-pro-base-menu-inline-item-text,
+    .ant-pro-base-menu-inline-item-icon {
+      color: #94a3b8 !important;
+    }
+
+    .ant-layout-sider .ant-menu-item:hover {
+      background: rgba(255, 255, 255, 0.05) !important;
+
+      .ant-pro-base-menu-inline-item-text,
+      .ant-pro-base-menu-inline-item-icon {
+        color: #f8fafc !important;
+      }
+    }
+
+    .ant-layout-sider .ant-menu-item-selected {
+      background: #222830 !important;
+      color: #f8fafc !important;
+
+      &::before {
+        border-color: #303842 !important;
+      }
+
+      .ant-pro-base-menu-inline-item-text,
+      .ant-pro-base-menu-inline-item-icon {
+        color: #f8fafc !important;
+      }
+    }
+
+    .ant-pagination:not(.ant-pagination-disabled) .ant-pagination-item:not(.ant-pagination-item-active),
+    .ant-pagination .ant-pagination-next,
+    .ant-pagination .ant-pagination-prev {
+      border-color: #2b333d !important;
+      background: #1b2026 !important;
+      color: #cbd5e1 !important;
+    }
+
+    .table-even {
+      background: #1b2026 !important;
+
+      .ant-table-cell-fix-left,
+      .ant-table-cell-fix-right {
+        background: #1b2026 !important;
+      }
+    }
+
+    .table-odd {
+      background: #161a1e !important;
+    }
+
+    .lex-tab-bar,
+    .record-tab-bar {
+      background: #1d2228 !important;
+      border-color: #2c343e !important;
+    }
+
+    .lex-tab-btn,
+    .record-tab-btn {
+      color: #94a3b8 !important;
+
+      &:hover {
+        color: #f8fafc !important;
+      }
+
+      &.is-active {
+        background: #2a313b !important;
+        color: #f8fafc !important;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+      }
+    }
+
+    .lex-ledger-card,
+    .record-ledger-card {
+      background: #1b2026 !important;
+      border-color: #2b333d !important;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+    }
+
+    .lex-ledger-header,
+    .record-ledger-header {
+      background: #161a1e !important;
+      border-bottom-color: #2b333d !important;
+      color: #94a3b8 !important;
+    }
+
+    .home-custom-commision-list,
+    .setting-address-list {
+      .ant-list-items > .ant-list-item {
+        border-block-end-color: #262c33 !important;
+      }
+
+      .ant-list-pagination {
+        border-top-color: #262c33 !important;
+        background: #161a1e !important;
+      }
+    }
+
+    .lex-bubble-loader {
+      --lex-loader-color: #d1d5db;
+    }
+  }
+}

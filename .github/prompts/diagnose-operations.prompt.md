@@ -1,11 +1,11 @@
 ---
 name: diagnose-operations
-description: Diagnose a VTS Docker Compose, Nacos, dependency, image, or CI problem with safe zsh checks.
+description: Diagnose a LEX Docker Compose, Nacos, dependency, image, or CI problem with safe zsh checks.
 argument-hint: service or workflow, environment, and observed error
-agent: VTS Operations
+agent: LEX Operations
 ---
 
-Diagnose the named VTS service or workflow.
+Diagnose the named LEX service or workflow.
 
 Read the relevant Compose file, selected environment template, Makefile target, Dockerfile, workflow, and service configuration. Use safe zsh checks for status, health, logs, dependencies, registration, configuration identifiers, and image versions. Redact secrets.
 

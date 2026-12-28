@@ -1,4 +1,4 @@
-# VTS
+# LEX
 
 基于 **BladeX-Tool 4.7.0** 框架构建的金融交易平台，采用 Spring Cloud 微服务架构。
 
@@ -48,9 +48,9 @@ vts-projects/
 │   └── trade-activity       # 活动服务（9010）
 ├── trade-service-api/       # 交易服务 API 定义
 ├── trade-quote-adapter/    # 行情源适配器（MT5/PrimeXM/OneZero）
-├── vts-agent-client/        # 代理商前端
-├── vts-crm-manager/         # 管理后台前端
-└── vts-client/              # 用户客户端前端
+├── lex-agent-client/        # 代理商前端
+├── lex-crm-manager/         # 管理后台前端
+└── lex-client/              # 用户客户端前端
 ```
 
 ## 快速开始
@@ -116,7 +116,7 @@ make list-jars        # 列出所有生成的 JAR
 make help             # 查看完整命令列表
 ```
 
-运行后端回归使用 `make test`。需要运行数据库和缓存集成用例时，使用 `make test-integration`。该目标与 CI 共用测试脚本，通过 Docker 创建临时 MySQL 和两套 Redis，载入仓库表结构，结束时清理容器。邮件与 RabbitMQ 投递集成用例会实际调用配置的服务，仅在准备好对应测试环境后通过 `-Dvts.delivery.integration=true` 单独启用。
+运行后端回归使用 `make test`。需要运行数据库和缓存集成用例时，使用 `make test-integration`。该目标与 CI 共用测试脚本，通过 Docker 创建临时 MySQL 和两套 Redis，载入仓库表结构，结束时清理容器。邮件与 RabbitMQ 投递集成用例会实际调用配置的服务，仅在准备好对应测试环境后通过 `-Dlex.delivery.integration=true` 单独启用。
 
 ## 文档
 
@@ -144,7 +144,7 @@ make help             # 查看完整命令列表
 
 ## 许可证与版权声明
 
-VTS 采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。该许可仅适用于 rock2126 有权授权的原创代码和文档。
+LEX 采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。该许可仅适用于 rock2126 有权授权的原创代码和文档。
 
 BladeX、Portexa、wangEditor、TradingView 等第三方组件及行情数据沿用各自的授权条款，详见 [NOTICE](NOTICE)。
 

@@ -13,6 +13,7 @@ import org.springblade.system.feign.IUserClient;
 import org.springblade.system.vo.PasswordSubmitVO;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.trade.crm.mapper.ClientMapper;
 
 import java.lang.reflect.Method;
 
@@ -27,7 +28,8 @@ class UserApiControllerTest {
 	@SuppressWarnings("unchecked")
 	private final ValueOperations<Object, Object> valueOps = mock(ValueOperations.class);
 	private final IUserClient userClient = mock(IUserClient.class);
-	private final UserApiController controller = new UserApiController(userClient, redisTemplate);
+	private final ClientMapper clients = mock(ClientMapper.class);
+	private final UserApiController controller = new UserApiController(userClient, clients, redisTemplate);
 
 	@Test
 	void validatePasswordDelegatesToUserClient() {
@@ -62,7 +64,7 @@ class UserApiControllerTest {
 			 MockedStatic<CacheUtil> cache = mockStatic(CacheUtil.class)) {
 			auth.when(AuthUtil::getUserId).thenReturn(42001L);
 
-			R<?> result = controller.setLanguage("zh-CN");
+			R<?> result = controller.setLanguage("zh-CN", false);
 
 			assertTrue(result.isSuccess());
 			ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
@@ -83,7 +85,7 @@ class UserApiControllerTest {
 			 MockedStatic<CacheUtil> cache = mockStatic(CacheUtil.class)) {
 			auth.when(AuthUtil::getUserId).thenReturn(42001L);
 
-			R<?> result = controller.setLanguage("en-US");
+			R<?> result = controller.setLanguage("en-US", false);
 
 			assertFalse(result.isSuccess());
 			cache.verifyNoInteractions();
@@ -92,10 +94,28 @@ class UserApiControllerTest {
 	}
 
 	@Test
+	void automaticLanguageUsesCurrentTenantAndLeavesExistingPreferenceAndCachesAlone() {
+		when(redisTemplate.opsForValue()).thenReturn(valueOps);
+		when(clients.fillMissingLanguage(42001L, "test", "ja-JP")).thenReturn(1);
+		try (var auth = mockStatic(AuthUtil.class); var cache = mockStatic(CacheUtil.class)) {
+			auth.when(AuthUtil::getUserId).thenReturn(42001L);
+			auth.when(AuthUtil::getTenantId).thenReturn("test");
+
+			assertTrue(controller.setLanguage("ja-JP", true).getData());
+			assertFalse(controller.setLanguage("zh-CN", true).getData());
+			cache.verify(() -> CacheUtil.put(CacheKeys.USER_LANGUAGE_KEY, "", 42001L, "ja-JP"));
+			cache.verifyNoMoreInteractions();
+			verify(valueOps).set(CacheKeys.USER_LANGUAGE_KEY + 42001L, "ja-JP");
+			verifyNoMoreInteractions(valueOps);
+			verifyNoInteractions(userClient);
+		}
+	}
+
+	@Test
 	void endpointsDeclareExpectedPermissionGuards() throws NoSuchMethodException {
 		Method validate = UserApiController.class.getMethod("validatePassword", PasswordSubmitVO.class);
 		Method edit = UserApiController.class.getMethod("editPassword", PasswordSubmitVO.class);
-		Method setLanguage = UserApiController.class.getMethod("setLanguage", String.class);
+		Method setLanguage = UserApiController.class.getMethod("setLanguage", String.class, boolean.class);
 
 		assertEquals("hasPermission('crm:user:validatePassword')", validate.getAnnotation(PreAuth.class).value());
 		assertEquals("hasPermission('crm:user:editPassword')", edit.getAnnotation(PreAuth.class).value());

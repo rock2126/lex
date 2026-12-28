@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Run against an isolated Redis, never the development or production database. */
-@EnabledIfEnvironmentVariable(named="VTS_SYMBOL_CACHE_TEST_PORT", matches="\\d+")
+@EnabledIfEnvironmentVariable(named="LEX_SYMBOL_CACHE_TEST_PORT", matches="\\d+")
 class SymbolConfigCacheTest {
     LettuceConnectionFactory factory;
     RedisTemplate<String,Object> template;
@@ -26,7 +26,7 @@ class SymbolConfigCacheTest {
     SymbolConfigCache cache;
 
     @BeforeEach void setup() {
-        factory=new LettuceConnectionFactory("127.0.0.1",Integer.parseInt(System.getenv("VTS_SYMBOL_CACHE_TEST_PORT")));
+        factory=new LettuceConnectionFactory("127.0.0.1",Integer.parseInt(System.getenv("LEX_SYMBOL_CACHE_TEST_PORT")));
         factory.afterPropertiesSet(); factory.start();
         template=new RedisTemplate<>(); template.setConnectionFactory(factory);
         template.setKeySerializer(new StringRedisSerializer()); template.setHashKeySerializer(new StringRedisSerializer());

@@ -21,6 +21,7 @@ import lombok.AllArgsConstructor;
 import org.springblade.core.datascope.handler.ScopeModelHandler;
 import org.springblade.core.secure.config.RegistryConfiguration;
 import org.springblade.core.secure.handler.IPermissionHandler;
+import org.springblade.system.feign.IApiScopeClient;
 import org.springblade.system.handler.ApiScopePermissionHandler;
 import org.springblade.system.handler.DataScopeModelHandler;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
@@ -43,8 +44,8 @@ public class ScopeConfiguration {
 	}
 
 	@Bean
-	public IPermissionHandler permissionHandler() {
-		return new ApiScopePermissionHandler();
+	public IPermissionHandler permissionHandler(IApiScopeClient apiScopeClient) {
+		return new ApiScopePermissionHandler(apiScopeClient);
 	}
 
 }

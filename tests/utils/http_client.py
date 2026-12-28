@@ -1,5 +1,5 @@
 """
-VTS HTTP 会话客户端。
+LEX HTTP 会话客户端。
 
 封装 requests.Session 并提供：
   - 统一注入 Blade-Auth 鉴权头
@@ -8,7 +8,7 @@ VTS HTTP 会话客户端。
 
 用法示例（在测试中通过 `client` fixture 使用）：
 
-    def test_user_info(client: VTSSession):
+    def test_user_info(client: LEXSession):
         resp = client.get("/blade-system/user/info")
         assert resp.status_code == 200
 """
@@ -24,9 +24,9 @@ _RETRY_DELAY = 1.0  # seconds between retries
 _RETRIABLE_EXC = (requests.ConnectionError, requests.Timeout)
 
 
-class VTSSession:
+class LEXSession:
     """
-    轻量 HTTP 会话，面向 VTS 测试场景设计。
+    轻量 HTTP 会话，面向 LEX 测试场景设计。
 
     - base_url: 请求基础 URL，默认 GATEWAY_URL
     - auth_headers: 注入到每次请求的鉴权头

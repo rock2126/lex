@@ -1,9 +1,9 @@
 ---
 name: verify-change
-description: Prove a VTS change with layered deterministic, runtime, and independent evidence before reporting completion.
+description: Prove a LEX change with layered deterministic, runtime, and independent evidence before reporting completion.
 ---
 
-# VTS verification
+# LEX verification
 
 Use this skill after implementation or when reviewing a claimed fix.
 

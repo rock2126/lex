@@ -1,4 +1,4 @@
--- VTS CRM Manager Wave 3 Parity Tables (blade-system & blade-resource)
+-- LEX CRM Manager Wave 3 Parity Tables (blade-system & blade-resource)
 -- Safe idempotent DDL migration with tenant isolation, logical delete, audit columns, and indexes.
 
 SET NAMES utf8mb4;
@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS `blade_brand_setting` (
   `logo_light_url` varchar(1024) DEFAULT '' COMMENT 'Company light logo URL (72x80)',
   `logo_dark_url` varchar(1024) DEFAULT '' COMMENT 'Company dark logo URL (72x80)',
   `login_logo_url` varchar(1024) DEFAULT '' COMMENT 'Login page logo URL (96x96)',
-  `system_title` varchar(64) NOT NULL DEFAULT 'VTS CRM Manager' COMMENT 'Backoffice system title',
+  `system_title` varchar(64) NOT NULL DEFAULT 'LEX CRM Manager' COMMENT 'Backoffice system title',
   `light_theme_json` json NOT NULL COMMENT 'Light mode theme tokens JSON',
   `dark_theme_json` json NOT NULL COMMENT 'Dark mode theme tokens JSON',
   `im_brand_code` varchar(64) DEFAULT 'default' COMMENT 'Optional im-manager brand code',
@@ -136,23 +136,3 @@ CREATE TABLE IF NOT EXISTS `blade_download_job` (
   KEY `idx_download_job_owner_status` (`tenant_id`, `applicant_id`, `job_status`, `is_deleted`) USING BTREE,
   KEY `idx_download_job_expires` (`expires_at`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='CRM Download Center Export Jobs';
-
--- 5. PROP Official Website Config (blade-resource)
-CREATE TABLE IF NOT EXISTS `blade_prop_site_config` (
-  `id` bigint NOT NULL COMMENT 'Primary key (Snowflake ID)',
-  `tenant_id` varchar(12) NOT NULL DEFAULT '000000' COMMENT 'Tenant ID',
-  `version` int NOT NULL DEFAULT 0 COMMENT 'Monotonically increasing published version',
-  `publish_status` varchar(32) NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT | PUBLISHED | MODIFIED',
-  `draft_json` longtext NOT NULL COMMENT 'Multi-language 7-section draft JSON document',
-  `published_json` longtext DEFAULT NULL COMMENT 'Multi-language 7-section published JSON snapshot',
-  `published_at` datetime DEFAULT NULL COMMENT 'Last published timestamp',
-  `create_user` bigint DEFAULT NULL COMMENT 'Creator user ID',
-  `create_dept` bigint DEFAULT NULL COMMENT 'Creator dept ID',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Creation time',
-  `update_user` bigint DEFAULT NULL COMMENT 'Updater user ID',
-  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Update time',
-  `status` int DEFAULT 1 COMMENT 'BladeX base status',
-  `is_deleted` int NOT NULL DEFAULT 0 COMMENT 'Logical delete flag (0=active, 1=deleted)',
-  PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE KEY `uk_prop_site_config_tenant` (`tenant_id`, `is_deleted`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='PROP Official Website Multi-Language Configuration';

@@ -119,6 +119,10 @@ public class AccountManagementTest {
             stmt.execute("create table trade_orders(trade_account_id bigint, create_time timestamp, update_time timestamp, finish_time timestamp, create_reason varchar, status varchar)");
             stmt.execute("create table trade_bag_order(trade_account_id bigint, status varchar, profit decimal)");
             stmt.execute("insert into trade_account_group (id,is_deleted,status,currency_unit,is_simulate) values(2,0,'1','USD',0),(3,0,'0','USD',0),(4,0,'1','USD',0)");
+            stmt.execute("alter table blade_user add (last_login_address varchar, phone_area_code varchar, phone varchar, email varchar)");
+            stmt.execute("update blade_user set last_login_address = '日本 东京 运营商' where id = 7");
+            stmt.execute("alter table crm_client add country varchar");
+            stmt.execute("update crm_client set country = '中国' where id = 7");
             var mapper = session.getMapper(AccountMapper.class);
             assertFalse(mapper.closureBlocked(101L));
             stmt.execute("insert into payment_withdrawal_order values(101,0,5)");
@@ -155,6 +159,16 @@ public class AccountManagementTest {
             var rows = mapper.selectAccountPage(null, query, null, "test");
             assertEquals(List.of(101L), rows.stream().map(AccountEntity::getId).toList());
             assertEquals(rows.get(0).getCreateTime(), rows.get(0).getLastTradeTime());
+            assertEquals("日本", rows.get(0).getLastLoginCountry());
+            assertEquals("中国", rows.get(0).getCountry());
+            var detail = service.getAccountDetail(101L);
+            assertNull(detail.getLastLoginCountry());
+            assertNull(detail.getCountry());
+            stmt.execute("update blade_user set last_login_address = '127.0.0.1' where id = 7");
+            session.clearCache();
+            var withoutLocation = mapper.selectAccountPage(null, query, null, "test").get(0);
+            assertNull(withoutLocation.getLastLoginCountry());
+            assertEquals("中国", withoutLocation.getCountry());
             stmt.execute("insert into trade_orders values (101,current_timestamp,current_timestamp,'2025-06-01 10:00:00','60','10'),(101,current_timestamp,current_timestamp,'2025-06-02 10:00:00','60','10')");
             query.setStoppedOut(true);
             var stopped = mapper.selectAccountPage(null, query, null, "test");

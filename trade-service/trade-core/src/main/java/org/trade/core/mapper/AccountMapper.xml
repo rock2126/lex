@@ -121,6 +121,10 @@
             ag.group_code, ag.group_name, ag.fund_transfer, ag.order_mode, ag.enable_isolated, ag.is_simulate,
             ag.add_advance_charge, ag.compel_close_ratio, ag.enable_connect, ag.enable_trade,
             coalesce(nullif(u.real_name, ''), u.name) as user_name, u.account as user_account,
+            <if test="tenantId != null">
+                nullif(trim(c.country), '') as country,
+                trim(regexp_substr(trim(u.last_login_address), '^[一-鿿·]{2,20}( |$)')) as last_login_country,
+            </if>
             <if test="tenantId == null">
                 u.phone_area_code as user_phone_area_code, u.phone as user_phone, u.email as user_email,
             </if>

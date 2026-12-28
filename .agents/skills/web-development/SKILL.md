@@ -1,9 +1,9 @@
 ---
 name: web-development
-description: Implement or review VTS UmiJS web features in vts-client, vts-crm-manager, or vts-agent-client.
+description: Implement or review LEX UmiJS web features in lex-client, lex-crm-manager, or lex-agent-client.
 ---
 
-# VTS web development
+# LEX web development
 
 1. Read the target `package.json`, request wrapper, route/access model, service module, and nearest page.
 2. Preserve UmiJS, React, Ant Design, Pro Components, MobX, ahooks, i18n, auth, export, and environment conventions.

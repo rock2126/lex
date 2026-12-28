@@ -35,10 +35,10 @@ class OperationUserDaymoneyQueryTest {
     }
 
     @Test void strictMySqlSupportsCountAndDateOrderedPaging() throws Exception {
-        String url = System.getenv("VTS_SQL_TEST_URL");
+        String url = System.getenv("LEX_SQL_TEST_URL");
         assumeTrue(url != null, "Local MySQL integration connection was not supplied");
-        try (Connection connection = DriverManager.getConnection(url, "root", System.getenv("VTS_SQL_TEST_PASSWORD"))) {
-            String schema = "vts_daymoney_regression_" + Long.toUnsignedString(System.nanoTime());
+        try (Connection connection = DriverManager.getConnection(url, "root", System.getenv("LEX_SQL_TEST_PASSWORD"))) {
+            String schema = "lex_daymoney_regression_" + Long.toUnsignedString(System.nanoTime());
             try (var setup = connection.createStatement()) { setup.execute("CREATE DATABASE " + schema); }
             connection.setCatalog(schema);
             try {

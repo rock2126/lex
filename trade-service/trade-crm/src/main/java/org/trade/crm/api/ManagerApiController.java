@@ -203,6 +203,14 @@ public class ManagerApiController extends BladeController {
 
 
 	@ApiLog(value = "登录成功验证谷歌验证码")
+	@PostMapping("/checkGoogleCode")
+	@ApiOperationSupport(order = 90)
+	@Operation(summary = "验证登录动态码")
+	public R<Boolean> verifyLoginCode(@Valid @RequestBody VerifyGoogleCodeDTO body) {
+		return R.data(managerService.checkGoogleCode(body));
+	}
+
+	@ApiLog(value = "登录成功验证谷歌验证码")
 	@GetMapping("/checkGoogleCode")
 	@ApiOperationSupport(order = 90)
 	//@PreAuth("hasPermission('crm:manager:check')")

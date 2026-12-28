@@ -8,7 +8,7 @@ services:
 
   database-init:
     image: mysql:8.0
-    entrypoint: ["/bin/sh", "/opt/vts-database/init.sh"]
+    entrypoint: ["/bin/sh", "/opt/lex-database/init.sh"]
     network_mode: "host"
     restart: "no"
     environment:
@@ -21,7 +21,7 @@ services:
       VTS_DATABASE_ACTION: "${VTS_DATABASE_ACTION:-init}"
       VTS_SEED_SECRETS_JSON: "${VTS_SEED_SECRETS_JSON:-}"
     volumes:
-      - "${VTS_DATABASE_BUNDLE:-../database}:/opt/vts-database:ro"
+      - "${VTS_DATABASE_BUNDLE:-../database}:/opt/lex-database:ro"
 
 
   ####################################################################################################

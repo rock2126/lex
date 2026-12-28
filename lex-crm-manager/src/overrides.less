@@ -1,0 +1,655 @@
+/* stylelint-disable */
+// /**高优先级全局样式文件。该文件一般专用于覆盖第三方库样式，其中所有 CSS 选择器都会附加 body 前缀以抬高优先级。**/
+
+// .ant-menu.ant-menu-sub {
+//   padding-left: 0 !important;
+// }
+
+.ant-pro-sider-logo {
+  justify-content: center !important;
+  border: none !important;
+}
+
+// .ant-pro-base-menu-vertical-collapsed .ant-menu-submenu-selected > .ant-menu-submenu-title {
+//   background-color: rgba(0, 0, 0, 0.04) !important;
+// }
+
+// .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-selected {
+//   color: #051c2c !important;
+//   background-color: #eee !important;
+// }
+
+.ant-pro-base-menu-inline-icon,
+.ant-pro-base-menu-vertical-icon,
+.ant-pro-base-menu-vertical-item-icon {
+  width: 22px !important;
+}
+.ant-pro-base-menu-inline-item-text {
+  font-family: pf-bold !important;
+}
+
+// .ant-menu-inline .ant-menu-sub {
+//   background: transparent !important;
+// }
+// .css-dev-only-do-not-override-lsyxfx.ant-menu-light:not(.ant-menu-horizontal) .ant-menu-submenu-title:hover,
+// .css-dev-only-do-not-override-lsyxfx.ant-menu-light > .ant-menu:not(.ant-menu-horizontal) .ant-menu-submenu-title:hover {
+//   background-color: transparent;
+// }
+// .css-dev-only-do-not-override-lsyxfx.ant-menu-light.ant-menu-root.ant-menu-inline,
+// .css-dev-only-do-not-override-lsyxfx.ant-menu-light > .ant-menu.ant-menu-root.ant-menu-inline,
+// .css-dev-only-do-not-override-lsyxfx.ant-menu-light.ant-menu-root.ant-menu-vertical,
+// .css-dev-only-do-not-override-lsyxfx.ant-menu-light > .ant-menu.ant-menu-root.ant-menu-vertical {
+//   border-right: none;
+// }
+
+// .ant-carousel .slick-dots li.slick-active button {
+//   background: #000000 !important;
+// }
+// .ant-carousel .slick-dots li button {
+//   background: #6a7073 !important;
+// }
+
+.ant-pagination-item.ant-pagination-item-active,
+.ant-pagination:not(.ant-pagination-disabled) .ant-pagination-item:not(.ant-pagination-item-active):hover {
+  background: var(--btn-primary) !important;
+}
+.ant-pagination:not(.ant-pagination-disabled) .ant-pagination-item:not(.ant-pagination-item-active):hover a {
+  color: #fff !important;
+}
+.ant-pagination .ant-pagination-item-active a {
+  color: #fff !important;
+}
+
+.ant-pagination .ant-pagination-item,
+.ant-pagination.ant-table-pagination .ant-pagination-prev {
+  margin-right: 8px !important;
+}
+.ant-pagination:not(.ant-pagination-disabled) .ant-pagination-item:not(.ant-pagination-item-active) {
+  border: 1px solid var(--crm-border, #e2e8f0) !important;
+}
+.ant-pagination .ant-pagination-next,
+.ant-pagination .ant-pagination-prev {
+  border: 1px solid var(--crm-border, #e2e8f0) !important;
+}
+// .ant-pagination .ant-pagination-item-link {
+//   margin-top: -2px;
+// }
+
+.table-even {
+  background: var(--crm-surface-subtle, #f8fafc);
+  .ant-table-cell-fix-left,
+  .ant-table-cell-fix-right {
+    background: var(--crm-surface-subtle, #f8fafc) !important;
+  }
+}
+.table-odd {
+  background: var(--bg-primary, #ffffff);
+}
+
+.no-table-bordered {
+  .ant-table-wrapper .ant-table-tbody > tr > td {
+    border-bottom: none !important;
+  }
+}
+
+// 修复在弹窗中搜索表单样式问题
+.table-in-modal {
+  .ant-pro-query-filter-row {
+    align-items: end !important;
+  }
+  .ant-form {
+    margin-bottom: 30px !important;
+    background: var(--bg-primary, #ffffff) !important;
+  }
+}
+
+.ant-modal-wrap.modal-no-padding .ant-modal-content {
+  padding: 0;
+  .ant-modal-header {
+    padding-top: 20px;
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+  .ant-modal-footer {
+    padding: 20px;
+  }
+  .ant-modal-close {
+    top: 24px !important;
+  }
+  .ant-modal-close {
+    width: 26px !important;
+    height: 26px !important;
+  }
+}
+
+// .phoneSelect .ant-input-group-addon {
+//   background-color: #fff !important;
+// }
+
+// .ant-layout-sider-children {
+//   display: flex;
+//   flex-direction: column;
+//   height: 100%;
+// }
+
+// 隐藏Tabbar下划线
+.custom-tabbar .ant-tabs-ink-bar {
+  visibility: hidden;
+}
+// 隐藏tabbar底部边框线
+.hide-tabbar-border {
+  .ant-tabs-nav::before {
+    border-bottom: none !important;
+  }
+}
+
+// antd message 样式修改
+.custom-message-wrapper {
+  .ant-message-notice-content {
+    padding: 11px 42px !important;
+    background: rgba(1, 1, 1, 0.6) !important;
+    border-radius: 29px !important;
+  }
+  .ant-message-custom-content {
+    color: #fff !important;
+    font-weight: 500 !important;
+    font-size: 16px !important;
+  }
+}
+
+// .ant-typography-copy {
+//   color: #6a7073 !important;
+// }
+
+// .adm-tabs-tab-active {
+//   color: #051c2c !important;
+// }
+
+// .adm-tabs {
+//   --active-line-color: #051c2c !important;
+//   --active-title-color: #051c2c !important;
+// }
+
+// 菜单字体
+@media (max-width: 768px) {
+  .ant-pro-base-menu-inline-item-text,
+  .ant-menu-title-content {
+    font-size: 16px !important;
+  }
+  .pc-popup-menu {
+    .ant-menu-item,
+    .ant-menu-submenu-title {
+      margin-bottom: 12px !important;
+      padding-left: 10px !important;
+    }
+    .ant-menu {
+      border-right: none !important;
+    }
+  }
+}
+
+// 修改投影
+.ant-pro-card-hoverable:hover {
+  box-shadow: 0 1px 2px -2px #00000029, 0 3px 6px #0000001f, 0 5px 12px -50px #00000017 !important;
+}
+
+// 导出按钮宽度
+.export-btn .ant-btn-icon {
+  width: 20px !important;
+}
+
+// 紧凑表格默认隐藏筛选标签；日志页保留标签，明确各查询条件的含义。
+.standard-table:not(.crm-log-viewer) .ant-form-item-no-colon {
+  display: none !important;
+}
+
+.standard-table {
+  // 表格按钮靠近左边
+  .ant-form-item-control-input-content {
+    text-align: left !important;
+  }
+}
+
+// 滑块颜色
+.adm-slider-fill {
+  background-color: #051c2c !important;
+}
+
+.adm-center-popup-close.adm-plain-anchor {
+  color: #051c2c;
+}
+
+// 按钮颜色，覆盖antd按钮颜色
+// .ant-btn-primary {
+//   background: var(--btn-primary) !important;
+// }
+// .ant-btn-default {
+//   &:hover {
+//     color: var(--btn-primary) !important;
+//     border-color: var(--btn-primary) !important;
+//     svg {
+//       fill: var(--color-brand-primary) !important;
+//     }
+//   }
+// }
+// 修改默认按钮悬停效果
+.ant-btn-default {
+  &:hover {
+    color: var(--color-text-primary) !important;
+    background-color: var(--hover-primary-bg, #f1f5f9) !important;
+    border-color: var(--crm-border, #cbd5e1) !important;
+  }
+}
+
+// 搜索栏元素设置对齐方式
+.custom-search-form-item {
+  .ant-space-align-center {
+    width: 100%;
+    .ant-space-item {
+      width: 100%;
+      & > div:first-child {
+        justify-content: space-between;
+        width: 100%;
+      }
+    }
+  }
+}
+
+// 侧边栏菜单图标大小
+.ant-pro-base-menu-inline-item-icon,
+.ant-pro-base-menu-vertical-item-icon {
+  svg {
+    width: 22px;
+    height: 23px;
+  }
+}
+
+.ant-switch.ant-switch-checked {
+  background: var(--color-brand-primary) !important;
+}
+
+// 按钮禁用样式
+.ant-btn-primary:disabled {
+  color: var(--btn-disabled-text-color, #6a7073) !important;
+  background: var(--btn-disabled-bg, #efefef) !important;
+}
+
+// 修改select、input size为lg的组件字体大小
+.ant-select-lg,
+.ant-select-lg .ant-select-selector,
+.ant-input-affix-wrapper-lg,
+.ant-input-lg,
+.ant-input-number-lg {
+  font-size: 14px !important;
+}
+.ant-input-affix-wrapper-lg {
+  padding-top: 8.5px !important;
+  padding-bottom: 8.5px !important;
+}
+.ant-input-group-wrapper-lg {
+  padding-top: 1.5px !important;
+  padding-bottom: 1.5px !important;
+}
+
+.ant-select-tree-treenode-active .ant-select-tree-node-content-wrapper {
+  outline: none !important;
+}
+
+// 修改树形结构多选样式
+.ant-select-tree-checkbox-checked .ant-select-tree-checkbox-inner {
+  background: var(--color-brand-primary) !important;
+}
+.ant-select-tree-checkbox-indeterminate .ant-select-tree-checkbox-inner:after {
+  background: var(--color-brand-primary) !important;
+}
+
+// 修改菜单样式
+.ant-layout-sider {
+  .ant-menu-item:not(.ant-menu-item-selected):active {
+    background: rgba(0, 0, 0, 0.03) !important;
+  }
+  .ant-menu-submenu-title:active {
+    background: rgba(0, 0, 0, 0.03) !important;
+  }
+}
+
+.ant-tree .ant-tree-checkbox-disabled .ant-tree-checkbox-inner:after {
+  border-color: rgba(255, 255, 255, 0.6) !important;
+}
+
+.ant-dropdown-menu .ant-dropdown-menu-item.ant-dropdown-menu-item-danger:not(.ant-dropdown-menu-item-disabled):hover {
+  color: var(--color-red-600) !important;
+  background-color: #ff4d4f0f !important;
+}
+
+.ant-typography-copy {
+  color: var(--color-text-primary) !important;
+  &:hover {
+    color: #1677ff !important;
+  }
+}
+
+.ant-app {
+  height: 100%;
+}
+
+// 去掉输入框outline
+input:focus {
+  outline: none !important;
+}
+
+// 隱藏的表單項
+.hide-form-item {
+  .ant-form-item-control-input {
+    display: none !important;
+  }
+}
+/* 自定义树形组件样式 */
+.custom-tree {
+  .ant-tree-node-content-wrapper:hover {
+    // background-color: transparent !important; /* 不设置鼠标悬停的背景色 */
+  }
+
+  /* 没有兄弟节点 ant-tree-checkbox 的 ant-tree-switcher-noop */
+  .ant-tree-switcher-noop:not(:has(+ .ant-tree-checkbox)) {
+    // margin-right: 4px;
+  }
+
+  /* 有兄弟节点 ant-tree-checkbox 的 ant-tree-switcher-noop */
+  .ant-tree-switcher-noop:has(+ .ant-tree-checkbox) {
+    margin-right: 4px;
+  }
+
+  /* 为 ant-tree-switcher-noop 的兄弟节点 ant-tree-checkbox 添加右边距 */
+  .ant-tree-switcher-noop + .ant-tree-checkbox {
+    margin-right: 4px;
+  }
+
+  /* 自定义 checkbox 位置 */
+  .ant-tree-node-content-wrapper {
+    display: flex;
+    // flex-direction: row-reverse; /* 调整复选框位置 */
+  }
+
+  .ant-tree-treenode {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .ant-tree-node-content-wrapper {
+    flex-direction: row;
+  }
+
+  /* 只调整父节点的 checkbox 位置 */
+  // .ant-tree-treenode[aria-expanded]:not(.ant-tree-treenode-leaf) > .ant-tree-checkbox {
+  //   order: 1; /* 将 checkbox 放到末尾 */
+  //   margin-left: auto; /* 让 checkbox 靠右对齐 */
+  // }
+}
+
+// 去掉tabs的focus样式
+.ant-tabs .ant-tabs-tab.ant-tabs-tab-focus .ant-tabs-tab-btn {
+  outline: none !important;
+}
+
+body .position-table-expand-row .ant-table-cell-fix-left,
+body .position-table-expand-row .ant-table-cell-fix-right {
+  background: var(--crm-surface-subtle, #f8fafc) !important;
+}
+body .position-table-expand-row .ant-table-cell-row-hover {
+  background: var(--crm-surface-subtle, #f8fafc) !important;
+}
+
+// Reserve real space for query actions; legacy fractional colSize values otherwise
+// let buttons escape their grid column on both desktop and mobile screens.
+.crm-layout .standard-table .ant-pro-query-filter-row > .ant-col:not(.ant-pro-query-filter-row-split) {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 160px;
+  max-width: 100%;
+}
+
+@media (max-width: 767px) {
+  .crm-layout .standard-table .ant-pro-query-filter-row > .ant-col {
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .crm-layout .standard-table .ant-pro-query-filter-row-split {
+    .ant-picker,
+    .ant-select,
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-input-number {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+  }
+}
+
+// Operation cells contain actions, not plain status text. Cover existing custom
+// renderers as well as the shared keyboard-accessible TableAction component.
+.ant-table .option-column {
+  white-space: nowrap;
+}
+.ant-table .option-column a,
+.crm-table-action {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.ant-table .option-column a:not([aria-disabled='true']):not(.pointer-events-none),
+.ant-table .option-column .crm-table-action:not(:disabled),
+.crm-table-action:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 9px;
+  border: 1px solid var(--crm-action-border, rgba(37, 99, 235, 0.24));
+  border-radius: 6px;
+  color: var(--crm-action-color, var(--color-brand-primary)) !important;
+  background: var(--crm-action-bg, rgba(37, 99, 235, 0.07));
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+
+  &:hover {
+    color: var(--crm-action-hover-color, #1d4ed8) !important;
+    background: var(--crm-action-hover-bg, rgba(37, 99, 235, 0.14));
+    border-color: var(--crm-action-color, var(--color-brand-primary));
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: 2px;
+  }
+}
+.ant-table .option-column .crm-table-action.ant-btn-dangerous:not(:disabled) {
+  color: var(--crm-danger-color, var(--color-red)) !important;
+  background: var(--crm-danger-bg, rgba(220, 38, 38, 0.07));
+  border-color: var(--crm-danger-border, rgba(220, 38, 38, 0.24));
+  &:hover {
+    color: var(--crm-danger-hover-color, #b91c1c) !important;
+    border-color: var(--crm-danger-color, var(--color-red));
+    background: var(--crm-danger-hover-bg, rgba(220, 38, 38, 0.14));
+  }
+}
+.ant-table .option-column [aria-disabled='true'],
+.ant-table .option-column .pointer-events-none,
+.crm-table-action:disabled {
+  color: var(--color-text-weak) !important;
+  background: transparent;
+  border-color: transparent;
+  cursor: not-allowed;
+}
+// Identifiers and other linked cells retain a lighter link treatment.
+.ant-table td:not(.option-column) a,
+.ant-table td [role='link'] {
+  color: var(--color-brand-primary);
+  cursor: pointer;
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+// Clean 2x2 four-dot clockwise pulsing loader (no spinning ring)
+.lex-bubble-loader {
+  --lex-loader-size: 18px;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  place-items: center;
+  gap: calc(var(--lex-loader-size) * 0.2);
+  width: var(--lex-loader-size);
+  height: var(--lex-loader-size);
+  vertical-align: middle;
+}
+
+.ant-spin-sm .lex-bubble-loader {
+  --lex-loader-size: 14px;
+}
+
+.ant-spin-lg .lex-bubble-loader {
+  --lex-loader-size: 22px;
+}
+
+// Hide empty-state illustration underneath table loading overlay so only one clean loader appears
+.ant-spin-blur .ant-table-placeholder .ant-empty,
+.ant-table-wrapper .ant-spin-nested-loading > div > .ant-spin ~ .ant-spin-container .ant-table-placeholder .ant-empty {
+  visibility: hidden !important;
+}
+
+.ant-spin .lex-bubble-loader.ant-spin-dot {
+  width: var(--lex-loader-size) !important;
+  height: var(--lex-loader-size) !important;
+  display: inline-grid !important;
+  transform: none !important;
+  animation: none !important;
+}
+
+.lex-grid-dot {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background-color: var(--lex-loader-color);
+  opacity: 0.25;
+  will-change: opacity, transform;
+  animation: lex-grid-dot-pulse 1.04s ease-in-out infinite;
+}
+
+// Clockwise order: top-left -> top-right -> bottom-right -> bottom-left
+.lex-grid-dot-1 {
+  animation-delay: 0s;
+}
+
+.lex-grid-dot-2 {
+  animation-delay: 0.26s;
+}
+
+.lex-grid-dot-4 {
+  animation-delay: 0.52s;
+}
+
+.lex-grid-dot-3 {
+  animation-delay: 0.78s;
+}
+
+@keyframes lex-grid-dot-pulse {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.88);
+  }
+  35% {
+    opacity: 0.96;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0.42;
+    transform: scale(0.92);
+  }
+}
+
+// Replace all Ant Design inline LoadingOutlined spinners (Button loading, Select loading,
+// Switch loading, Modal confirmLoading, message.loading, etc.) with the same 2x2 four-dot pulse.
+.anticon.anticon-loading {
+  position: relative;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  animation: none !important;
+  transform: none !important;
+
+  > svg {
+    display: none !important;
+    animation: none !important;
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0.04em;
+    left: 0.04em;
+    width: 0.38em;
+    height: 0.38em;
+    border-radius: 50%;
+    background-color: color-mix(in srgb, currentColor 96%, transparent);
+    box-shadow:
+      0.54em 0 0 0 color-mix(in srgb, currentColor 32%, transparent),
+      0.54em 0.54em 0 0 color-mix(in srgb, currentColor 22%, transparent),
+      0 0.54em 0 0 color-mix(in srgb, currentColor 55%, transparent);
+    animation: lex-inline-grid-pulse 1.04s ease-in-out infinite;
+  }
+}
+
+.ant-btn-loading-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  .anticon.anticon-loading {
+    width: 12px;
+    height: 12px;
+    font-size: 12px;
+  }
+}
+
+@keyframes lex-inline-grid-pulse {
+  0%,
+  100% {
+    background-color: color-mix(in srgb, currentColor 96%, transparent);
+    box-shadow:
+      0.54em 0 0 0 color-mix(in srgb, currentColor 32%, transparent),
+      0.54em 0.54em 0 0 color-mix(in srgb, currentColor 22%, transparent),
+      0 0.54em 0 0 color-mix(in srgb, currentColor 55%, transparent);
+  }
+  25% {
+    background-color: color-mix(in srgb, currentColor 55%, transparent);
+    box-shadow:
+      0.54em 0 0 0 color-mix(in srgb, currentColor 96%, transparent),
+      0.54em 0.54em 0 0 color-mix(in srgb, currentColor 32%, transparent),
+      0 0.54em 0 0 color-mix(in srgb, currentColor 22%, transparent);
+  }
+  50% {
+    background-color: color-mix(in srgb, currentColor 22%, transparent);
+    box-shadow:
+      0.54em 0 0 0 color-mix(in srgb, currentColor 55%, transparent),
+      0.54em 0.54em 0 0 color-mix(in srgb, currentColor 96%, transparent),
+      0 0.54em 0 0 color-mix(in srgb, currentColor 32%, transparent);
+  }
+  75% {
+    background-color: color-mix(in srgb, currentColor 32%, transparent);
+    box-shadow:
+      0.54em 0 0 0 color-mix(in srgb, currentColor 22%, transparent),
+      0.54em 0.54em 0 0 color-mix(in srgb, currentColor 55%, transparent),
+      0 0.54em 0 0 color-mix(in srgb, currentColor 96%, transparent);
+  }
+}

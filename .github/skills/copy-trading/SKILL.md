@@ -1,9 +1,9 @@
 ---
 name: copy-trading
-description: Develop and review VTS copy-trading and signal-source flows in trade-service/trade-social.
+description: Develop and review LEX copy-trading and signal-source flows in trade-service/trade-social.
 ---
 
-# VTS copy trading
+# LEX copy trading
 
 Use this skill for follow, unfollow, signal-source, subscription, copy-order, and social-trading work.
 

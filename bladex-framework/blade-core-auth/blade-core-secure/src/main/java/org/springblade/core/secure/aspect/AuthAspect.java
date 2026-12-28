@@ -25,7 +25,6 @@
  */
 package org.springblade.core.secure.aspect;
 
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -39,7 +38,6 @@ import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.tool.api.ResultCode;
 import org.springblade.core.tool.utils.ClassUtil;
 import org.springblade.core.tool.utils.StringUtil;
-import org.springblade.core.tool.utils.WebUtil;
 import org.springframework.beans.BeansException;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
@@ -52,10 +50,6 @@ import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.lang.NonNull;
 
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.List;
-
-import static org.springblade.core.launch.constant.TokenConstant.AUTH_HEADER;
 
 /**
  * AOP 鉴权
@@ -92,8 +86,11 @@ public class AuthAspect implements ApplicationContextAware {
 		if (handleAuth(point)) {
 			return point.proceed();
 		}
-		this.handleLogger(point);
-		throw new SecureException(ResultCode.UN_AUTHORIZED);
+		if (!AuthUtil.hasAuth()) {
+			throw new SecureException(ResultCode.UN_AUTHORIZED);
+		}
+		log.warn("PreAuth denied access to {}", point.getSignature().toShortString());
+		throw new SecureException(ResultCode.REQ_REJECT);
 	}
 
 	/**
@@ -151,56 +148,6 @@ public class AuthAspect implements ApplicationContextAware {
 			context.setVariable(methodParam.getParameterName(), args[i]);
 		}
 		return context;
-	}
-
-	/**
-	 * 记录日志
-	 */
-	private void handleLogger(ProceedingJoinPoint point) {
-		HttpServletRequest request = WebUtil.getRequest();
-		if (request != null && AuthUtil.hasAuth()) {
-			// 读取权限注解，优先方法上，没有则读取类
-			MethodSignature ms = (MethodSignature) point.getSignature();
-			Method method = ms.getMethod();
-			PreAuth preAuth = ClassUtil.getAnnotation(method, PreAuth.class);
-			String menu = preAuth.menu();
-			String role = preAuth.role();
-			String permission = preAuth.permission();
-			String value = preAuth.value();
-			// 获取preAuth注解有值的定义
-			StringBuilder authMessage = new StringBuilder();
-			if (StringUtil.isNotBlank(menu)) {
-				authMessage.append("menu[").append(menu).append("] ");
-			}
-			if (StringUtil.isNotBlank(role)) {
-				authMessage.append("role[").append(role).append("] ");
-			}
-			if (StringUtil.isNotBlank(permission)) {
-				authMessage.append("permission[").append(permission).append("] ");
-			}
-			if (StringUtil.isNotBlank(value)) {
-				authMessage.append("SpEL[").append(value).append("] ");
-			}
-			// 记录日志
-			List<Object> authArgs = new ArrayList<>();
-			String authLogger = "\n\n================  PreAuth Start  ================" +
-				"\nPreAuth : {}" +
-				"\nClientId : {}" +
-				"\nBladeAuth : {}" +
-				"\nBladeUser : {}" +
-				"\nRequestURI : {}" +
-				"\nRequestIP: {}" +
-				"\nRequestParam: {}" +
-				"\n================  PreAuth  End   ================\n";
-			authArgs.add(authMessage.toString());
-			authArgs.add(AuthUtil.getClientId(request));
-			authArgs.add(WebUtil.getHeader(AUTH_HEADER));
-			authArgs.add(AuthUtil.getUser());
-			authArgs.add(WebUtil.getRequestURI(request));
-			authArgs.add(WebUtil.getIP(request));
-			authArgs.add(WebUtil.getRequestContent(request));
-			log.warn(authLogger, authArgs.toArray());
-		}
 	}
 
 	private ApplicationContext applicationContext;

@@ -41,7 +41,7 @@ python3 native/mt5-worker/build.py --check --image native/mt5-worker/terminal-im
 
 ## Java 路径
 
-从 vts 仓库根目录或 trade-quote-mt5 模块目录启动 Java 时，默认读取本目录的 compute / terminal-image。
+从 lex 仓库根目录或 trade-quote-mt5 模块目录启动 Java 时，默认读取本目录的 compute / terminal-image。
 其他工作目录可用 JVM 参数指定目录：
 
 ```sh
@@ -71,7 +71,7 @@ Alpine 的构建依赖为 `gcc musl-dev linux-headers llvm20 python3`；可通�
 重新打包 `trade-market` 并构建 Docker 镜像后，从仓库根目录更新服务：
 
 ```sh
-docker compose -p vts --env-file deploy/docker-compose/.env.dev \
+docker compose -p lex --env-file deploy/docker-compose/.env.dev \
   -f deploy/docker-compose/docker-compose_dev.yml up -d --no-deps trade-market
 ```
 

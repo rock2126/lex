@@ -135,6 +135,12 @@ public class AccountPageVO extends AccountEntity {
 	@Schema(description = "用户邮箱")
 	private String userEmail;
 
+	@Schema(description = "客户最近登录 IP 所在国家或地区")
+	private String lastLoginCountry;
+
+	@Schema(description = "客户注册国家或地区")
+	private String country;
+
 	// ---------------------- 统计 ----------------------
 
 	/**

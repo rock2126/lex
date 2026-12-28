@@ -1,6 +1,6 @@
-# VTS Test Suite
+# LEX Test Suite
 
-基于 **pytest** 的多层测试框架，覆盖 VTS 平台所有核心服务的 REST API、WebSocket、工具模块边界及高并发场景。
+基于 **pytest** 的多层测试框架，覆盖 LEX 平台所有核心服务的 REST API、WebSocket、工具模块边界及高并发场景。
 
 ---
 
@@ -18,7 +18,7 @@ tests/
 │   │   └── test_config.py    # 配置默认值 & env 覆盖逻辑
 │   └── utils/
 │       ├── test_assertions.py # assert_blade_ok / assert_page_ok 等工具函数
-│       └── test_http_client.py# VTSSession 重试逻辑、header 注入
+│       └── test_http_client.py# LEXSession 重试逻辑、header 注入
 │
 ├── integration/               # 集成测试（需要 Docker Compose 环境运行）
 │   ├── conftest.py            # 自动打 integration 标记
@@ -55,7 +55,7 @@ tests/
 └── utils/                     # 共享工具（所有层均可使用）
     ├── assertions.py          # BladeX R<T> 断言工具
     ├── captcha.py             # 从 Redis 读取验证码
-    └── http_client.py         # VTSSession（预鉴权 + GET 网络错误重试）
+    └── http_client.py         # LEXSession（预鉴权 + GET 网络错误重试）
 ```
 
 ---
@@ -88,14 +88,14 @@ cp .env.example .env
 
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
-| `VTS_GATEWAY_URL` | `http://localhost:8000` | API 网关地址 |
-| `VTS_AUTH_DIRECT_URL` | `http://localhost:8100` | blade-auth 直连地址（fallback） |
-| `VTS_REDIS_HOST` | `localhost` | Redis 主机 |
-| `VTS_REDIS_PASSWORD` | `blade` | Redis 密码 |
-| `VTS_ADMIN_USERNAME` | `admin` | 测试账户 |
-| `VTS_ADMIN_PASSWORD_MD5` | `4e71002969...` | 密码 MD5（默认 `Aa123456.`） |
-| `VTS_WS_URL` | `ws://localhost:19109/websocketServer` | WebSocket 地址 |
-| `VTS_HTTP_TIMEOUT` | `10` | HTTP 超时（秒） |
+| `LEX_GATEWAY_URL` | `http://localhost:8000` | API 网关地址 |
+| `LEX_AUTH_DIRECT_URL` | `http://localhost:8100` | blade-auth 直连地址（fallback） |
+| `LEX_REDIS_HOST` | `localhost` | Redis 主机 |
+| `LEX_REDIS_PASSWORD` | `blade` | Redis 密码 |
+| `LEX_ADMIN_USERNAME` | `admin` | 测试账户 |
+| `LEX_ADMIN_PASSWORD_MD5` | `4e71002969...` | 密码 MD5（默认 `Aa123456.`） |
+| `LEX_WS_URL` | `ws://localhost:19109/websocketServer` | WebSocket 地址 |
+| `LEX_HTTP_TIMEOUT` | `10` | HTTP 超时（秒） |
 
 ---
 
@@ -203,7 +203,7 @@ pytest -m "not integration and not fuzz"
 | `captcha_pair` | function | `(captcha_key, captcha_code)` 每次新鲜验证码 |
 | `access_token` | session | OAuth2 `access_token` 字符串 |
 | `auth_headers` | session | 预填鉴权头（`Blade-Auth` + `Authorization`） |
-| `client` | session | `VTSSession` 实例，预注入鉴权头 + GET 网络错误重试 |
+| `client` | session | `LEXSession` 实例，预注入鉴权头 + GET 网络错误重试 |
 | `mock_response` | function | unit/ 用 mock 响应（200 + code=200） |
 | `mock_fail_response` | function | unit/ 用 mock 失败响应（code=400） |
 | `mock_page_response` | function | unit/ 用 mock 分页响应 |

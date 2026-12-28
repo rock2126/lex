@@ -1,6 +1,6 @@
-# VTS Copilot instructions
+# LEX Copilot instructions
 
-VTS is a financial trading platform monorepo with Java 17 BladeX services, UmiJS React applications, Flutter, TradingView, a Cloudflare Worker, Python and Node tests, and Docker Compose operations.
+LEX is a financial trading platform monorepo with Java 17 BladeX services, UmiJS React applications, Flutter, TradingView, a Cloudflare Worker, Python and Node tests, and Docker Compose operations.
 
 ## Working method
 
@@ -20,8 +20,8 @@ Check authorization, tenant and object ownership, validation, SQL safety, money 
 
 - Java platform: `bladex-framework/`, `blade-common/`, `blade-service/`, `blade-service-api/` with `org.springblade.*` packages.
 - Java trading: `trade-service/`, `trade-service-api/`, `trade-quote-adapter/` with `org.trade.*` packages.
-- Web: `vts-client/`, `vts-crm-manager/`, `vts-agent-client` using UmiJS, React, Ant Design, Pro Components, MobX, and `pnpm`.
-- Mobile and edge: `vts-app/`, `vts-tradingview/`, `vts-insights-worker/`.
+- Web: `lex-client/`, `lex-crm-manager/`, `lex-agent-client` using UmiJS, React, Ant Design, Pro Components, MobX, and `pnpm`.
+- Mobile and edge: `lex-app/`, `lex-tradingview/`, `lex-insights-worker/`.
 - Tests and operations: `tests/`, `deploy/docker-compose/`, `.github/workflows/`, and `Makefile`.
 
 ## Enforcement

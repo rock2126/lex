@@ -23,7 +23,10 @@ public final class ManagerApiKeyValidator {
 	public static final int NAME_MAX_LENGTH = 256;
 	public static final int REMARK_MAX_LENGTH = 256;
 	public static final int WILDCARD_MAX_LENGTH = 512;
-	public static final String SECRET_PREFIX = "vts_mk_";
+	private static final Set<String> INSTRUCTIONS = Set.of("OPEN", "CLOSE", "CLOSE_BY", "CLOSE_PARTIAL", "PENDING", "CANCEL_PENDING", "MODIFY");
+	private static final Set<String> ORDER_TYPES = Set.of("BUY", "BUYLIMIT", "BUYSTOP", "SELL", "SELLLIMIT", "SELLSTOP");
+	private static final Pattern ACCOUNT_ID = Pattern.compile("[1-9][0-9]{0,18}");
+	private static final Pattern GROUP_PATH = Pattern.compile("(?:Real|Demo|Contest|Prop)(?:/[^/!*,?\\p{Cntrl}]+)+");
 
 	public static final Set<String> VALID_TYPES = Set.of("MANAGER", "TRADING");
 	public static final Set<String> VALID_STATUSES = Set.of("ENABLED", "DISABLED");
@@ -46,10 +49,10 @@ public final class ManagerApiKeyValidator {
 	private ManagerApiKeyValidator() {
 	}
 
-	public static String generatePlaintextSecret() {
+	public static String generatePlaintextSecret(String type) {
 		byte[] bytes = new byte[32];
 		SECURE_RANDOM.nextBytes(bytes);
-		return SECRET_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		return ("TRADING".equals(type) ? "vts_tk_" : "vts_mk_") + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 	}
 
 	public static String sha256Hex(String secret) {
@@ -149,6 +152,9 @@ public final class ManagerApiKeyValidator {
 		if (trimmed.length() > WILDCARD_MAX_LENGTH) {
 			return label + "表达式无效：最多可输入 " + WILDCARD_MAX_LENGTH + " 个字符";
 		}
+		if (trimmed.chars().allMatch(c -> c == ',' || Character.isWhitespace(c))) {
+			return label + "缺少有效规则";
+		}
 		String[] lines = trimmed.split("\\r?\\n");
 		for (String line : lines) {
 			if (line.trim().isEmpty()) {
@@ -195,14 +201,65 @@ public final class ManagerApiKeyValidator {
 		if (StringUtil.isBlank(host)) {
 			return "Webhook URL 必须包含有效域名或主机地址";
 		}
-		String normalizedHost = host.toLowerCase(Locale.ROOT);
+		if (uri.getUserInfo() != null || uri.getFragment() != null || uri.getPort() == 0 || uri.getPort() > 65535) {
+			return "Webhook URL 禁止包含用户信息、片段或无效端口";
+		}
+		String normalizedHost = host.toLowerCase(Locale.ROOT).replaceFirst("[.]$", "");
 		if ("localhost".equals(normalizedHost)
-			|| "0.0.0.0".equals(normalizedHost)
-			|| "::1".equals(normalizedHost)
-			|| "[::1]".equals(normalizedHost)
+			|| normalizedHost.endsWith(".localhost")
+			|| normalizedHost.startsWith("[")
+			|| normalizedHost.matches("(?:0|10|192[.]168|172[.](?:1[6-9]|2[0-9]|3[01]))[.][0-9.]+")
+			|| normalizedHost.matches("(?:0x[0-9a-f]+|[0-9]+)(?:[.](?:0x[0-9a-f]+|[0-9]+))*")
+				&& FirewallRuleValidator.parseIpv4ToUnsignedLong(normalizedHost) == null
 			|| LOOPBACK_IP_PATTERN.matcher(normalizedHost).matches()
 			|| LINK_LOCAL_IP_PATTERN.matcher(normalizedHost).matches()) {
-			return "Webhook URL 禁止指向 localhost、本机回环或元数据地址";
+			return "Webhook URL 请使用公网域名或公网 IPv4 地址";
+		}
+		return null;
+	}
+
+	public static Set<String> accountIds(String csv) {
+		var ids = new LinkedHashSet<String>();
+		if (StringUtil.isNotBlank(csv)) {
+			for (String part : csv.split(",", -1)) {
+				ids.add(part.trim());
+			}
+		}
+		return ids;
+	}
+
+	private static boolean validAccountIds(String csv) {
+		if (csv != null && csv.length() > 65535) {
+			return false;
+		}
+		for (String id : accountIds(csv)) {
+			if (!ACCOUNT_ID.matcher(id).matches() || id.length() == 19 && id.compareTo("9223372036854775807") > 0) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static boolean validSelection(List<String> values, Set<String> options) {
+		return values != null && values.size() <= options.size()
+			&& values.stream().allMatch(item -> item != null && options.contains(item));
+	}
+
+	private static String validateTrading(ManagerApiKeyRequest request) {
+		String group = request.getDefaultAccountGroup();
+		if (group == null || group.length() > WILDCARD_MAX_LENGTH || !GROUP_PATH.matcher(group.trim()).matches()
+			|| List.of(group.split("/")).stream().anyMatch(part -> part.isBlank() || ".".equals(part) || "..".equals(part))) {
+			return "请选择一个有效的默认账户组，不支持通配符";
+		}
+		if (Boolean.TRUE.equals(request.getAllowCreateAccount()) && StringUtil.isBlank(request.getAccountGroupScope())) {
+			return "允许开户时必须指定交易账户组";
+		}
+		if (!validSelection(request.getTradeInstructions(), INSTRUCTIONS) || !validSelection(request.getOrderTypes(), ORDER_TYPES)) {
+			return "交易指令或订单类型无效";
+		}
+		if (Boolean.TRUE.equals(request.getRestrictSpecificAccounts())
+			|| request.getActionPermissions() != null && !request.getActionPermissions().isEmpty()) {
+			return "Trading API Key 不支持 Manager 行为权限";
 		}
 		return null;
 	}
@@ -227,13 +284,26 @@ public final class ManagerApiKeyValidator {
 		if (StringUtil.isNotBlank(request.getStatus()) && !VALID_STATUSES.contains(request.getStatus())) {
 			return "无效的 API Key 状态：" + request.getStatus();
 		}
-		String accountScopeErr = validateWildcardExpression(request.getAccountGroupScope(), "交易账户（组）数据权限");
-		if (accountScopeErr != null) {
-			return accountScopeErr;
+		if (!validAccountIds(request.getAllowedAccountIds()) || !validAccountIds(request.getExcludedAccountIds())) {
+			return "交易账户 ID 必须使用英文逗号分隔的正整数";
 		}
-		String symbolScopeErr = validateWildcardExpression(request.getSymbolGroupScope(), "品种组数据权限");
-		if (symbolScopeErr != null) {
-			return symbolScopeErr;
+		boolean trading = "TRADING".equals(request.getType());
+		if (!trading || StringUtil.isNotBlank(request.getAccountGroupScope())) {
+			String error = validateWildcardExpression(request.getAccountGroupScope(), "交易账户（组）数据权限");
+			if (error != null) {
+				return error;
+			}
+		}
+		String error = trading ? validateTrading(request) : validateWildcardExpression(request.getSymbolGroupScope(), "品种组数据权限");
+		if (error != null) {
+			return error;
+		}
+		if (!trading && Boolean.TRUE.equals(request.getRestrictSpecificAccounts())
+			&& accountIds(request.getExcludedAccountIds()).containsAll(accountIds(request.getAllowedAccountIds()))) {
+			return "仅允许指定账户时请填写至少一个未被排除的 ID";
+		}
+		if (request.getIpWhitelist() != null && request.getIpWhitelist().stream().anyMatch(StringUtil::isBlank)) {
+			return "IP 白名单不能包含空项";
 		}
 		List<String> ipEntries = sanitizeIpWhitelist(request.getIpWhitelist());
 		List<String> invalidIps = ipEntries.stream().filter(entry -> !isValidCidrOrIpv4(entry)).toList();

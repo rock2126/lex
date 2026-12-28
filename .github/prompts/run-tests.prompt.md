@@ -1,6 +1,6 @@
 ---
 name: run-tests
-description: Select and run the smallest relevant VTS validation for the current change.
+description: Select and run the smallest relevant LEX validation for the current change.
 argument-hint: optional changed files or subsystem
 agent: agent
 ---

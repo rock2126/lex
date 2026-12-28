@@ -1,9 +1,9 @@
 ---
 name: testing-validation
-description: Select and run focused validation for VTS Java, web, Flutter, worker, Python, and integration changes.
+description: Select and run focused validation for LEX Java, web, Flutter, worker, Python, and integration changes.
 ---
 
-# VTS testing and validation
+# LEX testing and validation
 
 1. Identify changed files and the owning module.
 2. Read the module package scripts, Makefile target, pytest configuration, README, and CI workflow.

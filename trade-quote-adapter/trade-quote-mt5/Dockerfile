@@ -1,5 +1,5 @@
 FROM eclipse-temurin:17-jre-alpine
-LABEL maintainer="vts-team"
+LABEL maintainer="lex-team"
 LABEL service="trade-quote-mt5"
 
 WORKDIR /app

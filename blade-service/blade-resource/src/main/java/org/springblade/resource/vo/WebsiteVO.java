@@ -22,7 +22,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * VTS网站内容 视图实体类
+ * LEX网站内容 视图实体类
  *
  * @author BladeX
  * @since 2025-07-09

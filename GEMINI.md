@@ -1,4 +1,4 @@
-# VTS Antigravity project rules
+# LEX Antigravity project rules
 
 Apply this file with the nearest `AGENTS.md` and the portable skills in `.agents/skills/`.
 

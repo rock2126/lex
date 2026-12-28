@@ -1,5 +1,5 @@
 FROM eclipse-temurin:17-jre-alpine
-LABEL maintainer="vts-team"
+LABEL maintainer="lex-team"
 LABEL service="im-manager"
 
 RUN if command -v apk >/dev/null; then apk add --no-cache ffmpeg; \

@@ -1,5 +1,5 @@
 INSERT INTO `blade_menu`(`id`, `parent_id`, `code`, `name`, `alias`, `path`, `source`, `sort`, `category`, `action`, `is_open`, `remark`, `is_deleted`)
-VALUES ('1942877427503808514', 1123598815738675201, 'website', 'VTS网站内容', 'menu', '/resource/website', NULL, 1, 1, 0, 1, NULL, 0);
+VALUES ('1942877427503808514', 1123598815738675201, 'website', 'LEX网站内容', 'menu', '/resource/website', NULL, 1, 1, 0, 1, NULL, 0);
 INSERT INTO `blade_menu`(`id`, `parent_id`, `code`, `name`, `alias`, `path`, `source`, `sort`, `category`, `action`, `is_open`, `remark`, `is_deleted`)
 VALUES ('1942877427503808515', '1942877427503808514', 'website_add', '新增', 'add', '/resource/website/add', 'plus', 1, 2, 1, 1, NULL, 0);
 INSERT INTO `blade_menu`(`id`, `parent_id`, `code`, `name`, `alias`, `path`, `source`, `sort`, `category`, `action`, `is_open`, `remark`, `is_deleted`)

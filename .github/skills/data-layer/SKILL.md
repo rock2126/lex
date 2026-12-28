@@ -1,9 +1,9 @@
 ---
 name: data-layer
-description: Design and implement VTS MyBatis Plus, Redis, MQ, transaction, locking, and data-integrity changes.
+description: Design and implement LEX MyBatis Plus, Redis, MQ, transaction, locking, and data-integrity changes.
 ---
 
-# VTS data layer
+# LEX data layer
 
 Use this skill for Mapper interfaces, Mapper XML, persistence services, caches, message producers or consumers, locks, and database transactions.
 

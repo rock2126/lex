@@ -12,6 +12,10 @@ public class ManagerApiKeyRequest {
 	private String type;
 	private String status;
 	private String remark;
+	private String defaultAccountGroup;
+	private List<String> tradeInstructions;
+	private List<String> orderTypes;
+	private Boolean allowCreateAccount;
 	private String accountGroupScope;
 	private Boolean allowTradeRequest;
 	private Boolean restrictSpecificAccounts;

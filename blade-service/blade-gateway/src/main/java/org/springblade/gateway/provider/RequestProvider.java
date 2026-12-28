@@ -32,6 +32,13 @@ import java.util.LinkedHashSet;
  */
 public class RequestProvider {
 
+	public static boolean privatePayload(String path) {
+		return path.contains("/crmApi/client/") || path.contains("/crmClient/")
+			|| path.contains("/coreApi/account/") || path.contains("/paymentApi/report/funding/")
+			|| path.contains("/manager-api-key/") || path.contains("/integrations/")
+			|| path.contains("/crmApi/manager/checkGoogleCode");
+	}
+
 	/**
 	 * 获取原始url
 	 *

@@ -1,9 +1,9 @@
 ---
 name: feature-development
-description: Add a complete VTS feature or REST endpoint using the existing backend, web, Flutter, worker, and test architecture.
+description: Add a complete LEX feature or REST endpoint using the existing backend, web, Flutter, worker, and test architecture.
 ---
 
-# VTS feature development
+# LEX feature development
 
 Use this skill when the request adds a feature, endpoint, screen, API integration, worker behavior, or a cross-layer flow.
 

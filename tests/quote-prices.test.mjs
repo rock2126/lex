@@ -7,7 +7,7 @@ import {
   latestDaily,
   orderQuoteIssue,
   quotePrices
-} from '../vts-client/src/utils/quotePrices.ts'
+} from '../lex-client/src/utils/quotePrices.ts'
 
 const bar = { open: '350.50', high: 354, low: 348, close: '351.04' }
 

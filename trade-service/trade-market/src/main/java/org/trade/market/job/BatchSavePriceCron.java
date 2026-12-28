@@ -10,7 +10,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
@@ -34,13 +34,6 @@ public class BatchSavePriceCron {
     static final long DEFAULT_MAX_RETRY_AGE_MS = 3_600_000L;
 
     public static final ConcurrentHashMap<String, ConcurrentLinkedQueue<String>> savePriceMap = new ConcurrentHashMap<>();
-
-    private static final ReentrantLock[] FILE_LOCKS = new ReentrantLock[64];
-    static {
-        for (int i = 0; i < FILE_LOCKS.length; i++) {
-            FILE_LOCKS[i] = new ReentrantLock();
-        }
-    }
 
     private final Path root;
     private final int maxBuckets;
@@ -167,35 +160,25 @@ public class BatchSavePriceCron {
         if (values.isEmpty()) {
             return;
         }
-        if (!isValidSymbol(symbol)) {
-            throw new IOException("INVALID_ARCHIVE_SYMBOL");
-        }
-        Path directory = root.resolve(symbol).normalize();
-        if (!root.equals(directory.getParent())) {
-            throw new IOException("INVALID_ARCHIVE_SYMBOL");
-        }
-        Files.createDirectories(directory);
-        Path file = directory.resolve("price-" + symbol + "-" + hour + ".json").normalize();
-        ReentrantLock fileLock = FILE_LOCKS[Math.floorMod(file.hashCode(), FILE_LOCKS.length)];
-        fileLock.lock();
-        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-             var lock = channel.lock()) {
-            long originalSize = channel.size();
-            try {
-                channel.position(originalSize);
-                ByteBuffer bytes = StandardCharsets.UTF_8.encode((originalSize == 0 ? "" : ",") + values);
-                while (bytes.hasRemaining()) {
-                    channel.write(bytes);
+        PriceArchiveFiles.write(root, symbol, hour, file -> {
+            try (FileChannel channel = FileChannel.open(file, StandardOpenOption.CREATE,
+                     StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
+                long originalSize = channel.size();
+                try {
+                    channel.position(originalSize);
+                    ByteBuffer bytes = StandardCharsets.UTF_8.encode((originalSize == 0 ? "" : ",") + values);
+                    while (bytes.hasRemaining()) {
+                        channel.write(bytes);
+                    }
+                    channel.force(false);
+                } catch (IOException failure) {
+                    channel.truncate(originalSize);
+                    channel.force(false);
+                    throw failure;
                 }
-                channel.force(false);
-            } catch (IOException failure) {
-                channel.truncate(originalSize);
-                channel.force(false);
-                throw failure;
             }
-        } finally {
-            fileLock.unlock();
-        }
+            return null;
+        });
     }
 
     static boolean isValidSymbol(String symbol) {

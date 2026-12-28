@@ -1,11 +1,11 @@
 ---
 name: implement-endpoint
-description: Add a scoped VTS REST endpoint using the actual module conventions and focused tests.
+description: Add a scoped LEX REST endpoint using the actual module conventions and focused tests.
 argument-hint: service, endpoint behavior, HTTP method, inputs, outputs, and authorization rules
-agent: VTS Implementer
+agent: LEX Implementer
 ---
 
-Implement the requested endpoint in the named VTS service.
+Implement the requested endpoint in the named LEX service.
 
 Inspect the service package, route prefix, analogous controller, DTO/VO, entity, service, Mapper/XML, Feign contracts, configuration, and tests. Determine the real layering from the repository. Preserve `R<T>`, validation, auth, tenant/data scope, pagination, money precision, transactions, idempotency, error codes, and API documentation annotations.
 

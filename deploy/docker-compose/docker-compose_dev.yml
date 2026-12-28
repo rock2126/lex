@@ -70,9 +70,9 @@ services:
     volumes:
       - ./data/mysql/data:/var/lib/mysql
       - ./data/mysql/logs:/var/log/mysql
-      - ../database:/opt/vts-database:ro
-      - ../database/docker-init.sh:/docker-entrypoint-initdb.d/10-vts-database.sh:ro
-      - ./mysql-init/20-vts-seed.sh:/opt/vts-seed.sh:ro
+      - ../database:/opt/lex-database:ro
+      - ../database/docker-init.sh:/docker-entrypoint-initdb.d/10-lex-database.sh:ro
+      - ./mysql-init/20-lex-seed.sh:/opt/lex-seed.sh:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
       interval: 10s
@@ -1214,7 +1214,7 @@ services:
       - 8090:80
     volumes:
       - ./web-trade-crm-manager/nginx.conf:/etc/nginx/nginx.conf:rw
-      - ../../vts-crm-manager/docs/platform-assets/vts:/usr/share/nginx/html/platform:ro
+      - ../../lex-crm-manager/docs/platform-assets/lex:/usr/share/nginx/html/platform:ro
       - ./web-trade-crm-manager/platform/config.json:/usr/share/nginx/html/platform/config.json:ro
     privileged: true
     restart: always
@@ -1237,7 +1237,7 @@ services:
     ports:
       - "127.0.0.1:8900:80"
     volumes:
-      - ../../vts-tradingview/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../../lex-tradingview/nginx.conf:/etc/nginx/nginx.conf:ro
     networks:
       - vts_dev_net
     restart: unless-stopped

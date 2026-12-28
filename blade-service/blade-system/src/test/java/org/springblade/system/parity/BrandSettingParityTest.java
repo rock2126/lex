@@ -26,7 +26,7 @@ class BrandSettingParityTest {
 			when(mapper.selectOne(any())).thenReturn(null);
 
 			BrandSettingsDTO config = service.getConfig();
-			assertEquals("VTS CRM Manager", config.getSystemTitle());
+			assertEquals("LEX CRM Manager", config.getSystemTitle());
 			assertEquals("#1677FF", config.getLightTheme().getBrandPrimary());
 			assertEquals("#1668DC", config.getDarkTheme().getBrandPrimary());
 		}

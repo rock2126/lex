@@ -1,6 +1,6 @@
 ---
 name: prepare-commit
-description: Inspect a completed VTS change and prepare a conventional commit without pushing.
+description: Inspect a completed LEX change and prepare a conventional commit without pushing.
 argument-hint: optional commit scope or message intent
 agent: agent
 ---

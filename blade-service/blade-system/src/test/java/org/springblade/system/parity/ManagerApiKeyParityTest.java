@@ -1,5 +1,13 @@
 package org.springblade.system.parity;
 
+import com.baomidou.mybatisplus.annotation.DbType;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import org.apache.ibatis.mapping.Environment;
+import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
+import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springblade.core.log.exception.ServiceException;
@@ -93,6 +101,7 @@ class ManagerApiKeyParityTest {
 			existing.setAccountGroupScope("*");
 			existing.setSymbolGroupScope("*");
 			when(mapper.selectOne(any())).thenReturn(existing);
+			when(mapper.updateById(existing)).thenReturn(1);
 
 			ManagerApiKeyCreateResultVO rotated = service.rotateSecret("6001");
 			assertNotNull(rotated.getApiKeySecret());
@@ -129,10 +138,158 @@ class ManagerApiKeyParityTest {
 	void failsClosedWhenTenantContextIsMissing() {
 		try (var auth = mockStatic(AuthUtil.class)) {
 			auth.when(AuthUtil::getTenantId).thenReturn(null);
-			ServiceException ex = assertThrows(ServiceException.class, () -> service.list(1, 20, null, null));
+			ServiceException ex = assertThrows(ServiceException.class, () -> service.list(1, 20, null, null, null));
 			assertEquals("缺少租户上下文", ex.getMessage());
 			verifyNoInteractions(mapper);
 		}
+	}
+
+	@Test
+	void tradingKeyLifecycleIsTenantScopedAndSupportsFilteredPagination() throws Exception {
+		var database = new JdbcDataSource();
+		database.setURL("jdbc:h2:mem:keys;MODE=MySQL");
+		var configuration = new MybatisConfiguration();
+		configuration.setEnvironment(new Environment("keys", new JdbcTransactionFactory(), database));
+		var interceptor = new MybatisPlusInterceptor();
+		interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));
+		configuration.addInterceptor(interceptor);
+		configuration.addMapper(ManagerApiKeyMapper.class);
+		try (var session = new MybatisSqlSessionFactoryBuilder().build(configuration).openSession();
+			 var sql = session.getConnection().createStatement();
+			 var auth = mockStatic(AuthUtil.class)) {
+			sql.execute("""
+				CREATE TABLE blade_manager_api_key (
+				  id BIGINT PRIMARY KEY, tenant_id VARCHAR NOT NULL, name VARCHAR, key_type VARCHAR, key_status VARCHAR,
+				  remark VARCHAR, secret_hash VARCHAR, masked_key VARCHAR, account_group_scope VARCHAR,
+				  default_account_group VARCHAR, trade_instructions_json VARCHAR, order_types_json VARCHAR,
+				  allow_create_account BOOLEAN, allow_trade_request BOOLEAN, restrict_specific_accounts BOOLEAN,
+				  allowed_account_ids VARCHAR, excluded_account_ids VARCHAR, symbol_group_scope VARCHAR,
+				  action_permissions_json VARCHAR, ip_whitelist_json VARCHAR, webhook_url VARCHAR,
+				  created_by_name VARCHAR, create_user BIGINT, create_dept BIGINT, create_time TIMESTAMP,
+				  update_user BIGINT, update_time TIMESTAMP, status INT, is_deleted INT
+				)
+				""");
+			sql.execute("CREATE TABLE trade_account_group(group_code VARCHAR, is_simulate INT, status VARCHAR, is_deleted INT)");
+			sql.execute("INSERT INTO trade_account_group VALUES ('Quotes',1,'1',0),('Inactive',1,'0',0)");
+			var keys = new ManagerApiKeyParityService(session.getMapper(ManagerApiKeyMapper.class));
+			auth.when(AuthUtil::getTenantId).thenReturn("tenant-a");
+			keys.create(validRequest());
+			var req = tradingRequest();
+			for (String unavailable : List.of("Demo/Inactive", "Real/Quotes", "Demo/Missing")) {
+				req.setDefaultAccountGroup(unavailable);
+				assertThrows(ServiceException.class, () -> keys.create(req));
+			}
+			req.setDefaultAccountGroup("Demo/Quotes");
+			var created = keys.create(req);
+			String id = created.getRecord().getId();
+			assertTrue(created.getApiKeySecret().startsWith("vts_tk_"));
+			assertFalse(created.toString().contains(created.getApiKeySecret()));
+			var detail = keys.detail(id);
+			assertEquals("Demo/Quotes", detail.getDefaultAccountGroup());
+			assertEquals("Real/*", detail.getAccountGroupScope());
+			assertEquals("9007199254740993", detail.getAllowedAccountIds());
+			assertEquals("55", detail.getExcludedAccountIds());
+			assertTrue(detail.getAllowCreateAccount());
+			assertTrue(detail.isAllowTradeRequest());
+			assertEquals(List.of("CLOSE_BY", "MODIFY"), detail.getTradeInstructions());
+			assertEquals(List.of("BUY", "SELLSTOP"), detail.getOrderTypes());
+			assertTrue(detail.getActionPermissions().isEmpty());
+			assertEquals(created.getRecord().getMaskedKey(), detail.getMaskedKey());
+			req.setName("Another Trading Key");
+			keys.create(req);
+			var page = keys.list(2, 1, null, null, "TRADING");
+			assertEquals(1, page.getManagerCount());
+			assertEquals(2, page.getTradingCount());
+			assertEquals(2, page.getTotal());
+			assertEquals(List.of(id), page.getRecords().stream().map(ManagerApiKeyVO::getId).toList());
+			keys.toggleStatus(id, "DISABLED");
+			assertEquals(0, keys.list(1, 20, id, "ENABLED", "TRADING").getTotal());
+			assertEquals(1, keys.list(1, 20, id, "DISABLED", "TRADING").getTotal());
+			var wrongType = validRequest();
+			wrongType.setId(id);
+			assertThrows(ServiceException.class, () -> keys.update(wrongType));
+			var rotated = keys.rotateSecret(id);
+			assertTrue(rotated.getApiKeySecret().startsWith("vts_tk_"));
+			assertNotEquals(created.getApiKeySecret(), rotated.getApiKeySecret());
+			req.setId(id);
+			req.setName("Quote only");
+			req.setTradeInstructions(List.of());
+			req.setOrderTypes(List.of());
+			req.setStatus(null);
+			req.setAllowCreateAccount(false);
+			req.setAccountGroupScope("");
+			req.setAllowedAccountIds(null);
+			req.setWebhookUrl(null);
+			keys.update(req);
+			var quoteOnly = keys.detail(id);
+			assertEquals(rotated.getRecord().getMaskedKey(), quoteOnly.getMaskedKey());
+			assertEquals("DISABLED", quoteOnly.getStatus());
+			assertEquals("", quoteOnly.getAccountGroupScope());
+			assertNull(quoteOnly.getAllowedAccountIds());
+			assertNull(quoteOnly.getWebhookUrl());
+			assertFalse(quoteOnly.isAllowTradeRequest());
+			assertFalse(quoteOnly.getAllowCreateAccount());
+			auth.when(AuthUtil::getTenantId).thenReturn("tenant-b");
+			assertEquals(0, keys.list(1, 20, null, null, "TRADING").getTradingCount());
+			assertThrows(ServiceException.class, () -> keys.detail(id));
+			assertThrows(ServiceException.class, () -> keys.update(req));
+			assertThrows(ServiceException.class, () -> keys.toggleStatus(id, "ENABLED"));
+			assertThrows(ServiceException.class, () -> keys.rotateSecret(id));
+			assertThrows(ServiceException.class, () -> keys.remove(id));
+			auth.when(AuthUtil::getTenantId).thenReturn("tenant-a");
+			keys.toggleStatus(id, "ENABLED");
+			assertEquals("ENABLED", keys.detail(id).getStatus());
+			keys.remove(id);
+			assertThrows(ServiceException.class, () -> keys.detail(id));
+			assertEquals(1, keys.list(1, 20, null, null, "TRADING").getTradingCount());
+		}
+	}
+
+	@Test
+	void rejectsInvalidTradingScopeIdsPermissionsAndCallbacksBeforeWriting() {
+		for (String badGroup : List.of("", "*", "Real/*", "Real/../VIP", "Real/A,Demo/B")) {
+			var request = tradingRequest();
+			request.setDefaultAccountGroup(badGroup);
+			assertThrows(ServiceException.class, () -> service.create(request));
+		}
+		for (String badId : List.of("0", "01", "9223372036854775808", "1,,2", "-1", "all")) {
+			var request = tradingRequest();
+			request.setAllowedAccountIds(badId);
+			assertThrows(ServiceException.class, () -> service.create(request));
+		}
+		for (String callback : List.of("https://127.1", "http://10.2.1.55", "https://user:pass@example.org", "http://[::1]")) {
+			var request = tradingRequest();
+			request.setWebhookUrl(callback);
+			assertThrows(ServiceException.class, () -> service.create(request));
+		}
+		var request = tradingRequest();
+		request.setAccountGroupScope("");
+		assertThrows(ServiceException.class, () -> service.create(request));
+		request.setAllowCreateAccount(false);
+		request.setTradeInstructions(List.of("DELETE"));
+		assertThrows(ServiceException.class, () -> service.create(request));
+		request.setTradeInstructions(List.of());
+		request.setOrderTypes(List.of("INVALID"));
+		assertThrows(ServiceException.class, () -> service.create(request));
+		request.setOrderTypes(List.of());
+		request.setActionPermissions(Map.of("customer", List.of("EDIT")));
+		assertThrows(ServiceException.class, () -> service.create(request));
+		verifyNoInteractions(mapper);
+	}
+
+	private static ManagerApiKeyRequest tradingRequest() {
+		var req = validRequest();
+		req.setType("TRADING");
+		req.setName("Trading");
+		req.setDefaultAccountGroup("Demo/Quotes");
+		req.setAccountGroupScope("Real/*");
+		req.setSymbolGroupScope(null);
+		req.setAllowedAccountIds("55, 9007199254740993, 55");
+		req.setExcludedAccountIds("55");
+		req.setTradeInstructions(List.of("CLOSE_BY", "MODIFY"));
+		req.setOrderTypes(List.of("BUY", "SELLSTOP"));
+		req.setAllowCreateAccount(true);
+		return req;
 	}
 
 	private static ManagerApiKeyRequest validRequest() {
@@ -143,7 +300,7 @@ class ManagerApiKeyParityTest {
 		req.setAccountGroupScope("real/*, !real/test");
 		req.setSymbolGroupScope("forex/*");
 		req.setIpWhitelist(List.of("203.0.113.10", "198.51.100.0/24"));
-		req.setWebhookUrl("https://hooks.example.com/vts/events");
+		req.setWebhookUrl("https://hooks.example.com/lex/events");
 		return req;
 	}
 }

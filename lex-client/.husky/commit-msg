@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+repo_root=$(git rev-parse --show-toplevel)
+exec "$repo_root/lex-client/node_modules/.bin/commitlint" \
+  --config "$repo_root/lex-client/commitlint.config.js" --edit "$1"

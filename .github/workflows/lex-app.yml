@@ -1,0 +1,84 @@
+name: LEX Flutter App
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lex-app/**'
+      - '.github/workflows/lex-app.yml'
+  pull_request:
+    paths:
+      - 'lex-app/**'
+      - '.github/workflows/lex-app.yml'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lex-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.9'
+          cache: true
+      - run: flutter create . --platforms=android,ios --org=com.lex --project-name=lex_app
+      - run: flutter pub get
+      - run: python3 tool/configure_platforms.py
+      - name: Restore Firebase configuration
+        env:
+          ANDROID_CONFIG: ${{ secrets.VTS_FIREBASE_ANDROID_BASE64 }}
+          IOS_CONFIG: ${{ secrets.VTS_FIREBASE_IOS_BASE64 }}
+        run: |
+          python3 - <<'PY'
+          import base64, os
+          from pathlib import Path
+          target = Path('config/firebase')
+          target.mkdir(parents=True, exist_ok=True)
+          for variable, name in [('ANDROID_CONFIG', 'google-services.json'), ('IOS_CONFIG', 'GoogleService-Info.plist')]:
+              value = os.environ.get(variable)
+              if not value:
+                  raise SystemExit(f'Missing Firebase CI secret: {variable}')
+              (target / name).write_bytes(base64.b64decode(value, validate=True))
+          PY
+          python3 tool/configure_firebase.py
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --debug --dart-define=LEX_ORIGIN=https://insights.vtstrade.com
+
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: lex-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.9'
+          cache: true
+      - run: flutter create . --platforms=ios --org=com.lex --project-name=lex_app
+      - run: flutter pub get
+      - run: python3 tool/configure_platforms.py
+      - name: Restore Firebase configuration
+        env:
+          ANDROID_CONFIG: ${{ secrets.VTS_FIREBASE_ANDROID_BASE64 }}
+          IOS_CONFIG: ${{ secrets.VTS_FIREBASE_IOS_BASE64 }}
+        run: |
+          python3 - <<'PY'
+          import base64, os
+          from pathlib import Path
+          target = Path('config/firebase')
+          target.mkdir(parents=True, exist_ok=True)
+          for variable, name in [('ANDROID_CONFIG', 'google-services.json'), ('IOS_CONFIG', 'GoogleService-Info.plist')]:
+              value = os.environ.get(variable)
+              if not value:
+                  raise SystemExit(f'Missing Firebase CI secret: {variable}')
+              (target / name).write_bytes(base64.b64decode(value, validate=True))
+          PY
+          python3 tool/configure_firebase.py
+      - run: flutter build ios --no-codesign --debug --dart-define=LEX_ORIGIN=https://insights.vtstrade.com

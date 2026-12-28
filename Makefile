@@ -1,4 +1,4 @@
-# VTS 项目 Makefile
+# LEX 项目 Makefile
 # 用于编译整个微服务项目
 
 .PHONY: all clean install compile test package help framework services datasource blade-services trade-services docker-build docker-push docker-pull-images \
@@ -39,7 +39,7 @@ NC := \033[0m # No Color
 
 # ==================== 帮助信息 ====================
 help: ## 显示帮助信息
-	@echo "$(GREEN)VTS 项目编译工具$(NC)"
+	@echo "$(GREEN)LEX 项目编译工具$(NC)"
 	@echo ""
 	@echo "$(YELLOW)可用命令：$(NC)"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-20s$(NC) %s\n", $$1, $$2}'
@@ -370,18 +370,18 @@ deploy-trade-listener: docker-trade-listener ## 部署 trade-listener（编译+�
 	@$(DOCKER_COMPOSE) up -d --no-deps --force-recreate trade-listener
 	@echo "$(GREEN)✅ trade-listener 部署完成$(NC)"
 
-# ==================== CRM 前端（vts-crm-manager）====================
-build-crm-manager: ## 构建 vts-crm-manager 前端（npm run build）
-	@echo "$(YELLOW)>>> 构建 vts-crm-manager 前端...$(NC)"
-	@cd vts-crm-manager && NODE_ENV=production npm run build
-	@echo "$(GREEN)✅ vts-crm-manager 前端构建完成$(NC)"
+# ==================== CRM 前端（lex-crm-manager）====================
+build-crm-manager: ## 构建 lex-crm-manager 前端（npm run build）
+	@echo "$(YELLOW)>>> 构建 lex-crm-manager 前端...$(NC)"
+	@cd lex-crm-manager && NODE_ENV=production npm run build
+	@echo "$(GREEN)✅ lex-crm-manager 前端构建完成$(NC)"
 
-docker-crm-manager: ## 构建 vts-crm-manager Docker 镜像（含 npm build）
-	@echo "$(YELLOW)>>> 构建 vts-crm-manager Docker 镜像...$(NC)"
-	@cd vts-crm-manager && docker build -t vts/web-trade-crm-manager:$(VERSION) .
+docker-crm-manager: ## 构建 lex-crm-manager Docker 镜像（含 npm build）
+	@echo "$(YELLOW)>>> 构建 lex-crm-manager Docker 镜像...$(NC)"
+	@cd lex-crm-manager && docker build -t vts/web-trade-crm-manager:$(VERSION) .
 	@echo "$(GREEN)✅ vts/web-trade-crm-manager:$(VERSION) 镜像构建完成$(NC)"
 
-deploy-crm-manager: docker-crm-manager ## 部署 vts-crm-manager（构建镜像+重启容器）
+deploy-crm-manager: docker-crm-manager ## 部署 lex-crm-manager（构建镜像+重启容器）
 	@docker rm -f web-trade-crm-manager 2>/dev/null || true
 	@$(DOCKER_COMPOSE) up -d --no-deps --force-recreate web-trade-crm-manager
 	@echo "$(GREEN)✅ web-trade-crm-manager 部署完成（http://localhost:8090）$(NC)"

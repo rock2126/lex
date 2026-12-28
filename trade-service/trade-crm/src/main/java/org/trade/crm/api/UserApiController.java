@@ -36,8 +36,8 @@ import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import java.util.concurrent.TimeUnit;
+import jakarta.validation.constraints.NotBlank;
+import org.trade.crm.mapper.ClientMapper;
 
 /**
  * 用户操作 控制器
@@ -52,6 +52,7 @@ import java.util.concurrent.TimeUnit;
 public class UserApiController extends BladeController {
 
 	private final IUserClient userClient;
+	private final ClientMapper clientMapper;
 
 	@Resource
 	private RedisTemplate redisTemplate;
@@ -87,17 +88,22 @@ public class UserApiController extends BladeController {
 	@ApiOperationSupport(order = 30)
 	@PreAuth("hasPermission('crm:user:setLanguage')")
 	@Operation(summary = "用户-设置语言", description = "传入")
-	public R setLanguage(@Parameter(description = "语言", required = true) @NotNull @RequestParam String language) {
-		// 注意：仅在此处更新语言有效
-		User user = new User();
-		user.setId(AuthUtil.getUserId());
-		user.setLanguage(language);
-		R<Boolean> setLanguage = userClient.updateUserInfo(user);
-		// 更新缓存
-		if (setLanguage.isSuccess()) {
-			CacheUtil.put(CacheKeys.USER_LANGUAGE_KEY, "", AuthUtil.getUserId(), language);
-			redisTemplate.opsForValue().set(CacheKeys.USER_LANGUAGE_KEY + AuthUtil.getUserId(), language);
+	public R<Boolean> setLanguage(@Parameter(description = "语言", required = true) @NotBlank @RequestParam String language,
+								  @Parameter(description = "仅补录缺失的语言") @RequestParam(defaultValue = "false") boolean onlyIfMissing) {
+		Long id = AuthUtil.getUserId();
+		R<Boolean> result;
+		if (onlyIfMissing) {
+			result = R.data(clientMapper.fillMissingLanguage(id, AuthUtil.getTenantId(), language) == 1);
+		} else {
+			User user = new User();
+			user.setId(id);
+			user.setLanguage(language);
+			result = userClient.updateUserInfo(user);
 		}
-		return setLanguage;
+		if (result.isSuccess() && Boolean.TRUE.equals(result.getData())) {
+			CacheUtil.put(CacheKeys.USER_LANGUAGE_KEY, "", id, language);
+			redisTemplate.opsForValue().set(CacheKeys.USER_LANGUAGE_KEY + id, language);
+		}
+		return result;
 	}
 }

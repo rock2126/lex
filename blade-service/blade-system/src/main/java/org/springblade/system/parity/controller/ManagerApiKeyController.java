@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/manager-api-key")
-@Tag(name = "Manager API Key 管理")
+@Tag(name = "Manager / Trading API Key 管理")
 @PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 public class ManagerApiKeyController extends BladeController {
 
@@ -41,9 +41,10 @@ public class ManagerApiKeyController extends BladeController {
 		@RequestParam(required = false) Integer current,
 		@RequestParam(required = false) Integer size,
 		@RequestParam(required = false) String keyword,
-		@RequestParam(required = false) String status
+		@RequestParam(required = false) String status,
+		@RequestParam(required = false) String type
 	) {
-		return R.data(managerApiKeyParityService.list(current, size, keyword, status));
+		return R.data(managerApiKeyParityService.list(current, size, keyword, status, type));
 	}
 
 	@GetMapping("/detail")

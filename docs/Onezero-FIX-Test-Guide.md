@@ -1,4 +1,4 @@
-# VTS OZ FIX 4.4 端到端测试指南
+# LEX OZ FIX 4.4 端到端测试指南
 
 **服务**: `trade-market`（port 6003）  
 **FIX 协议**: FIX 4.4 / trade-quote-onezero  
@@ -343,7 +343,7 @@ docker logs trade-market 2>&1 | grep "onezero4" | tail -5
 #!/bin/bash
 set -e
 
-echo "=== VTS OZ FIX 4.4 E2E Test ==="
+echo "=== LEX OZ FIX 4.4 E2E Test ==="
 
 # 1. 获取 Token
 echo "[1] 获取鉴权 Token..."

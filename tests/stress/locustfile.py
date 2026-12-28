@@ -1,5 +1,5 @@
 """
-VTS 压力测试 - Locust 主入口。
+LEX 压力测试 - Locust 主入口。
 
 运行方式：
   # 命令行无 UI（推荐 CI 使用）
@@ -11,9 +11,9 @@ VTS 压力测试 - Locust 主入口。
   locust -f tests/stress/locustfile.py --host http://localhost:8000
 
 环境变量：
-  VTS_GATEWAY_URL   - 网关地址（默认 http://localhost:8000）
-  VTS_STRESS_USERS  - 目标并发用户数（默认 50）
-  VTS_STRESS_RATE   - 每秒新增用户数（默认 5）
+  LEX_GATEWAY_URL   - 网关地址（默认 http://localhost:8000）
+  LEX_STRESS_USERS  - 目标并发用户数（默认 50）
+  LEX_STRESS_RATE   - 每秒新增用户数（默认 5）
 """
 import os
 import time
@@ -34,7 +34,7 @@ _shared_token: str = ""
 def on_test_start(environment, **kwargs):
     """测试开始时获取一次全局 token。"""
     global _shared_token
-    host = environment.host or os.getenv("VTS_GATEWAY_URL", "http://localhost:8000")
+    host = environment.host or os.getenv("LEX_GATEWAY_URL", "http://localhost:8000")
     try:
         _shared_token = login_and_get_token(host)
         print(f"\n[stress] 全局 token 获取成功: {_shared_token[:20]}...")
@@ -42,9 +42,9 @@ def on_test_start(environment, **kwargs):
         print(f"\n[stress] 全局 token 获取失败，将使用空 token: {e}")
 
 
-# ─── VTS 普通用户行为 ─────────────────────────────────────────────────────────
+# ─── LEX 普通用户行为 ─────────────────────────────────────────────────────────
 
-class VTSReadOnlyUser(HttpUser):
+class LEXReadOnlyUser(HttpUser):
     """
     只读用户：模拟前端用户浏览行情、查看账户信息等高频只读操作。
     并发占比：70%（权重 7）
@@ -97,7 +97,7 @@ class VTSReadOnlyUser(HttpUser):
         )
 
 
-class VTSAdminUser(HttpUser):
+class LEXAdminUser(HttpUser):
     """
     后台管理员：模拟运营人员查询报表、审核入金等中频操作。
     并发占比：20%（权重 2）
@@ -151,7 +151,7 @@ class VTSAdminUser(HttpUser):
         )
 
 
-class VTSAnonUser(HttpUser):
+class LEXAnonUser(HttpUser):
     """
     匿名用户：模拟未登录访问公开接口（如注册流程前置），以测试防护机制。
     并发占比：10%（权重 1）

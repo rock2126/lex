@@ -1,8 +1,8 @@
 ---
 name: write-mybatis-query
-description: Add or review a VTS MyBatis Plus query with safe SQL, pagination, tenant rules, and focused validation.
+description: Add or review a LEX MyBatis Plus query with safe SQL, pagination, tenant rules, and focused validation.
 argument-hint: service, entity or table, query behavior, filters, ordering, and result shape
-agent: VTS Implementer
+agent: LEX Implementer
 ---
 
 Implement the requested data-layer change after reading the entity, Mapper, XML namespace, service, schema or migration, neighboring queries, and tests.

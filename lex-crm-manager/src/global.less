@@ -1,0 +1,769 @@
+/* stylelint-disable */
+@import './styles/index.less';
+
+/**数字字体-常规**/
+@font-face {
+  font-family: dingpro-regular;
+  src: url('/fonts/DINPro-Regular.woff') format('woff');
+}
+
+/**数字字体-加粗**/
+@font-face {
+  font-family: dingpro-medium;
+  src: url('/fonts/DINPro-Medium.woff') format('woff');
+}
+
+/**鸿蒙字体-常规**/
+// @font-face {
+//   font-family: hms-regular;
+//   src: url('/fonts/HarmonyOS_Sans_Regular.ttf') format('woff');
+// }
+/**鸿蒙字体-粗体**/
+// @font-face {
+//   font-family: hms-bold;
+//   src: url('/fonts/HarmonyOS_Sans_Bold.ttf') format('woff');
+// }
+/**鸿蒙字体-细体**/
+// @font-face {
+//   font-family: hms-thin;
+//   src: url('/fonts/HarmonyOS_Sans_Thin.ttf') format('woff');
+// }
+/**平方字体-中等字体**/
+@font-face {
+  font-family: pf-medium;
+  src: url('/fonts/PingFangMedium.woff2') format('truetype');
+}
+/**平方字体-加粗**/
+@font-face {
+  font-family: pf-bold;
+  src: url('/fonts/PingFangBold.woff2') format('truetype');
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-family); // 全局使用平方字体
+  // 用这个样式去覆盖antd的样式，滚动条样式就可以继续被伪类修改了 https://github.com/ant-design/ant-design/issues/47592
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+*,
+:before,
+:after {
+  -webkit-box-sizing: border-box;
+  box-sizing: border-box;
+  border-color: currentColor;
+  border-style: solid;
+  border-width: 0;
+}
+
+body,
+html {
+  color: var(--color-text-primary);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.colorWeak {
+  filter: invert(80%);
+}
+
+.ant-layout {
+  min-height: 100vh;
+}
+.ant-pro-sider.ant-layout-sider.ant-pro-sider-fixed {
+  left: unset;
+}
+
+canvas {
+  display: block;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+.proCardDivider {
+  position: relative;
+  &::after {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 10px;
+    height: 30px;
+    border-right: 1px solid var(--divider-line-color, #e2e8f0);
+    transform: translateY(-50%);
+    content: '';
+  }
+}
+
+/**
+.proFormSegmented {
+  .ant-segmented-item.ant-segmented-item-selected {
+    color: #fff;
+    background: #051c2c;
+    border-radius: 20px;
+  }
+}
+***/
+
+@media (max-width: 768px) {
+  .ant-table {
+    width: 100%;
+    overflow-x: auto;
+    &-thead > tr,
+    &-tbody > tr {
+      > th,
+      > td {
+        white-space: pre;
+        > span {
+          display: block;
+        }
+      }
+    }
+  }
+  .ant-tabs-nav-wrap {
+    padding-left: 10px !important;
+  }
+}
+
+// 滚动条样式
+&::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background-color: transparent;
+}
+.ant-table-container {
+  ::-webkit-scrollbar {
+    height: 8px !important;
+  }
+}
+&::-webkit-scrollbar-track {
+  background-color: transparent;
+  border-radius: 10px;
+}
+&::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.45);
+  border-radius: 10px;
+}
+&::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.7);
+}
+
+// Shared shell dimensions keep the fixed header, page tabs and page titles aligned.
+:root {
+  --crm-header-height: 56px;
+  --crm-workspace-bar-height: 44px;
+}
+
+.crm-layout {
+  .ant-layout {
+    min-height: 0;
+  }
+
+  .ant-pro-top-nav-header-logo img,
+  .ant-pro-global-header-logo img,
+  .ant-pro-sider-logo img {
+    height: 44px !important;
+    width: auto !important;
+    max-width: 180px !important;
+    object-fit: contain;
+  }
+}
+
+.crm-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 390px;
+  white-space: nowrap;
+}
+
+.crm-header-icon-btn {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 999px !important;
+  color: #cbd5e1 !important;
+  line-height: 1 !important;
+  font-size: 16px !important;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+
+  .ant-btn-icon,
+  .anticon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 !important;
+    line-height: 1 !important;
+    vertical-align: 0 !important;
+    font-size: 16px !important;
+  }
+
+  svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.12) !important;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 2px;
+  }
+}
+
+.crm-theme-toggle {
+  svg {
+    width: 18px !important;
+    height: 18px !important;
+    transition: transform 0.25s ease;
+  }
+
+  &:hover svg {
+    transform: rotate(15deg);
+  }
+}
+
+html.dark .crm-theme-toggle:hover {
+  color: #fbbf24 !important;
+  background: rgba(251, 191, 36, 0.14) !important;
+}
+
+.crm-timezone {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.2;
+  height: 24px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+.crm-forbid-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px;
+}
+
+.crm-workspace-bar {
+  position: sticky;
+  top: var(--crm-header-height);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--crm-workspace-bar-height);
+  padding: 0 16px;
+  background: var(--crm-workspace-bar-bg, #ffffff);
+  border-bottom: 1px solid var(--crm-border, #e2e8f0);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+
+  .adm-tabs {
+    flex: 1;
+    min-width: 0;
+  }
+  .adm-tabs-header {
+    align-items: center;
+  }
+  .crm-page-tab {
+    background: transparent;
+  }
+  .crm-page-tab-active {
+    background: var(--crm-tab-active-bg, rgba(37, 99, 235, 0.08));
+  }
+}
+
+.crm-page-header-sticky {
+  position: sticky;
+  top: calc(var(--crm-header-height) + var(--crm-workspace-bar-height));
+  z-index: 99;
+}
+
+@media (max-width: 767px) {
+  .crm-timezone {
+    display: none;
+  }
+  .crm-header-actions {
+    gap: 4px;
+  }
+  .crm-workspace-bar {
+    padding: 0 8px;
+  }
+}
+
+.crm-page-heading-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-brand-primary);
+}
+
+.crm-rank-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+  &[data-rank='1'],
+  &[data-rank='2'],
+  &[data-rank='3'] {
+    border-radius: 50%;
+    font-weight: 700;
+  }
+  &[data-rank='1'] {
+    color: #754500;
+    background: #ffe29b;
+  }
+  &[data-rank='2'] {
+    color: #37485f;
+    background: #dce4ee;
+  }
+  &[data-rank='3'] {
+    color: #813b16;
+    background: #f9d2b5;
+  }
+}
+
+.crm-layout {
+  .ant-pro-top-nav-header-main {
+    padding-inline: 24px;
+    gap: 20px;
+  }
+  .ant-pro-top-nav-header-main-left {
+    flex-shrink: 0;
+    margin-right: 0;
+  }
+  .ant-pro-top-nav-header-menu {
+    min-width: 0;
+    flex: 1 1 0 !important;
+
+    .ant-menu-horizontal {
+      display: flex;
+      align-items: center;
+      height: 100%;
+    }
+    .ant-menu-horizontal > .ant-menu-item {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 36px;
+      line-height: 36px;
+      min-width: 96px;
+      margin-inline: 4px;
+      padding-inline: 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .ant-pro-base-menu-horizontal-item-title {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .ant-pro-base-menu-horizontal-item-icon {
+      width: 17px;
+      min-width: 17px;
+      margin: 0;
+      .anticon {
+        font-size: 17px !important;
+      }
+    }
+    .ant-pro-base-menu-horizontal-item-text {
+      margin-inline-start: 0;
+    }
+  }
+  .ant-pro-global-header-right-content {
+    min-width: 0 !important;
+    flex: 0 0 auto;
+    max-width: 420px;
+  }
+  .ant-pro-global-header-header-actions {
+    flex-wrap: nowrap;
+  }
+  .ant-pro-global-header-header-actions-item {
+    padding-inline: 0;
+  }
+  .ant-pro-sider {
+    border-right: 1px solid var(--crm-border, #e2e8f0);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+  .ant-pro-sider .ant-menu-item,
+  .ant-pro-sider .ant-menu-submenu-title {
+    min-height: 38px;
+    border-radius: 8px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .ant-pro-layout-content {
+    min-width: 0;
+  }
+  .standard-table .ant-pro-query-filter {
+    padding: 16px !important;
+    border: 1px solid var(--crm-border, #e2e8f0);
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+  .standard-table .ant-pro-card {
+    border: 1px solid var(--crm-border, #e2e8f0);
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+}
+
+.crm-brand {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  cursor: pointer;
+}
+.crm-brand[data-collapsed='true'] {
+  width: 32px;
+  overflow: hidden;
+
+  img {
+    flex-shrink: 0;
+  }
+}
+.crm-brand img {
+  height: 44px !important;
+  width: auto !important;
+  max-width: 180px !important;
+  object-fit: contain;
+}
+.crm-logo-dark {
+  display: none;
+}
+.ant-pro-top-nav-header,
+.ant-pro-global-header {
+  background: #0f172a;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  .crm-logo-light {
+    display: none;
+  }
+  .crm-logo-dark {
+    display: inline-block;
+  }
+  .crm-header-actions {
+    color: #e2e8f0;
+  }
+  .crm-header-actions .ant-btn-text {
+    color: inherit;
+  }
+  .crm-timezone {
+    color: #cbd5e1;
+  }
+}
+
+/* ==================== Dark Mode Shell & Utility Adaptation ==================== */
+html.dark {
+  background: #0b1120;
+  color: var(--color-text-primary);
+
+  body {
+    background: #0b1120;
+    color: var(--color-text-primary);
+  }
+
+  &::-webkit-scrollbar-thumb,
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.5);
+  }
+
+  &::-webkit-scrollbar-thumb:hover,
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(148, 163, 184, 0.72);
+  }
+
+  .ant-pro-top-nav-header,
+  .ant-pro-global-header {
+    background: #0b1120;
+    border-bottom-color: #1e293b;
+  }
+
+  .crm-layout {
+    .ant-pro-sider,
+    .ant-pro-sider .ant-layout-sider-children {
+      background: #0f172a !important;
+      border-right-color: #1e293b;
+    }
+
+    .ant-pro-sider-collapsed-button {
+      background: #162032 !important;
+      color: #cbd5e1 !important;
+      border: 1px solid #243247;
+      box-shadow: 0 2px 8px rgba(2, 6, 23, 0.45);
+    }
+
+    .standard-table .ant-pro-query-filter,
+    .standard-table .ant-pro-card {
+      background: #111827 !important;
+      border-color: #1e293b !important;
+      box-shadow: 0 1px 3px rgba(2, 6, 23, 0.35);
+    }
+
+    .ant-table-wrapper {
+      .ant-table {
+        background: #111827;
+        color: #f1f5f9;
+      }
+      .ant-table-thead > tr > th,
+      .ant-table-thead > tr > td {
+        background: #162032 !important;
+        color: #cbd5e1 !important;
+        border-bottom-color: #1e293b !important;
+      }
+      .ant-table-tbody > tr > td {
+        border-bottom-color: #1e293b !important;
+      }
+      .ant-table-tbody > tr:hover > td,
+      .ant-table-tbody > tr.ant-table-row:hover > td {
+        background: #1a263b !important;
+      }
+      .ant-table-cell-fix-left,
+      .ant-table-cell-fix-right {
+        background: #111827;
+      }
+      .ant-table-tbody > tr.table-even > td.ant-table-cell-fix-left,
+      .ant-table-tbody > tr.table-even > td.ant-table-cell-fix-right {
+        background: #162032 !important;
+      }
+      .ant-table-cell-fix-right-first {
+        border-left: 1px solid #1e293b !important;
+      }
+      .ant-table-ping-right .ant-table-cell-fix-right-first::after {
+        box-shadow: inset -10px 0 12px -8px rgba(2, 6, 23, 0.72) !important;
+      }
+      .ant-table-tbody > tr:hover .ant-table-cell-fix-left,
+      .ant-table-tbody > tr:hover .ant-table-cell-fix-right {
+        background: #1a263b !important;
+      }
+    }
+
+    /* High-contrast active tab & semantic tags in Dark Mode */
+    .crm-workspace-bar .ant-tabs-tab-active .crm-page-tab-label,
+    .crm-workspace-bar .ant-tabs-tab-active {
+      color: #93c5fd !important;
+      font-weight: 600;
+    }
+
+    .ant-tag-blue,
+    .ant-tag-processing {
+      color: #93c5fd !important;
+      background: rgba(59, 130, 246, 0.18) !important;
+      border-color: rgba(96, 165, 250, 0.4) !important;
+    }
+
+    .ant-tag-warning {
+      color: #fbbf24 !important;
+      background: rgba(245, 158, 11, 0.16) !important;
+      border-color: rgba(251, 191, 36, 0.4) !important;
+    }
+
+    .ant-tag-success {
+      color: #34d399 !important;
+      background: rgba(16, 185, 129, 0.16) !important;
+      border-color: rgba(52, 211, 153, 0.36) !important;
+    }
+
+    .ant-tag-error {
+      color: #f87171 !important;
+      background: rgba(239, 68, 68, 0.16) !important;
+      border-color: rgba(248, 113, 113, 0.36) !important;
+    }
+
+    /* Graceful dark fallback for legacy Tailwind light utilities across admin pages */
+    .bg-white {
+      background-color: #111827 !important;
+    }
+    .bg-gray-50,
+    .bg-gray-100,
+    .bg-\[\#F8FBFD\] {
+      background-color: #162032 !important;
+    }
+    .bg-gray-150,
+    .bg-gray-130,
+    .bg-gray-200 {
+      background-color: #1e293b !important;
+    }
+    .border-gray-150,
+    .border-gray-130,
+    .border-gray-200,
+    .border-gray-200\/80 {
+      border-color: #1e293b !important;
+    }
+    .border-white {
+      border-color: #111827 !important;
+    }
+    .divide-gray-130 > :not([hidden]) ~ :not([hidden]) {
+      border-color: #1e293b !important;
+    }
+    .hover\:bg-gray-50:hover {
+      background-color: #1a263b !important;
+    }
+  }
+
+  /* Static Ant Design portal overlays (notification.open, message.*, Modal.confirm) rendered outside ConfigProvider */
+  .ant-notification-notice {
+    background: #162032 !important;
+    border: 1px solid #243247 !important;
+    color: #f1f5f9 !important;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.55) !important;
+
+    .ant-notification-notice-message {
+      color: #f8fafc !important;
+    }
+    .ant-notification-notice-description {
+      color: #cbd5e1 !important;
+    }
+    .ant-notification-notice-close {
+      color: #94a3b8 !important;
+      &:hover {
+        color: #f8fafc !important;
+        background: rgba(148, 163, 184, 0.16) !important;
+      }
+    }
+  }
+
+  .ant-message-notice-content {
+    background: #162032 !important;
+    border: 1px solid #243247 !important;
+    color: #f1f5f9 !important;
+    box-shadow: 0 8px 24px rgba(2, 6, 23, 0.5) !important;
+  }
+
+  .ant-modal-confirm .ant-modal-content {
+    background: #111827 !important;
+    border: 1px solid #1e293b !important;
+    color: #f1f5f9 !important;
+
+    .ant-modal-confirm-title {
+      color: #f8fafc !important;
+    }
+    .ant-modal-confirm-content {
+      color: #cbd5e1 !important;
+    }
+  }
+}
+
+.crm-account-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  min-width: 0;
+  height: 40px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  &:focus-visible {
+    outline: 2px solid #91caff;
+    outline-offset: 2px;
+  }
+}
+.crm-account-avatar {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 50%;
+
+  &[src$='/default-avatar-pixel.svg'] {
+    border-radius: 6px;
+    image-rendering: pixelated;
+  }
+}
+.crm-account-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.35;
+}
+.crm-account-username,
+.crm-account-role {
+  display: block;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crm-account-username {
+  font-size: 14px;
+  font-weight: 500;
+}
+.crm-account-role {
+  color: #b7c8df;
+  font-size: 11px;
+}
+.crm-workspace-bar > button {
+  flex-shrink: 0;
+}
+
+@media (max-width: 1199px) {
+  .crm-layout .ant-pro-top-nav-header-main {
+    padding-inline: 16px;
+    gap: 16px;
+  }
+  .crm-layout .ant-pro-top-nav-header-menu .ant-menu-horizontal > .ant-menu-item {
+    min-width: 92px;
+    margin-inline: 4px;
+    padding-inline: 16px;
+  }
+  .crm-timezone,
+  .crm-account-role {
+    display: none;
+  }
+  .crm-account-trigger {
+    max-width: 160px;
+  }
+  .crm-account-username {
+    max-width: 100px;
+  }
+}
+@media (max-width: 767px) {
+  .crm-account-role {
+    display: none;
+  }
+  .crm-header-actions {
+    gap: 4px;
+  }
+  .crm-brand img {
+    max-width: 120px;
+  }
+  .crm-layout .standard-table .ant-pro-query-filter {
+    padding: 12px !important;
+  }
+}

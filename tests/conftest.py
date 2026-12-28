@@ -3,7 +3,7 @@
   - captcha_pair   →  (captcha_key, captcha_code)  function scope
   - access_token   →  str                           session scope
   - auth_headers   →  dict                          session scope
-  - client         →  VTSSession（预注入鉴权）      session scope
+  - client         →  LEXSession（预注入鉴权）      session scope
 """
 import time
 import pytest
@@ -14,7 +14,7 @@ from tests.config import (
     ADMIN_USERNAME, ADMIN_PASSWORD_MD5, TENANT_ID, HTTP_TIMEOUT,
 )
 from tests.utils.captcha import read_captcha_from_redis
-from tests.utils.http_client import VTSSession
+from tests.utils.http_client import LEXSession
 
 
 # ── 辅助 ─────────────────────────────────────────────────────────────────────
@@ -93,13 +93,13 @@ def auth_headers(access_token: str) -> dict:
 
 
 @pytest.fixture(scope="session")
-def client(auth_headers: dict) -> VTSSession:
+def client(auth_headers: dict) -> LEXSession:
     """
     Session 级别预鉴权 HTTP 客户端（自动注入 auth_headers，支持网络层重试）。
 
     用法：
-        def test_something(client: VTSSession):
+        def test_something(client: LEXSession):
             resp = client.get("/blade-system/user/info")
     """
-    with VTSSession(base_url=GATEWAY_URL, auth_headers=auth_headers) as session:
+    with LEXSession(base_url=GATEWAY_URL, auth_headers=auth_headers) as session:
         yield session

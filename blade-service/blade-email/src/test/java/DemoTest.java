@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * @author Ricky
  * @since 2021/6/3 10:41
  */
-@EnabledIfSystemProperty(named = "vts.delivery.integration", matches = "true")
+@EnabledIfSystemProperty(named = "lex.delivery.integration", matches = "true")
 @SpringBootTest(classes = EmailApplication.class)
 @BladeBootTest(appName = "blade-email", profile = "dev", enableLoader = true)
 public class DemoTest {

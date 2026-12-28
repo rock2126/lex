@@ -23,7 +23,7 @@ import org.springblade.resource.vo.WebsiteVO;
 import java.util.Objects;
 
 /**
- * VTS网站内容 包装类,返回视图层所需的字段
+ * LEX网站内容 包装类,返回视图层所需的字段
  *
  * @author BladeX
  * @since 2025-07-09

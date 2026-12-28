@@ -1,6 +1,6 @@
 {
-  "name": "BayGold",
-  "websiteUrl": "www.vts.io",
+  "name": "LEX",
+  "websiteUrl": "www.vtstrade.com",
   "CLIENT_ID": "trade-pc-manager",
   "CLIENT_SECRET": "trade-pc-manager-secret",
   "ws": "ws://localhost:8090/websocketServer",

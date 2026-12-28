@@ -19,7 +19,7 @@ No development/production APNs keys or certificates are present. Server delivery
 authorization, release signing and physical device acceptance remain open.
 
 The existing frontend pre-commit hook could not run in this checkout because
-`vts-client/.husky/_/husky.sh` is absent. The Flutter checks above were run directly.
+`lex-client/.husky/_/husky.sh` is absent. The Flutter checks above were run directly.
 
 Android build exposed an incompatible app_links 6.4.1 Gradle template. The
 dependency is now pinned to 6.3.2 and locked; Android platform configuration
@@ -44,17 +44,17 @@ Five backend tests passed, including controller validation and an isolated
 Redis test for rotation, account transfer and stale logout.
 
 To repeat on a disposable Google APIs emulator, start the local gateway on
-8080 and run these commands in vts-app. The private JSON file must contain
+8080 and run these commands in lex-app. The private JSON file must contain
 the local test account's email and password. Keep it outside the repository.
 The debug entry point consumes and deletes the copy inside the app sandbox.
 
 ```sh
 adb reverse tcp:18080 tcp:8080
-flutter build apk --debug --dart-define=VTS_LOCAL_LOGIN=true -t tool/push_acceptance.dart
+flutter build apk --debug --dart-define=LEX_LOCAL_LOGIN=true -t tool/push_acceptance.dart
 adb install -r -t -g build/app/outputs/flutter-apk/app-debug.apk
-adb shell 'run-as com.vts.vts_app sh -c "cat > cache/push-fixture.json"' < "$VTS_TEST_ACCOUNT_FILE"
+adb shell 'run-as com.vts.vts_app sh -c "cat > cache/push-fixture.json"' < "$LEX_TEST_ACCOUNT_FILE"
 adb shell am start -S -n com.vts.vts_app/.MainActivity
-adb logcat -s flutter:I | grep VTS_CHECK
+adb logcat -s flutter:I | grep LEX_CHECK
 ```
 
 Check the current process for sign-in, FCM acquisition, registration, rotation

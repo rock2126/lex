@@ -6,7 +6,7 @@
 
 按 OANDA fxTrade 理解 FX trade。下表依据 YouTube 关键画面和字幕，具体界面以视频拍摄版本为准。老虎视频为 2020 年的官方演示，MiTRADE 视频为 2023 年的第三方教学。
 
-| 视频与定位 | 画面和操作 | 对 VTS 设计的影响 |
+| 视频与定位 | 画面和操作 | 对 LEX 设计的影响 |
 | --- | --- | --- |
 | OANDA 官方 [01:18 行情与图表](https://www.youtube.com/watch?v=9l4uxA0isKg&t=78s) · [03:24 合约信息](https://www.youtube.com/watch?v=9l4uxA0isKg&t=204s) | 上方保留账户环境、分类和双边报价，下方显示所选品种的图表、MACD 或融资信息。切换内容时还能对照价差。 | 手机窄屏把主图留给 K 线，底部固定卖价、点差、买价。点价格沿用方向，进入订单页再核对。交易入口、图表和订单会标明账户类型。 |
 | Tiger Brokers Singapore 官方 [00:11 搜索](https://www.youtube.com/watch?v=43j1HhzET7o&t=11s) · [01:14 候选品种](https://www.youtube.com/watch?v=43j1HhzET7o&t=74s) · [02:02 自选分组](https://www.youtube.com/watch?v=43j1HhzET7o&t=122s) | 搜索名称或代码，在候选卡片查看走势并决定是否收藏，再按分组切换关注范围。 | 先让用户能从全部品种迅速缩小到日常关注项。连续点星要逐次保存，切换交易账户要隔离列表。当前支持本地排序。自定义分组与跨端同步仍待开发。 |
@@ -18,7 +18,7 @@
 
 参照 MetaQuotes 官方的 [Android 版行情](https://www.metatrader5.com/zh/mobile-trading/android/help/quotes)、[图表](https://www.metatrader5.com/zh/mobile-trading/android/help/chart)和[设置](https://www.metatrader5.com/zh/mobile-trading/android/help/settings)，把行情与图表独立成页。报价行可左滑，图表保留周期选择和底部工具。下单保留原生预览与确认流程。
 
-依据 MiTRADE 官方[首页画面](https://tw.mitrade.com/cms_uploads/uedimg/20240314/17103811209761.png)、[账户与下单示例](https://www.mitrade.com/zh/insights/shares/us-stock-investment/demo-stock-app)、[仓位示例](https://www.mitrade.com/zh/insights/others/futures/mit-order)和[交易记录说明](https://www.mitrade.com/cn/support/help-centre/platform/how-to-view-trading-history)调整层级。保留 BayGold 标识，快捷功能以本平台已有能力为准。
+依据 MiTRADE 官方[首页画面](https://tw.mitrade.com/cms_uploads/uedimg/20240314/17103811209761.png)、[账户与下单示例](https://www.mitrade.com/zh/insights/shares/us-stock-investment/demo-stock-app)、[仓位示例](https://www.mitrade.com/zh/insights/others/futures/mit-order)和[交易记录说明](https://www.mitrade.com/cn/support/help-centre/platform/how-to-view-trading-history)调整层级。保留 LEX 标识，快捷功能以本平台已有能力为准。
 
 - **首页**展示市场入口、涨跌排行、切换账户、跟单、风险披露和精选行情。迷你走势取最近 48 根 5 分钟历史 K 线收盘价。策略、新闻和日历在下方切换。策略按外汇、股票、商品、指数、加密筛选。精确匹配当前账户品种后，详情可直达对应周期图表。未识别周期回退到 15 分钟，匹配不到唯一品种时隐藏跳转。
 - **行情**提供搜索、自选排序、分类、双边报价、点差、时间和高低价。可以在列表或设置切换精简和详细模式，点击品种看图，长按或左滑打开快捷操作，可从中查阅合约详情。
@@ -37,7 +37,7 @@
 
 ## 网页端资金计算对照
 
-仓库中客户交易网页为 `vts-client`。从实际 UI 追到 [WebSocket Worker](../vts-client/src/mobx/ws.worker.ts)、[可开手数](../vts-client/src/hooks/useMaxOpenVolume.tsx)、[预估保证金](../vts-client/src/hooks/useMargin.tsx) 和 [订单接口](../vts-client/src/services/api/tradeCore/order/index.ts)。Flutter 的[计算实现](../vts-app/lib/features/markets/account_metrics.dart)用整数分子和分母计算，按网页规定位置向零截断，避免中途将金额舍入到展示精度。
+仓库中客户交易网页为 `lex-client`。从实际 UI 追到 [WebSocket Worker](../lex-client/src/mobx/ws.worker.ts)、[可开手数](../lex-client/src/hooks/useMaxOpenVolume.tsx)、[预估保证金](../lex-client/src/hooks/useMargin.tsx) 和 [订单接口](../lex-client/src/services/api/tradeCore/order/index.ts)。Flutter 的[计算实现](../lex-app/lib/features/markets/account_metrics.dart)用整数分子和分母计算，按网页规定位置向零截断，避免中途将金额舍入到展示精度。
 
 | 页面指标 | 数据与计算 |
 | --- | --- |

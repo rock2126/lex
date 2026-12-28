@@ -7,11 +7,11 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
-@EnabledIfEnvironmentVariable(named = "VTS_PUSH_TEST_REDIS_PORT", matches = "\\d+")
+@EnabledIfEnvironmentVariable(named = "LEX_PUSH_TEST_REDIS_PORT", matches = "\\d+")
 class PushDeviceRegistryTest {
     @Test
     void rotationTransferAndStaleLogoutAreAtomic() {
-        var factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getenv("VTS_PUSH_TEST_REDIS_PORT")));
+        var factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getenv("LEX_PUSH_TEST_REDIS_PORT")));
         factory.afterPropertiesSet();
         var redis = new StringRedisTemplate(factory);
         String installation = UUID.randomUUID().toString().replace("-", "");

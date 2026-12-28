@@ -1,0 +1,9 @@
+{
+  "name": "LEX",
+  "websiteUrl": "www.vtstrade.com",
+  "CLIENT_ID": "trade-pc-manager",
+  "CLIENT_SECRET": "trade-pc-manager-secret",
+  "ws": "wss://websocket.vtstrade.com/websocketServer",
+  "imgDomain": "https://file.vtstrade.com/trade/",
+  "HIDE_SWITCH_LANGUAGE": false
+}

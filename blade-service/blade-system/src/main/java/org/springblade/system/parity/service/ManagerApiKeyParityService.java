@@ -2,6 +2,7 @@ package org.springblade.system.parity.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -17,13 +18,14 @@ import org.springblade.system.parity.support.ManagerApiKeyValidator;
 import org.springblade.system.parity.vo.ManagerApiKeyCreateResultVO;
 import org.springblade.system.parity.vo.ManagerApiKeyListVO;
 import org.springblade.system.parity.vo.ManagerApiKeyVO;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
-import java.util.Locale;
+import java.util.LinkedHashSet;
 import java.util.Map;
 
 @Service
@@ -36,42 +38,45 @@ public class ManagerApiKeyParityService {
 
 	private final ManagerApiKeyMapper managerApiKeyMapper;
 
-	public ManagerApiKeyListVO list(Integer current, Integer size, String keyword, String status) {
+	public ManagerApiKeyListVO list(Integer current, Integer size, String keyword, String status, String type) {
 		String tenantId = resolveTenantId();
+		boolean byType = StringUtil.isNotBlank(type);
+		boolean byStatus = StringUtil.isNotBlank(status);
+		if (byType && !ManagerApiKeyValidator.VALID_TYPES.contains(type)
+			|| byStatus && !ManagerApiKeyValidator.VALID_STATUSES.contains(status)) {
+			throw new ServiceException("无效的 API Key 类型或状态");
+		}
 		int pageNum = current != null && current > 0 ? current : 1;
 		int pageSize = size != null && size > 0 ? Math.min(size, 200) : 20;
-
-		List<ManagerApiKeyEntity> all = loadTenantKeys(tenantId);
-		long managerCount = all.stream().filter(k -> "MANAGER".equals(k.getKeyType())).count();
-		long tradingCount = all.stream().filter(k -> "TRADING".equals(k.getKeyType())).count();
-
-		String kw = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
-		List<ManagerApiKeyEntity> filtered = all.stream()
-			.filter(k -> StringUtil.isBlank(status) || status.equals(k.getKeyStatus()))
-			.filter(k -> kw.isEmpty()
-				|| (k.getName() != null && k.getName().toLowerCase(Locale.ROOT).contains(kw))
-				|| (k.getRemark() != null && k.getRemark().toLowerCase(Locale.ROOT).contains(kw))
-				|| (k.getMaskedKey() != null && k.getMaskedKey().toLowerCase(Locale.ROOT).contains(kw)))
-			.toList();
-
-		int fromIndex = Math.min((pageNum - 1) * pageSize, filtered.size());
-		int toIndex = Math.min(fromIndex + pageSize, filtered.size());
-		List<ManagerApiKeyVO> pageRecords = filtered.subList(fromIndex, toIndex).stream()
-			.map(this::toVO)
-			.toList();
-
+		var query = tenantKeys(tenantId)
+			.select(ManagerApiKeyEntity.class, field -> !"secretHash".equals(field.getProperty()))
+			.eq(byType, ManagerApiKeyEntity::getKeyType, type)
+			.eq(byStatus, ManagerApiKeyEntity::getKeyStatus, status);
+		if (StringUtil.isNotBlank(keyword)) {
+			String term = keyword.trim();
+			query.and(q -> q.like(ManagerApiKeyEntity::getName, term)
+				.or().like(ManagerApiKeyEntity::getId, term)
+				.or().like(ManagerApiKeyEntity::getRemark, term)
+				.or().like(ManagerApiKeyEntity::getMaskedKey, term));
+		}
+		query.orderByDesc(ManagerApiKeyEntity::getCreateTime).orderByDesc(ManagerApiKeyEntity::getId);
+		Page<ManagerApiKeyEntity> page = managerApiKeyMapper.selectPage(new Page<>(pageNum, pageSize), query);
 		ManagerApiKeyListVO result = new ManagerApiKeyListVO();
-		result.setRecords(pageRecords);
-		result.setTotal(filtered.size());
-		result.setManagerCount(managerCount);
-		result.setTradingCount(tradingCount);
+		result.setRecords(page.getRecords().stream().map(this::toVO).toList());
+		result.setTotal(page.getTotal());
+		result.setManagerCount(managerApiKeyMapper.selectCount(tenantKeys(tenantId).eq(ManagerApiKeyEntity::getKeyType, "MANAGER")));
+		result.setTradingCount(managerApiKeyMapper.selectCount(tenantKeys(tenantId).eq(ManagerApiKeyEntity::getKeyType, "TRADING")));
 		return result;
+	}
+
+	private LambdaQueryWrapper<ManagerApiKeyEntity> tenantKeys(String tenantId) {
+		return Wrappers.<ManagerApiKeyEntity>lambdaQuery().eq(ManagerApiKeyEntity::getTenantId, tenantId);
 	}
 
 	public ManagerApiKeyVO detail(String idStr) {
 		String tenantId = resolveTenantId();
 		Long id = parseId(idStr);
-		return toVO(findTenantKeyOrThrow(tenantId, id));
+		return toVO(findTenantKeyOrThrow(tenantId, id, false));
 	}
 
 	@Transactional(rollbackFor = Exception.class)
@@ -82,12 +87,14 @@ public class ManagerApiKeyParityService {
 		}
 
 		String tenantId = resolveTenantId();
-		String plaintextSecret = ManagerApiKeyValidator.generatePlaintextSecret();
+		String keyType = StringUtil.isBlank(request.getType()) ? "MANAGER" : request.getType();
+		String plaintextSecret = ManagerApiKeyValidator.generatePlaintextSecret(keyType);
 		String secretHash = ManagerApiKeyValidator.sha256Hex(plaintextSecret);
 		String maskedKey = ManagerApiKeyValidator.maskSecret(plaintextSecret);
 
 		ManagerApiKeyEntity entity = new ManagerApiKeyEntity();
 		entity.setTenantId(tenantId);
+		entity.setKeyType(keyType);
 		applyEditableFields(entity, request);
 		entity.setSecretHash(secretHash);
 		entity.setMaskedKey(maskedKey);
@@ -102,7 +109,11 @@ public class ManagerApiKeyParityService {
 		entity.setCreateTime(now);
 		entity.setUpdateTime(now);
 
-		managerApiKeyMapper.insert(entity);
+		try {
+			requireWrite(managerApiKeyMapper.insert(entity));
+		} catch (DuplicateKeyException ex) {
+			throw new ServiceException("API Key 名称已存在");
+		}
 		return new ManagerApiKeyCreateResultVO(toVO(entity), plaintextSecret);
 	}
 
@@ -118,13 +129,26 @@ public class ManagerApiKeyParityService {
 
 		String tenantId = resolveTenantId();
 		Long id = parseId(request.getId());
-		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id);
+		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id, true);
 
+		if (!existing.getKeyType().equals(StringUtil.isBlank(request.getType()) ? "MANAGER" : request.getType())) {
+			throw new ServiceException("不能更改 API Key 类型");
+		}
+		boolean wasTrading = Boolean.TRUE.equals(existing.getAllowTradeRequest());
 		applyEditableFields(existing, request);
+		if ("DISABLED".equals(existing.getKeyStatus())) {
+			disableBrokers(existing, false);
+		} else if (wasTrading && !Boolean.TRUE.equals(existing.getAllowTradeRequest())) {
+			disableBrokers(existing, true);
+		}
 		existing.setUpdateUser(AuthUtil.getUserId());
 		existing.setUpdateTime(new Date());
 
-		managerApiKeyMapper.updateById(existing);
+		try {
+			requireWrite(managerApiKeyMapper.updateById(existing));
+		} catch (DuplicateKeyException ex) {
+			throw new ServiceException("API Key 名称已存在");
+		}
 		return toVO(existing);
 	}
 
@@ -135,11 +159,16 @@ public class ManagerApiKeyParityService {
 		}
 		String tenantId = resolveTenantId();
 		Long id = parseId(idStr);
-		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id);
+		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id, true);
 		existing.setKeyStatus(status.trim());
+		if ("DISABLED".equals(existing.getKeyStatus())) {
+			disableBrokers(existing, false);
+		} else if ("TRADING".equals(existing.getKeyType())) {
+			requireQuoteGroup(existing.getDefaultAccountGroup());
+		}
 		existing.setUpdateUser(AuthUtil.getUserId());
 		existing.setUpdateTime(new Date());
-		managerApiKeyMapper.updateById(existing);
+		requireWrite(managerApiKeyMapper.updateById(existing));
 		return true;
 	}
 
@@ -147,15 +176,15 @@ public class ManagerApiKeyParityService {
 	public ManagerApiKeyCreateResultVO rotateSecret(String idStr) {
 		String tenantId = resolveTenantId();
 		Long id = parseId(idStr);
-		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id);
+		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id, true);
 
-		String plaintextSecret = ManagerApiKeyValidator.generatePlaintextSecret();
+		String plaintextSecret = ManagerApiKeyValidator.generatePlaintextSecret(existing.getKeyType());
 		existing.setSecretHash(ManagerApiKeyValidator.sha256Hex(plaintextSecret));
 		existing.setMaskedKey(ManagerApiKeyValidator.maskSecret(plaintextSecret));
 		existing.setUpdateUser(AuthUtil.getUserId());
 		existing.setUpdateTime(new Date());
 
-		managerApiKeyMapper.updateById(existing);
+		requireWrite(managerApiKeyMapper.updateById(existing));
 		return new ManagerApiKeyCreateResultVO(toVO(existing), plaintextSecret);
 	}
 
@@ -163,39 +192,68 @@ public class ManagerApiKeyParityService {
 	public boolean remove(String idStr) {
 		String tenantId = resolveTenantId();
 		Long id = parseId(idStr);
-		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id);
-		managerApiKeyMapper.deleteById(existing.getId());
+		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id, true);
+		disableBrokers(existing, false);
+		requireWrite(managerApiKeyMapper.deleteById(existing.getId()));
 		return true;
+	}
+
+	private void disableBrokers(ManagerApiKeyEntity key, boolean tradingOnly) {
+		if ("MANAGER".equals(key.getKeyType())) {
+			managerApiKeyMapper.disableBrokers(key.getTenantId(), key.getId().toString(), AuthUtil.getUserId(), tradingOnly);
+		}
+	}
+
+	private void requireQuoteGroup(String path) {
+		if (path == null || !(path.startsWith("Demo/") || path.startsWith("Real/"))
+			|| managerApiKeyMapper.activeQuoteGroups(path.startsWith("Demo/"), path.substring(5), path) != 1) {
+			throw new ServiceException("默认行情账户组不存在、重复或已停用");
+		}
+	}
+
+	private static void requireWrite(int affected) {
+		if (affected != 1) {
+			throw new ServiceException("API Key 操作失败，请刷新后重试");
+		}
 	}
 
 	private void applyEditableFields(ManagerApiKeyEntity entity, ManagerApiKeyRequest request) {
 		entity.setName(request.getName().trim());
-		entity.setKeyType(StringUtil.isNotBlank(request.getType()) ? request.getType().trim() : "MANAGER");
-		entity.setKeyStatus(StringUtil.isNotBlank(request.getStatus()) ? request.getStatus().trim() : "ENABLED");
+		if (StringUtil.isNotBlank(request.getStatus())) {
+			entity.setKeyStatus(request.getStatus());
+		} else if (entity.getKeyStatus() == null) {
+			entity.setKeyStatus("ENABLED");
+		}
 		entity.setRemark(normalizeNullable(request.getRemark()));
-		entity.setAccountGroupScope(request.getAccountGroupScope().trim());
-		entity.setAllowTradeRequest(Boolean.TRUE.equals(request.getAllowTradeRequest()));
-		entity.setRestrictSpecificAccounts(Boolean.TRUE.equals(request.getRestrictSpecificAccounts()));
-		entity.setAllowedAccountIds(normalizeNullable(request.getAllowedAccountIds()));
-		entity.setExcludedAccountIds(normalizeNullable(request.getExcludedAccountIds()));
-		entity.setSymbolGroupScope(request.getSymbolGroupScope().trim());
-		entity.setActionPermissionsJson(writeJson(ManagerApiKeyValidator.normalizeActionPermissions(request.getActionPermissions())));
+		entity.setAccountGroupScope(request.getAccountGroupScope() == null ? "" : request.getAccountGroupScope().trim());
+		var excluded = ManagerApiKeyValidator.accountIds(request.getExcludedAccountIds());
+		var allowed = ManagerApiKeyValidator.accountIds(request.getAllowedAccountIds());
+		allowed.removeAll(excluded);
+		entity.setAllowedAccountIds(normalizeNullable(String.join(",", allowed)));
+		entity.setExcludedAccountIds(normalizeNullable(String.join(",", excluded)));
+		if ("TRADING".equals(entity.getKeyType())) {
+			String group = request.getDefaultAccountGroup().trim();
+			requireQuoteGroup(group);
+			entity.setDefaultAccountGroup(group);
+			entity.setTradeInstructionsJson(writeJson(new LinkedHashSet<>(request.getTradeInstructions())));
+			entity.setOrderTypesJson(writeJson(new LinkedHashSet<>(request.getOrderTypes())));
+			entity.setAllowCreateAccount(Boolean.TRUE.equals(request.getAllowCreateAccount()));
+			entity.setAllowTradeRequest(!request.getTradeInstructions().isEmpty() && !request.getOrderTypes().isEmpty());
+			entity.setRestrictSpecificAccounts(false);
+			entity.setSymbolGroupScope("");
+			entity.setActionPermissionsJson("{}");
+		} else {
+			entity.setAllowTradeRequest(Boolean.TRUE.equals(request.getAllowTradeRequest()));
+			entity.setRestrictSpecificAccounts(Boolean.TRUE.equals(request.getRestrictSpecificAccounts()));
+			entity.setSymbolGroupScope(request.getSymbolGroupScope().trim());
+			entity.setActionPermissionsJson(writeJson(ManagerApiKeyValidator.normalizeActionPermissions(request.getActionPermissions())));
+		}
 		entity.setIpWhitelistJson(writeJson(ManagerApiKeyValidator.sanitizeIpWhitelist(request.getIpWhitelist())));
 		entity.setWebhookUrl(normalizeNullable(request.getWebhookUrl()));
 	}
 
-	private List<ManagerApiKeyEntity> loadTenantKeys(String tenantId) {
-		LambdaQueryWrapper<ManagerApiKeyEntity> wrapper = Wrappers.<ManagerApiKeyEntity>lambdaQuery()
-			.eq(ManagerApiKeyEntity::getTenantId, tenantId)
-			.orderByDesc(ManagerApiKeyEntity::getCreateTime)
-			.orderByDesc(ManagerApiKeyEntity::getId);
-		return managerApiKeyMapper.selectList(wrapper);
-	}
-
-	private ManagerApiKeyEntity findTenantKeyOrThrow(String tenantId, Long id) {
-		LambdaQueryWrapper<ManagerApiKeyEntity> wrapper = Wrappers.<ManagerApiKeyEntity>lambdaQuery()
-			.eq(ManagerApiKeyEntity::getId, id)
-			.eq(ManagerApiKeyEntity::getTenantId, tenantId);
+	private ManagerApiKeyEntity findTenantKeyOrThrow(String tenantId, Long id, boolean lock) {
+		var wrapper = tenantKeys(tenantId).eq(ManagerApiKeyEntity::getId, id).last(lock, "FOR UPDATE");
 		ManagerApiKeyEntity entity = managerApiKeyMapper.selectOne(wrapper);
 		if (entity == null) {
 			throw new ServiceException("API Key 不存在或无权访问");
@@ -217,7 +275,15 @@ public class ManagerApiKeyParityService {
 		vo.setAllowedAccountIds(entity.getAllowedAccountIds());
 		vo.setExcludedAccountIds(entity.getExcludedAccountIds());
 		vo.setSymbolGroupScope(entity.getSymbolGroupScope());
-		vo.setActionPermissions(readActionPermissions(entity.getActionPermissionsJson()));
+		if ("TRADING".equals(entity.getKeyType())) {
+			vo.setDefaultAccountGroup(entity.getDefaultAccountGroup());
+			vo.setTradeInstructions(readStringList(entity.getTradeInstructionsJson()));
+			vo.setOrderTypes(readStringList(entity.getOrderTypesJson()));
+			vo.setAllowCreateAccount(Boolean.TRUE.equals(entity.getAllowCreateAccount()));
+			vo.setActionPermissions(Map.of());
+		} else {
+			vo.setActionPermissions(readActionPermissions(entity.getActionPermissionsJson()));
+		}
 		vo.setIpWhitelist(readStringList(entity.getIpWhitelistJson()));
 		vo.setWebhookUrl(entity.getWebhookUrl());
 		vo.setCreatedBy(entity.getCreatedByName());
@@ -243,9 +309,9 @@ public class ManagerApiKeyParityService {
 			return List.of();
 		}
 		try {
-			return OBJECT_MAPPER.readValue(json, STRING_LIST_TYPE);
+			return List.copyOf(OBJECT_MAPPER.readValue(json, STRING_LIST_TYPE));
 		} catch (Exception ex) {
-			return List.of();
+			throw new ServiceException("API Key 配置格式异常");
 		}
 	}
 

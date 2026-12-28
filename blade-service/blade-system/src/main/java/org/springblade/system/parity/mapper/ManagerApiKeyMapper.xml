@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.springblade.system.parity.mapper.ManagerApiKeyMapper">
+    <select id="activeQuoteGroups" resultType="int">
+        SELECT COUNT(*) FROM trade_account_group
+        WHERE is_deleted = 0 AND status = '1'
+          AND is_simulate = #{demo}
+          AND (group_code = #{relative} OR group_code = #{path})
+    </select>
+
+    <update id="disableBrokers">
+        UPDATE blade_integration_setting
+        SET payload = JSON_SET(payload, '$.enabled', CAST('false' AS JSON),
+               '$.trading', CAST('false' AS JSON), '$.copyTrading', CAST('false' AS JSON)),
+            revision = revision + 1, update_user = #{operator}, update_time = CURRENT_TIMESTAMP
+        WHERE tenant_id = #{tenant} AND kind = 'BROKER' AND is_deleted = 0
+          AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.managerKeyId')) = #{keyId}
+          AND JSON_EXTRACT(payload, '$.enabled') = TRUE
+        <if test="tradingOnly">
+          AND JSON_EXTRACT(payload, '$.trading') = TRUE
+        </if>
+    </update>
+</mapper>

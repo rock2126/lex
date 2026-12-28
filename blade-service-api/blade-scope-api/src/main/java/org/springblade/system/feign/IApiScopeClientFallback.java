@@ -36,4 +36,9 @@ public class IApiScopeClientFallback implements IApiScopeClient {
 	public List<String> permissionCode(String permission, String roleId) {
 		return null;
 	}
+
+	@Override
+	public boolean hasMenu(String permission) {
+		return false;
+	}
 }

@@ -15,9 +15,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class WithdrawalDestinationMapperTest {
     @Test void changesOnlyAnActiveDestinationOwnedByTheCaller() throws Exception {
-        String url = System.getenv("VTS_SQL_TEST_URL");
+        String url = System.getenv("LEX_SQL_TEST_URL");
         assumeTrue(url != null, "Requires disposable MySQL");
-        var source = new DriverManagerDataSource(url, "root", System.getenv("VTS_SQL_TEST_PASSWORD"));
+        var source = new DriverManagerDataSource(url, "root", System.getenv("LEX_SQL_TEST_PASSWORD"));
         var config = new MybatisConfiguration();
         config.setEnvironment(new Environment("test", new JdbcTransactionFactory(), source));
         for (String kind : new String[]{"Address", "Bank"}) {

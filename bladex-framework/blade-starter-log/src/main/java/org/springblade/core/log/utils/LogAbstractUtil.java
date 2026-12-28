@@ -79,6 +79,8 @@ public class LogAbstractUtil {
 	}
 	public static boolean privatePayload(String uri) {
 		return uri != null && (uri.contains("/crmApi/client/") || uri.contains("/crmClient/")
-			|| uri.contains("/coreApi/account/") || uri.contains("/paymentApi/report/funding/"));
+			|| uri.contains("/coreApi/account/") || uri.contains("/paymentApi/report/funding/")
+			|| uri.contains("/manager-api-key/") || uri.contains("/integrations/")
+			|| uri.contains("/crmApi/manager/checkGoogleCode"));
 	}
 }

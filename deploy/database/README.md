@@ -24,9 +24,13 @@ v14 基于本地 OrbStack `vts-mysql` 对齐并清理了以下内容：
 | `init.sh` / `docker-init.sh` | MySQL 容器首次启动的唯一入口 |
 | `manage.py` / `bootstrap.sh` | 主机侧初始化、只读审计、既有库登记工具，仅依赖 Python 标准库与 Docker |
 
-开发、测试和生产 Compose 已接入同一入口。`docs/sql/mysql/20-vts-seed.sh` 与原 `mysql-init/20-vts-seed.sh` 仅作兼容转发。生产使用外部 MySQL 8.0，由一次性 `database-init` 客户端任务先完成 SQL；20 个应用依赖该任务成功完成后才启动，不新增生产 MySQL 服务。
+开发、测试和生产 Compose 已接入同一入口。`docs/sql/mysql/20-lex-seed.sh` 与原 `mysql-init/20-lex-seed.sh` 仅作兼容转发。生产使用外部 MySQL 8.0，由一次性 `database-init` 客户端任务先完成 SQL；20 个应用依赖该任务成功完成后才启动，不新增生产 MySQL 服务。
 
 IM 表、客服工作台菜单、默认知识条目、`trade-agent` 表与同步触发器已直接包含在基线中。
+
+## LEX 服务商配置
+
+新库导入 v14 或已有库升级后，使用 [LEX 服务商迁移](migrations/20261228-lex-provider.sql) 更新默认名称和两个服务地址。迁移保留服务商键和自定义配置，可重复执行。初始化脚本不会自动执行增量迁移。
 
 ## 生产 Compose
 
@@ -89,7 +93,7 @@ docker compose --env-file deploy/docker-compose/.env.dev -p vts \
 只读检查结构和基础配置：
 
 ```sh
-python3 deploy/database/manage.py audit --container vts-mysql --output /tmp/vts-database-audit.json
+python3 deploy/database/manage.py audit --container vts-mysql --output /tmp/lex-database-audit.json
 ```
 
 报告比较字段类型、默认值、可空性、字符序、注释、索引、外键、视图定义和基础数据校验值。退出码 `2` 表示发现差异。私密字段和明确列出的运行状态不参与公开数据校验。

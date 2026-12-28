@@ -33,6 +33,14 @@ public class ManagerApiKeyEntity extends TenantEntity {
 
 	private String maskedKey;
 
+	private String defaultAccountGroup;
+
+	private String tradeInstructionsJson;
+
+	private String orderTypesJson;
+
+	private Boolean allowCreateAccount;
+
 	private String accountGroupScope;
 
 	private Boolean allowTradeRequest;

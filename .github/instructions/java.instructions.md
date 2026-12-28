@@ -1,5 +1,5 @@
 ---
-description: VTS Java and BladeX backend conventions
+description: LEX Java and BladeX backend conventions
 applyTo: '**/*.java,**/*.xml'
 ---
 

@@ -1,4 +1,4 @@
-name: VTS CI/CD
+name: LEX CI/CD
 
 on:
   pull_request:
@@ -33,7 +33,7 @@ env:
 
 jobs:
   build-and-publish:
-    name: Build and publish VTS
+    name: Build and publish LEX
     runs-on: ubuntu-latest
     env:
       PUBLISH_IMAGES: ${{ github.event_name != 'pull_request' }}
@@ -73,7 +73,7 @@ jobs:
           node-version: '24'
 
       - name: Run shared frontend regression tests
-        run: node --test tests/*.test.mjs vts-client/scripts/*.test.mjs
+        run: node --test tests/*.test.mjs lex-client/scripts/*.test.mjs
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v5
@@ -81,15 +81,15 @@ jobs:
           version: 9.15.5
 
       - name: Install client dependencies
-        working-directory: vts-client
+        working-directory: lex-client
         run: HUSKY=0 pnpm install --frozen-lockfile
 
       - name: Run TradingView lifecycle tests
-        working-directory: vts-client
+        working-directory: lex-client
         run: pnpm run test:tradingview
 
       - name: Build client frontend
-        working-directory: vts-client
+        working-directory: lex-client
         env:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: vts-client
@@ -99,10 +99,10 @@ jobs:
           SENTRY_RELEASE: ${{ github.sha }}
           SENTRY_TRACES_SAMPLE_RATE: '0.1'
           VTS_SKIP_SENTRY_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && '1' || '0' }}
-        run: pnpm run build:vts:prod
+        run: pnpm run build:lex:prod
 
       - name: Build agent frontend
-        working-directory: vts-agent-client
+        working-directory: lex-agent-client
         env:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: vts-agent-client
@@ -112,10 +112,10 @@ jobs:
           SENTRY_RELEASE: ${{ github.sha }}
           SENTRY_TRACES_SAMPLE_RATE: '0.1'
           VTS_SKIP_SENTRY_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && '1' || '0' }}
-        run: HUSKY=0 pnpm install --frozen-lockfile && pnpm run build:vts:prod
+        run: HUSKY=0 pnpm install --frozen-lockfile && pnpm run build:lex:prod
 
       - name: Build CRM frontend
-        working-directory: vts-crm-manager
+        working-directory: lex-crm-manager
         env:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: vts-crm-manager
@@ -125,7 +125,7 @@ jobs:
           SENTRY_RELEASE: ${{ github.sha }}
           SENTRY_TRACES_SAMPLE_RATE: '0.1'
           VTS_SKIP_SENTRY_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && '1' || '0' }}
-        run: HUSKY=0 pnpm install --frozen-lockfile && node --test tests/*.test.cjs && pnpm run build:vts:prod
+        run: HUSKY=0 pnpm install --frozen-lockfile && node --test tests/*.test.cjs && pnpm run build:lex:prod
 
       - name: Log in to GitHub Container Registry
         if: env.PUBLISH_IMAGES == 'true'
@@ -139,7 +139,7 @@ jobs:
         run: |
           set -eu
           # Frontend images copy the compiled dist directories only.
-          rm -rf -- vts-client/node_modules vts-crm-manager/node_modules vts-agent-client/node_modules
+          rm -rf -- lex-client/node_modules lex-crm-manager/node_modules lex-agent-client/node_modules
           pnpm store prune
           df -h .
 
@@ -166,9 +166,9 @@ jobs:
             build_image "$service" "trade-service/$service"
           done
 
-          build_image web-trade-system vts-client
-          build_image web-trade-agent vts-agent-client
-          build_image web-trade-crm-manager vts-crm-manager
+          build_image web-trade-system lex-client
+          build_image web-trade-agent lex-agent-client
+          build_image web-trade-crm-manager lex-crm-manager
 
   deploy:
     name: Deploy published images
@@ -200,14 +200,14 @@ jobs:
           sed \
             -e "s|^IMAGE_REGISTRY=.*|IMAGE_REGISTRY=${IMAGE_REGISTRY}|" \
             -e "s|^IMAGE_VERSION=.*|IMAGE_VERSION=${IMAGE_VERSION}|" \
-            deploy/docker-compose/.env.prod > /tmp/vts.env.prod
+            deploy/docker-compose/.env.prod > /tmp/lex.env.prod
           bundle="database-$GITHUB_SHA"
-          printf '\nVTS_DATABASE_BUNDLE=./%s\n' "$bundle" >> /tmp/vts.env.prod
+          printf '\nVTS_DATABASE_BUNDLE=./%s\n' "$bundle" >> /tmp/lex.env.prod
           ssh "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_DIR/$bundle'"
           tar -czf - -C deploy/database init.sh check-schema.sql schema-check.sha256 baseline.id baseline.checksum SHA256SUMS baseline |
             ssh "$DEPLOY_USER@$DEPLOY_HOST" "tar -xzf - -C '$DEPLOY_DIR/$bundle'"
           scp deploy/docker-compose/docker-compose_prod.yml "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/docker-compose.yml"
-          scp /tmp/vts.env.prod "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/.env"
+          scp /tmp/lex.env.prod "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/.env"
 
       - name: Pull and restart services
         run: |

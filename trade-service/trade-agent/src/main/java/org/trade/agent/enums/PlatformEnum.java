@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum PlatformEnum {
 
-	VTS("VTS", "VTS");
+	VTS("VTS", "LEX");
 
 	@EnumValue
 	private final String type;

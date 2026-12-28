@@ -1,6 +1,0 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
-repo_root=$(git rev-parse --show-toplevel)
-exec "$repo_root/vts-client/node_modules/.bin/commitlint" \
-  --config "$repo_root/vts-client/commitlint.config.js" --edit "$1"

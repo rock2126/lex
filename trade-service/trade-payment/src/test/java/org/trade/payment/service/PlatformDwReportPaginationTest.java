@@ -52,9 +52,9 @@ class PlatformDwReportPaginationTest {
                     assertTrue(sql.getSql().toUpperCase().contains("LIMIT"), sql.getSql());
                     assertEquals(sql.getParameterMappings().size(), sql.getSql().chars().filter(c -> c == '?').count(), sql.getSql());
                     assertEquals((filtered ? 4 : 0) + (current == 1 ? 1 : 2), sql.getParameterMappings().size());
-                    String url = System.getenv("VTS_SQL_TEST_URL");
+                    String url = System.getenv("LEX_SQL_TEST_URL");
                     if (url != null) {
-                        try (var connection = java.sql.DriverManager.getConnection(url, "root", System.getenv("VTS_SQL_TEST_PASSWORD"));
+                        try (var connection = java.sql.DriverManager.getConnection(url, "root", System.getenv("LEX_SQL_TEST_PASSWORD"));
                              var query = connection.prepareStatement(sql.getSql())) {
                             query.setQueryTimeout(10);
                             new org.apache.ibatis.scripting.defaults.DefaultParameterHandler(statement, params, sql).setParameters(query);
@@ -79,10 +79,10 @@ class PlatformDwReportPaginationTest {
         var params = Map.of("dto", dto);
         var count = configuration.getMappedStatement("org.trade.payment.mapper.WithdrawalOrderMapper.selectPlatformDwReportCount").getBoundSql(params);
         assertFalse(count.getSql().trim().endsWith("GROUP BY statisticsDate, symbol"));
-        String url = System.getenv("VTS_SQL_TEST_URL");
+        String url = System.getenv("LEX_SQL_TEST_URL");
         if (url == null) return;
         var details = configuration.getMappedStatement("org.trade.payment.mapper.WithdrawalOrderMapper.selectPlatformDwReportPage").getBoundSql(params);
-        try (var connection = java.sql.DriverManager.getConnection(url, "root", System.getenv("VTS_SQL_TEST_PASSWORD"))) {
+        try (var connection = java.sql.DriverManager.getConnection(url, "root", System.getenv("LEX_SQL_TEST_PASSWORD"))) {
             var expected = java.math.BigDecimal.ZERO;
             try (var query = connection.prepareStatement(details.getSql()); var rows = query.executeQuery()) {
                 while (rows.next()) expected = expected.add(rows.getBigDecimal("customerDepositAmount"));

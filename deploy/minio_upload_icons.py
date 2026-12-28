@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upload bundled VTS icons to local MinIO; optionally configure default payment icons."""
+"""Upload bundled LEX icons to local MinIO; optionally configure default payment icons."""
 import argparse
 import json
 import mimetypes
@@ -44,7 +44,7 @@ def allow_icon_reads(s3, bucket):
     resources = [f"arn:aws:s3:::{bucket}/upload/{kind}/*" for kind in ("symbol", "datasource")]
     resources += [f"arn:aws:s3:::{bucket}/upload/payment/{name}" for name in PAYMENT_FILES]
     statement = {
-        "Sid": "VtsDeployIcons",
+        "Sid": "LexDeployIcons",
         "Effect": "Allow",
         "Principal": {"AWS": ["*"]},
         "Action": ["s3:GetObject"],

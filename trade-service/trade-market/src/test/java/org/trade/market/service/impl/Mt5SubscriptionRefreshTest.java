@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /** 仅连接显式指定的隔离Redis，验证不同MT5服务器的映射、序列化和原子替换。 */
-@EnabledIfEnvironmentVariable(named="VTS_MT5_ROUTING_TEST_PORT", matches="\\d+")
+@EnabledIfEnvironmentVariable(named="LEX_MT5_ROUTING_TEST_PORT", matches="\\d+")
 class Mt5SubscriptionRefreshTest {
     private LettuceConnectionFactory factory;
     private BladeRedis redis;
@@ -30,7 +30,7 @@ class Mt5SubscriptionRefreshTest {
     private ConcurrentHashMap<String,List<String>> previousRoutes;
 
     @BeforeEach void setup() throws Exception {
-        factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getenv("VTS_MT5_ROUTING_TEST_PORT")));
+        factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getenv("LEX_MT5_ROUTING_TEST_PORT")));
         factory.afterPropertiesSet(); factory.start();
         RedisTemplate<String,Object> template = new RedisTemplate<>();
         template.setConnectionFactory(factory);

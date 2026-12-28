@@ -16,7 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @ExtendWith(BladeSpringExtension.class)
-@EnabledIfSystemProperty(named = "vts.delivery.integration", matches = "true")
+@EnabledIfSystemProperty(named = "lex.delivery.integration", matches = "true")
 @SpringBootTest(classes = MessageApplication.class)
 @BladeBootTest(appName = AppNameConstant.BLADE_MESSAGE, profile = "test", enableLoader = true)
 public class RabbitTest {

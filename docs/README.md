@@ -1,4 +1,4 @@
-# VTS 部署指南
+# LEX 部署指南
 
 ## 一、环境准备
 
@@ -31,7 +31,7 @@
 
 客户端和 CRM 入口分别为 `http://localhost:8080` 和 `http://localhost:8090`，两者的 `/api/` 经容器网络转发至网关。网关宿主机端口默认 `18080`，可用 `VTS_GATEWAY_PORT` 覆盖。MinIO 首次部署从固定版本源码构建。
 
-CRM 的品牌素材从 `vts-crm-manager/docs/platform-assets/vts/` 只读挂载到 Nginx 的 `/usr/share/nginx/html/platform/`，运行配置由 `deploy/docker-compose/web-trade-crm-manager/platform/config.json` 单独覆盖。构建脚本会清空镜像中的 `dist/platform`，因此部署时须同时提供品牌素材和运行配置，确保展开、折叠 Logo 均可读取。
+CRM 的品牌素材从 `lex-crm-manager/docs/platform-assets/lex/` 只读挂载到 Nginx 的 `/usr/share/nginx/html/platform/`，运行配置由 `deploy/docker-compose/web-trade-crm-manager/platform/config.json` 单独覆盖。构建脚本会清空镜像中的 `dist/platform`，因此部署时须同时提供品牌素材和运行配置，确保展开、折叠 Logo 均可读取。
 
 新库按[数据库部署说明](../deploy/database/README.md)初始化品种排序字段、视图、行情配置和通知模板。已有交易库先通过同一入口核对结构和版本。
 
@@ -55,7 +55,7 @@ python3 -m venv /tmp/vts-minio-icons-venv
 
 代理端本机验证构建可使用 `VTS_SKIP_SENTRY_UPLOAD=1 npm run build:vts:prod`，跳过向外部 Sentry 项目上传 sourcemap。默认构建行为保留，正式发布仍需配置有效的 Sentry 项目。
 
-导入后可打开 `http://localhost:8080/trade/upload/symbol/XAGUSD.png` 和 `http://localhost:8080/trade/upload/payment/bank.svg` 验证。配置变更后执行 `docker compose -p vts -f deploy/docker-compose/docker-compose_dev.yml up -d --no-deps --force-recreate web-trade-system web-trade-crm-manager`，再刷新页面。
+导入后可打开 `http://localhost:8080/trade/upload/symbol/XAGUSD.png` 和 `http://localhost:8080/trade/upload/payment/bank.svg` 验证。配置变更后执行 `docker compose -p lex -f deploy/docker-compose/docker-compose_dev.yml up -d --no-deps --force-recreate web-trade-system web-trade-crm-manager`，再刷新页面。
 
 ### 开仓手续费与库存费迁移
 
@@ -71,11 +71,11 @@ python3 -m venv /tmp/vts-minio-icons-venv
 
 ### Cloudflare Tunnel 固定开发域名
 
-在 Cloudflare 托管的 DNS 区域内选择两个子域名。先在 Zero Trust → Access 为两个开发入口设置仅允许团队成员的策略，再到 Networks → Tunnels 创建名为 `vts-orbstack` 的 Cloudflared Tunnel。为同一 Tunnel 添加两条 Published application routes。
+在 Cloudflare 托管的 DNS 区域内选择两个子域名。先在 Zero Trust → Access 为两个开发入口设置仅允许团队成员的策略，再到 Networks → Tunnels 创建名为 `lex-orbstack` 的 Cloudflared Tunnel。为同一 Tunnel 添加两条 Published application routes。
 
 | 域名示例 | Service | HTTP Host Header |
 |---|---|---|
-| `vts-dev.example.com` | `http://web-trade-system:80` | `localhost` |
+| `lex-dev.example.com` | `http://web-trade-system:80` | `localhost` |
 | `crm-dev.example.com` | `http://web-trade-crm-manager:80` | `localhost` |
 
 将客户端 `deploy/docker-compose/web-trade-system/platform/config.json` 的 `domain` 和 `ws` 分别设为实际的 `https://<客户端域名>` 和 `wss://<客户端域名>/websocketServer`。CRM 使用的运行配置也需指向其公网 HTTPS/WSS 入口。
@@ -120,7 +120,7 @@ CI 从 Maven Central 下载第三方依赖，本地开发默认使用阿里云�
 
 [Cloudflare Email Sending SMTP](https://developers.cloudflare.com/email-service/api/send-emails/smtp/)
 
-生产部署工作流还需要配置环境 Secret `DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_DIR` 和 `DEPLOY_SSH_KEY`。手动运行 `VTS CI/CD` 并勾选 `deploy` 后，工作流会登录 GHCR、上传 Compose 文件并重启远程服务。
+生产部署工作流还需要配置环境 Secret `DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_DIR` 和 `DEPLOY_SSH_KEY`。手动运行 `LEX CI/CD` 并勾选 `deploy` 后，工作流会登录 GHCR、上传 Compose 文件并重启远程服务。
 
 开发环境使用 `deploy/nacos_import_dev.py`，测试环境使用 `deploy/nacos_import_test.py`。两个脚本都会创建命名空间、上传全部环境配置，并绕过本机代理访问本地 Nacos。
 
@@ -345,9 +345,9 @@ After=network.target
 
 [Service]
 Type=simple
-User=vts
-WorkingDirectory=/opt/vts
-ExecStart=/usr/bin/java -Xms256M -Xmx512M -jar /opt/vts/blade-gateway.jar \
+User=lex
+WorkingDirectory=/opt/lex
+ExecStart=/usr/bin/java -Xms256M -Xmx512M -jar /opt/lex/blade-gateway.jar \
   --spring.cloud.nacos.config.server-addr=<NACOS_HOST>:8848 \
   --spring.cloud.nacos.discovery.server-addr=<NACOS_HOST>:8848 \
   --spring.cloud.nacos.config.namespace=vts-prod \
@@ -616,7 +616,7 @@ server {
 
     # 静态资源（前端 dist）
     location / {
-        root /var/www/vts-client/dist;
+        root /var/www/lex-client/dist;
         try_files $uri $uri/ /index.html;
     }
 
@@ -1053,24 +1053,24 @@ ssh -i ~/.ssh/id_ed25519_vts ec2-user@13.215.120.134 \
 **解决方案**：
 
 1. **停止已连接的其他服务**，再启动本服务。
-2. **申请第二套 UAT CompID**（如 `Decode_UAT_Q2 / Onezero_UAT_Q2`），VTS 与 go 各用一套。
+2. **申请第二套 UAT CompID**（如 `Decode_UAT_Q2 / Onezero_UAT_Q2`），LEX 与 go 各用一套。
 3. **统一由单一服务接入 LP**，其他服务通过内部接口消费行情/报单。
 
 ---
 
 ## Flutter 原生客户端迁移
 
-新客户端位于 [`vts-app`](../vts-app/)，使用 Dart + Flutter 面向 iOS 和 Android。当前采用行情、发现、交易、资产、我的五栏交易优先布局，发现区承载经济日历、交易信号和市场新闻。
+新客户端位于 [`lex-app`](../lex-app/)，使用 Dart + Flutter 面向 iOS 和 Android。当前采用行情、发现、交易、资产、我的五栏交易优先布局，发现区承载经济日历、交易信号和市场新闻。
 
 本地开发需要 Flutter 3.22+ 和 Dart 3.4+：
 
 ```bash
-cd vts-app
-flutter create . --platforms=android,ios --org=com.vts --project-name=vts_app
+cd lex-app
+flutter create . --platforms=android,ios --org=com.lex --project-name=lex_app
 flutter pub get
 flutter analyze
 flutter test
-flutter run --dart-define=VTS_ORIGIN=https://your-vts-host.example
+flutter run --dart-define=LEX_ORIGIN=https://your-lex-host.example
 ```
 
 发布前必须在 Flutter CI 中完成 `dart format`、`flutter analyze`、`flutter test`、Android 构建、iOS 构建和真机验收。上传证件图片使用资源服务的登录接口，不要开放凭证或认证目录的匿名读取。

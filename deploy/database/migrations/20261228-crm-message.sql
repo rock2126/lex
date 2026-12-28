@@ -1,4 +1,4 @@
--- MySQL 8. Apply after the VTS baseline. No customer, sender, template or permission data is seeded.
+-- MySQL 8. Apply after the LEX baseline. No customer, sender, template or permission data is seeded.
 CREATE TABLE IF NOT EXISTS `bladex`.`blade_email_channel` (
     `id` bigint NOT NULL,
     `channel_name` varchar(255) NOT NULL,

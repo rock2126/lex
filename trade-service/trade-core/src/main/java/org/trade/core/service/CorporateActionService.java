@@ -149,7 +149,7 @@ public class CorporateActionService {
 	public Map<String, Object> saveEvent(EventRequest req, String operator) {
 		validateEventRequest(req);
 		String eventType = StringUtils.hasText(req.eventType()) ? req.eventType().trim() : "CASH_DIVIDEND";
-		String serverName = StringUtils.hasText(req.serverName()) ? req.serverName().trim() : "VTS";
+		String serverName = StringUtils.hasText(req.serverName()) ? req.serverName().trim() : "LEX";
 		String symbol = req.symbol().trim();
 		String dividendCurrency = req.dividendCurrency().trim().toUpperCase(Locale.ROOT);
 		String accountCurrency = req.accountCurrency().trim().toUpperCase(Locale.ROOT);

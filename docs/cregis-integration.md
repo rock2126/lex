@@ -1,14 +1,14 @@
 # Cregis USDT 充提接入
 
-VTS 使用 Cregis WaaS 子地址模式：交易账户分配收款地址，到账回调记账，客户申请提币并扣款，管理员审核后提交 Cregis，最终回调确认成功或失败。实际联调需要商户自己的项目配置；本次本地验证不包含真实链上转账。
+LEX 使用 Cregis WaaS 子地址模式：交易账户分配收款地址，到账回调记账，客户申请提币并扣款，管理员审核后提交 Cregis，最终回调确认成功或失败。实际联调需要商户自己的项目配置；本次本地验证不包含真实链上转账。
 
 ## 部署和配置
 
 1. 按[数据库部署说明](../deploy/database/README.md)初始化或核对支付数据库。基线已包含支付幂等凭据、地址账户绑定、回调收件箱与渠道 Token ID。确认结构后发布 trade-core、trade-payment 和管理端。
 2. 在管理端支付渠道的系统对接配置中填写项目 ID（`channelMenchantNo`）、API Key（`channelApiKey`）、项目 Base URL（`channelApiUrl`）和 Token ID（`channelTokenId`）。Base URL 从 Cregis App 的 WaaS 项目设置复制，不默认套用统一 API 域名。支付服务使用 Maven Central 的 `com.cregis:cregis-sdk-core:1.1.0`，按当前渠道创建客户端。项目 ID 使用 Cregis 分配的十进制正整数。
-3. 每条网络分别配置入金和出金渠道。渠道链标识 `channelNoValue` 使用项目支持币种中的 `chain_id`；`symbol` 由渠道关联汇率币种生成，例如 USDT。`channelNo` 是 VTS 内部渠道编码，可以是 `usdt_trc20`，不可当作 Cregis 币种标识。后台通道编号来自支付渠道字典，需确保对应字典项的 key 是项目实际 `chain_id`；不要选择合约地址或遗留占位值。
+3. 每条网络分别配置入金和出金渠道。渠道链标识 `channelNoValue` 使用项目支持币种中的 `chain_id`；`symbol` 由渠道关联汇率币种生成，例如 USDT。`channelNo` 是 LEX 内部渠道编码，可以是 `usdt_trc20`，不可当作 Cregis 币种标识。后台通道编号来自支付渠道字典，需确保对应字典项的 key 是项目实际 `chain_id`；不要选择合约地址或遗留占位值。
 4. 可先保存关闭状态的渠道，再用管理员鉴权访问 `GET /trade-payment/paymentApi/channelConfig/cregisCoins?id=<渠道ID>`。它只查询币种，不创建地址、不提币。入金核对 `address_coins`，出金核对 `payout_coins`，从对应项目和网络复制 `token_id`。提币请求会自动构造 `chain_id@token_id`；USDT 的 Token ID 是代币合约，不能填 USDT 字样或原生币 ID。
-5. 在 Nacos 配置公网 HTTPS 回调地址和 Cregis 实际回调源 IP。现有 `http://trade-payment:6008/...` 是容器内地址，外部供应商无法访问。项目的 API 请求 IP 白名单也要加入 VTS 服务实际出口 IP。
+5. 在 Nacos 配置公网 HTTPS 回调地址和 Cregis 实际回调源 IP。现有 `http://trade-payment:6008/...` 是容器内地址，外部供应商无法访问。项目的 API 请求 IP 白名单也要加入 LEX 服务实际出口 IP。
 
 ```yaml
 callback:
@@ -45,7 +45,7 @@ channel:
 
 ## 费用与范围
 
-截至 2026-12-01，官方 Free 套餐公开列出 50 个 WaaS 子地址、每月 100 笔 API 交易及每月 5 万美元出金额度，超额出金费率 0.1%；自动归集和签名是附加项。套餐免费不代表链费或附加功能免费。自动归集不在本次 VTS 业务流程内，需在 Cregis 项目中另行配置并确认费用。
+截至 2026-12-01，官方 Free 套餐公开列出 50 个 WaaS 子地址、每月 100 笔 API 交易及每月 5 万美元出金额度，超额出金费率 0.1%；自动归集和签名是附加项。套餐免费不代表链费或附加功能免费。自动归集不在本次 LEX 业务流程内，需在 Cregis 项目中另行配置并确认费用。
 
 接口来源：[WaaS API](https://developers.cregis.com/en/reference/waas-api/)、[项目币种](https://developers.cregis.com/en/reference/waas-api/getProjectCoins/)、[创建提币](https://developers.cregis.com/en/reference/waas-api/initiatePayout/)、[入金回调](https://developers.cregis.com/en/reference/waas-api/depositCallback/)、[价格](https://www.cregis.com/pricing)。
 
@@ -60,13 +60,13 @@ docker logs --tail 30 vts-cloudflared
 
 Tunnel 令牌存于仓库外的 `/Users/a1/.cloudflared/vts-tunnel.token`，文件权限为 0600，以只读文件挂载给容器；容器设置 `unless-stopped` 自动重启。令牌不写入 Compose 文件、环境变量或命令参数。更换主机时通过 `CLOUDFLARED_TOKEN_FILE`、`CLOUDFLARED_UID`、`CLOUDFLARED_GID` 指定本机路径和用户。
 
-2026-12-01 已在 OrbStack 部署 `vts-cloudflared`，版本为 `2026.11.2`，已验证 Tunnel 注册连接和 readiness 检查通过。Cloudflare 已下发 `pay.chenwei1996.com` 的回调路径路由，源站为 `http://blade-gateway:8000`，其余路径返回 404。两个公网 HTTPS 回调入口用明确客户端标识 `VTS-Callback-Check/1.0` 探测，均返回 HTTP 200 和纯文本 `error`，符合无效签名应被拒绝的预期。默认 Python urllib 标识被 Cloudflare 以 403 / 1010 拦截，真实 Cregis 回调仍需通过小额到账验证。
+2026-12-01 已在 OrbStack 部署 `vts-cloudflared`，版本为 `2026.11.2`，已验证 Tunnel 注册连接和 readiness 检查通过。Cloudflare 已下发 `pay.chenwei1996.com` 的回调路径路由，源站为 `http://blade-gateway:8000`，其余路径返回 404。两个公网 HTTPS 回调入口用明确客户端标识 `LEX-Callback-Check/1.0` 探测，均返回 HTTP 200 和纯文本 `error`，符合无效签名应被拒绝的预期。默认 Python urllib 标识被 Cloudflare 以 403 / 1010 拦截，真实 Cregis 回调仍需通过小额到账验证。
 
-在 Cloudflare 的 Tunnel 已发布应用路由中配置公网域名，回调服务源站使用 `http://blade-gateway:8000`。这是容器内可访问的 VTS 网关地址，不能填写 `localhost:18080`。回调 URL 保留 `/trade-payment/paymentApi/callbackLog/recharge` 和 `/trade-payment/paymentApi/callbackLog/withdrawal` 路径，再将完整 HTTPS URL 填入 Nacos。回调路由需允许 Cregis 的服务器请求通过；浏览器交互式 Access 登录会阻止供应商 webhook。
+在 Cloudflare 的 Tunnel 已发布应用路由中配置公网域名，回调服务源站使用 `http://blade-gateway:8000`。这是容器内可访问的 LEX 网关地址，不能填写 `localhost:18080`。回调 URL 保留 `/trade-payment/paymentApi/callbackLog/recharge` 和 `/trade-payment/paymentApi/callbackLog/withdrawal` 路径，再将完整 HTTPS URL 填入 Nacos。回调路由需允许 Cregis 的服务器请求通过；浏览器交互式 Access 登录会阻止供应商 webhook。
 
 ## 2026 年 12 月 1 日本地部署记录
 
-已在本机 OrbStack 的 `vts` dev 项目执行两份数据库升级脚本，并部署 `trade-core`、`trade-payment`、`web-trade-crm-manager`。镜像使用 `cregis-20261201` 标签，同时更新本地 `4.7.0.RELEASE` 标签；原镜像保留为 `before-cregis-20261201`。
+已在本机 OrbStack 的 `lex` dev 项目执行两份数据库升级脚本，并部署 `trade-core`、`trade-payment`、`web-trade-crm-manager`。镜像使用 `cregis-20261201` 标签，同时更新本地 `4.7.0.RELEASE` 标签；原镜像保留为 `before-cregis-20261201`。
 
 验证结果：两个后端服务健康状态均为 UP，管理端首页 HTTP 200，包含 Token ID 表单的已部署静态资源与本地构建产物一致。入金和提币入口分别经服务直连及管理端网关验证，无效签名均返回 HTTP 200、纯文本 `error`；币种查询接口匿名访问返回 401。验证后回调收件箱、资金幂等凭据和入金交易绑定表均为零条记录，没有通过此次部署验证发起真实充提或变更账户余额。
 
@@ -76,7 +76,7 @@ Tunnel 令牌存于仓库外的 `/Users/a1/.cloudflared/vts-tunnel.token`，文�
 
 为继续本机 dev 前端入金联调，已创建固定 `1 USDT = 1 USD` 的本地测试汇率并绑定入金渠道 1001、1002，两个入金渠道已开启；出金渠道 2001 仍关闭。已在用户现有 Chrome 登录会话中验证：入金列表显示 USDT-TRC20、USDT-ERC20；选择 TRC20 和本人交易账户后点击继续，成功生成待支付订单并展示账户绑定的收款地址、二维码及倒计时。未发起真实链上转账，到账回调、余额入账及审核提币仍待实际验证。
 
-数据库结构备份位于 `/tmp/vts-cregis-deploy-20261201/schema-before.sql`，部署验证结果位于同目录 `verification.json`。本次 Compose 命令沿用了现有项目的两份配置，并通过同目录 `compose.cregis.yml` 指定镜像；没有重建其他微服务或基础设施。
+数据库结构备份位于 `/tmp/lex-cregis-deploy-20261201/schema-before.sql`，部署验证结果位于同目录 `verification.json`。本次 Compose 命令沿用了现有项目的两份配置，并通过同目录 `compose.cregis.yml` 指定镜像；没有重建其他微服务或基础设施。
 
 后续真实 ERC20 小额到账测试发现，带 `?channelId=...` 的回调 URL 未正确匹配网关的免登录规则。现已按不含查询参数的路径匹配，仅两个精确回调入口免登录，管理接口仍需鉴权。真实通知重推后通过来源 IP 和原始报文验签，并进入持久化回调收件箱。原订单已超时，重试随后匹配了同账户新建订单，实际 0.100117 USDT 已记账一次，账户余额、资金流水、交易绑定和幂等凭据一致。此次同时补充链上时间必须位于订单付款有效期内的校验，防止旧转账匹配后建订单；迟到通知无法匹配原单时保留收件箱人工核对，不直接修改余额。渠道匹配与充值幂等凭据使用 Token ID，避免供应商显示名称 USDT-ERC20 与平台 symbol USDT 不一致时拒收或重复入账。
 

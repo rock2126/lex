@@ -31,7 +31,7 @@ class VerificationTransportTest {
 	@Test
 	void aliyunUsesNamedCodeAndDialingCodeAndChecksBusinessResult() throws Exception {
 		var config = new SmsProperties();
-		config.setSignName("VTS");
+		config.setSignName("LEX");
 		config.setTemplateId("SMS_test");
 		var sdk = mock(IAcsClient.class);
 		var ok = new CommonResponse();

@@ -19,6 +19,7 @@ package org.springblade.system.feign;
 import lombok.RequiredArgsConstructor;
 import org.springblade.core.tenant.annotation.NonDS;
 import org.springblade.core.tool.utils.Func;
+import org.springblade.system.service.IMenuService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,6 +44,7 @@ import static org.springblade.core.secure.constant.PermissionConstant.permission
 public class ApiScopeClient implements IApiScopeClient {
 
 	private final JdbcTemplate jdbcTemplate;
+	private final IMenuService menuService;
 
 	@Override
 	@GetMapping(PERMISSION_PATH)
@@ -60,4 +62,9 @@ public class ApiScopeClient implements IApiScopeClient {
 		return jdbcTemplate.queryForList(permissionCodeStatement(roleIds.size()), args.toArray(), String.class);
 	}
 
+	@Override
+	@GetMapping(HAS_MENU)
+	public boolean hasMenu(String permission) {
+		return menuService.hasMenu(permission);
+	}
 }

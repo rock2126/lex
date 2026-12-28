@@ -1,9 +1,9 @@
 ---
 name: security-review
-description: Review VTS changes for authentication, authorization, tenant boundaries, secrets, injection, sensitive data, and abuse paths.
+description: Review LEX changes for authentication, authorization, tenant boundaries, secrets, injection, sensitive data, and abuse paths.
 ---
 
-# VTS security review
+# LEX security review
 
 Review the actual code, tests, configuration, and operational boundary. Report only actionable findings with severity, absolute file link and line, impact, evidence, and a concrete fix or test. Do not edit files or claim controls that were not verified.
 

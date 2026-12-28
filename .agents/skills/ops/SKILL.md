@@ -1,9 +1,9 @@
 ---
 name: ops
-description: Diagnose and operate VTS Docker Compose, Nacos, dependencies, images, CI, and deployment configuration safely.
+description: Diagnose and operate LEX Docker Compose, Nacos, dependencies, images, CI, and deployment configuration safely.
 ---
 
-# VTS local operations
+# LEX local operations
 
 Use this skill for local Docker Compose, Nacos, service startup, image, CI, and deployment configuration work.
 

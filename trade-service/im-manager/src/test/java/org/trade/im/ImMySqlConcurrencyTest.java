@@ -26,7 +26,7 @@ import javax.sql.DataSource;
 /**
  * Run with tests/with-test-services.sh, which provisions disposable MySQL 8 and the Blade schema.
  */
-@EnabledIfEnvironmentVariable(named = "VTS_SQL_TEST_URL", matches = ".+")
+@EnabledIfEnvironmentVariable(named = "LEX_SQL_TEST_URL", matches = ".+")
 class ImMySqlConcurrencyTest {
     private final String tenant = "im" + id().substring(0, 8);
     private final Actor customer = new Actor(tenant, "u:71", false, false);
@@ -41,9 +41,9 @@ class ImMySqlConcurrencyTest {
     void setUp() {
         DataSource source =
                 new DriverManagerDataSource(
-                        System.getenv("VTS_SQL_TEST_URL"),
+                        System.getenv("LEX_SQL_TEST_URL"),
                         "root",
-                        System.getenv("VTS_SQL_TEST_PASSWORD"));
+                        System.getenv("LEX_SQL_TEST_PASSWORD"));
         new ResourceDatabasePopulator(new ClassPathResource("db/im-schema.sql")).execute(source);
         db = new JdbcTemplate(source);
         tx = new TransactionTemplate(new DataSourceTransactionManager(source));

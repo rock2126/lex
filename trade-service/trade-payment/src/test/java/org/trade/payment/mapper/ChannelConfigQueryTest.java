@@ -144,7 +144,7 @@ class ChannelConfigQueryTest {
     }
 
     @Test void configuredMysqlAcceptsBothDirectionCountsAndPages() throws Exception {
-        String url = System.getenv("VTS_SQL_TEST_URL");
+        String url = System.getenv("LEX_SQL_TEST_URL");
         org.junit.jupiter.api.Assumptions.assumeTrue(url != null, "Optional read-only MySQL integration");
         for (var direction : FundsTypeTypeEnum.values()) {
             var dto = new PaymentMethodDTO(); dto.setFundsType(direction);
@@ -155,7 +155,7 @@ class ChannelConfigQueryTest {
                 var bound = statement.getBoundSql(params);
                 var pagination = new PaginationInnerInterceptor(DbType.MYSQL);
                 String countSql = pagination.autoCountSql(page, bound.getSql());
-                try (var connection = java.sql.DriverManager.getConnection(url, "root", System.getenv("VTS_SQL_TEST_PASSWORD"))) {
+                try (var connection = java.sql.DriverManager.getConnection(url, "root", System.getenv("LEX_SQL_TEST_PASSWORD"))) {
                     connection.setReadOnly(true);
                     try (var count = connection.prepareStatement(countSql)) {
                         count.setQueryTimeout(10);

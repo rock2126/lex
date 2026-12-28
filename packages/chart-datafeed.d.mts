@@ -1,4 +1,4 @@
-import type { IBasicDataFeed, LibrarySymbolInfo, PeriodParams, ResolutionString, HistoryCallback, DatafeedErrorCallback, SubscribeBarsCallback } from '../vts-client/src/libs/charting_library'
+import type { IBasicDataFeed, LibrarySymbolInfo, PeriodParams, ResolutionString, HistoryCallback, DatafeedErrorCallback, SubscribeBarsCallback } from '../lex-client/src/libs/charting_library'
 
 export interface ChartCallbacks {
   locale?: string

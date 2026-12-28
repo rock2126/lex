@@ -86,15 +86,26 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 		if (StringUtil.isBlank(roleId)) {
 			return null;
 		}
+		List<Menu> routes = roleMenus(roleId, topMenuId);
+		routes.sort(Comparator.comparing(Menu::getSort));
+		List<Menu> menus = routes.stream().filter(menu -> MENU_CATEGORY.equals(menu.getCategory())).toList();
+		return MenuWrapper.build().listNodeVO(menus);
+	}
+
+	@Override
+	public boolean hasMenu(String permission) {
+		BladeUser user = AuthUtil.getUser();
+		if (user == null || StringUtil.isBlank(user.getRoleId()) || StringUtil.isBlank(user.getTenantId()) || StringUtil.isBlank(permission)) {
+			return false;
+		}
+		Set<String> requested = Arrays.stream(permission.split(","))
+			.map(String::trim).filter(StringUtil::isNotBlank).collect(Collectors.toSet());
+		return roleMenus(user.getRoleId(), null).stream().map(Menu::getCode).anyMatch(requested::contains);
+	}
+
+	private List<Menu> roleMenus(String roleId, Long topMenuId) {
 		List<Menu> allMenus = baseMapper.allMenu();
 		List<Menu> roleMenus;
-		// 超级管理员并且不是顶部菜单请求则返回全部菜单
-		// NOTE: 20240604 超级管理员也按角色权限菜单过滤
-//		if (AuthUtil.isAdministrator() && Func.isEmpty(topMenuId)) {
-//			roleMenus = allMenus;
-//		}
-		// 非超级管理员并且不是顶部菜单请求则返回对应角色权限菜单
-//		else if (!AuthUtil.isAdministrator() && Func.isEmpty(topMenuId)) {
 		if (Func.isEmpty(topMenuId)) {
 			roleMenus = tenantPackageMenu(baseMapper.roleMenuByRoleId(Func.toLongList(roleId)));
 		}
@@ -112,16 +123,10 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 				routes.stream().anyMatch(route -> route.getId().longValue() == x.getId().longValue())
 			).collect(Collectors.toList());
 		}
-		return buildRoutes(allMenus, roleMenus);
-	}
 
-	private List<MenuVO> buildRoutes(List<Menu> allMenus, List<Menu> roleMenus) {
 		List<Menu> routes = new LinkedList<>(roleMenus);
 		roleMenus.forEach(roleMenu -> recursion(allMenus, routes, roleMenu));
-		routes.sort(Comparator.comparing(Menu::getSort));
-		MenuWrapper menuWrapper = new MenuWrapper();
-		List<Menu> collect = routes.stream().filter(x -> Func.equals(x.getCategory(), 1)).collect(Collectors.toList());
-		return menuWrapper.listNodeVO(collect);
+		return routes;
 	}
 
 	private void recursion(List<Menu> allMenus, List<Menu> routes, Menu roleMenu) {

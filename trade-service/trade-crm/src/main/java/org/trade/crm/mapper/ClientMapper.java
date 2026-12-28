@@ -25,6 +25,7 @@ import org.trade.crm.vo.search.ClientSearchVO;
 
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 import org.trade.crm.vo.ClientProfile;
 
 /**
@@ -34,6 +35,12 @@ import org.trade.crm.vo.ClientProfile;
  * @since 2024-05-20
  */
 public interface ClientMapper extends BaseMapper<ClientEntity> {
+
+	@Update("""
+		UPDATE blade_user SET language = #{language}
+		WHERE id = #{id} AND tenant_id = #{tenantId} AND is_deleted = 0 AND NULLIF(TRIM(language), '') IS NULL
+		""")
+	int fillMissingLanguage(@Param("id") Long id, @Param("tenantId") String tenantId, @Param("language") String language);
 
 	int updateClientProfile(@Param("id") Long id, @Param("profile") ClientProfile profile, @Param("source") String source);
 

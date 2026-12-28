@@ -7,8 +7,8 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 CONFIG_ROOT = Path(__file__).resolve().parents[1] / "docs" / "nacos"
 PROFILES = {
-    "dev": ("VTS Development", "Local development"),
-    "test": ("VTS Test", "Test environment"),
+    "dev": ("LEX Development", "Local development"),
+    "test": ("LEX Test", "Test environment"),
 }
 
 

@@ -37,6 +37,7 @@ public interface IApiScopeClient {
 	String API_PREFIX = "/client/api-scope";
 	String PERMISSION_PATH = API_PREFIX + "/permission-path";
 	String PERMISSION_CODE = API_PREFIX + "/permission-code";
+	String HAS_MENU = API_PREFIX + "/has-menu";
 
 	/**
 	 * 获取接口权限地址
@@ -57,4 +58,6 @@ public interface IApiScopeClient {
 	@GetMapping(PERMISSION_CODE)
 	List<String> permissionCode(@RequestParam("permission") String permission, @RequestParam("roleId") String roleId);
 
+	@GetMapping(HAS_MENU)
+	boolean hasMenu(@RequestParam("permission") String permission);
 }

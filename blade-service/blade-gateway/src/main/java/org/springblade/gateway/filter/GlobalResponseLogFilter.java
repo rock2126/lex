@@ -19,6 +19,7 @@ package org.springblade.gateway.filter;
 import com.alibaba.nacos.common.utils.StringUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.gateway.provider.RequestProvider;
 import org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -53,8 +54,7 @@ public class GlobalResponseLogFilter implements GlobalFilter, Ordered {
 		ServerHttpRequest request = exchange.getRequest();
 		// 打印请求路径
 		String path = request.getPath().pathWithinApplication().value();
-		if (path.contains("/crmApi/client/") || path.contains("/crmClient/")
-			|| path.contains("/coreApi/account/") || path.contains("/paymentApi/report/funding/")) {
+		if (RequestProvider.privatePayload(path)) {
 			return chain.filter(exchange);
 		}
 		// 忽略 endpoint 请求

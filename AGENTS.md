@@ -1,6 +1,6 @@
-# VTS project instructions
+# LEX project instructions
 
-VTS is a financial trading platform monorepo. It contains Java 17 BladeX services, UmiJS web apps, Flutter, TradingView, a Cloudflare Worker, Python and Node tests, and Docker Compose operations.
+LEX is a financial trading platform monorepo. It contains Java 17 BladeX services, UmiJS web apps, Flutter, TradingView, a Cloudflare Worker, Python and Node tests, and Docker Compose operations.
 
 ## Default workflow
 

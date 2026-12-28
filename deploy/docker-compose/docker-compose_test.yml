@@ -58,8 +58,8 @@ services:
     volumes:
       - ./data/test/mysql/data:/var/lib/mysql
       - ./data/test/mysql/logs:/var/log/mysql
-      - ../database:/opt/vts-database:ro
-      - ../database/docker-init.sh:/docker-entrypoint-initdb.d/10-vts-database.sh:ro
+      - ../database:/opt/lex-database:ro
+      - ../database/docker-init.sh:/docker-entrypoint-initdb.d/10-lex-database.sh:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
       interval: 10s

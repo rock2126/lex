@@ -1,9 +1,9 @@
 ---
 name: agent-workflow
-description: Apply a rigorous, evidence-first workflow to non-trivial VTS work across Copilot, Codex, and Antigravity.
+description: Apply a rigorous, evidence-first workflow to non-trivial LEX work across Copilot, Codex, and Antigravity.
 ---
 
-# VTS agent workflow
+# LEX agent workflow
 
 Use this skill for feature work, bug fixes, refactors, reviews, migrations, and multi-step operations.
 

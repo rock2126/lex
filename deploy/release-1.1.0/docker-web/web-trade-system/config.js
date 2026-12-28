@@ -1,1 +1,1 @@
-var wsUrl = 'wss://websocket-test.vts.io/websocketServer';
+var wsUrl = 'wss://websocket-test.vtstrade.com/websocketServer';

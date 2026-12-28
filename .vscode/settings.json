@@ -8,23 +8,23 @@
     "**/.metadata/**",
     "**/archetype-resources/**",
     "**/META-INF/maven/**",
-    "**/vts-app/**"
+    "**/lex-app/**"
   ],
   "gradle.autoDetect": "off",
   "gradle.nestedProjects": false,
   "java.compile.nullAnalysis.mode": "disabled",
-  "java.settings.url": "/Users/a1/vts/.vscode/java-compiler.prefs",
-  "typescript.tsdk": "${workspaceFolder}/vts-client/node_modules/typescript/lib",
+  "java.settings.url": "${workspaceFolder}/.vscode/java-compiler.prefs",
+  "typescript.tsdk": "${workspaceFolder}/lex-client/node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": false,
   "typescript.validate.enable": false,
   "javascript.validate.enable": false,
   "typescript.tsserver.experimental.enableProjectDiagnostics": false,
   "js/ts.tsserver.experimental.enableProjectDiagnostics": false,,
   "files.associations": {
-    "vts-agent-client/tsconfig.json": "plaintext",
-    "vts-client/tsconfig.json": "plaintext",
-    "vts-crm-manager/tsconfig.json": "plaintext",
-    "vts-client/jsconfig.json": "plaintext",
+    "lex-agent-client/tsconfig.json": "plaintext",
+    "lex-client/tsconfig.json": "plaintext",
+    "lex-crm-manager/tsconfig.json": "plaintext",
+    "lex-client/jsconfig.json": "plaintext",
     "**/tsconfig.json": "plaintext",
     "**/jsconfig.json": "plaintext",
     ".github/workflows/cicd.yml": "plaintext",
@@ -83,7 +83,7 @@
   "dbcode.connections": [
     {
       "connectionId": "vts-mysql-local",
-      "name": "VTS MySQL (Docker)",
+      "name": "LEX MySQL (Docker)",
       "driver": "mysql",
       "connectionType": "host",
       "host": "localhost",
@@ -105,7 +105,7 @@
     },
     {
       "connectionId": "vts-redis-local",
-      "name": "VTS Redis (Docker)",
+      "name": "LEX Redis (Docker)",
       "driver": "redis",
       "connectionType": "host",
       "host": "localhost",

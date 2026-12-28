@@ -18,9 +18,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SmsCodeConsumptionTest {
 	@Test
-	@EnabledIfEnvironmentVariable(named = "VTS_SYMBOL_CACHE_TEST_PORT", matches = "\\d+")
+	@EnabledIfEnvironmentVariable(named = "LEX_SYMBOL_CACHE_TEST_PORT", matches = "\\d+")
 	void aVerificationCodeCanBeConsumedOnlyOnce() throws Exception {
-		var factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getenv("VTS_SYMBOL_CACHE_TEST_PORT")));
+		var factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getenv("LEX_SYMBOL_CACHE_TEST_PORT")));
 		factory.afterPropertiesSet();
 		var pool = Executors.newFixedThreadPool(2);
 		try {

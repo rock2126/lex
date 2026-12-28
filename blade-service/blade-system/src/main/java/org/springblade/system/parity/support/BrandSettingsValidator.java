@@ -10,7 +10,7 @@ public final class BrandSettingsValidator {
 
 	public static final int TITLE_MAX_LENGTH = 64;
 	public static final int LOGO_URL_MAX_LENGTH = 1024;
-	public static final String DEFAULT_SYSTEM_TITLE = "VTS CRM Manager";
+	public static final String DEFAULT_SYSTEM_TITLE = "LEX CRM Manager";
 	public static final String DEFAULT_IM_BRAND_CODE = "default";
 
 	private static final Pattern HEX_COLOR_PATTERN = Pattern.compile("^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$");

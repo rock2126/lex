@@ -9,7 +9,7 @@ import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 
-/** 读取 VTS 原生报价归档。只使用 NORMAL 报价，时间采用已接收的 UTC 毫秒。 */
+/** 读取 LEX 原生报价归档。只使用 NORMAL 报价，时间采用已接收的 UTC 毫秒。 */
 public class PriceArchiveReader {
     public record Snapshot(long size, long modified, long closedUntil, List<SaveKlineVO> bars) { }
 
@@ -36,7 +36,7 @@ public class PriceArchiveReader {
         TreeMap<Long, List<Tick>> minutes = new TreeMap<>();
         for (String record : records) {
             String[] fields = record.split(",", -1);
-            if (fields.length != 7) throw new IOException("INVALID_ARCHIVE_RECORD");
+            if (fields.length != 7 && fields.length != 11) throw new IOException("INVALID_ARCHIVE_RECORD");
             long timestamp;
             try { timestamp = Long.parseLong(fields[0]); }
             catch (NumberFormatException invalid) { throw new IOException("INVALID_ARCHIVE_TIME", invalid); }

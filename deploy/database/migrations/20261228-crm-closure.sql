@@ -1,4 +1,4 @@
--- Apply to the VTS business schema before upgrading trade-crm and trade-core.
+-- Apply to the LEX business schema before upgrading trade-crm and trade-core.
 -- Keep old requests for audit. Cancelling the rollout must not reopen a closed identity.
 CREATE TABLE IF NOT EXISTS bladex.crm_client_closure (
   id bigint NOT NULL,

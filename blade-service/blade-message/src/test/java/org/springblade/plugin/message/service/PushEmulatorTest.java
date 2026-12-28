@@ -19,11 +19,11 @@ import static org.mockito.Mockito.mockStatic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /** Isolated identity, real MVC validation, real Redis. No live accounts or external gateway. */
-@EnabledIfEnvironmentVariable(named = "VTS_PUSH_EMULATOR_PORT", matches = "[0-9]+")
+@EnabledIfEnvironmentVariable(named = "LEX_PUSH_EMULATOR_PORT", matches = "[0-9]+")
 class PushEmulatorTest {
     @Test
     void androidTokenLifecycle() throws Exception {
-        var factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getenv("VTS_PUSH_EMULATOR_PORT")));
+        var factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getenv("LEX_PUSH_EMULATOR_PORT")));
         factory.afterPropertiesSet();
         var redis = new StringRedisTemplate(factory);
         var mvc = MockMvcBuilders.standaloneSetup(new PushDeviceController(new PushDeviceRegistry(redis))).build();
@@ -49,13 +49,13 @@ class PushEmulatorTest {
                     String token = input.get("token").asText();
                     assertTrue(token.equals(redis.opsForHash().get(key, "token")));
                     seen.add(token);
-                    System.out.println("VTS_CHECK registered, distinct tokens=" + seen.size());
+                    System.out.println("LEX_CHECK registered, distinct tokens=" + seen.size());
                 } else {
                     assertEquals("/push/devices/unregister", path);
                     assertEquals(2, seen.size());
                     assertFalse(redis.hasKey(key));
                     assertFalse(redis.hasKey(index));
-                    System.out.println("VTS_CHECK unregistered, device and index removed");
+                    System.out.println("LEX_CHECK unregistered, device and index removed");
                 }
                 byte[] response = result.getContentAsByteArray();
                 exchange.sendResponseHeaders(200, response.length);
@@ -67,7 +67,7 @@ class PushEmulatorTest {
         });
         try {
             server.start();
-            System.out.println("VTS_CHECK ready");
+            System.out.println("LEX_CHECK ready");
             finished.get(180, TimeUnit.SECONDS);
         } finally {
             server.stop(1);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { collectQuotes, matchesTradeEvent, parseQuoteFrame, priceForOrder } from '../vts-client/src/utils/quoteFeed.ts'
-import { closedMarket, orderQuoteIssue } from '../vts-client/src/utils/quotePrices.ts'
+import { collectQuotes, matchesTradeEvent, parseQuoteFrame, priceForOrder } from '../lex-client/src/utils/quoteFeed.ts'
+import { closedMarket, orderQuoteIssue } from '../lex-client/src/utils/quotePrices.ts'
 
 const now = Date.parse('2026-12-18T02:45:00Z')
 const group = '9007199254740992'

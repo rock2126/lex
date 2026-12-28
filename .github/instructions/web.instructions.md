@@ -1,6 +1,6 @@
 ---
-description: VTS UmiJS and React web application conventions
-applyTo: 'vts-client/**/*.{ts,tsx,js,jsx},vts-crm-manager/**/*.{ts,tsx,js,jsx},vts-agent-client/**/*.{ts,tsx,js,jsx}'
+description: LEX UmiJS and React web application conventions
+applyTo: 'lex-client/**/*.{ts,tsx,js,jsx},lex-crm-manager/**/*.{ts,tsx,js,jsx},lex-agent-client/**/*.{ts,tsx,js,jsx}'
 ---
 
 # Web rules

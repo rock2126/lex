@@ -60,6 +60,8 @@ public interface IMenuService extends IService<Menu> {
 	 */
 	List<MenuVO> routes(String roleId, Long topMenuId);
 
+	boolean hasMenu(String permission);
+
 	/**
 	 * 按钮树形结构
 	 *

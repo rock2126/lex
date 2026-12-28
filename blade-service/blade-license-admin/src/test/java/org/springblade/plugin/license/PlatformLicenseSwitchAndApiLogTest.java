@@ -337,7 +337,7 @@ class PlatformLicenseSwitchAndApiLogTest {
 		PlatformLicense existing = new PlatformLicense();
 		existing.setId(55L);
 		existing.setLicenseId("LIC-AUDIT-1");
-		existing.setProjectName("VTS");
+		existing.setProjectName("LEX");
 		existing.setMachineSn("SN-01");
 		existing.setAuditStatus(AuditStatusType.WAIT.getStatus());
 

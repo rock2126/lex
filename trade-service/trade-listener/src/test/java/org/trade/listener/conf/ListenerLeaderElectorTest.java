@@ -44,8 +44,8 @@ class ListenerLeaderElectorTest {
 		FakeLeaseRedis fakeRedis = new FakeLeaseRedis(1_000_000L);
 		BladeRedis bladeRedis = fakeRedis.asBladeRedis();
 
-		ListenerLeaderElector node1 = new ListenerLeaderElector(bladeRedis, true, "vts:test:leader", 30_000L, "node-1");
-		ListenerLeaderElector node2 = new ListenerLeaderElector(bladeRedis, true, "vts:test:leader", 30_000L, "node-2");
+		ListenerLeaderElector node1 = new ListenerLeaderElector(bladeRedis, true, "lex:test:leader", 30_000L, "node-1");
+		ListenerLeaderElector node2 = new ListenerLeaderElector(bladeRedis, true, "lex:test:leader", 30_000L, "node-2");
 
 		// Node 1 acquires initial lease
 		assertTrue(node1.tryAcquireOrRenew());
@@ -79,27 +79,27 @@ class ListenerLeaderElectorTest {
 
 		// Fencing check on release: node 1 shutdown must NOT delete node 2's lease
 		node1.release();
-		assertEquals("node-2", fakeRedis.getOwner("vts:test:leader"));
+		assertEquals("node-2", fakeRedis.getOwner("lex:test:leader"));
 
 		// Node 2 graceful release clears the lock so another replica can immediately take over
 		node2.release();
 		assertFalse(node2.isLeader());
-		assertEquals(null, fakeRedis.getOwner("vts:test:leader"));
+		assertEquals(null, fakeRedis.getOwner("lex:test:leader"));
 
-		ListenerLeaderElector node3 = new ListenerLeaderElector(bladeRedis, true, "vts:test:leader", 30_000L, "node-3");
+		ListenerLeaderElector node3 = new ListenerLeaderElector(bladeRedis, true, "lex:test:leader", 30_000L, "node-3");
 		assertTrue(node3.tryAcquireOrRenew());
 		assertTrue(node3.isLeader());
 	}
 
 	@Test
 	void disabledElectionAndNullRedisFallbackSafelyToLeader() {
-		ListenerLeaderElector disabled = new ListenerLeaderElector(null, false, "vts:test:leader", 30_000L, "node-disabled");
+		ListenerLeaderElector disabled = new ListenerLeaderElector(null, false, "lex:test:leader", 30_000L, "node-disabled");
 		assertTrue(disabled.isLeader());
 		assertTrue(disabled.tryAcquireOrRenew());
 		disabled.release();
 		assertFalse(disabled.isLeader());
 
-		ListenerLeaderElector noRedis = new ListenerLeaderElector(null, true, "vts:test:leader", 30_000L, "node-no-redis");
+		ListenerLeaderElector noRedis = new ListenerLeaderElector(null, true, "lex:test:leader", 30_000L, "node-no-redis");
 		assertTrue(noRedis.tryAcquireOrRenew());
 		assertTrue(noRedis.isLeader());
 		noRedis.release();
@@ -117,7 +117,7 @@ class ListenerLeaderElectorTest {
 		when(valueOps.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
 
 		SimpleMeterRegistry registry = new SimpleMeterRegistry();
-		ListenerLeaderElector elector = new ListenerLeaderElector(bladeRedis, true, "vts:test:leader", 30_000L, "node-err");
+		ListenerLeaderElector elector = new ListenerLeaderElector(bladeRedis, true, "lex:test:leader", 30_000L, "node-err");
 		elector.bindMetrics(registry);
 
 		assertTrue(elector.tryAcquireOrRenew());
@@ -139,8 +139,8 @@ class ListenerLeaderElectorTest {
 		FakeLeaseRedis fakeRedis = new FakeLeaseRedis(2_000_000L);
 		BladeRedis bladeRedis = fakeRedis.asBladeRedis();
 
-		ListenerLeaderElector leader1 = new ListenerLeaderElector(bladeRedis, true, "vts:test:ha", 30_000L, "replica-1");
-		ListenerLeaderElector leader2 = new ListenerLeaderElector(bladeRedis, true, "vts:test:ha", 30_000L, "replica-2");
+		ListenerLeaderElector leader1 = new ListenerLeaderElector(bladeRedis, true, "lex:test:ha", 30_000L, "replica-1");
+		ListenerLeaderElector leader2 = new ListenerLeaderElector(bladeRedis, true, "lex:test:ha", 30_000L, "replica-2");
 		assertTrue(leader1.tryAcquireOrRenew());
 
 		// Replica 2 (standby) should disconnect if previously connected and skip subscribe/reconnect

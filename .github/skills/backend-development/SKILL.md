@@ -1,9 +1,9 @@
 ---
 name: backend-development
-description: Implement or review VTS Java BladeX backend work across controllers, services, MyBatis, Feign, MQ, transactions, and tests.
+description: Implement or review LEX Java BladeX backend work across controllers, services, MyBatis, Feign, MQ, transactions, and tests.
 ---
 
-# VTS backend development
+# LEX backend development
 
 Use this skill for Java changes in `blade-service`, `trade-service`, shared APIs, framework modules, or quote adapters.
 

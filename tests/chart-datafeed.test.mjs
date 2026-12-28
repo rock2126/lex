@@ -37,7 +37,7 @@ test('整数品种保留零位精度，无法解析品种时调用错误回调',
 })
 
 test('对象树使用品种的上市市场，缺失时回退到图表市场', async () => {
-  for (const [exchange, listed, expected] of [['VTS', undefined, 'VTS'], ['VTS', 'NASDAQ', 'NASDAQ'], [undefined, undefined, '']]) {
+  for (const [exchange, listed, expected] of [['LEX', undefined, 'LEX'], ['LEX', 'NASDAQ', 'NASDAQ'], [undefined, undefined, '']]) {
     const chart = feed(new EventEmitter(), symbol => ({ symbol, exchange, listed_exchange: listed }))
     const info = await new Promise((resolve, reject) => chart.resolveSymbol('AAPL', resolve, reject))
     assert.equal(info.listed_exchange, expected)
