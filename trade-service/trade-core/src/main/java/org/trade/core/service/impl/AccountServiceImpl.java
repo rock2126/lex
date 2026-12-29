@@ -21,6 +21,7 @@ import com.alibaba.fastjson.JSONObject;
 import com.alibaba.nacos.common.utils.StringUtils;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import io.jsonwebtoken.lang.Assert;
 import lombok.extern.slf4j.Slf4j;
@@ -378,16 +379,20 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	@RedisLock(value = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT, type = LockType.FAIR, param = "#input.accountId")
-	public AccountEntity adjustBalance(HandRechargeVO input, Long clientId, String orderNo) {
+	public BalanceAdjustment adjustBalance(HandRechargeVO input, Long clientId) {
 		AccountEntity current = lockOwnedAccount(input.getAccountId(), clientId);
 		Assert.isTrue(current.getStatus() == AccountStatus.ENABLE, I18nUtil.language("core.account_disable"));
 		AccountGroupEntity group = accountGroupService.getById(current.getAccountGroupId());
 		Assert.notNull(group, I18nUtil.language("core.account_group_disable"));
+		Assert.notNull(group.getIsSimulate(), I18nUtil.language("core.account_group_disable"));
 		int scale = group.getCurrencyDecimal() == null ? 2 : group.getCurrencyDecimal();
 		BigDecimal money = input.getMoney().stripTrailingZeros();
 		Assert.isTrue(money.scale() <= Math.min(scale, 8) && money.precision() - money.scale() <= 16,
 			I18nUtil.language("return.operation_fail"));
-		return moneyChange(current, input.getType(), input.getMoney(), input.getRemark(), AuthUtil.getUserAccount(), orderNo);
+		MoneyRecordsType type = group.getIsSimulate() ? MoneyRecordsType.BALANCE : input.getType();
+		String orderNo = type == MoneyRecordsType.DEPOSIT ? "manual:" + IdWorker.getIdStr() : null;
+		moneyChange(current, type, input.getMoney(), input.getRemark(), AuthUtil.getUserAccount(), orderNo);
+		return new BalanceAdjustment(type, orderNo);
 	}
 
 	/**
@@ -473,7 +478,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 			 * 正盈亏：可提取金额 = 账户余额 - 全仓保证金 - 逐仓保证金；
 			 * 负盈亏：可提取金额 = 账户余额 - 全仓保证金 - 逐仓保证金 + 盈亏；*/
 			R<BigDecimal> accountProfitR = orderListenerClient.accountProfit(accountId);
-			if (moneyRecordsType == MoneyRecordsType.WITHDRAWAL) {
+			if (moneyRecordsType == MoneyRecordsType.WITHDRAWAL || moneyRecordsType == MoneyRecordsType.BALANCE) {
 				Assert.isTrue(accountProfitR != null && accountProfitR.isSuccess() && accountProfitR.getData() != null,
 					I18nUtil.language("return.operation_fail"));
 			}
@@ -724,7 +729,6 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 		depositParamVO.setBaseReceiptAmount(handRechargeVO.getMoney());
 		depositParamVO.setTradeAccountId(handRechargeVO.getAccountId());
 		if(handRechargeVO.getType().equals(MoneyRecordsType.DEPOSIT)){
-			log.info("结余首充入金推送消息成功={}",JSON.toJSONString(depositParamVO));
 			rabbitTemplate.convertAndSend(RabbitMqConstant.FIRST_DEPOSIT_ACTIVITY_QUEUE, com.alibaba.fastjson.JSON.toJSONString(depositParamVO));
 		}
 	}

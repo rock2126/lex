@@ -82,11 +82,12 @@ public class AccountManagementTest {
             input.setMoney(new BigDecimal("-0.01"));
             auth.when(AuthUtil::getUserRole).thenReturn("client");
             assertThrows(IllegalArgumentException.class, () -> api.recharge(input));
-            verify(accounts, never()).adjustBalance(any(), any(), any());
+            verify(accounts, never()).adjustBalance(any(), any());
             auth.when(AuthUtil::getUserRole).thenReturn("ordinary");
-            when(accounts.adjustBalance(input, 7L, null)).thenReturn(row);
+            when(accounts.adjustBalance(input, 7L))
+                .thenReturn(new IAccountService.BalanceAdjustment(MoneyRecordsType.WITHDRAWAL, null));
             assertTrue(api.recharge(input).isSuccess());
-            verify(accounts).adjustBalance(input, 7L, null);
+            verify(accounts).adjustBalance(input, 7L);
         }
     }
 

@@ -102,7 +102,9 @@ public interface IAccountService extends IService<AccountEntity> {
 
 	boolean updateManagedAccount(AccountUpdateVO accountUpdate, Long clientId);
 
-	AccountEntity adjustBalance(HandRechargeVO input, Long clientId, String orderNo);
+	record BalanceAdjustment(MoneyRecordsType type, String orderNo) {}
+
+	BalanceAdjustment adjustBalance(HandRechargeVO input, Long clientId);
 
 	/**
 	 * 更新账户

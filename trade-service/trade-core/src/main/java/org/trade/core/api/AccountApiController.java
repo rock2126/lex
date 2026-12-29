@@ -43,7 +43,6 @@ import org.trade.core.entity.AccountGroupEntity;
 import org.trade.core.entity.MoneyRecordsEntity;
 import org.trade.core.enums.AccountFundTransfer;
 import org.trade.core.enums.AccountStatus;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import org.trade.core.enums.MoneyRecordsType;
 import org.trade.core.service.IAccountGroupService;
 import org.trade.core.service.IAccountService;
@@ -210,10 +209,11 @@ public class AccountApiController extends BladeController {
 		int sign = handRechargeVO.getMoney().signum();
 		Assert.isTrue((handRechargeVO.getType() == MoneyRecordsType.DEPOSIT && sign > 0)
 			|| (handRechargeVO.getType() == MoneyRecordsType.WITHDRAWAL && sign < 0), I18nUtil.language("return.operation_fail"));
-		String orderNo = handRechargeVO.getType() == MoneyRecordsType.DEPOSIT ? "manual:" + IdWorker.getIdStr() : null;
-		AccountEntity accountEntity = accountService.adjustBalance(handRechargeVO, account.getClientId(), orderNo);
-		if (accountEntity != null) accountService.sendMessage(handRechargeVO, orderNo);
-		return R.status(accountEntity != null);
+		var adjustment = accountService.adjustBalance(handRechargeVO, account.getClientId());
+		if (adjustment.type() == MoneyRecordsType.DEPOSIT || adjustment.type() == MoneyRecordsType.WITHDRAWAL) {
+			accountService.sendMessage(handRechargeVO, adjustment.orderNo());
+		}
+		return R.status(true);
 	}
 
 	/**
