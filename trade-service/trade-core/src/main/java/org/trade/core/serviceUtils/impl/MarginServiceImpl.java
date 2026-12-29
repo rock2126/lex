@@ -11,10 +11,13 @@ import org.springframework.stereotype.Service;
 import org.trade.core.entity.AccountEntity;
 import org.trade.core.entity.AccountGroupEntity;
 import org.trade.core.entity.BagOrderEntity;
+import org.trade.core.entity.OrdersEntity;
 import org.trade.core.entity.SymbolConfEntity;
 import org.trade.core.entity.TradeRecordsEntity;
 import org.trade.core.enums.*;
-import org.trade.core.mapper.BagOrderMapper;
+import org.trade.core.mapper.OrdersMapper;
+import org.trade.core.parity.mapper.LeverageRuleSetMapper;
+import org.trade.core.service.WeeklyScheduleService;
 import org.trade.core.service.IAccountGroupService;
 import org.trade.core.serviceUtils.ICacheService;
 import org.trade.core.serviceUtils.IExchangeSettlementService;
@@ -24,10 +27,13 @@ import org.trade.core.serviceUtils.IRedisService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * 保证金 服务实现类
@@ -43,7 +49,11 @@ public class MarginServiceImpl implements IMarginService {
 	@Autowired
 	private ICacheService cacheService;
 	@Autowired
-	private BagOrderMapper bagOrderMapper;
+	private LeverageRuleSetMapper leverageRules;
+	@Autowired
+	private OrdersMapper ordersMapper;
+	@Autowired
+	private WeeklyScheduleService weeklySchedules;
 	@Autowired
 	private ISymbolsService symbolsService;
 	@Autowired
@@ -307,7 +317,7 @@ public class MarginServiceImpl implements IMarginService {
 	 */
 	@Override
 	public BigDecimal accountCrossMargin(Long accountId, List<TradeRecordsEntity> tradeRecordList) {
-		return accountCrossMargin(accountId, tradeRecordList, null);
+		return crossMargin(accountId, tradeRecordList, null, true);
 	}
 
 	/**
@@ -319,10 +329,21 @@ public class MarginServiceImpl implements IMarginService {
 	 */
 	@Override
 	public BigDecimal accountCrossMargin(Long accountId, List<TradeRecordsEntity> tradeRecordList, String symbolMarginExchangeRate) {
+		return crossMargin(accountId, tradeRecordList, symbolMarginExchangeRate, false);
+	}
+
+	private BigDecimal crossMargin(Long accountId, List<TradeRecordsEntity> tradeRecordList, String symbolMarginExchangeRate, boolean precheck) {
 		String accountCurrency = resolveAccountCurrency(accountId);
 		List<TradeRecordsEntity> marginTradeRecordList = new ArrayList<>(tradeRecordList);
 		// 查询账户所有全仓持仓订单
 		List<Object> bagOrders = redisService.getBagOrderCross(accountId);
+		var assignments = leverageRules.forAccount(accountId);
+		var schedule = assignments.isEmpty() ? null : weeklySchedules.load(assignments.get(0).tenantId());
+		var now = LocalDateTime.now(schedule == null ? ZoneId.systemDefault() : ZoneId.of(schedule.timeZone()));
+		var floating = new FloatingLeverage(assignments, now, symbolsService, exchangeSettlementService, accountCurrency);
+		if (floating.configured() && precheck) {
+			includePending(accountId, tradeRecordList, accountCurrency, floating);
+		}
 		// 收集保证金
 		BigDecimal margin = BigDecimal.ZERO;
 		// 统计账号每个产品交易手数
@@ -333,6 +354,20 @@ public class MarginServiceImpl implements IMarginService {
 			// 缓存中已完成的持仓单删除
 			if (bagOrder.getStatus() == BagOrderStatus.FINISH) {
 				redisService.deleteBagOrder(bagOrder);
+				continue;
+			}
+
+			if (floating.applies(bagOrder.getSymbol())) {
+				BigDecimal lots = bagOrder.getOrderVolume();
+				for (var record : tradeRecordList) {
+					if (record.getInOut() == TradeType.OUT && record.getBagOrderId() != null && record.getBagOrderId().equals(bagOrder.getId())) {
+						lots = lots.subtract(record.getTradingVolume());
+					}
+				}
+				if (lots.signum() > 0) {
+					BigDecimal base = bagOrder.getOrderBaseMargin().multiply(lots).divide(bagOrder.getOrderVolume(), 8, RoundingMode.HALF_UP);
+					floating.add(bagOrder.getSymbol(), bagOrder.getBuySell(), true, lots, bagOrder.getStartPrice(), bagOrder.getConf(), base);
+				}
 				continue;
 			}
 
@@ -389,6 +424,15 @@ public class MarginServiceImpl implements IMarginService {
 
 		// 2、加入全新订单保证金计算
 		for (TradeRecordsEntity tradeRecord : marginTradeRecordList) {
+			if (floating.applies(tradeRecord.getSymbol())) {
+				if (tradeRecord.getInOut() != TradeType.OUT) {
+					BigDecimal base = computeOrderBaseMargin(tradeRecord.getTradingVolume(), tradeRecord.getLeverageMultiple(),
+						tradeRecord.getRemark(), tradeRecord.getStartPrice(), symbolMarginExchangeRate, accountCurrency);
+					floating.add(tradeRecord.getSymbol(), tradeRecord.getBuySell(), !precheck, tradeRecord.getTradingVolume(),
+						tradeRecord.getStartPrice(), tradeRecord.getRemark(), base);
+				}
+				continue;
+			}
 			// 获取成交记录预付款类型
 			BigDecimal baseMargin = computeOrderBaseMargin(tradeRecord.getTradingVolume(),
 				tradeRecord.getLeverageMultiple(), tradeRecord.getRemark(), tradeRecord.getStartPrice(), symbolMarginExchangeRate, accountCurrency);
@@ -434,7 +478,24 @@ public class MarginServiceImpl implements IMarginService {
 				margin = margin.add(leverageMargin);
 			}
 		}
-		return margin;
+		return margin.add(floating.margin());
+	}
+
+	private void includePending(Long accountId, List<TradeRecordsEntity> trades, String currency, FloatingLeverage floating) {
+		var pending = ordersMapper.selectList(new QueryWrapper<OrdersEntity>()
+			.eq("trade_account_id", accountId).eq("status", OrderStatus.ENTRUST.getCode())
+			.eq("margin_type", MarginType.CROSS_MARGIN.getCode()).isNull("execute_order_id")
+			.notIn("type", OrderType.MARKET_ORDER.getCode(), OrderType.STOP_LOSS_ORDER.getCode(), OrderType.TAKE_PROFIT_ORDER.getCode()));
+		for (var order : pending) {
+			if (!floating.applies(order.getSymbol())) continue;
+			BigDecimal lots = order.getOrderVolume().subtract(Objects.requireNonNullElse(order.getTradingVolume(), BigDecimal.ZERO));
+			for (var trade : trades) {
+				if (order.getId().equals(trade.getOrderId())) lots = lots.subtract(trade.getTradingVolume());
+			}
+			if (lots.signum() <= 0) continue;
+			BigDecimal base = computeOrderBaseMargin(lots, order.getLeverageMultiple(), order.getConf(), order.getLimitPrice(), null, currency);
+			floating.add(order.getSymbol(), order.getBuySell(), false, lots, order.getLimitPrice(), order.getConf(), base);
+		}
 	}
 
     // 券商锁仓保证金为零时，仅对净敞口按较大一侧的每手平均保证金计提。

@@ -165,7 +165,7 @@ export default function OpenAccountSettingPage() {
       resolveCustomerServiceUrl(meta.companyUrls.customerServiceUrl, {
         language: 'zh-CN',
         darkMode: false,
-        platformApp: 'ct4'
+        platformApp: 'lex'
       }),
     [meta.companyUrls.customerServiceUrl]
   )
@@ -624,7 +624,7 @@ export default function OpenAccountSettingPage() {
                 已配置 {Object.values(meta.companyUrls).filter((v) => v && v.trim()).length} / 10 个公司 URL
               </Paragraph>
               <Text type="secondary" style={{ fontSize: 12 }}>
-                CS 集成参数：{csPreview.isCt4Integrated ? '已识别 ?platform=ct4（自动透传语言/主题/APP）' : '直开外部 URL'}
+                CS 集成参数：{csPreview.isLexIntegrated ? '已识别 ?platform=lex（自动透传语言/主题/APP）' : '直开外部 URL'}
               </Text>
             </ProCard>
           </Col>

@@ -1,16 +1,22 @@
-# LEX 代理商系统（IB）工业级产品设计规范
+# LEX 代理商系统（IB）产品设计规范
 
-> **文档性质**：产品需求与业务架构设计规范（PRD / Functional Specification）
-> **适用对象**：产品经理、前后端研发工程师、测试工程师（QA）、财务与风控运营
-> **设计目标**：定义清晰、无歧义的业务模型、计算公式、状态机、权限边界、页面规格与异常处理标准，支持研发团队直接依据本文档完成系统设计、编码实现与财务验收。
+## 如何核对当前实现
 
----
+[代理工作台](../lex-agent-client/README.md)和 [CRM](../lex-crm-manager/README.md)共用 [trade-agent 接口](../trade-service/trade-agent/src/main/java/org/trade/agent/api/)。基线中的 [after_trade_records_insert](../deploy/database/baseline/10-schema.sql) 仅在 `in_out=20` 且 `is_simulate=0` 时向 `agent_trade_records` 写入记录。核对返佣前先检查同步记录。
+
+下文是需求与验收规格。金额示例、提现状态和时区要按目标租户的配置与实际流水核对。[HTML 版](lex-agent-design.html)提供试算。
+
+| 处理环节 | 当前入口 |
+| --- | --- |
+| 生成佣金 | [CommissionRecordsServiceImpl](../trade-service/trade-agent/src/main/java/org/trade/agent/service/impl/CommissionRecordsServiceImpl.java) 的 `processOrderJob` 读取状态为 0 的交易记录，逐条调用 `handlerTradeOrder`。混合模式按直属代理的等级模式选择处理模板 |
+| 结算与升降级 | [RebateJobService](../trade-service/trade-agent/src/main/java/org/trade/agent/job/RebateJobService.java) 为订单、周期结算、即时结算和等级变更分别注册 XXL-Job 任务，并使用 Redis 锁。入账时核对佣金明细状态、流水和代理余额 |
+| 本地调度 | [RebateJob](../trade-service/trade-agent/src/main/java/org/trade/agent/job/RebateJob.java) 仅在 `agent.job.local-schedule.enabled=true` 时启用前三项任务。不要与外部调度重复启用 |
 
 ## 1. 产品概述与全局业务基准
 
-### 1.1 产品定位与价值
+### 1.1 产品目标
 
-LEX 代理商系统（IB，Introducing Broker）是面向外汇、差价合约（CFD）及数字资产等金融交易平台的渠道分销与佣金清结算子系统。系统通过**无限级代理拓扑管理**、**多维规则返佣引擎**、**两阶段清结算账务**与**分级风控提现工作流**，形成“推广获客 → 关系锁定 → 真实交易 → 自动算佣 → 周期入账 → 审核出金 → 财务对账”的完整商业闭环。
+代理商通过推广链接邀请客户或下级代理。平台按归属关系、交易记录和有效规则计算返佣。结算后，代理可以申请提现，财务人员按明细核对余额。
 
 ### 1.2 参与角色与终端矩阵
 
@@ -37,6 +43,11 @@ LEX 代理商系统（IB，Introducing Broker）是面向外汇、差价合约�
 
 ### 1.4 端到端业务全景图
 
+![代理业务全景](lex-agent-overview.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
+
 ```mermaid
 flowchart TB
     subgraph S1["一、渠道招募与组织建立"]
@@ -46,8 +57,8 @@ flowchart TB
         A1 --> A5["运营为未绑定散户手动指定上级代理"]
     end
 
-    subgraph S2["二、交易与资金事件触发算佣"]
-        B1["真实账户平仓成交 / 周期出入金汇总"] --> B2["校验平仓时间 >= 代理绑定时间"]
+    subgraph S2["二、调度任务处理交易与资金记录"]
+        B1["trade-agent 读取待处理记录或周期汇总"] --> B2["校验平仓时间 >= 代理绑定时间"]
         B2 --> B3["定位完整祖先代理链 (含代理本人)"]
         B3 --> B4["按 6 级通配优先级匹配有效返佣规则"]
         B4 --> B5["按极差公式或等级公式计算并固化明细"]
@@ -66,6 +77,8 @@ flowchart TB
     A5 --> B1
     B5 --> C1
 ```
+
+</details>
 
 ---
 
@@ -382,26 +395,34 @@ flowchart TB
 
 ### 6.1 两阶段清结算时序
 
+![代理佣金结算时序](lex-agent-settlement.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
+
 ```mermaid
 sequenceDiagram
     autonumber
     participant Client as 交易客户 / 代理
-    participant Trade as 主交易系统
-    participant Rebate as 返佣计算引擎
+    participant Trade as 交易记录
+    participant Rebate as trade-agent
     participant Settle as 周期结算引擎
     participant Wallet as 代理返佣钱包
 
     Client->>Trade: 真实账户平仓成交
-    Trade->>Rebate: 投递已平仓真实订单事件 (携带唯一订单号)
+    Rebate->>Trade: processOrderJob 查询待处理记录
+    Trade-->>Rebate: 返回状态为 0 的记录
     Rebate->>Rebate: 校验非模拟盘、平仓时间 >= 绑定时间、幂等未处理
     Rebate->>Rebate: 加链路写保护 -> 6级匹配 -> 极差计算 -> 释放写保护
-    Rebate-->>Client: 固化「未结算」返佣明细 (含预计结算时间)
+    Rebate->>Rebate: 保存未结算佣金明细
     Note over Settle: 到达实时 / 日 / 周 / 月 / 季结算窗口
     Settle->>Settle: 独占锁定窗口内到期「未结算」明细
     Settle->>Settle: 原子事务：置为「已结算」并写入实际结算时间
     Settle->>Wallet: 按代理聚合顺序写入「转入」流水 (逐笔累加变动后余额)
     Settle->>Wallet: 原子累加代理返佣钱包可用余额
 ```
+
+</details>
 
 ### 6.2 结算周期窗口与预计结算时间规范
 
@@ -444,6 +465,11 @@ sequenceDiagram
 
 ### 7.2 提现审批全生命周期状态机
 
+![代理佣金提现与审批](lex-agent-withdrawal.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
+
 ```mermaid
 stateDiagram-v2
     state "提现前置风控校验" as Validate
@@ -475,6 +501,8 @@ stateDiagram-v2
     ManualPath --> [*]
     Reject --> [*]
 ```
+
+</details>
 
 ### 7.3 提现关键财务边界规则
 
@@ -527,7 +555,7 @@ stateDiagram-v2
 | **提交全额提现** | 同一代理 ID 加互斥锁；校验账号正常、余额 `≥ 最低提现额`、目标交易账户归属本人且为真实正常账户、当期频控未超限 | 占用频控 → 自动审核：划转交易账户成功后扣可用余额记成功流水（失败回滚余额与频控）；人工审核：可用转冻结并记待处理工单 | `余额不足` / `当前金额低于最低提现金额` / `目标交易账户无效或非本人账户` / `已达到当期提现次数限制` / `提现划转失败，请稍后重试` |
 | **人工审核提现** | 同一工单 ID 加互斥锁；校验操作人为 CRM 审批角色；校验工单当前状态必须为 `待处理` | 通过：以工单号幂等划转至目标交易账户 → 核销冻结余额并置 `成功`；拒绝：冻结全额退回可用余额、记录退回后实时余额与拒绝原因并置 `拒绝` | `该提现申请已处理，请勿重复操作` / `请输入拒绝原因` / `目标交易账户入账失败，请核查账户状态` |
 
-### 9.2 工业级高频异常与边界场景处置矩阵
+### 9.2 高频异常与边界场景处置矩阵
 
 | 编号 | 异常 / 边界场景 | 确定性系统处置规则 |
 | :---: | --- | --- |

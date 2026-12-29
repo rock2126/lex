@@ -49,8 +49,8 @@ export const COMPANY_URL_FIELDS: Array<{
   {
     key: 'customerServiceUrl',
     label: 'Customer Service URL',
-    placeholder: 'https://.../cs?platform=ct4',
-    hint: '若 URL 包含 ?platform=ct4（兼容原型旧拼写 ?platfom=ct4），客户端将自动追加语言、暗黑主题及 APP 参数；否则直接打开外部链接。'
+    placeholder: 'https://.../cs?platform=lex',
+    hint: '若 URL 包含 ?platform=lex（兼容原型旧拼写 ?platfom=lex），客户端将自动追加语言、暗黑主题及 APP 参数；否则直接打开外部链接。'
   }
 ]
 
@@ -122,30 +122,30 @@ export interface CustomerServiceUrlBuildOptions {
 }
 
 export interface CustomerServiceUrlResult {
-  isCt4Integrated: boolean
+  isLexIntegrated: boolean
   resolvedUrl: string
   usedLegacyTypoKey: boolean
 }
 
 /**
- * Supports `?platform=ct4` (canonical) and prototype typo `?platfom=ct4`.
+ * Supports `?platform=lex` (canonical) and prototype typo `?platfom=lex`.
  * When matched, appends language / theme / app query params; otherwise returns external URL unchanged.
  */
 export function resolveCustomerServiceUrl(rawUrl: string, options: CustomerServiceUrlBuildOptions = {}): CustomerServiceUrlResult {
   const trimmed = (rawUrl || '').trim()
   if (!trimmed) {
-    return { isCt4Integrated: false, resolvedUrl: '', usedLegacyTypoKey: false }
+    return { isLexIntegrated: false, resolvedUrl: '', usedLegacyTypoKey: false }
   }
 
   try {
     const parsed = new URL(trimmed)
     const platformVal = parsed.searchParams.get('platform')
     const legacyVal = parsed.searchParams.get('platfom')
-    const isCanonical = platformVal?.toLowerCase() === 'ct4'
-    const isLegacy = !isCanonical && legacyVal?.toLowerCase() === 'ct4'
+    const isCanonical = platformVal?.toLowerCase() === 'lex'
+    const isLegacy = !isCanonical && legacyVal?.toLowerCase() === 'lex'
 
     if (!isCanonical && !isLegacy) {
-      return { isCt4Integrated: false, resolvedUrl: trimmed, usedLegacyTypoKey: false }
+      return { isLexIntegrated: false, resolvedUrl: trimmed, usedLegacyTypoKey: false }
     }
 
     if (options.language) parsed.searchParams.set('lang', options.language)
@@ -153,16 +153,16 @@ export function resolveCustomerServiceUrl(rawUrl: string, options: CustomerServi
     if (options.platformApp) parsed.searchParams.set('app', options.platformApp)
 
     return {
-      isCt4Integrated: true,
+      isLexIntegrated: true,
       resolvedUrl: parsed.toString(),
       usedLegacyTypoKey: isLegacy
     }
   } catch {
     const lower = trimmed.toLowerCase()
-    const isCanonical = lower.includes('platform=ct4')
-    const isLegacy = !isCanonical && lower.includes('platfom=ct4')
+    const isCanonical = lower.includes('platform=lex')
+    const isLegacy = !isCanonical && lower.includes('platfom=lex')
     return {
-      isCt4Integrated: isCanonical || isLegacy,
+      isLexIntegrated: isCanonical || isLegacy,
       resolvedUrl: trimmed,
       usedLegacyTypoKey: isLegacy
     }

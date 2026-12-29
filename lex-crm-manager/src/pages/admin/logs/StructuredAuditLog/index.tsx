@@ -155,13 +155,12 @@ export default function StructuredAuditLog({ kind }: StructuredAuditLogProps) {
   const [level, setLevel] = useState<'ALL' | AuditLogLevel>('ALL')
   const [categories, setCategories] = useState<AuditLogCategory[]>([])
   const [loading, setLoading] = useState<boolean>(false)
-  const [exporting, setExporting] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [rawItems, setRawItems] = useState<StructuredAuditLogItem[]>([])
   const [detail, setDetail] = useState<StructuredAuditLogItem | undefined>(undefined)
   const [currentPage, setCurrentPage] = useState<number>(1)
   const [pageSize, setPageSize] = useState<number>(20)
-  const [totalFromServer, setTotalFromServer] = useState<number>(0)
 
   const categoryLabelMap = useMemo(
     () =>
@@ -169,21 +168,32 @@ export default function StructuredAuditLog({ kind }: StructuredAuditLogProps) {
     [normalizedLocale]
   )
 
-  const query = useMemo(
-    () => ({ kind, account, startTime: dateRange[0], endTime: dateRange[1], keyword: appliedKeyword }),
-    [kind, account, dateRange, appliedKeyword]
-  )
+  const query = useMemo(() => ({ kind, account, startTime: dateRange[0], endTime: dateRange[1] }), [kind, account, dateRange])
   const filters = useMemo(() => ({ keyword: appliedKeyword, level, categories }), [appliedKeyword, level, categories])
 
   useEffect(() => {
     let active = true
     setLoading(true)
-    void getStructuredAuditLogs({ ...query, current: currentPage, size: pageSize })
-      .then((res) => {
-        if (!active) return
-        const records = Array.isArray(res?.data?.records) ? res.data.records : []
-        setRawItems(records.map((rec, idx) => parseStructuredLog(rec, kind, idx)))
-        setTotalFromServer(Number(res?.data?.total ?? records.length))
+    setLoadError('')
+    setRawItems([])
+    void collectCsvRows<LogRecord>(({ current, pageSize: size }) => {
+      if (!active) throw new Error('Cancelled')
+      return getStructuredAuditLogs({ ...query, current, size })
+    })
+      .then((rows) => {
+        if (active) setRawItems(rows.map((row, idx) => parseStructuredLog(row, kind, idx)))
+      })
+      .catch((error) => {
+        if (active)
+          setLoadError(
+            error instanceof RangeError
+              ? t.exportLimit
+              : normalizedLocale === 'en-US'
+              ? 'Failed to load logs'
+              : normalizedLocale === 'zh-TW'
+              ? '讀取日誌失敗'
+              : '读取日志失败，请重试'
+          )
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -191,7 +201,7 @@ export default function StructuredAuditLog({ kind }: StructuredAuditLogProps) {
     return () => {
       active = false
     }
-  }, [query, kind, currentPage, pageSize, refresh])
+  }, [query, kind, refresh, normalizedLocale, t.exportLimit])
 
   const filteredItems = useMemo(() => filterStructuredLogs(rawItems, filters), [rawItems, filters])
 
@@ -235,26 +245,14 @@ export default function StructuredAuditLog({ kind }: StructuredAuditLogProps) {
     }
   }
 
-  const handleExportCsv = async () => {
-    setExporting(true)
+  const handleExportCsv = () => {
+    if (!filteredItems.length) return antdMessage.warning(t.exportEmpty)
     try {
-      const rows = await collectCsvRows<LogRecord>(({ current, pageSize: size }) => getStructuredAuditLogs({ ...query, current, size }))
-      const items = filterStructuredLogs(
-        rows.map((row, idx) => parseStructuredLog(row, kind, idx)),
-        filters
-      )
-      if (!items.length) {
-        antdMessage.warning(t.exportEmpty)
-        return
-      }
-      const csv = buildAuditLogCsv(items, normalizedLocale)
-      const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' })
-      saveAs(blob, `audit_logs_${kind}_${dayjs().format('YYYYMMDD_HHmmss')}.csv`)
+      const csv = buildAuditLogCsv(filteredItems, normalizedLocale)
+      saveAs(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), `audit_logs_${kind}_${dayjs().format('YYYYMMDD_HHmmss')}.csv`)
       message.info(t.exportDone)
-    } catch (error) {
-      antdMessage.error(error instanceof RangeError ? t.exportLimit : t.exportFailed)
-    } finally {
-      setExporting(false)
+    } catch {
+      antdMessage.error(t.exportFailed)
     }
   }
 
@@ -422,7 +420,10 @@ export default function StructuredAuditLog({ kind }: StructuredAuditLogProps) {
             style={{ minWidth: 230, maxWidth: 340 }}
             value={categories}
             placeholder={t.categoryPlaceholder}
-            onChange={setCategories}
+            onChange={(values) => {
+              setCategories(values)
+              setCurrentPage(1)
+            }}
             options={AUDIT_LOG_CATEGORIES.map((c) => ({
               value: c.key,
               label: normalizedLocale === 'en-US' ? c.en : normalizedLocale === 'zh-TW' ? c.tw : c.zh
@@ -430,7 +431,7 @@ export default function StructuredAuditLog({ kind }: StructuredAuditLogProps) {
           />
 
           <Space className="ml-auto">
-            <Button icon={<DownloadOutlined />} loading={exporting} onClick={handleExportCsv}>
+            <Button icon={<DownloadOutlined />} disabled={loading || !!loadError} onClick={handleExportCsv}>
               {t.exportCsv}
             </Button>
             <Button icon={<ReloadOutlined />} loading={loading} onClick={() => setRefresh((value) => value + 1)}>
@@ -443,6 +444,7 @@ export default function StructuredAuditLog({ kind }: StructuredAuditLogProps) {
       </Card>
 
       <Card size="small">
+        {loadError && <Alert type="error" showIcon message={loadError} />}
         <Table<StructuredAuditLogItem>
           rowKey="id"
           loading={loading}
@@ -453,7 +455,7 @@ export default function StructuredAuditLog({ kind }: StructuredAuditLogProps) {
           pagination={{
             current: currentPage,
             pageSize,
-            total: totalFromServer,
+            total: filteredItems.length,
             showSizeChanger: true,
             showTotal: (total) => t.totalCount.replace('{count}', String(total)),
             onChange: (page, size) => {

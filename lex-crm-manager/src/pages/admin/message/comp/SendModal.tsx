@@ -1,7 +1,7 @@
 import { ProFormRadio, ProFormTextArea } from '@ant-design/pro-components'
 import { useAccess, useIntl } from '@umijs/max'
 import { useRequest } from 'ahooks'
-import { Checkbox, DatePicker, Form } from 'antd'
+import { Checkbox, DatePicker, Form, message, Select } from 'antd'
 import dayjs from 'dayjs'
 import { useRef } from 'react'
 
@@ -11,37 +11,46 @@ import Modal from '@/components/Admin/ModalForm'
 import { getEnum } from '@/constants/enum'
 import { getClientGroupList } from '@/services/api/crm/clientGroup'
 import { getClientList } from '@/services/api/crm/customer'
-import { submitEmailSend } from '@/services/api/email/emailSend'
-import { submitMessageSend } from '@/services/api/message/messageSend'
+import { submitEmailSend, updateEmailSend } from '@/services/api/email/emailSend'
+import { submitMessageSend, updateMessageSend } from '@/services/api/message/messageSend'
+import { getMessageTemplateList } from '@/services/api/message/messageTemplate'
 import { getAccountGroupPageList } from '@/services/api/tradeCore/accountGroup'
-import { message } from '@/utils/message'
 
-import { isFuture, messageText, recipientFields, SendForm, sendRequest, validId } from './messageForm'
+import { hasAudience, isFuture, messageText, recipientFields, SendForm, sendRequest, validId } from './messageForm'
 
 type Props = {
   channel: 'email' | 'station-msg'
+  mode?: 'edit' | 'copy'
   info: EmailSend.EmailSendListItem | MessageSend.MessageSendListItem | null
   reload: () => void
   onClose: () => void
 }
 
-export default function SendModal({ channel, info, reload, onClose }: Props) {
+export default function SendModal({ channel, info, mode, reload, onClose }: Props) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const text = messageText(intl.locale)
   const email = channel === 'email'
   const canSend = useAccess().canAction(email ? 'msg:email' : 'msg:station-msg')
-  const readOnly = info !== null
+  const editing = mode === 'edit'
+  const copying = mode === 'copy'
+  const readOnly = info !== null && !mode
+  const lockRecipients = readOnly || editing
+  const isZh = intl.locale.startsWith('zh')
+  const { data: templates } = useRequest(() => getMessageTemplateList({ current: 1, size: 200 }), {
+    ready: canSend && !email && !readOnly
+  })
+  const enabledTemplates = templates?.data?.records?.filter((item) => item.sendSwitch) || []
   const [form] = Form.useForm<SendForm>()
   const immediate = Form.useWatch('immediateSend', form)
   const scope: SendForm['recipientType'] = Form.useWatch('recipientType', form)
   const sending = useRef(false)
   const { data: clients, run: search, loading } = useRequest(getClientList, { manual: true, debounceWait: 300 })
   const { data: clientGroups } = useRequest(() => getClientGroupList({ current: 1, size: 999 }), {
-    ready: canSend && !readOnly && scope === 'CLIENT_GROUP'
+    ready: canSend && !lockRecipients && scope === 'CLIENT_GROUP'
   })
   const { data: accountGroups } = useRequest(() => getAccountGroupPageList({ current: 1, size: 999 }), {
-    ready: canSend && !readOnly && scope === 'ACCOUNT_TYPE'
+    ready: canSend && !lockRecipients && scope === 'ACCOUNT_TYPE'
   })
   const groupOptions =
     (scope === 'CLIENT_GROUP' ? clientGroups : accountGroups)?.data?.records
@@ -56,19 +65,32 @@ export default function SendModal({ channel, info, reload, onClose }: Props) {
 
   const initialValues = info
     ? {
-        ...info,
-        scheduledTime: info.scheduledTime ? dayjs(info.scheduledTime) : undefined,
+        title: info.title,
+        content: info.content,
+        recipientType: info.recipientType,
+        immediateSend: copying ? 'IMMEDIATE' : info.immediateSend,
+        scheduledTime: !copying && info.scheduledTime ? dayjs(info.scheduledTime) : undefined,
         userUid: info.userUid?.split(','),
         accountGroupId: info.accountGroupId?.split(','),
         clientGroupIds: info.clientGroupIds?.split(',')
       }
     : { immediateSend: 'IMMEDIATE', recipientType: 'CUSTOMER' }
 
-  if (!canSend) return null
+  if (!canSend || (mode && (!info || !hasAudience(info)))) return null
   return (
     <Modal<SendForm>
       title={
-        email ? t(readOnly ? 'mt.chakanfasongyoujian' : 'mt.xinzengfasongyoujian') : t(readOnly ? 'mt.chakangongao' : 'mt.xinzhenggonggao')
+        editing
+          ? isZh
+            ? '编辑定时发送'
+            : 'Edit scheduled send'
+          : copying
+          ? isZh
+            ? '复制消息公告'
+            : 'Copy announcement'
+          : email
+          ? t(readOnly ? 'mt.chakanfasongyoujian' : 'mt.xinzengfasongyoujian')
+          : t(readOnly ? 'mt.chakangongao' : 'mt.xinzhenggonggao')
       }
       width={760}
       open
@@ -81,15 +103,22 @@ export default function SendModal({ channel, info, reload, onClose }: Props) {
       }}
       onFinish={async (values) => {
         if (readOnly || !canSend || sending.current) return false
-        const body = sendRequest(values)
-        if (!body) {
+        const body = sendRequest(values, email)
+        if (!body || (editing && (!validId(info?.id) || body.immediateSend !== 'SCHEDULED'))) {
           message.info(t('mt.qingwanshanbitianxiang'))
           return false
         }
         sending.current = true
         try {
-          const res = await (email ? submitEmailSend(body) : submitMessageSend(body))
-          if (!res?.success) return false
+          const res = editing
+            ? await (email ? updateEmailSend : updateMessageSend)({ ...body, id: String(info?.id) })
+            : await (email ? submitEmailSend : submitMessageSend)(body)
+          if (!res?.success) {
+            message.error(
+              res?.message || (isZh ? '操作失败，请刷新并检查发送状态' : 'Request failed. Refresh and check the delivery status.')
+            )
+            return false
+          }
           message.info(t('common.opSuccess'))
           reload()
           onClose()
@@ -99,13 +128,27 @@ export default function SendModal({ channel, info, reload, onClose }: Props) {
         }
       }}
     >
+      {!readOnly && !email && (
+        <Form.Item label={isZh ? '引用已启用模板（可选）' : 'Template (optional)'}>
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            options={enabledTemplates.map((item) => ({ label: item.title || item.code || String(item.id), value: String(item.id) }))}
+            onChange={(id) => {
+              const template = enabledTemplates.find((item) => String(item.id) === id)
+              if (template) form.setFieldsValue({ title: template.title || '', content: template.content || '' })
+            }}
+          />
+        </Form.Item>
+      )}
       <div className="grid gap-y-5 my-5 gap-x-7 grid-cols-2">
         <ProFormRadio.Group
           name="immediateSend"
           rules={[{ required: true }]}
           label={t('mt.fasongfangshi')}
           options={getEnum().enumToOptions('MessageSendType')}
-          disabled={readOnly}
+          disabled={lockRecipients}
         />
         {immediate === 'SCHEDULED' && (
           <Form.Item
@@ -128,7 +171,7 @@ export default function SendModal({ channel, info, reload, onClose }: Props) {
           rules={[{ required: true }]}
           label={t('mt.jieshouduixiang')}
           options={getEnum().enumToOptions('MessageRecipientType')}
-          disabled={readOnly}
+          disabled={lockRecipients}
         />
         {scope === 'ALL_USERS' && !readOnly && (
           <Form.Item
@@ -149,7 +192,7 @@ export default function SendModal({ channel, info, reload, onClose }: Props) {
             label={t(scope === 'CLIENT_GROUP' ? 'mt.clientGroup' : 'mt.zhanghuleixing')}
             mode="multiple"
             options={groupOptions}
-            disabled={readOnly}
+            disabled={lockRecipients}
           />
         )}
         {scope === 'CUSTOMER' && (
@@ -160,7 +203,7 @@ export default function SendModal({ channel, info, reload, onClose }: Props) {
             preserve={false}
             required
             mode="multiple"
-            disabled={readOnly}
+            disabled={lockRecipients}
             options={clientOptions}
             fieldProps={{
               loading,
@@ -181,14 +224,14 @@ export default function SendModal({ channel, info, reload, onClose }: Props) {
           name="title"
           maxLength={email ? 512 : 64}
           label={t('mt.biaoti')}
-          rules={[{ required: true, whitespace: true }]}
+          rules={[{ required: true, whitespace: true, max: email ? 512 : 64 }, ...(email ? [{ pattern: /^[^\r\n]+$/ }] : [])]}
           disabled={readOnly}
         />
       </div>
       <ProFormTextArea
         name="content"
         label={t('mt.neirong')}
-        rules={[{ required: true, whitespace: true, message: t('mt.shuruneirong') }]}
+        rules={[{ required: true, whitespace: true, message: t('mt.shuruneirong') }, ...(email ? [] : [{ max: 255 }])]}
         fieldProps={{ maxLength: email ? undefined : 255, showCount: !email, autoSize: { minRows: 4, maxRows: 10 } }}
         disabled={readOnly}
       />

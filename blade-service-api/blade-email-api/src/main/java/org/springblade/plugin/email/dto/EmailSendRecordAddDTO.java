@@ -1,7 +1,7 @@
 package org.springblade.plugin.email.dto;
 
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springblade.plugin.email.enums.RecipientTypeEnum;
@@ -12,6 +12,9 @@ import java.util.Date;
 @Data
 public class EmailSendRecordAddDTO {
 
+	@JsonSetter(nulls = Nulls.FAIL)
+	@Schema(description = "仅更新定时发送时传入记录 ID")
+	private Long id;
 
 	@Schema(description = "标题")
 	private String title;

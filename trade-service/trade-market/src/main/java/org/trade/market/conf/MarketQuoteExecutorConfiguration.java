@@ -8,6 +8,15 @@ import java.util.concurrent.ThreadPoolExecutor;
 /** 报价计算与应用的通用异步任务隔离，避免大量旧报价占满共享线程池。 */
 @Configuration(proxyBeanMethods = false)
 public class MarketQuoteExecutorConfiguration {
+    @Bean("quoteHistoryExecutor")
+    public ThreadPoolTaskExecutor quoteHistoryExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setThreadNamePrefix("QuoteHistory-");
+        executor.setMaxPoolSize(1);
+        executor.setQueueCapacity(1);
+        return executor;
+    }
+
     @Bean("marketQuoteExecutor")
     public ThreadPoolTaskExecutor marketQuoteExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();

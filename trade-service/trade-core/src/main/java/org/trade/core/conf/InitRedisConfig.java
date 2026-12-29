@@ -38,7 +38,7 @@ public class InitRedisConfig {
 	@Autowired
 	private ITradeRecordsService tradeRecordsService;
 
-	@Value("${vts.license.enabled:false}")
+	@Value("${lex.license.enabled:false}")
 	private boolean licenseEnabled;
 
 	/**
@@ -47,11 +47,11 @@ public class InitRedisConfig {
 	 */
 	@EventListener(ApplicationReadyEvent.class)
 	public void initRedisCache() {
-		// 初始化月交易额（受 vts.license.enabled 开关控制，默认关闭）
+		// 初始化月交易额（受 lex.license.enabled 开关控制，默认关闭）
 		if (licenseEnabled) {
 			CollectMonthTradeAmountCron.refreshMonthTradeAmount(tradeRecordsService);
 		} else {
-			log.debug("License月交易额统计已关闭 (vts.license.enabled=false)，跳过初始化");
+			log.debug("License月交易额统计已关闭 (lex.license.enabled=false)，跳过初始化");
 		}
 
 		// 初始化假期

@@ -1,6 +1,13 @@
 package org.springblade.plugin.message.service;
 
 import org.junit.jupiter.api.Test;
+import org.apache.ibatis.builder.xml.XMLMapperBuilder;
+import org.apache.ibatis.session.Configuration;
+import org.springblade.plugin.message.dto.MessageSendRecordDTO;
+import java.util.Map;
+import org.springblade.core.secure.utils.AuthUtil;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springblade.core.tool.api.R;
 import org.springblade.plugin.message.dto.MessageSendRecordAddDTO;
 import org.springblade.plugin.message.entity.Message;
@@ -83,5 +90,55 @@ class MessageSendRecordsServiceImplTest {
 		verify(users, never()).userListByType(any(), any());
 		assertEquals(MessageStatusEnum.FAIL, record.getStatus());
 		verify(mapper).updateById(record);
+	}
+
+	@Test
+	void staleScheduledEditNeverInsertsAnotherDispatch() throws Exception {
+		var dto = new ObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+			.readValue("{\"id\":\"9007199254740993\"}", MessageSendRecordAddDTO.class);
+		dto.setTitle("Title");
+		dto.setContent("Update");
+		dto.setRecipientType(RecipientTypeEnum.CLIENT_GROUP);
+		dto.setClientGroupIds("42,43");
+		dto.setImmediateSend(SendTimeEnum.SCHEDULED);
+		dto.setScheduledTime(new Date(System.currentTimeMillis() + 60000));
+		try (var auth = mockStatic(AuthUtil.class)) {
+			auth.when(AuthUtil::getUserId).thenReturn(33L);
+			auth.when(AuthUtil::getTenantId).thenReturn("tenant-a");
+			assertFalse(service.saveOrUpdate(dto));
+			assertFalse(service.editScheduled(dto));
+			assertFalse(service.cancelScheduled(dto.getId()));
+			assertFalse(service.publishScheduled(dto.getId()));
+			when(mapper.update(isNull(), any())).thenReturn(1);
+			assertTrue(service.editScheduled(dto));
+			assertTrue(service.cancelScheduled(dto.getId()));
+			assertTrue(service.publishScheduled(dto.getId()));
+			dto.setImmediateSend(SendTimeEnum.IMMEDIATE);
+			assertFalse(service.editScheduled(dto));
+			dto.setId(null);
+			assertFalse(service.editScheduled(dto));
+			verify(mapper, never()).insert(any(MessageSendRecordsEntity.class));
+		}
+		verifyNoInteractions(users, sender);
+	}
+
+	@Test
+	void pageFiltersBindToTheTenantScopedQuery() throws Exception {
+		var query = new MessageSendRecordDTO();
+		query.setActor("42");
+		query.setTitle("test");
+		query.setStatuses(List.of(MessageStatusEnum.FAIL, MessageStatusEnum.CANCELLED));
+		var configuration = new Configuration();
+		try (var xml = MessageSendRecordsMapper.class.getResourceAsStream("MessageSendRecordsMapper.xml")) {
+			new XMLMapperBuilder(xml, configuration, "MessageSendRecordsMapper.xml", configuration.getSqlFragments()).parse();
+		}
+		var statement = configuration.getMappedStatement(MessageSendRecordsMapper.class.getName() + ".selectMessageSendRecordsPage");
+		var bound = statement.getBoundSql(Map.of("dto", query, "tenantId", "tenant-a"));
+		var sql = bound.getSql();
+		assertTrue(sql.contains("sender.tenant_id = ?"));
+		assertTrue(sql.contains("m.status IN"));
+		assertTrue(sql.contains("LOCATE(?, m.client_group_ids)"));
+		assertTrue(sql.contains("LOCATE(?, m.title)"));
+		assertFalse(sql.contains("42"));
 	}
 }

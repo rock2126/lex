@@ -23,7 +23,7 @@ void main() async {
   final real = FirebasePushMessaging();
   try {
     if (local) {
-      final file = File('/data/data/com.vts.vts_app/cache/push-fixture.json');
+      final file = File('/data/data/com.lex.lex_app/cache/push-fixture.json');
       final credentials = jsonDecode(await file.readAsString());
       await file.delete();
       final session = await auth.signIn(

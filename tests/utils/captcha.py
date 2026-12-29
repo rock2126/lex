@@ -34,7 +34,7 @@ def read_captcha_from_redis(captcha_key: str) -> str:
         return _decode_protostuff(raw)
     else:
         result = subprocess.run(
-            ["docker", "exec", "vts-redis", "redis-cli",
+            ["docker", "exec", "lex-redis", "redis-cli",
              "-a", REDIS_PASSWORD, "--no-auth-warning", "--raw", "get", full_key],
             capture_output=True,
         )

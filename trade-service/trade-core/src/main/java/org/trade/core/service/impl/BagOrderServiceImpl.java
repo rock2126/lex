@@ -41,6 +41,7 @@ import org.trade.core.enums.BagOrderStatus;
 import org.trade.core.enums.OrderStatus;
 import org.trade.core.enums.TradeDirection;
 import org.trade.core.mapper.BagOrderMapper;
+import org.trade.core.parity.service.HoldingFeeExecutionService;
 import org.trade.core.service.*;
 import org.trade.core.serviceUtils.ICacheService;
 import org.trade.core.serviceUtils.IExchangeSettlementService;
@@ -95,6 +96,8 @@ public class BagOrderServiceImpl extends ServiceImpl<BagOrderMapper, BagOrderEnt
 	private IExchangeSettlementService exchangeSettlementService;
 	@Autowired
 	private InventoryFeeSettlementService inventoryFeeSettlementService;
+	@Autowired
+	private HoldingFeeExecutionService holdingFees;
 
 	/**
 	 * 持仓订单 列表
@@ -200,9 +203,24 @@ public class BagOrderServiceImpl extends ServiceImpl<BagOrderMapper, BagOrderEnt
 	@Override
 	@RedisLock(value = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT, type = LockType.FAIR, param = "#tradeAccountId")
 	public void recordInventoryFeesLock(Long bagOrderId, Long tradeAccountId) {
+		recordFees(bagOrderId, tradeAccountId, true, java.time.Instant.now());
+	}
+
+	@Override
+	@RedisLock(value = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT, type = LockType.FAIR, param = "#tradeAccountId")
+	public void recordHoldingFeesLock(Long bagOrderId, Long tradeAccountId, java.time.Instant scanTime) {
+		recordFees(bagOrderId, tradeAccountId, false, scanTime);
+	}
+
+	private void recordFees(Long bagOrderId, Long tradeAccountId, boolean allowLegacy, java.time.Instant scanTime) {
 		BagOrderEntity bagOrder = super.getById(bagOrderId);
 		if (bagOrder == null || bagOrder.getStatus() != BagOrderStatus.BAG) return;
 		Assert.isTrue(tradeAccountId.equals(bagOrder.getTradeAccountId()), "Position/account mismatch");
+		var result = holdingFees.accrue(bagOrder, scanTime);
+		if (result == HoldingFeeExecutionService.Result.SETTLED) {
+			updateRedisBagOrder(bagOrderId, tradeAccountId);
+		}
+		if (!allowLegacy || result != HoldingFeeExecutionService.Result.UNMATCHED) return;
 		// The configured local rollover is 01:00 Asia/Shanghai. Never charge a position opened after it.
 		ZonedDateTime now = ZonedDateTime.now(ZoneId.of("Asia/Shanghai"));
 		LocalDate date = now.toLocalDate();

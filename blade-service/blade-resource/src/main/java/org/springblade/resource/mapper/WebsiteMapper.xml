@@ -16,7 +16,7 @@
 
 
     <select id="selectWebsitePage" resultMap="websiteResultMap">
-        select * from vts_website where is_deleted = 0
+        select * from lex_website where is_deleted = 0
     </select>
 
 </mapper>

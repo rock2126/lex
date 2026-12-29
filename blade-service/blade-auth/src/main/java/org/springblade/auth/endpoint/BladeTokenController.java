@@ -181,8 +181,8 @@ public class BladeTokenController {
 		// 解析 refresh token
 		var claims = JwtUtil.parseJWT(refreshTokenStr);
 		if (claims == null || claims.get("tenant_id") == null || claims.get("user_id") == null
-				|| CustomerSessions.revoked(JwtUtil.getRedisTemplate().opsForValue().get(
-					CustomerSessions.key(claims.get("tenant_id"), claims.get("user_id"))), claims.getIssuedAt())) {
+				|| CustomerSessions.isRevoked(JwtUtil.getRedisTemplate().opsForValue()::get,
+					claims.get("tenant_id"), claims.get("user_id"), claims.getIssuedAt())) {
 			throw new BadCredentialsException("Invalid refresh_token");
 		}
 		// 未完成 2FA 的 refresh token 禁止换发新令牌，防止绕过二次验证

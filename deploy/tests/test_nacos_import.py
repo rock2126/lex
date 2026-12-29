@@ -20,10 +20,10 @@ class NacosImportTest(unittest.TestCase):
             self.assertGreater(timeout, 0)
             url = urlsplit(req.full_url)
             if url.path.endswith("/namespaces"):
-                return io.BytesIO(json.dumps({"data": [{"namespace": "vts-test"}]}).encode())
+                return io.BytesIO(json.dumps({"data": [{"namespace": "lex-test"}]}).encode())
             if req.data is not None:
                 form = parse_qs(req.data.decode())
-                self.assertEqual(["vts-test"], form["tenant"])
+                self.assertEqual(["lex-test"], form["tenant"])
                 stored[form["dataId"][0]] = form["content"][0]
                 return io.BytesIO(b"true")
             key = parse_qs(url.query)["dataId"][0]

@@ -11,12 +11,8 @@ import PageContainer from '@/components/Admin/PageContainer'
 import {
   type AccountRankRecord,
   type DailyTradeTrendRow,
+  getDealSummary,
   getOpenPositionsSnapshot,
-  getTopLossSymbols,
-  getTopProfitSymbols,
-  getTradeStatisticsTrend,
-  getTradeSymbolStats,
-  getTradingAccountRank,
   type PositionOrderRecord,
   type SymbolTradeStatRow
 } from '@/services/api/tradeAnalysis'
@@ -51,7 +47,9 @@ export default function TradeAnalysisPage() {
   const [pieBasis, setPieBasis] = useState<'VOLUME' | 'COUNT'>('VOLUME')
   const [positionSubTab, setPositionSubTab] = useState<'SUMMARY' | 'EXPOSURE'>('SUMMARY')
 
+  const sequence = React.useRef(0)
   const loadData = useCallback(async () => {
+    const id = ++sequence.current
     setLoading(true)
     try {
       const params = {
@@ -59,35 +57,36 @@ export default function TradeAnalysisPage() {
         endTime: dateRange[1].format('YYYY-MM-DD 23:59:59')
       }
 
-      const [posRes, symRes, profitRes, lossRes, trendRes, rankRes] = await Promise.all([
-        getOpenPositionsSnapshot(params),
-        getTradeSymbolStats(params),
-        getTopProfitSymbols(params),
-        getTopLossSymbols(params),
-        getTradeStatisticsTrend(params),
-        getTradingAccountRank(params)
-      ])
-
-      const failed: string[] = []
-      if (posRes.success && posRes.data) setPositions(posRes.data.records)
-      else failed.push('coreApi/orders/bgaOrderPage')
-
-      if (symRes.success && Array.isArray(symRes.data)) setSymbolStats(symRes.data)
-      else failed.push('operationApi/trading/symbol')
-
-      if (profitRes.success && Array.isArray(profitRes.data)) setTopProfit(profitRes.data)
-      if (lossRes.success && Array.isArray(lossRes.data)) setTopLoss(lossRes.data)
-      if (trendRes.success && Array.isArray(trendRes.data)) setTrends(trendRes.data)
-      if (rankRes.success && rankRes.data) setAccountRanks(rankRes.data.records)
-
-      setNotice(failed.length > 0 ? `部分分析数据源未返回（${failed.join(', ')}），已展示当前可用分析维度。` : null)
+      if (activeTab === 'position') {
+        const result = await getOpenPositionsSnapshot()
+        if (sequence.current !== id) return
+        setPositions(result.data.records)
+      } else if (activeTab === 'history') {
+        const { symbols, winners, losers, trends, ranks } = await getDealSummary(params)
+        if (sequence.current !== id) return
+        setSymbolStats(symbols)
+        setTopProfit(winners)
+        setTopLoss(losers)
+        setTrends(trends)
+        setAccountRanks(ranks)
+      }
+      setNotice(null)
+    } catch (error) {
+      if (sequence.current !== id) return
+      setPositions([])
+      setSymbolStats([])
+      setTopProfit([])
+      setTopLoss([])
+      setTrends([])
+      setAccountRanks([])
+      setNotice(error instanceof RangeError ? '数据量过大，请缩小日期范围。' : '数据读取失败或分页期间记录已变化，请刷新重试。')
     } finally {
-      setLoading(false)
+      if (sequence.current === id) setLoading(false)
     }
-  }, [dateRange])
+  }, [activeTab, dateRange])
 
   useEffect(() => {
-    loadData()
+    void loadData()
   }, [loadData])
 
   const positionSummary = useMemo(() => aggregatePositionSummary(positions), [positions])
@@ -208,13 +207,19 @@ export default function TradeAnalysisPage() {
           <ProCard bordered>
             <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
               <Space>
-                <Text strong>统计时间范围：</Text>
-                <RangePicker
-                  value={dateRange}
-                  onChange={(vals) => {
-                    if (vals && vals[0] && vals[1]) setDateRange([vals[0], vals[1]])
-                  }}
-                />
+                {activeTab === 'history' ? (
+                  <>
+                    <Text strong>统计时间范围：</Text>
+                    <RangePicker
+                      value={dateRange}
+                      onChange={(vals) => {
+                        if (vals && vals[0] && vals[1]) setDateRange([vals[0], vals[1]])
+                      }}
+                    />
+                  </>
+                ) : (
+                  <Text>当前未平仓订单（含模拟账户）</Text>
+                )}
               </Space>
               <Button icon={<ReloadOutlined />} loading={loading} onClick={loadData}>
                 刷新数据
@@ -388,7 +393,7 @@ export default function TradeAnalysisPage() {
                           <Statistic title="盈亏比" value={historyMetrics.payoffRatio} />
                         </Col>
                         <Col xs={12} sm={8} lg={4}>
-                          <Statistic title="日均频率 (笔/天)" value={historyMetrics.avgTradesPerDay} />
+                          <Statistic title="日均笔数（有成交日）" value={historyMetrics.avgTradesPerDay} />
                         </Col>
                         <Col xs={12} sm={8} lg={4}>
                           <Statistic

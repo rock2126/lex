@@ -109,7 +109,7 @@ class ClientProfileTest {
 			tokens.when(JwtUtil::getRedisTemplate).thenReturn(redis);
 			assertTrue(update());
 			verify(users).updateUserInfo(argThat(u -> u.getStatus() == 0 && u.getId().equals(101L) && u.getName() == null));
-			verify(redis.opsForValue()).set(eq("vts:crm:revoked-through:test:101"), anyString());
+			verify(redis.opsForValue()).set(eq("lex:crm:revoked-through:test:101"), anyString());
 			tokens.verify(() -> JwtUtil.removeAccessToken("test", "101"));
 			tokens.verify(() -> JwtUtil.removeRefreshToken("test", "101"));
 		}

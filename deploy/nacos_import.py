@@ -24,7 +24,7 @@ def read_configs(profile, root):
 
 def import_configs(profile, address, root=CONFIG_ROOT, opener=None):
     name, description = PROFILES[profile]
-    namespace = f"vts-{profile}"
+    namespace = f"lex-{profile}"
     configs = read_configs(profile, root)
     opener = opener or build_opener(ProxyHandler({}))
     base = address.rstrip("/") + "/nacos/v1"
@@ -57,6 +57,6 @@ def import_configs(profile, address, root=CONFIG_ROOT, opener=None):
 
 
 def main(profile):
-    parser = argparse.ArgumentParser(description=f"Import vts-{profile} configurations")
+    parser = argparse.ArgumentParser(description=f"Import lex-{profile} configurations")
     parser.add_argument("--nacos", default="http://127.0.0.1:8848")
     import_configs(profile, parser.parse_args().nacos)

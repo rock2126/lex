@@ -2,7 +2,7 @@
   "name": "LEX",
   "platform": "sux",
   "websiteUrl": "www.vtstrade.com",
-  "CLIENT_ID": "VTSTrader-client",
+  "CLIENT_ID": "LEXTrader-client",
   "CLIENT_SECRET": "vts_trader_client_secret",
   "REGISTER_APP_CODE": "123456",
   "ws": "wss://websocket-test.vtstrade.com/websocketServer",

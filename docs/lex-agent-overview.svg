@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="922" viewBox="0 0 1200 922" role="img" aria-labelledby="title desc">
+<title id="title">LEX · 代理业务全景</title>
+<desc id="desc">从代理招募、客户归属、返佣规则，到结算、提现和日终对账。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#436480"/></marker></defs>
+<g font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="0" y="0" width="1200" height="922" rx="0" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1200" height="94" rx="0" fill="#0d253f" stroke="none" stroke-width="1.5"/>
+<text x="40" y="60" font-size="38" fill="#65e3d0" font-weight="800" text-anchor="start">LEX</text>
+<path d="M141 26 V68" fill="none" stroke="#537086" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="170" y="58" font-size="30" fill="#ffffff" font-weight="700" text-anchor="start">代理业务全景</text>
+<text x="1160" y="53" font-size="17" fill="#bed4ea" font-weight="700" text-anchor="end">IB    /    OVERVIEW</text>
+<rect x="36" y="122" width="1128" height="48" rx="8" fill="#e1ebf6" stroke="none" stroke-width="1.5"/>
+<text x="54" y="154" font-size="21" fill="#195eaf" font-weight="700" text-anchor="start">01   招募与归属</text>
+<text x="1142" y="154" font-size="18" fill="#385670" font-weight="500" text-anchor="end">代理工作台与 CRM</text>
+<rect x="36" y="189" width="348" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="210.0" y="230.0" font-size="22" fill="#195eaf" font-weight="700" text-anchor="middle">配置代理规则</text>
+<text x="210.0" y="260.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">设置模式、风控和模板</text>
+<path d="M385 235 h40" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="426" y="189" width="348" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="600.0" y="230.0" font-size="22" fill="#195eaf" font-weight="700" text-anchor="middle">设立顶级代理</text>
+<text x="600.0" y="260.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">生成招募与开户链接</text>
+<path d="M775 235 h40" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="816" y="189" width="348" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="990.0" y="230.0" font-size="22" fill="#195eaf" font-weight="700" text-anchor="middle">确认归属</text>
+<text x="990.0" y="260.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">注册绑定或由运营指定上级</text>
+<path d="M990 282 v20 H210 v20" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="36" y="326" width="1128" height="48" rx="8" fill="#d9eeec" stroke="none" stroke-width="1.5"/>
+<text x="54" y="358" font-size="21" fill="#086e68" font-weight="700" text-anchor="start">02   交易与算佣</text>
+<text x="1142" y="358" font-size="18" fill="#385670" font-weight="500" text-anchor="end">trade-agent</text>
+<rect x="36" y="393" width="348" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="210.0" y="434.0" font-size="22" fill="#086e68" font-weight="700" text-anchor="middle">读取交易记录</text>
+<text x="210.0" y="464.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">核对真实账户与绑定时间</text>
+<path d="M385 439 h40" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="426" y="393" width="348" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="600.0" y="434.0" font-size="22" fill="#086e68" font-weight="700" text-anchor="middle">沿上级关系匹配</text>
+<text x="600.0" y="464.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">按优先级选择有效规则</text>
+<path d="M775 439 h40" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="816" y="393" width="348" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="990.0" y="434.0" font-size="22" fill="#086e68" font-weight="700" text-anchor="middle">生成佣金明细</text>
+<text x="990.0" y="464.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">按极差或等级计算返佣</text>
+<path d="M990 486 v20 H210 v20" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="36" y="530" width="1128" height="48" rx="8" fill="#e1ebf6" stroke="none" stroke-width="1.5"/>
+<text x="54" y="562" font-size="21" fill="#195eaf" font-weight="700" text-anchor="start">03   结算与提现</text>
+<text x="1142" y="562" font-size="18" fill="#385670" font-weight="500" text-anchor="end">代理钱包与交易账户</text>
+<rect x="36" y="597" width="348" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="210.0" y="638.0" font-size="22" fill="#195eaf" font-weight="700" text-anchor="middle">进入结算窗口</text>
+<text x="210.0" y="668.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">即时、日、周、月或季度</text>
+<path d="M385 643 h40" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="426" y="597" width="348" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="600.0" y="638.0" font-size="22" fill="#195eaf" font-weight="700" text-anchor="middle">更新余额和流水</text>
+<text x="600.0" y="668.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">登记已结算明细与转入金额</text>
+<path d="M775 643 h40" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="816" y="597" width="348" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="990.0" y="638.0" font-size="22" fill="#195eaf" font-weight="700" text-anchor="middle">代理申请提现</text>
+<text x="990.0" y="668.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">选择本人真实交易账户</text>
+<path d="M990 690 V710 H600 V734" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="36" y="735" width="348" height="92" rx="11" fill="#e0f3ef" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="210.0" y="776.0" font-size="22" fill="#086e68" font-weight="700" text-anchor="middle">审批通过</text>
+<text x="210.0" y="806.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">将佣金划入交易账户</text>
+<rect x="426" y="735" width="348" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="600.0" y="776.0" font-size="22" fill="#494f9d" font-weight="700" text-anchor="middle">按设置和金额分流</text>
+<text x="600.0" y="806.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">自动审核或人工审批</text>
+<rect x="816" y="735" width="348" height="92" rx="11" fill="#fff1e5" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="990.0" y="776.0" font-size="22" fill="#994514" font-weight="700" text-anchor="middle">审批拒绝</text>
+<text x="990.0" y="806.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">退回可用余额并记录原因</text>
+<path d="M426 781 H386" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M774 781 H814" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="0" y="854" width="1200" height="68" rx="0" fill="#e1ebf3" stroke="none" stroke-width="1.5"/>
+<text x="40" y="896" font-size="20" fill="#0d253f" font-weight="700" text-anchor="start">核对要点</text>
+<text x="152" y="896" font-size="20" fill="#385670" font-weight="500" text-anchor="start">日终按代理核对佣金明细、钱包余额、冻结金额和交易账户入账记录。</text>
+</g>
+</svg>

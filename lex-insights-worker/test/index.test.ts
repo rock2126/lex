@@ -620,7 +620,7 @@ describe("lex-insights-worker", () => {
 			tenantId: "tenant-a",
 			lang: "zh-CN",
 			path: "/api/v1/status",
-			service: "vts-insights-worker",
+			service: "lex-insights-worker",
 		});
 
 		// Empty local Flagship binding returns safe defaults matching existing behavior

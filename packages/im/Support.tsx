@@ -169,7 +169,7 @@ export function Support({ locale, scope, onClose }: { locale: string; scope: 'us
     try {
       if (active?.id) {
         localStorage.setItem(
-          'vts.im.rating.' + active.id,
+          'lex.im.rating.' + active.id,
           JSON.stringify({ score: rating, solved: answer, at: Date.now() })
         )
       }

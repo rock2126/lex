@@ -1,5 +1,5 @@
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Input, message, Popconfirm, Select, Space, Switch, Table, Tabs, Tag } from 'antd'
+import { Alert, Button, Card, Input, message, Popconfirm, Select, Space, Table, Tabs, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -128,16 +128,6 @@ export default function RoutingEnginePage() {
     return rules.filter((r) => r.name.toLowerCase().includes(kw) || (r.targetGatewayName || '').toLowerCase().includes(kw))
   }, [rules, keyword])
 
-  const handleToggle = async (record: RoutingRule, enabled: boolean) => {
-    const res = await toggleRoutingRuleStatus(record.id, enabled)
-    if (!res?.success) {
-      message.error(extractTradeEngineError(res, '更新路由规则状态失败'))
-      return
-    }
-    message.success(`规则 ${record.name} 已${enabled ? '启用' : '禁用'}`)
-    loadRules()
-  }
-
   const handleReorder = async (index: number, direction: 'up' | 'down') => {
     const next = reorderRoutingRuleList(rules, index, direction)
     const res = await reorderRoutingRules(next.map((r) => r.id))
@@ -146,7 +136,17 @@ export default function RoutingEnginePage() {
       return
     }
     setRules(next)
-    message.success('路由优先级已更新')
+    message.success('路由优先级已保存')
+  }
+
+  const handleToggle = async (record: RoutingRule, enabled: boolean) => {
+    const res = await toggleRoutingRuleStatus(record.id, enabled)
+    if (!res?.success || res.data !== true) {
+      message.error(extractTradeEngineError(res, '路由状态修改失败'))
+      return
+    }
+    message.success(enabled ? '新开仓路由已启用' : '路由配置已停用')
+    await loadRules()
   }
 
   const handleDelete = async (record: RoutingRule) => {
@@ -242,14 +242,21 @@ export default function RoutingEnginePage() {
             )}
           </Space>
         ) : (
-          <Tag color="default">未启用</Tag>
+          <Tag color="default">未配置</Tag>
         )
     },
     {
-      title: '启用',
-      dataIndex: 'enabled',
-      width: 80,
-      render: (enabled: boolean, row) => <Switch size="small" checked={enabled} onChange={(val) => handleToggle(row, val)} />
+      title: '执行状态',
+      key: 'status',
+      width: 195,
+      render: (_, row) => (
+        <Space>
+          <Tag color={row.enabled ? 'green' : 'default'}>{row.enabled ? '执行中' : '停用'}</Tag>
+          <Popconfirm title={row.enabled ? '确认停用？' : '确认用于后续新开仓订单？'} onConfirm={() => handleToggle(row, !row.enabled)}>
+            <Button size="small">{row.enabled ? '停用' : '启用'}</Button>
+          </Popconfirm>
+        </Space>
+      )
     },
     {
       title: '操作',
@@ -327,6 +334,12 @@ export default function RoutingEnginePage() {
       )}
     >
       <Card bordered={false}>
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="启用后按优先级匹配新开仓订单。支持拒单、内部成交和实盘网关对冲。平仓仍沿用原持仓的对冲分配。"
+        />
         <Tabs
           activeKey={activeTab}
           onChange={setActiveTab}

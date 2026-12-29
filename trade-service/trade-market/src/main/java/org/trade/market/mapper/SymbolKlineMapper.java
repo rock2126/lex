@@ -75,6 +75,8 @@ public interface SymbolKlineMapper extends BaseMapper<SymbolKlineEntity> {
     int clearHistoryParent(@Param("symbol") String symbol, @Param("type") String type, @Param("time") long time);
     /** 获取当前数据库最新柱，回填时不得以历史日柱覆盖 ticker。 */
     SymbolKlineEntity latestBar(@Param("symbol") String symbol, @Param("type") String type);
+    List<Long> verifiedMinuteTimes(@Param("symbol") String symbol, @Param("identity") String identity,
+                                   @Param("times") List<Long> times);
     List<Long> validMinuteTimes(@Param("symbol") String symbol, @Param("times") List<Long> times);
 
     /** 用有效来源柱修复旧的非法 OHLC；不会替换已有合法分钟柱。 */

@@ -111,3 +111,10 @@ export async function submitSystemParam(body: SystemParamItem) {
     data: body
   })
 }
+
+export function saveRoleWithGrants(role: RoleSubmitPayload, grants: Required<Omit<RoleGrantPayload, 'roleIds'>>) {
+  return request<API.Response<string>>('/api/blade-system/role/submit-with-grants', {
+    method: 'POST',
+    data: { role, ...grants }
+  })
+}

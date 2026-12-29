@@ -33,31 +33,14 @@ export async function removeMessageSend(body: API.IdParam) {
   })
 }
 
-// 取消发布公告
-export async function cancelMessageSend(body: API.IdParam) {
-  return request<API.Response>(`/api/blade-message/message/messageSend/cancel`, {
-    method: 'POST',
-    data: { id: String(body.id) },
-    skipErrorHandler: true
-  })
+export async function updateMessageSend(body: MessageSend.SubmitMessageSendParams & { id: string }) {
+  return request<API.Response>('/api/blade-message/message/messageSend/update', { method: 'POST', data: body })
 }
 
-// 置顶/取消置顶公告
-export async function togglePinMessageSend(body: { id: string; pinned: boolean }) {
-  return request<API.Response>(`/api/blade-message/message/messageSend/pin`, {
-    method: 'POST',
-    data: body,
-    skipErrorHandler: true
-  })
+export async function cancelMessageSend(params: API.IdParam) {
+  return request<API.Response>('/api/blade-message/message/messageSend/cancel', { method: 'POST', params })
 }
 
-// 立即发布已排期公告
-export async function publishNowMessageSend(body: API.IdParam) {
-  return request<API.Response>(`/api/blade-message/message/messageSend/publish`, {
-    method: 'POST',
-    data: { id: String(body.id) },
-    skipErrorHandler: true
-  })
+export async function publishNowMessageSend(params: API.IdParam) {
+  return request<API.Response>('/api/blade-message/message/messageSend/publish', { method: 'POST', params })
 }
-
-// =================  站内信消息 new end =================

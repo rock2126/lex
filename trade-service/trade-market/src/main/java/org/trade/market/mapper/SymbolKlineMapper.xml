@@ -41,7 +41,8 @@
         <if test="brokerConfirmed">
             AND EXISTS (SELECT 1 FROM market_kline_history_progress plan
                 WHERE plan.symbol=k.symbol AND plan.source_identity=k.history_source_identity
-                AND k.kline_time &gt;= plan.backward_cursor AND k.kline_time &lt; plan.forward_cursor)
+                AND ((k.kline_time &gt;= plan.backward_cursor AND k.kline_time &lt; plan.forward_cursor)
+                  OR (k.kline_type='1min' AND k.history_covered_until=k.kline_time+60000)))
         </if>
         <if test="symbol != null and symbol != ''">
             and symbol = #{symbol}
@@ -147,9 +148,15 @@
         SELECT * FROM market_symbol_kline k WHERE symbol=#{symbol} AND kline_type=#{type} AND <include refid="visibleMinute"/>
         ORDER BY kline_time DESC LIMIT 1
     </select>
-    <select id="validMinuteTimes" resultType="java.lang.Long">
+    <select id="verifiedMinuteTimes" resultType="java.lang.Long">
         SELECT kline_time FROM market_symbol_kline
-        WHERE symbol=#{symbol} AND kline_type='1min' AND kline_time IN
+        WHERE symbol=#{symbol} AND kline_type='1min' AND history_source_identity=#{identity}
+          AND history_covered_until=kline_time+60000 AND kline_time IN
+        <foreach collection="times" item="time" open="(" separator="," close=")">#{time}</foreach>
+    </select>
+    <select id="validMinuteTimes" resultType="java.lang.Long">
+        SELECT kline_time FROM market_symbol_kline k
+        WHERE <include refid="visibleMinute"/> AND symbol=#{symbol} AND kline_type='1min' AND kline_time IN
         <foreach collection="times" item="time" open="(" separator="," close=")">#{time}</foreach>
         AND low &gt; 0 AND `open` BETWEEN low AND high AND `close` BETWEEN low AND high
     </select>
@@ -161,13 +168,14 @@
                OR low &lt;= 0 OR high &lt; GREATEST(`open`,`close`) OR low &gt; LEAST(`open`,`close`))
     </update>
     <insert id="upsertHistoryMinutes">
-        INSERT INTO market_symbol_kline(symbol,kline_type,kline_time,`open`,high,low,`close`,history_source_identity)
+        INSERT INTO market_symbol_kline(symbol,kline_type,kline_time,`open`,high,low,`close`,history_source_identity,history_covered_until)
         VALUES
         <foreach collection="bars" item="bar" index="i" separator=",">
-            (#{symbol},'1min',#{bars[${i}].timestamp},#{bars[${i}].open},#{bars[${i}].high},#{bars[${i}].low},#{bars[${i}].close},#{identity})
+            (#{symbol},'1min',#{bars[${i}].timestamp},#{bars[${i}].open},#{bars[${i}].high},#{bars[${i}].low},#{bars[${i}].close},#{identity},CAST(#{bars[${i}].timestamp} AS DECIMAL(20,0))+60000)
         </foreach>
         ON DUPLICATE KEY UPDATE `open`=VALUES(`open`),high=VALUES(high),low=VALUES(low),`close`=VALUES(`close`),
-            first_tick_ms=NULL,last_tick_ms=NULL,history_source_identity=VALUES(history_source_identity)
+            first_tick_ms=NULL,last_tick_ms=NULL,history_source_identity=VALUES(history_source_identity),
+            history_covered_until=VALUES(history_covered_until)
     </insert>
     <sql id="historyRange">
         symbol=#{symbol} AND kline_type=#{type} AND history_source_identity=#{identity}

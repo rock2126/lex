@@ -5,7 +5,7 @@ message:
     serve-rabbitmq: false
 spring:
   rabbitmq:
-    host: vts-rabbitmq
+    host: lex-rabbitmq
     port: 5672
     listener:
       simple:

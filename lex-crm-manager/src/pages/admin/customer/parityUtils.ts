@@ -873,7 +873,7 @@ export interface SavedFilterPreset {
 export const MAX_FILTER_PRESETS = 10
 export const MAX_PRESET_NAME_LENGTH = 100
 export const MAX_SUB_CONDITIONS_PER_FIELD = 2
-export const ACCOUNT_FILTER_PRESETS_STORAGE_KEY = 'vts.crm.account.advancedFilters.v1'
+export const ACCOUNT_FILTER_PRESETS_STORAGE_KEY = 'lex.crm.account.advancedFilters.v1'
 
 export interface FilterableAccountRecord {
   id: string

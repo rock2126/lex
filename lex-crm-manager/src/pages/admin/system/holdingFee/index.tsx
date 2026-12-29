@@ -28,7 +28,6 @@ import {
   Row,
   Select,
   Space,
-  Switch,
   Table,
   Tag,
   Typography
@@ -72,7 +71,7 @@ const { Text } = Typography
 interface DraftRuleState {
   id?: string
   name: string
-  status: 'ENABLED' | 'DISABLED'
+  status: HoldingFeeRule['status']
   accountGroupExpression: string
   includeAccounts: string
   excludeAccounts: string
@@ -82,6 +81,7 @@ interface DraftRuleState {
   cumulative: boolean
   weekdayCoefficients: WeekdayCoefficientMap
   chargeTime: string
+  serverTimeZone: string
   skipBalanceCheck: boolean
   remark: string
   symbols: HoldingFeeSymbolItem[]
@@ -90,7 +90,7 @@ interface DraftRuleState {
 function createInitialDraft(): DraftRuleState {
   return {
     name: '',
-    status: 'ENABLED',
+    status: 'DISABLED',
     accountGroupExpression: '/Real/*',
     includeAccounts: '',
     excludeAccounts: '',
@@ -100,6 +100,7 @@ function createInitialDraft(): DraftRuleState {
     cumulative: false,
     weekdayCoefficients: { ...DEFAULT_WEEKDAY_COEFFICIENTS },
     chargeTime: '00:00',
+    serverTimeZone: 'UTC',
     skipBalanceCheck: false,
     remark: 'Holding Fees',
     symbols: []
@@ -150,7 +151,7 @@ export default function HoldingFeePage() {
         setBackendNotice(null)
       } else {
         setBackendNotice(
-          '持仓费后端接口（/api/trade-core/coreApi/holdingFeeRule/*）暂未部署或返回异常。保存/启停/删除将严格校验服务端响应，CSV 导入导出与豁免/退款试算可本地即时校验。'
+          '持仓费后端接口（/api/trade-core/coreApi/holdingFeeRule/*）暂未部署或返回异常。保存和删除将严格校验服务端响应，CSV 导入导出与豁免/退款试算可本地即时校验。'
         )
       }
 
@@ -172,7 +173,7 @@ export default function HoldingFeePage() {
       }
 
       if (symRes?.success && Array.isArray(symRes.data?.records)) {
-        setAvailableSymbols(symRes.data.records.map((s) => String(s.symbol || '')).filter(Boolean))
+        setAvailableSymbols(symRes.data.records.map((s: Symbol.SymbolListItem) => String(s.symbol || '')).filter(Boolean))
       }
     } finally {
       setLoading(false)
@@ -188,7 +189,7 @@ export default function HoldingFeePage() {
       setDraft({
         id: isCopy ? undefined : record.id,
         name: isCopy ? `${record.name} (Copy)` : record.name,
-        status: record.status,
+        status: isCopy ? 'DISABLED' : record.status,
         accountGroupExpression: record.accountGroupExpression,
         includeAccounts: record.includeAccounts || '',
         excludeAccounts: record.excludeAccounts || '',
@@ -198,6 +199,7 @@ export default function HoldingFeePage() {
         cumulative: record.cumulative,
         weekdayCoefficients: { ...record.weekdayCoefficients },
         chargeTime: record.chargeTime || '00:00',
+        serverTimeZone: record.serverTimeZone || 'UTC',
         skipBalanceCheck: Boolean(record.skipBalanceCheck),
         remark: record.remark || '',
         symbols: record.symbols.map((s) => ({ ...s }))
@@ -229,15 +231,16 @@ export default function HoldingFeePage() {
         cumulative: draft.cumulative,
         weekdayCoefficients: draft.weekdayCoefficients,
         chargeTime: draft.chargeTime,
+        serverTimeZone: draft.serverTimeZone.trim() || 'UTC',
         skipBalanceCheck: draft.skipBalanceCheck,
         remark: draft.remark.trim(),
         symbols: draft.symbols
       })
-      if (!res?.success) {
-        message.error(res?.msg || '保存持仓费规则失败：后端接口未响应成功')
+      if (!res?.success || !res.data?.id || res.data.status !== draft.status) {
+        message.error(res?.success ? '未能确认持仓费配置已保存' : res?.msg || '保存持仓费配置失败')
         return
       }
-      message.success(draft.id ? '持仓费规则已更新' : '持仓费规则已创建')
+      message.success(draft.status === 'ENABLED' ? '持仓费规则已启用' : '持仓费规则已保存')
       setModalOpen(false)
       await loadData()
     } finally {
@@ -245,14 +248,14 @@ export default function HoldingFeePage() {
     }
   }
 
-  const handleToggleStatus = async (record: HoldingFeeRule) => {
-    const nextStatus = record.status === 'ENABLED' ? 'DISABLED' : 'ENABLED'
-    const res = await toggleHoldingFeeRuleStatus(record.id, nextStatus)
-    if (!res?.success) {
-      message.error(res?.msg || '更新规则状态失败：后端接口未响应成功')
+  const handleToggle = async (record: HoldingFeeRule) => {
+    const status = record.status === 'ENABLED' ? 'DISABLED' : 'ENABLED'
+    const res = await toggleHoldingFeeRuleStatus(record.id, status)
+    if (!res?.success || res.data?.id !== record.id || res.data.status !== status) {
+      message.error(res?.msg || '未能确认持仓费规则状态')
       return
     }
-    message.success(`规则已${nextStatus === 'ENABLED' ? '启用' : '停用'}`)
+    message.success(status === 'ENABLED' ? '持仓费规则已启用' : '持仓费规则已停用')
     await loadData()
   }
 
@@ -279,7 +282,7 @@ export default function HoldingFeePage() {
         return
       }
       setRules(copy.map((r, i) => ({ ...r, sortOrder: i + 1 })))
-      message.success('持仓费规则排序已保存（重复账户+品种按最下方规则执行）')
+      message.success('持仓费规则排序已保存')
     } finally {
       setSaving(false)
     }
@@ -373,16 +376,18 @@ export default function HoldingFeePage() {
     },
     {
       title: '状态',
-      dataIndex: 'status',
-      width: 90,
-      render: (status: HoldingFeeRule['status'], record) => (
-        <Switch
-          size="small"
-          checked={status === 'ENABLED'}
-          checkedChildren="启用"
-          unCheckedChildren="停用"
-          onChange={() => handleToggleStatus(record)}
-        />
+      key: 'status',
+      width: 180,
+      render: (_, row) => (
+        <Space size={4}>
+          <Tag color={row.status === 'ENABLED' ? 'green' : 'default'}>{row.status === 'ENABLED' ? '已启用' : '已停用'}</Tag>
+          <Popconfirm
+            title={row.status === 'ENABLED' ? '停用这条持仓费规则？' : '启用后将按规则自动计提持仓费，确认启用？'}
+            onConfirm={() => handleToggle(row)}
+          >
+            <Button size="small">{row.status === 'ENABLED' ? '停用' : '启用'}</Button>
+          </Popconfirm>
+        </Space>
       )
     },
     { title: '名称', dataIndex: 'name', width: 160, render: (v: string) => <Text strong>{v}</Text> },
@@ -417,7 +422,7 @@ export default function HoldingFeePage() {
       width: 130,
       render: (f: number) => (f === 0 ? '首次后不收' : `每 ${f} 天收取一次`)
     },
-    { title: '收取时间', dataIndex: 'chargeTime', width: 100 },
+    { title: '收取时间', dataIndex: 'chargeTime', width: 180, render: (time: string, row) => `${time} ${row.serverTimeZone || 'UTC'}` },
     { title: '品种数', key: 'symCount', width: 80, render: (_, r) => r.symbols.length },
     { title: '备注', dataIndex: 'remark', width: 140, render: (v?: string) => v || '无' },
     {
@@ -466,10 +471,10 @@ export default function HoldingFeePage() {
         {backendNotice && <Alert type="warning" showIcon message="后端 Wave-3 接口状态提示" description={backendNotice} />}
 
         <Alert
-          type="info"
+          type="warning"
           showIcon
-          message="核心计费与优先级规则（20250724 更新）"
-          description="1) 同时满足隔夜利息和持仓费时仅收取持仓费；2) 多条启用规则对同一账户+品种重叠时，按列表最下方规则执行（停用规则忽略）；3) 系数留空（不配置）会跳过该日并顺延豁免期/频率，配置为 0 则计入天数但当日费用为 0；4) CANCEL/REMOVE 市价单将按订单已收总额生成反向 Balance:Charge（备注：Remove Holding Fees (#OrderID)）。"
+          message="已启用的规则按指定时区自动计提持仓费，平仓时结算。"
+          description="同一账户和品种按最后一条匹配的启用规则计费，替代原品种隔夜利息。负数为扣费，正数为补贴。退款预览不会生成退款单。"
         />
 
         <ProCard
@@ -517,6 +522,7 @@ export default function HoldingFeePage() {
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         onOk={handleSaveRule}
+        okText="保存配置"
         confirmLoading={saving}
         width={900}
       >
@@ -544,13 +550,11 @@ export default function HoldingFeePage() {
               </Form.Item>
             </Col>
             <Col span={6}>
-              <Form.Item label="规则状态">
-                <Switch
-                  checked={draft.status === 'ENABLED'}
-                  checkedChildren="启用"
-                  unCheckedChildren="停用"
-                  onChange={(checked) => setDraft((p) => ({ ...p, status: checked ? 'ENABLED' : 'DISABLED' }))}
-                />
+              <Form.Item label="状态">
+                <Radio.Group value={draft.status} onChange={(e) => setDraft((p) => ({ ...p, status: e.target.value }))}>
+                  <Radio value="ENABLED">启用</Radio>
+                  <Radio value="DISABLED">停用</Radio>
+                </Radio.Group>
               </Form.Item>
             </Col>
           </Row>
@@ -561,7 +565,7 @@ export default function HoldingFeePage() {
               value={draft.accountGroupExpression}
               onChange={(accountGroupExpression) => setDraft((p) => ({ ...p, accountGroupExpression }))}
               multiple
-              previewModalTitle="浏览生效账户组"
+              previewModalTitle="浏览匹配账户组"
               placeholder="/Real/*"
             />
           </Form.Item>
@@ -577,7 +581,7 @@ export default function HoldingFeePage() {
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item label="账户（排除）" extra="最终生效 = (账户组 ∪ 包含) - 排除">
+              <Form.Item label="账户（排除）" extra="匹配范围 = (账户组 ∪ 包含) - 排除">
                 <Input
                   value={draft.excludeAccounts}
                   onChange={(e) => setDraft((p) => ({ ...p, excludeAccounts: e.target.value }))}
@@ -629,6 +633,9 @@ export default function HoldingFeePage() {
             </Col>
           </Row>
 
+          <Form.Item label="服务器时区" extra="例如 UTC 或 Asia/Shanghai">
+            <Input value={draft.serverTimeZone} onChange={(e) => setDraft((p) => ({ ...p, serverTimeZone: e.target.value }))} />
+          </Form.Item>
           <Form.Item label="每日系数（勾选启用；取消勾选=不配置，跳过且顺延豁免期；配置 0=计入天数但当日免费）" required>
             <Row gutter={8}>
               {HOLDING_FEE_WEEKDAYS.map(({ key, label }) => {
@@ -862,12 +869,7 @@ export default function HoldingFeePage() {
         width={720}
       >
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
-          <Alert
-            type="info"
-            showIcon
-            message="部分平仓隔离规则（20250724）"
-            description="部分平仓后历史单 #0 与剩余新持仓 #1 独立计算：Cancel/Remove #0 仅返还 #0 已收取的持仓费之和；#1 作为新订单独立累计。"
-          />
+          <Alert type="info" showIcon message="退款预览仅供试算" description="根据当前明细或手动添加的样本计算退款金额，不会提交退款。" />
 
           <Space wrap>
             <Input

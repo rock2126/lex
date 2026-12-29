@@ -44,13 +44,13 @@ if android.exists():
             break
     if activity is None:
         raise SystemExit('Android MainActivity is missing')
-    exists = any(filter_node.get(f'{{{ns}}}scheme') == 'vtsapp' for intent in activity.findall('intent-filter') for filter_node in intent.findall('data'))
+    exists = any(filter_node.get(f'{{{ns}}}scheme') == 'lexapp' for intent in activity.findall('intent-filter') for filter_node in intent.findall('data'))
     if not exists:
         intent = ET.SubElement(activity, 'intent-filter')
         ET.SubElement(intent, 'action', {f'{{{ns}}}name': 'android.intent.action.VIEW'})
         ET.SubElement(intent, 'category', {f'{{{ns}}}name': 'android.intent.category.DEFAULT'})
         ET.SubElement(intent, 'category', {f'{{{ns}}}name': 'android.intent.category.BROWSABLE'})
-        ET.SubElement(intent, 'data', {f'{{{ns}}}scheme': 'vtsapp', f'{{{ns}}}host': 'kyc-result'})
+        ET.SubElement(intent, 'data', {f'{{{ns}}}scheme': 'lexapp', f'{{{ns}}}host': 'kyc-result'})
     tree.write(android, encoding='utf-8', xml_declaration=True)
 
 ios_info = root / 'ios/Runner/Info.plist'
@@ -59,7 +59,7 @@ if ios_info.exists():
         info = plistlib.load(handle)
     info['CFBundleDisplayName'] = 'LEX'
     entries = info.setdefault('CFBundleURLTypes', [])
-    if not any('vtsapp' in item.get('CFBundleURLSchemes', []) for item in entries):
-        entries.append({'CFBundleTypeRole': 'Editor', 'CFBundleURLName': 'com.vts.vts_app', 'CFBundleURLSchemes': ['vtsapp']})
+    if not any('lexapp' in item.get('CFBundleURLSchemes', []) for item in entries):
+        entries.append({'CFBundleTypeRole': 'Editor', 'CFBundleURLName': 'com.lex.lexApp', 'CFBundleURLSchemes': ['lexapp']})
     with ios_info.open('wb') as handle:
         plistlib.dump(info, handle, sort_keys=False)

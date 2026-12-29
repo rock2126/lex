@@ -1899,7 +1899,7 @@ declare namespace Agent {
   /**
    * 交易平台
    */
-  type PlatformEnumType = 'VTS'
+  type PlatformEnumType = 'LEX'
 
   type UserRegParams = {
     // accountGroupId: number

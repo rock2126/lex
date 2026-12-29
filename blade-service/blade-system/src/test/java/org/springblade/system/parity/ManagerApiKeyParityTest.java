@@ -58,7 +58,7 @@ class ManagerApiKeyParityTest {
 			ManagerApiKeyCreateResultVO created = service.create(req);
 			String secret = created.getApiKeySecret();
 			assertNotNull(secret);
-			assertTrue(secret.startsWith("vts_mk_"));
+			assertTrue(secret.startsWith("lex_mk_"));
 			assertTrue(secret.length() >= 40);
 
 			ArgumentCaptor<ManagerApiKeyEntity> captor = ArgumentCaptor.forClass(ManagerApiKeyEntity.class);
@@ -97,7 +97,7 @@ class ManagerApiKeyParityTest {
 			existing.setKeyType("MANAGER");
 			existing.setKeyStatus("ENABLED");
 			existing.setSecretHash("0000000000000000000000000000000000000000000000000000000000000000");
-			existing.setMaskedKey("vts_mk_old_****0000");
+			existing.setMaskedKey("lex_mk_old_****0000");
 			existing.setAccountGroupScope("*");
 			existing.setSymbolGroupScope("*");
 			when(mapper.selectOne(any())).thenReturn(existing);
@@ -106,7 +106,7 @@ class ManagerApiKeyParityTest {
 			ManagerApiKeyCreateResultVO rotated = service.rotateSecret("6001");
 			assertNotNull(rotated.getApiKeySecret());
 			assertEquals(ManagerApiKeyValidator.sha256Hex(rotated.getApiKeySecret()), existing.getSecretHash());
-			assertNotEquals("vts_mk_old_****0000", existing.getMaskedKey());
+			assertNotEquals("lex_mk_old_****0000", existing.getMaskedKey());
 			verify(mapper).updateById(existing);
 		}
 	}
@@ -182,7 +182,7 @@ class ManagerApiKeyParityTest {
 			req.setDefaultAccountGroup("Demo/Quotes");
 			var created = keys.create(req);
 			String id = created.getRecord().getId();
-			assertTrue(created.getApiKeySecret().startsWith("vts_tk_"));
+			assertTrue(created.getApiKeySecret().startsWith("lex_tk_"));
 			assertFalse(created.toString().contains(created.getApiKeySecret()));
 			var detail = keys.detail(id);
 			assertEquals("Demo/Quotes", detail.getDefaultAccountGroup());
@@ -209,7 +209,7 @@ class ManagerApiKeyParityTest {
 			wrongType.setId(id);
 			assertThrows(ServiceException.class, () -> keys.update(wrongType));
 			var rotated = keys.rotateSecret(id);
-			assertTrue(rotated.getApiKeySecret().startsWith("vts_tk_"));
+			assertTrue(rotated.getApiKeySecret().startsWith("lex_tk_"));
 			assertNotEquals(created.getApiKeySecret(), rotated.getApiKeySecret());
 			req.setId(id);
 			req.setName("Quote only");

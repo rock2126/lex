@@ -16,19 +16,47 @@ export type SendForm = {
   confirmAll?: boolean
 } & Partial<Record<RecipientField, string[]>>
 
+export function recipientIds(info: MessageSend.MessageSendListItem): string | undefined {
+  const type = info.recipientType
+  if (!type || type === 'ALL_USERS' || !Object.prototype.hasOwnProperty.call(recipientFields, type)) return
+  return info[recipientFields[type]]
+}
+
+export function hasAudience(info: MessageSend.MessageSendListItem) {
+  const ids = recipientIds(info)
+  const activeFields = Object.values(recipientFields).filter((key) => info[key] !== undefined && info[key] !== null)
+  return info.recipientType === 'ALL_USERS'
+    ? activeFields.length === 0
+    : activeFields.length === 1 && typeof ids === 'string' && ids.split(',').every(validId)
+}
+
+export function canManageSchedule(info: MessageSend.MessageSendListItem, userId?: string) {
+  return (
+    validId(info.id) &&
+    validId(userId) &&
+    info.createUser === userId &&
+    info.status === 'SENDING' &&
+    info.immediateSend === 'SCHEDULED' &&
+    !!info.scheduledTime &&
+    dayjs(info.scheduledTime).isAfter(dayjs())
+  )
+}
+
 export function isFuture(value?: Dayjs) {
   return !!value && value.startOf('minute').isAfter(dayjs())
 }
 
-export function sendRequest(values: SendForm): EmailSend.SubmitEmailSendParams | undefined {
+export function sendRequest(values: SendForm, email = false): EmailSend.SubmitEmailSendParams | undefined {
   const { recipientType, immediateSend, title, content, scheduledTime } = values
   if (!title?.trim() || !content?.trim() || !['IMMEDIATE', 'SCHEDULED'].includes(immediateSend)) return
   const body: EmailSend.SubmitEmailSendParams = { recipientType, immediateSend, title: title.trim(), content: content.trim() }
+  if (email ? title.trim().length > 512 || /[\r\n]/.test(title) : title.trim().length > 64 || content.trim().length > 255) return
   if (immediateSend === 'SCHEDULED') {
     if (!isFuture(scheduledTime)) return
     body.scheduledTime = scheduledTime?.startOf('minute').format('YYYY-MM-DD HH:mm:ss')
   }
   if (recipientType === 'ALL_USERS') return values.confirmAll === true ? body : undefined
+  if (!Object.prototype.hasOwnProperty.call(recipientFields, recipientType)) return
   const field = recipientFields[recipientType]
   const ids = values[field]
   if (!Array.isArray(ids) || !ids.length || ids.some((id) => !validId(id))) return

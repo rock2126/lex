@@ -25,25 +25,25 @@ check_schema() {
 version=$(cat "$HERE/baseline.id")
 checksum=$(cat "$HERE/baseline.checksum")
 (cd "$HERE" && sha256sum -c SHA256SUMS >/dev/null && sha256sum -c schema-check.sha256 >/dev/null)
-action=${VTS_DATABASE_ACTION:-init}
+action=${LEX_DATABASE_ACTION:-init}
 case "$action" in
   check) check_schema; exit 0 ;;
   init|adopt) ;;
-  *) echo 'VTS_DATABASE_ACTION must be init, check or adopt.' >&2; exit 1 ;;
+  *) echo 'LEX_DATABASE_ACTION must be init, check or adopt.' >&2; exit 1 ;;
 esac
 
-ledger=$(run_mysql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='bladex' AND table_name='vts_deploy_migrations'")
+ledger=$(run_mysql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='bladex' AND table_name='lex_deploy_migrations'")
 applied=""
 preparing=""
 if [ "$ledger" = 1 ]; then
-  applied=$(run_mysql -e "SELECT checksum FROM bladex.vts_deploy_migrations WHERE version='$version'")
-  preparing=$(run_mysql -e "SELECT checksum FROM bladex.vts_deploy_migrations WHERE version='$version:preparing'")
+  applied=$(run_mysql -e "SELECT checksum FROM bladex.lex_deploy_migrations WHERE version='$version'")
+  preparing=$(run_mysql -e "SELECT checksum FROM bladex.lex_deploy_migrations WHERE version='$version:preparing'")
 fi
 if [ "$action" = adopt ]; then
   [ -z "$preparing" ] || { echo 'Unfinished seed import: resume with init rather than adopt.' >&2; exit 1; }
   check_schema
   if [ -z "$applied" ]; then
-    run_mysql -e "CREATE TABLE IF NOT EXISTS bladex.vts_deploy_migrations(version VARCHAR(128) PRIMARY KEY,checksum CHAR(64) NOT NULL,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP); INSERT INTO bladex.vts_deploy_migrations(version,checksum) VALUES('$version','$checksum');"
+    run_mysql -e "CREATE TABLE IF NOT EXISTS bladex.lex_deploy_migrations(version VARCHAR(128) PRIMARY KEY,checksum CHAR(64) NOT NULL,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP); INSERT INTO bladex.lex_deploy_migrations(version,checksum) VALUES('$version','$checksum');"
     applied=$checksum
     echo 'Existing database registered; configuration and business data preserved.'
   fi
@@ -52,7 +52,7 @@ if [ -n "$applied" ]; then
   [ "$applied" = "$checksum" ] || { echo 'Applied baseline checksum changed.' >&2; exit 1; }
   echo 'Baseline already applied; existing rows preserved.'
 else
-  existing=$(run_mysql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('bladex','xxl-job-v2.4.1') AND table_name NOT LIKE 'vts_deploy_%'")
+  existing=$(run_mysql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('bladex','xxl-job-v2.4.1') AND table_name NOT LIKE 'lex_deploy_%'")
   if [ "$existing" -gt 0 ] && [ "$preparing" != "$checksum" ]; then
     echo 'Refusing baseline import into a nonempty database. Existing data is preserved.' >&2
     exit 1
@@ -60,26 +60,26 @@ else
   if [ -n "$preparing" ] && [ "$preparing" != "$checksum" ]; then
     echo 'Interrupted baseline checksum changed.' >&2; exit 1
   fi
-  [ -n "${VTS_SEED_SECRETS_JSON:-}" ] || {
-    echo 'Missing VTS_SEED_SECRETS_JSON. See baseline/private-slots.json; credentials must be supplied per deployment.' >&2
+  [ -n "${LEX_SEED_SECRETS_JSON:-}" ] || {
+    echo 'Missing LEX_SEED_SECRETS_JSON. See baseline/private-slots.json; credentials must be supplied per deployment.' >&2
     exit 1
   }
-  encoded=$(printf '%s' "$VTS_SEED_SECRETS_JSON" | base64 | tr -d '\n')
+  encoded=$(printf '%s' "$LEX_SEED_SECRETS_JSON" | base64 | tr -d '\n')
   valid=$({
-    printf "SET @vts_seed_secrets=CONVERT(FROM_BASE64('%s') USING utf8mb4);\n" "$encoded"
+    printf "SET @lex_seed_secrets=CONVERT(FROM_BASE64('%s') USING utf8mb4);\n" "$encoded"
     cat "$HERE/baseline/validate-secrets.sql"
   } | run_mysql)
   [ "$valid" = 1 ] || { echo 'Incomplete private settings: see baseline/private-slots.json.' >&2; exit 1; }
   run_mysql < "$HERE/baseline/00-databases.sql"
-  run_mysql -e "CREATE TABLE IF NOT EXISTS bladex.vts_deploy_migrations(version VARCHAR(128) PRIMARY KEY,checksum CHAR(64) NOT NULL,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP); INSERT IGNORE INTO bladex.vts_deploy_migrations(version,checksum) VALUES('$version:preparing','$checksum');"
+  run_mysql -e "CREATE TABLE IF NOT EXISTS bladex.lex_deploy_migrations(version VARCHAR(128) PRIMARY KEY,checksum CHAR(64) NOT NULL,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP); INSERT IGNORE INTO bladex.lex_deploy_migrations(version,checksum) VALUES('$version:preparing','$checksum');"
   {
     printf "SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO';\n"
     cat "$HERE/baseline/10-schema.sql"
-    printf "SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO,NO_BACKSLASH_ESCAPES'; SET @vts_seed_secrets=CONVERT(FROM_BASE64('%s') USING utf8mb4);\n" "$encoded"
+    printf "SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO,NO_BACKSLASH_ESCAPES'; SET @lex_seed_secrets=CONVERT(FROM_BASE64('%s') USING utf8mb4);\n" "$encoded"
     cat "$HERE/baseline/20-seed.sql"
-    printf "INSERT INTO bladex.vts_deploy_migrations(version,checksum) VALUES('%s','%s'); DELETE FROM bladex.vts_deploy_migrations WHERE version='%s:preparing'; COMMIT;\n" "$version" "$checksum" "$version"
+    printf "INSERT INTO bladex.lex_deploy_migrations(version,checksum) VALUES('%s','%s'); DELETE FROM bladex.lex_deploy_migrations WHERE version='%s:preparing'; COMMIT;\n" "$version" "$checksum" "$version"
   } | run_mysql
-  unset encoded VTS_SEED_SECRETS_JSON
+  unset encoded LEX_SEED_SECRETS_JSON
   echo 'OrbStack schema and configuration baseline initialized.'
 fi
 

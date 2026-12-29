@@ -1,4 +1,4 @@
-# oneZero (OZ) 协助清单 — FIX 4.4 一致性测试
+# LEX 与 oneZero 的 FIX 4.4 联调协助清单
 
 > 适用于 oneZero FIX 4.4 Conformance Test Plan v1.2 (2015-01-12)
 > 本文件列出 51 个一致性用例中**必须由 oneZero 端配合**才能完成的测试，以及配合方式。
@@ -70,7 +70,7 @@
 
 ## 三、完全自动的用例（共 38 个）
 
-无需 OZ 介入，运行 `make conformance` 即可批量产出 fixlog 与 `report.md`。
+此组用例不需要 OZ 主动操作。默认命令运行全部模式，请先核对[执行条件和筛选参数](README.md)。
 
 | Part | 自动用例数 | 编号 |
 |------|----------|------|
@@ -112,14 +112,7 @@
 
 ### C. 核验输出
 
-OZ 协助完成后，客户端汇总：
-
-```bash
-cd decode/onezero-conformance
-make conformance              # 自动跑可自动的部分
-# 完成 OZ 协助操作后再次执行
-make conformance-report       # 重新汇总 report.md
-```
+按用例编号核对报告与脱敏报文。`make conformance-report` 仍会建立 FIX 连接，离线复核直接查看已保存报告。
 
 ---
 
@@ -130,7 +123,7 @@ make conformance-report       # 重新汇总 report.md
 | Mode | 含义 |
 |------|------|
 | `auto` | 客户端完全自动执行 |
-| `verify` | 离线扫描 fixlog 验证字段约束 |
+| `verify` | 核验报文字段约束，程序启动时仍会连接会话 |
 | `assisted` | 需 OZ 在桥侧配合操作 |
 | `manual` | 客户端无法触发，仅打印操作指引 |
 

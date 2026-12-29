@@ -30,7 +30,7 @@ class PushEmulatorTest {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 18761), 0);
         var finished = new CompletableFuture<Void>();
         Set<String> seen = new HashSet<>();
-        String index = "vts:{mobile-push}:user:emulator:101";
+        String index = "lex:{mobile-push}:user:emulator:101";
         server.createContext("/api/blade-message/push/devices/", exchange -> {
             String path = exchange.getRequestURI().getPath().substring("/api/blade-message".length());
             try (exchange; var auth = mockStatic(AuthUtil.class)) {
@@ -42,7 +42,7 @@ class PushEmulatorTest {
                     .andReturn().getResponse();
                 assertEquals(200, result.getStatus());
                 var input = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
-                var key = "vts:{mobile-push}:device:" + input.get("installationId").asText();
+                var key = "lex:{mobile-push}:device:" + input.get("installationId").asText();
                 if (path.endsWith("/register")) {
                     assertEquals("emulator:101", redis.opsForHash().get(key, "owner"));
                     assertEquals(1L, redis.opsForSet().size(index));

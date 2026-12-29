@@ -44,6 +44,9 @@ public class DepositOrderDetailReqDTO extends Query implements Serializable {
 	@Schema(description = "渠道ID")
 	private String channelId;
 
+	@Schema(description = "支付通道")
+	private String channelType;
+
 	@Schema(description = "交易账号")
 	private String account;
 

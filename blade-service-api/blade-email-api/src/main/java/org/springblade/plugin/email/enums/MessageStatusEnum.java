@@ -26,7 +26,9 @@ public enum MessageStatusEnum {
 	/**
 	 * 3=发送失败
 	 */
-	FAIL(3, "发送失败");
+	FAIL(3, "发送失败"),
+
+	CANCELLED(4, "已取消");
 
 	@EnumValue
 	private final int status;

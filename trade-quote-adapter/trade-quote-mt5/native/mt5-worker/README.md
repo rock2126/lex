@@ -1,4 +1,4 @@
-# MT5 扩展 28 worker
+# LEX MT5 扩展 28 worker
 
 来源：[Portexa scripts/mt5-worker](https://github.com/AuYuHui/Portexa/tree/fdfcd244c6a03fc7d25b9631638e56d60b326ae9/scripts/mt5-worker)，MIT 许可证见本目录 LICENSE。
 三个源文件按该版本引入。项目调整了默认输出位置，并支持原生 Linux x86_64 / ARM64 构建；C 沙箱按编译架构选择审计架构号，保留原有系统调用限制。
@@ -41,7 +41,7 @@ python3 native/mt5-worker/build.py --check --image native/mt5-worker/terminal-im
 
 ## Java 路径
 
-从 lex 仓库根目录或 trade-quote-mt5 模块目录启动 Java 时，默认读取本目录的 compute / terminal-image。
+从 LEX 仓库根目录或 trade-quote-mt5 模块目录启动 Java 时，默认读取本目录的 compute / terminal-image。
 其他工作目录可用 JVM 参数指定目录：
 
 ```sh
@@ -68,10 +68,10 @@ python3 native/mt5-worker/build.py --image native/mt5-worker/terminal-image \
 Alpine 的构建依赖为 `gcc musl-dev linux-headers llvm20 python3`；可通过
 `--objdump /usr/lib/llvm20/bin/llvm-objdump` 指定工具路径。计算程序静态链接，运行时不需要编译工具。
 
-重新打包 `trade-market` 并构建 Docker 镜像后，从仓库根目录更新服务：
+重新打包 `trade-market` 并构建 Docker 镜像后，按[开发环境说明](../../../../docs/README.md)确认 `project` 为已有 Compose 项目名，沿用原环境文件，在仓库根目录更新服务。
 
 ```sh
-docker compose -p lex --env-file deploy/docker-compose/.env.dev \
+docker compose -p "$project" \
   -f deploy/docker-compose/docker-compose_dev.yml up -d --no-deps trade-market
 ```
 
@@ -85,4 +85,4 @@ docker compose -p lex --env-file deploy/docker-compose/.env.dev \
 
 使用 Go 原始算法复算 Java 实际发包中的兼容 MD5 与 SHA-256 证明均匹配，模式、版本、协议值、随机数符号扩展、实例校验和与保留区也通过检查。历史文档中确有特定账号、接入点的成功认证记录；该记录不能证明当前配置必然可用。目前仍需官方客户端对照或服务端日志确认拒绝原因，未修改状态/证明校验以绕过拒绝。
 
-补充验证：兼容分支在 XM build 5660 和 Vantage build 5830 上均完成了真实认证、worker 计算、完整账户同步、账号匹配及有效报价接收，并分别通过两轮各 60 秒的持续行情和重连自动恢复订阅验证。测试使用临时测试账号，当前 mt51 数据源配置保持原值。客户端声明采用 Portexa 默认 devid；认证兼容细节及验证数据见模块根 README。
+补充验证：兼容分支在 XM build 5660 和 Vantage build 5830 上均完成了真实认证、worker 计算、完整账户同步、账号匹配及有效报价接收，并分别通过两轮各 60 秒的持续行情和重连自动恢复订阅验证。测试使用临时测试账号，当次验证未修改 mt51 数据源配置。客户端声明采用 Portexa 默认 devid；认证兼容细节及验证数据见模块根 README。

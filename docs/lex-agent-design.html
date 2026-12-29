@@ -3,24 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LEX 代理商系统（IB）工业级产品设计规范</title>
-  <script type="module">
-    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-    mermaid.initialize({
-      startOnLoad: true,
-      theme: 'base',
-      securityLevel: 'loose',
-      themeVariables: {
-        primaryColor: '#eff6ff',
-        primaryTextColor: '#0f172a',
-        primaryBorderColor: '#2563eb',
-        lineColor: '#64748b',
-        secondaryColor: '#f8fafc',
-        tertiaryColor: '#fff7ed',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif'
-      }
-    });
-  </script>
+  <title>LEX 代理商系统（IB）产品设计规范</title>
   <style>
     :root {
       --ink: #0f172a;
@@ -374,13 +357,19 @@
     /* Diagrams */
     .diagram {
       overflow-x: auto;
-      padding: 14px;
-      background: #fbfdff;
+      padding: 0;
+      background: #f0f4f8;
       border: 1px solid #e2ebf6;
       border-radius: 12px;
       margin: 12px 0;
     }
-    .diagram pre.mermaid { margin: 0; text-align: center; }
+    .diagram img { display: block; width: 100%; min-width: 900px; height: auto; margin: auto; }
+    .diagram a { display: block; }
+    .diagram-help { display: none; }
+    @media screen and (max-width: 1280px) {
+      .diagram-help { display: block; margin: 6px 0; color: #385670; font-size: 14px; }
+    }
+    @media print { .diagram a, .diagram img { min-width: 0; max-height: 90vh; } }
 
     /* Interactive Calculator */
     .sim-box {
@@ -500,7 +489,7 @@
       <div class="brand-mark">IB</div>
       <div>
         <div class="brand-title">LEX 代理商系统</div>
-        <div class="brand-sub">工业级产品设计规范</div>
+        <div class="brand-sub">产品设计规范</div>
       </div>
     </div>
     <ul class="toc-list" id="toc">
@@ -525,8 +514,8 @@
   <main class="main">
     <header class="hero">
       <div class="hero-eyebrow">Product Requirements &amp; Functional Specification</div>
-      <h1>LEX 代理商系统（IB）工业级产品设计规范</h1>
-      <p class="hero-desc">面向金融交易平台的渠道分销、无限级代理组织管理、多维规则返佣引擎、两阶段清结算账务与分级风控提现的完整产品规格说明。定义无歧义的业务模型、计算公式、状态流转、权限边界与异常处理标准，可直接用于研发实现、测试验收与财务对账。</p>
+      <h1>LEX 代理商系统（IB）产品设计规范</h1>
+      <p class="hero-desc">本文记录渠道招募、返佣、结算与提现的目标规则。试算按下文样例展示，实际入账请核对租户配置与财务流水。</p>
       <div class="hero-meta">
         <span class="pill">适用对象：产品 · 研发 · 测试 · 财务风控</span>
         <span class="pill">结算币种：USD（6 位高精度保留微额）</span>
@@ -535,6 +524,11 @@
       </div>
     </header>
 
+    <section class="chapter">
+      <h2>当前代码入口</h2>
+      <p>基线触发器将真实账户平仓记录写入 agent_trade_records。trade-agent 的 processOrderJob 读取状态为 0 的交易记录，逐条处理佣金。混合模式按直属代理的等级模式选择模板。即时结算、周期结算和等级升降由独立任务处理。</p>
+      <p>XXL-Job 任务使用 Redis 锁。本地定时任务默认关闭，仅覆盖订单处理、周期结算与即时结算。<a href="lex-agent-design.md">查看实现索引和调度开关</a></p>
+    </section>
     <div class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-val">2 套模式</div>
@@ -605,34 +599,9 @@
 
       <div class="panel">
         <h3>1.3 端到端业务全景图</h3>
+        <p class="diagram-help">左右滑动查看细节，点按图片打开完整图。</p>
         <div class="diagram">
-          <pre class="mermaid">flowchart TB
-    subgraph S1["一、渠道招募与组织建立"]
-        A1["运营配置全局模式、提现风控与公共模板"] --> A2["设立顶级代理 / 自动派生推广链接"]
-        A2 --> A3["代理分发两类链接：代理招募 / 客户开户"]
-        A3 --> A4["受邀人注册建档，自动锁定归属与祖先链"]
-        A1 --> A5["运营为未绑定散户手动指定上级代理"]
-    end
-
-    subgraph S2["二、交易与资金事件触发算佣"]
-        B1["真实账户平仓成交 / 周期出入金汇总"] --> B2["校验平仓时间 >= 代理绑定时间"]
-        B2 --> B3["定位完整祖先代理链 (含代理本人)"]
-        B3 --> B4["按 6 级通配优先级匹配有效返佣规则"]
-        B4 --> B5["按极差公式或等级公式计算并固化明细"]
-    end
-
-    subgraph S3["三、周期结算、提现与财务对账"]
-        C1["到达实时 / 日 / 周 / 月 / 季结算窗口"] --> C2["原子批量转已结算并顺序累加钱包余额"]
-        C2 --> C3["代理选择本人真实交易账户提交全额提现"]
-        C3 --> C4{"自动审核 或 人工审核"}
-        C4 -->|"通过"| C5["以专属「代理佣金转入」科目入账交易账户"]
-        C4 -->|"拒绝"| C6["退回代理返佣钱包并记录拒绝原因"]
-        C5 --> C7["日终自动核对四元资金守恒公式"]
-    end
-
-    A4 --> B1
-    A5 --> B1
-    B5 --> C1</pre>
+          <a href="lex-agent-overview.svg"><img class="overview" src="lex-agent-overview.svg" alt="代理招募、算佣、结算及提现"></a>
         </div>
       </div>
     </section>
@@ -1025,25 +994,9 @@
 
       <div class="panel">
         <h3>6.1 两阶段清结算业务时序</h3>
+        <p class="diagram-help">左右滑动查看细节，点按图片打开完整图。</p>
         <div class="diagram">
-          <pre class="mermaid">sequenceDiagram
-    autonumber
-    participant Client as 交易客户 / 代理
-    participant Trade as 主交易系统
-    participant Rebate as 返佣计算引擎
-    participant Settle as 周期结算引擎
-    participant Wallet as 代理返佣钱包
-
-    Client->>Trade: 真实账户平仓成交
-    Trade->>Rebate: 投递已平仓真实订单事件 (携带唯一订单号)
-    Rebate->>Rebate: 校验非模拟盘、平仓时间 >= 绑定时间、幂等未处理
-    Rebate->>Rebate: 加链路写保护 -> 6级匹配 -> 极差计算 -> 释放写保护
-    Rebate-->>Client: 固化「未结算」返佣明细 (含预计结算时间)
-    Note over Settle: 到达实时 / 日 / 周 / 月 / 季结算窗口
-    Settle->>Settle: 独占锁定窗口内到期「未结算」明细
-    Settle->>Settle: 原子事务：置为「已结算」并写入实际结算时间
-    Settle->>Wallet: 按代理聚合顺序写入「转入」流水 (逐笔累加变动后余额)
-    Settle->>Wallet: 原子累加代理返佣钱包可用余额</pre>
+          <a href="lex-agent-settlement.svg"><img class="settlement" src="lex-agent-settlement.svg" alt="代理订单处理与佣金结算时序"></a>
         </div>
 
         <h3>6.2 左闭右开结算周期窗口与预计结算时间</h3>
@@ -1094,36 +1047,9 @@
         </div>
 
         <h3>7.2 提现审批全生命周期状态机</h3>
+        <p class="diagram-help">左右滑动查看细节，点按图片打开完整图。</p>
         <div class="diagram">
-          <pre class="mermaid">stateDiagram-v2
-    state "提现前置风控校验" as Validate
-    state "拒绝受理并提示原因" as Reject
-    state "自动审核通道" as AutoPath {
-        state "锁定钱包与频控额度" as AutoLock
-        state "调用交易平台划入本人账户" as AutoTransfer
-        state "核销余额并记录「成功」流水" as AutoDone
-        state "回滚钱包余额并退回频控额度" as AutoFail
-        [*] --> AutoLock
-        AutoLock --> AutoTransfer: 携带唯一提现工单号防重
-        AutoTransfer --> AutoDone: 划转成功
-        AutoTransfer --> AutoFail: 划转失败或账户异常
-    }
-    state "人工审核通道" as ManualPath {
-        state "待处理 (可用余额转入冻结余额)" as Wait
-        state "成功 (核销冻结并入账交易账户)" as Pass
-        state "拒绝 (冻结退回可用并记录拒绝原因)" as Refuse
-        [*] --> Wait: 生成人工审批工单
-        Wait --> Pass: CRM 财务审批通过 -> 划入交易账户
-        Wait --> Refuse: CRM 财务审批拒绝 -> 原路退回可用余额
-    }
-
-    [*] --> Validate: 代理提交提现申请
-    Validate --> Reject: 任一准入条件不满足
-    Validate --> AutoPath: 自动审核 且 金额 <= 自动审核上限
-    Validate --> ManualPath: 人工审核 或 金额 > 自动审核上限
-    AutoPath --> [*]
-    ManualPath --> [*]
-    Reject --> [*]</pre>
+          <a href="lex-agent-withdrawal.svg"><img class="withdrawal" src="lex-agent-withdrawal.svg" alt="代理提现与审批状态流转"></a>
         </div>
 
         <h3>7.3 关键财务边界与三类流水余额公式</h3>
@@ -1293,7 +1219,7 @@
       </div>
 
       <div class="panel">
-        <h3>9.2 工业级 12 大高频异常与边界场景处置矩阵</h3>
+        <h3>9.2  12 大高频异常与边界场景处置矩阵</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th class="tc" style="width:72px;">编号</th><th style="width:290px;">异常 / 边界场景</th><th>确定性系统处置规则</th></tr></thead>
@@ -1390,7 +1316,7 @@
     </section>
 
     <footer class="doc-footer">
-      <div>LEX 代理商系统（IB）工业级产品设计规范</div>
+      <div>LEX 代理商系统（IB）产品设计规范</div>
       <div>配套 Markdown 源文件：lex-agent-design.md · 支持直接打印或导出 PDF 评审</div>
     </footer>
   </main>

@@ -2,6 +2,7 @@ package org.trade.market.parity.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +11,9 @@ import org.springblade.core.secure.utils.AuthUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayAlertCounts;
+import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayAlertMetric;
+import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayAlerts;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayAlertRuleConfig;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayAutoSyncConfig;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayFixParams;
@@ -20,6 +24,7 @@ import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayLogQuery;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayPositionOrderRecord;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayReconnectConfig;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayRecord;
+import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayReconnectResult;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewaySymbolBrowseItem;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewaySymbolImportTask;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewaySymbolMapping;
@@ -39,17 +44,21 @@ import org.trade.market.parity.mapper.LpGatewayPositionMapper;
 import org.trade.market.parity.mapper.LpGatewaySymbolTaskMapper;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -59,15 +68,15 @@ import javax.crypto.spec.SecretKeySpec;
 public class GatewayManagerParityService {
 
 	private static final Set<String> VALID_GATEWAY_TYPES = Set.of("TRADE", "QUOTE", "TRADE_QUOTE", "SPLIT", "DIVIDEND", "SWAP");
-	private static final Set<String> VALID_PROVIDER_TYPES = Set.of("ONEZERO", "LMAX", "CT4", "PRIME_XM", "FIX_44", "CUSTOM");
+	private static final Set<String> VALID_PROVIDER_TYPES = Set.of("ONEZERO", "LMAX", "LEX", "PRIME_XM", "FIX_44", "CUSTOM");
 	private static final String ENC_PREFIX = "enc:v1:";
 	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 	private static final byte[] RUNTIME_EPHEMERAL_KEY = initRuntimeKey();
 
 	private static byte[] initRuntimeKey() {
-		String configured = System.getenv("VTS_GATEWAY_SECRET_KEY");
+		String configured = System.getenv("LEX_GATEWAY_SECRET_KEY");
 		if (!StringUtils.hasText(configured)) {
-			configured = System.getProperty("vts.gateway.secret-key");
+			configured = System.getProperty("lex.gateway.secret-key");
 		}
 		if (StringUtils.hasText(configured)) {
 			try {
@@ -109,6 +118,7 @@ public class GatewayManagerParityService {
 	private final LpGatewayHistoryMapper historyMapper;
 	private final LpGatewayAlertConfigMapper alertConfigMapper;
 	private final LpGatewayLogMapper logMapper;
+	private final GatewaySessions sessions;
 
 	public List<GatewayRecord> list(String keyword, String gatewayType, Boolean enabled) {
 		String tenantId = MarketParitySupport.requireTenantId();
@@ -129,7 +139,14 @@ public class GatewayManagerParityService {
 		if (enabled != null) {
 			wrapper.eq(LpGatewayEntity::getEnabled, Boolean.TRUE.equals(enabled) ? 1 : 0);
 		}
-		return gatewayMapper.selectList(wrapper).stream().map(this::toGatewayDTO).toList();
+		boolean operator = GatewaySessions.platformOperator();
+		return gatewayMapper.selectList(wrapper).stream().map(entity -> {
+			GatewayRecord record = toGatewayDTO(entity);
+			if (operator && record.getEnabled()) {
+				record.setConnectionStatus(sessions.connected(entity) ? "CONNECTED" : "DISCONNECTED");
+			}
+			return record;
+		}).toList();
 	}
 
 	@Transactional(rollbackFor = Exception.class)
@@ -268,25 +285,37 @@ public class GatewayManagerParityService {
 	}
 
 	@Transactional(rollbackFor = Exception.class)
-	public Map<String, Object> reconnect(String idStr) {
+	public GatewayReconnectResult reconnect(String idStr) {
 		String tenantId = MarketParitySupport.requireTenantId();
-		LpGatewayEntity entity = requireOwnedGateway(idStr, tenantId);
-		if (!Integer.valueOf(1).equals(entity.getEnabled())) {
-			throw new ServiceException("已禁用的网关不可重连，请先启用");
-		}
-		long startNs = System.nanoTime();
+		LpGatewayEntity entity = lockGateway(idStr, tenantId);
+		long started = System.nanoTime();
+		boolean connected = sessions.reconnect(entity);
+		int latency = Math.toIntExact(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
 		LocalDateTime now = LocalDateTime.now();
-		int latencyMs = (int) Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
-		entity.setConnectionStatus("CONNECTED");
-		entity.setReconnectLatencyMs(latencyMs);
-		entity.setLastConnectedAt(now);
-		entity.setUpdateUser(AuthUtil.getUserId());
-		entity.setUpdateTime(now);
-		gatewayMapper.updateById(entity);
+		LpGatewayEntity update = new LpGatewayEntity();
+		update.setId(entity.getId());
+		update.setConnectionStatus(connected ? "CONNECTED" : "DISCONNECTED");
+		update.setReconnectLatencyMs(latency);
+		if (connected) update.setLastConnectedAt(now);
+		else update.setLastDisconnectedAt(now);
+		update.setUpdateUser(AuthUtil.getUserId());
+		update.setUpdateTime(now);
+		if (gatewayMapper.updateById(update) != 1) throw new ServiceException("网关状态保存失败");
+		appendGatewayLog(tenantId, String.valueOf(entity.getId()), entity.getName(), connected ? "INFO" : "ERROR",
+			connected ? "RECONNECTED" : "RECONNECT_FAILED", connected ? "LP 会话已登录" : "未确认 LP 会话登录",
+			latency, AuthUtil.getUserId());
+		return new GatewayReconnectResult(connected, latency);
+	}
 
-		appendGatewayLog(tenantId, String.valueOf(entity.getId()), entity.getName(), "INFO",
-			"RECONNECT", "Gateway reconnect triggered", latencyMs, AuthUtil.getUserId());
-		return Map.of("reconnectLatencyMs", latencyMs);
+	private LpGatewayEntity lockGateway(String id, String tenantId) {
+		LpGatewayEntity gateway = gatewayMapper.selectOne(new LambdaQueryWrapper<LpGatewayEntity>()
+			.eq(LpGatewayEntity::getId, MarketParitySupport.parseId(id, "gatewayId"))
+			.eq(LpGatewayEntity::getTenantId, tenantId)
+			.eq(LpGatewayEntity::getIsDeleted, 0).last("FOR UPDATE NOWAIT"));
+		if (gateway == null || !Integer.valueOf(1).equals(gateway.getEnabled()) || !StringUtils.hasText(gateway.getCode())) {
+			throw new ServiceException("网关不存在、未启用或未绑定行情源");
+		}
+		return gateway;
 	}
 
 	@Transactional(rollbackFor = Exception.class)
@@ -305,74 +334,85 @@ public class GatewayManagerParityService {
 	public List<GatewaySymbolBrowseItem> browseSymbols(String gatewayId, String keyword) {
 		String tenantId = MarketParitySupport.requireTenantId();
 		LpGatewayEntity entity = requireOwnedGateway(gatewayId, tenantId);
-		List<GatewaySymbolMapping> mappings = MarketParitySupport.fromJsonList(
-			entity.getSymbolMappingsJson(), new TypeReference<List<GatewaySymbolMapping>>() {});
-		String kw = StringUtils.hasText(keyword) ? keyword.trim().toLowerCase(Locale.ROOT) : null;
-		return mappings.stream()
-			.filter(m -> kw == null
-				|| (m.getSourceSymbol() != null && m.getSourceSymbol().toLowerCase(Locale.ROOT).contains(kw))
-				|| (m.getTargetSymbol() != null && m.getTargetSymbol().toLowerCase(Locale.ROOT).contains(kw)))
-			.map(m -> {
+		String kw = StringUtils.hasText(keyword) ? keyword.trim().toLowerCase(Locale.ROOT) : "";
+		List<GatewaySymbolBrowseItem> items = new ArrayList<>();
+		sessions.symbols(entity).forEach((source, target) -> {
+			if (source.toLowerCase(Locale.ROOT).contains(kw) || target.toLowerCase(Locale.ROOT).contains(kw)) {
 				GatewaySymbolBrowseItem item = new GatewaySymbolBrowseItem();
-				item.setSourceSymbol(m.getSourceSymbol());
-				item.setMappedSymbol(StringUtils.hasText(m.getTargetSymbol()) ? m.getTargetSymbol() : m.getSourceSymbol());
-				item.setCategory("DEFAULT");
-				item.setDiffStatus("UNCHANGED");
-				item.setDigits(5);
-				item.setContractSize("100000");
-				item.setMarginCurrency("USD");
-				item.setProfitCurrency("USD");
-				item.setMinLot("0.01");
-				item.setMaxLot("100");
-				item.setLotStep("0.01");
-				item.setTradingHoursSummary("Mon-Fri 00:00-24:00");
-				return item;
-			})
-			.toList();
+				item.setSourceSymbol(source);
+				item.setMappedSymbol(target);
+				items.add(item);
+			}
+		});
+		return items;
 	}
 
 	@Transactional(rollbackFor = Exception.class)
 	public GatewaySymbolImportTask startSymbolSync(GatewaySymbolSyncRequest request) {
-		if (request == null || !StringUtils.hasText(request.getGatewayId())) {
-			throw new ServiceException("gatewayId 不能为空");
+		if (request == null || request.getSymbols() == null || request.getSymbols().isEmpty()
+			|| request.getSymbols().size() > 200 || !StringUtils.hasText(request.getTemplateSymbol())) {
+			throw new ServiceException("请选择模板品种和 1 至 200 个上游品种");
+		}
+		if (Boolean.TRUE.equals(request.getSyncHistoryTicks()) || Boolean.TRUE.equals(request.getSyncHistoryKline())
+			|| Boolean.TRUE.equals(request.getSyncSymbolInfo()) || Boolean.FALSE.equals(request.getOnlyImportNew())
+			|| (request.getConflictStrategy() != null && !"SKIP".equals(request.getConflictStrategy()))) {
+			throw new ServiceException("仅支持新增品种并跳过已有品种，请单独操作历史同步");
 		}
 		String tenantId = MarketParitySupport.requireTenantId();
-		LpGatewayEntity gw = requireOwnedGateway(request.getGatewayId(), tenantId);
-		int total = request.getSymbols() != null ? request.getSymbols().size() : 0;
+		LpGatewayEntity gateway = lockGateway(request.getGatewayId(), tenantId);
+		var catalog = sessions.symbols(gateway);
+		var selected = new LinkedHashSet<>(request.getSymbols());
+		Set<String> targets = new HashSet<>();
+		for (String source : selected) {
+			String target = catalog.get(source);
+			if (target == null || !target.matches("[A-Za-z0-9_#.+-]{1,64}")) {
+				throw new ServiceException("选择的品种不在上游清单中或平台品种编码无效");
+			}
+			if (!targets.add(target)) throw new ServiceException("多个上游品种映射到相同的平台品种");
+		}
+		var template = gatewayMapper.lockTemplate(request.getTemplateSymbol().trim());
+		if (template == null) throw new ServiceException("请选择合约配置完整的已启用品种作为模板");
+		var existing = new HashSet<>(gatewayMapper.existingSymbols(List.copyOf(targets)));
+		var drafts = selected.stream().filter(source -> !existing.contains(catalog.get(source)))
+			.map(source -> new LpGatewayMapper.Draft(IdWorker.getId(), IdWorker.getId(), source, catalog.get(source)))
+			.toList();
+		if (!drafts.isEmpty() && (gatewayMapper.insertDrafts(drafts, gateway.getCode(), template) != drafts.size()
+			|| gatewayMapper.copyConfigs(drafts, template.confId()) != drafts.size())) {
+			throw new ServiceException("品种或合约配置写入不完整");
+		}
+		Long operator = AuthUtil.getUserId();
 		LocalDateTime now = LocalDateTime.now();
-		Long userId = AuthUtil.getUserId();
-
 		LpGatewaySymbolTaskEntity task = new LpGatewaySymbolTaskEntity();
 		task.setTenantId(tenantId);
-		task.setGatewayId(String.valueOf(gw.getId()));
-		task.setGatewayName(gw.getName());
+		task.setGatewayId(String.valueOf(gateway.getId()));
+		task.setGatewayName(gateway.getName());
 		task.setStatus("COMPLETED");
 		task.setProgressPercent(100);
-		task.setTotalCount(total);
-		task.setImportedNewCount(Boolean.TRUE.equals(request.getOnlyImportNew()) ? total : 0);
-		task.setUpdatedCount(Boolean.TRUE.equals(request.getOnlyImportNew()) ? 0 : total);
+		task.setTotalCount(selected.size());
+		task.setImportedNewCount(drafts.size());
+		task.setUpdatedCount(0);
 		task.setFailedCount(0);
-		task.setMessage("Processed " + total + " symbol(s) for gateway " + gw.getCode());
-		task.setCreateUser(userId);
+		task.setMessage("新增 " + drafts.size() + " 个禁用品种，跳过 " + existing.size() + " 个已有品种");
+		task.setCreateUser(operator);
+		task.setUpdateUser(operator);
 		task.setCreateTime(now);
-		task.setUpdateUser(userId);
 		task.setUpdateTime(now);
 		task.setIsDeleted(0);
-		symbolTaskMapper.insert(task);
-
-		appendGatewayLog(tenantId, String.valueOf(gw.getId()), gw.getName(), "INFO",
-			"SYMBOL_SYNC", task.getMessage(), null, userId);
+		if (symbolTaskMapper.insert(task) != 1) throw new ServiceException("无法保存导入结果");
+		appendGatewayLog(tenantId, task.getGatewayId(), gateway.getName(), "INFO", "SYMBOL_IMPORT",
+			"任务 " + task.getId() + "，" + task.getMessage(), null, operator);
 		return toSymbolTaskDTO(task);
 	}
 
 	public GatewaySymbolImportTask getSymbolSyncStatus(String gatewayId, String taskId) {
 		String tenantId = MarketParitySupport.requireTenantId();
+		requireOwnedGateway(gatewayId, tenantId);
 		Long id = MarketParitySupport.parseId(taskId, "taskId");
 		LpGatewaySymbolTaskEntity task = symbolTaskMapper.selectOne(new LambdaQueryWrapper<LpGatewaySymbolTaskEntity>()
 			.eq(LpGatewaySymbolTaskEntity::getId, id)
 			.eq(LpGatewaySymbolTaskEntity::getTenantId, tenantId)
 			.eq(LpGatewaySymbolTaskEntity::getIsDeleted, 0)
-			.eq(StringUtils.hasText(gatewayId), LpGatewaySymbolTaskEntity::getGatewayId, gatewayId));
+			.eq(LpGatewaySymbolTaskEntity::getGatewayId, gatewayId));
 		if (task == null) {
 			throw new ServiceException("品种同步任务不存在");
 		}
@@ -382,20 +422,28 @@ public class GatewayManagerParityService {
 	@Transactional(rollbackFor = Exception.class)
 	public boolean stopSymbolSync(String gatewayId, String taskId) {
 		String tenantId = MarketParitySupport.requireTenantId();
+		requireOwnedGateway(gatewayId, tenantId);
 		Long id = MarketParitySupport.parseId(taskId, "taskId");
 		LpGatewaySymbolTaskEntity task = symbolTaskMapper.selectOne(new LambdaQueryWrapper<LpGatewaySymbolTaskEntity>()
 			.eq(LpGatewaySymbolTaskEntity::getId, id)
 			.eq(LpGatewaySymbolTaskEntity::getTenantId, tenantId)
 			.eq(LpGatewaySymbolTaskEntity::getIsDeleted, 0)
-			.eq(StringUtils.hasText(gatewayId), LpGatewaySymbolTaskEntity::getGatewayId, gatewayId));
+			.eq(LpGatewaySymbolTaskEntity::getGatewayId, gatewayId));
 		if (task == null) {
 			throw new ServiceException("品种同步任务不存在");
+		}
+		if (!"PENDING".equals(task.getStatus()) && !"RUNNING".equals(task.getStatus())) {
+			throw new ServiceException("该导入任务已结束");
 		}
 		task.setStatus("STOPPED");
 		task.setMessage("Stopped by operator");
 		task.setUpdateUser(AuthUtil.getUserId());
 		task.setUpdateTime(LocalDateTime.now());
-		return symbolTaskMapper.updateById(task) > 0;
+		return symbolTaskMapper.update(task, new LambdaQueryWrapper<LpGatewaySymbolTaskEntity>()
+			.eq(LpGatewaySymbolTaskEntity::getId, id)
+			.eq(LpGatewaySymbolTaskEntity::getTenantId, tenantId)
+			.eq(LpGatewaySymbolTaskEntity::getGatewayId, gatewayId)
+			.in(LpGatewaySymbolTaskEntity::getStatus, "PENDING", "RUNNING")) == 1;
 	}
 
 	public List<GatewayPositionOrderRecord> listPositions(String gatewayCodes, String symbol, String status, String startTime, String endTime) {
@@ -467,23 +515,62 @@ public class GatewayManagerParityService {
 		return voPage;
 	}
 
+	private LpGatewayAlertConfigEntity findAlertConfig(String tenantId) {
+		return alertConfigMapper.selectOne(new LambdaQueryWrapper<LpGatewayAlertConfigEntity>()
+			.eq(LpGatewayAlertConfigEntity::getTenantId, tenantId)
+			.eq(LpGatewayAlertConfigEntity::getIsDeleted, 0)
+			.orderByDesc(LpGatewayAlertConfigEntity::getUpdateTime)
+			.orderByDesc(LpGatewayAlertConfigEntity::getId)
+			.last("LIMIT 1"));
+	}
+
+	public GatewayAlerts historyAlerts(GatewayHistoryQuery query) {
+		String tenantId = MarketParitySupport.requireTenantId();
+		LpGatewayAlertConfigEntity stored = findAlertConfig(tenantId);
+		GatewayAlertRuleConfig config = new GatewayAlertRuleConfig();
+		config.setMonitorTimeout(stored == null || Integer.valueOf(1).equals(stored.getMonitorTimeout()));
+		config.setMonitorRejectRate(stored == null || Integer.valueOf(1).equals(stored.getMonitorRejectRate()));
+		config.setWindowType(stored == null ? "MINUTES" : stored.getWindowType());
+		config.setWindowSize(stored == null ? 5 : stored.getWindowSize());
+		BigDecimal threshold = stored == null ? BigDecimal.valueOf(90) : stored.getMinSuccessRatePercent();
+		config.setMinSuccessRatePercent(threshold.stripTrailingZeros().toPlainString());
+
+		LocalDateTime now = LocalDateTime.now();
+		LocalDateTime start = MarketParitySupport.parseDateTime(query.getStartTime(), false);
+		LocalDateTime end = MarketParitySupport.parseDateTime(query.getEndTime(), true);
+		LocalDateTime cutoff = "MINUTES".equals(config.getWindowType()) ? now.minusMinutes(config.getWindowSize()) : null;
+		List<GatewayAlertMetric> breached = new ArrayList<>();
+		long timeouts = 0;
+		for (GatewayAlertCounts counts : historyMapper.alertCounts(tenantId, query, start,
+			end == null || end.isAfter(now) ? now : end, cutoff, config.getWindowSize())) {
+			if (config.getMonitorTimeout()) timeouts += counts.timeoutCount();
+			if (!config.getMonitorRejectRate() || counts.totalRequests() == 0) continue;
+			BigDecimal rate = BigDecimal.valueOf(counts.totalRequests() - counts.rejectedCount())
+				.multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(counts.totalRequests()), 2, RoundingMode.HALF_UP);
+			if (rate.compareTo(threshold) < 0) {
+				breached.add(new GatewayAlertMetric(counts.symbol(), counts.totalRequests(), counts.rejectedCount(), rate.toPlainString()));
+			}
+		}
+		return new GatewayAlerts(config, timeouts, breached);
+	}
+
 	@Transactional(rollbackFor = Exception.class)
 	public boolean saveAlertConfig(GatewayAlertRuleConfig config) {
 		if (config == null) {
 			throw new ServiceException("告警配置不能为空");
 		}
-		if (config.getWindowSize() == null || config.getWindowSize() <= 0) {
-			throw new ServiceException("统计窗口大小必须大于 0");
+		if (config.getWindowSize() == null || config.getWindowSize() <= 0 || config.getWindowSize() > 10000) {
+			throw new ServiceException("统计窗口大小必须在 1 到 10000 之间");
+		}
+		if (!"MINUTES".equals(config.getWindowType()) && !"REQUESTS".equals(config.getWindowType())) {
+			throw new ServiceException("统计窗口类型无效");
 		}
 		BigDecimal minSuccess = MarketParitySupport.parseDecimal(config.getMinSuccessRatePercent(), "minSuccessRatePercent");
 		if (minSuccess.compareTo(BigDecimal.ZERO) < 0 || minSuccess.compareTo(new BigDecimal("100")) > 0) {
 			throw new ServiceException("最低成功率阈值必须在 0..100 之间");
 		}
 		String tenantId = MarketParitySupport.requireTenantId();
-		LpGatewayAlertConfigEntity entity = alertConfigMapper.selectOne(new LambdaQueryWrapper<LpGatewayAlertConfigEntity>()
-			.eq(LpGatewayAlertConfigEntity::getTenantId, tenantId)
-			.eq(LpGatewayAlertConfigEntity::getIsDeleted, 0)
-			.last("LIMIT 1"));
+		LpGatewayAlertConfigEntity entity = findAlertConfig(tenantId);
 
 		LocalDateTime now = LocalDateTime.now();
 		Long userId = AuthUtil.getUserId();
@@ -497,7 +584,7 @@ public class GatewayManagerParityService {
 		}
 		entity.setMonitorTimeout(Boolean.TRUE.equals(config.getMonitorTimeout()) ? 1 : 0);
 		entity.setMonitorRejectRate(Boolean.TRUE.equals(config.getMonitorRejectRate()) ? 1 : 0);
-		entity.setWindowType(StringUtils.hasText(config.getWindowType()) ? config.getWindowType().trim().toUpperCase(Locale.ROOT) : "MINUTES");
+		entity.setWindowType(config.getWindowType());
 		entity.setWindowSize(config.getWindowSize());
 		entity.setMinSuccessRatePercent(minSuccess);
 		entity.setUpdateUser(userId);

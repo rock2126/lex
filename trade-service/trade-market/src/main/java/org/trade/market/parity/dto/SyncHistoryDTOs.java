@@ -17,12 +17,12 @@ public final class SyncHistoryDTOs {
 		private String targetTransform;
 	}
 
+	public record QuoteSyncRoute(String sourceCode, String sourceSymbol, String symbol, String fromTime) {}
+
 	@Data
 	public static class QuoteSyncTaskConfig implements Serializable {
-		private String server;
-		private String account;
-		private String password;
-		private String dataType; // M1 | TICKS
+		private String sourceCode;
+		private String dataType;
 		private String mode; // REPLACE | MERGE
 		private String fromTime;
 		private String toTime;

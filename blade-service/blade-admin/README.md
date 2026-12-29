@@ -1,16 +1,16 @@
-## 配置项
+# LEX 服务监控
 
-#### bootstrap.yml
+`blade-admin` 运行 Spring Boot Admin，开发端口为 7002。业务管理页面见 [LEX CRM](../../lex-crm-manager/README.md)。在仓库根目录运行 `make admin` 构建监控服务。
 
-```
-# 监控的相关配置
-monitor:
-  ding-talk:
-    enabled: false
-    # 用于自定义域名，默认会自动填充为 http://ip:port
-    link: http://localhost:${server.port}
-    # 钉钉配置的令牌
-    access-token: xxx
-    # 如果采用密钥形式，需要添加，否则需要去掉该参数
-    secret: xxx
-```
+## 钉钉告警配置
+
+[DingTalkConfiguration](src/main/java/org/springblade/admin/config/DingTalkConfiguration.java) 仅在 `monitor.ding-talk.enabled=true` 时注册告警服务和通知器。字段定义见 [MonitorProperties](src/main/java/org/springblade/admin/dingtalk/MonitorProperties.java)。
+
+| 配置项 | 说明 |
+| --- | --- |
+| `monitor.ding-talk.enabled` | 默认关闭 |
+| `monitor.ding-talk.link` | 通知中使用的监控入口 |
+| `monitor.ding-talk.access-token` | 机器人凭据，由受控配置源提供 |
+| `monitor.ding-talk.secret` | 启用加签时使用的密钥 |
+
+上线前核对监控入口的访问权限、服务注册和运行环境。检查日志时隐藏机器人地址与签名参数。

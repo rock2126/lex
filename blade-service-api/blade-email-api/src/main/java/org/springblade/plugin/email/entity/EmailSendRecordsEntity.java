@@ -84,6 +84,7 @@ public class EmailSendRecordsEntity implements Serializable {
 	private SendTimeEnum immediateSend;
 
 	@Schema(description = "操作人")
+	@JsonSerialize(using = ToStringSerializer.class)
 	private Long createUser;
 
 	@Schema(description = "创建时间")

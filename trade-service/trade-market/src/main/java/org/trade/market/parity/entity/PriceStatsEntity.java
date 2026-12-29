@@ -1,5 +1,6 @@
 package org.trade.market.parity.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -52,7 +53,9 @@ public class PriceStatsEntity implements Serializable {
 	private BigDecimal returnSinceListing;
 	private BigDecimal returnYtd;
 	private BigDecimal maxDrawdownPct;
+	@TableField(updateStrategy = FieldStrategy.ALWAYS)
 	private String maxDrawdownPeakDate;
+	@TableField(updateStrategy = FieldStrategy.ALWAYS)
 	private String maxDrawdownTroughDate;
 	private Long createUser;
 	private LocalDateTime createTime;

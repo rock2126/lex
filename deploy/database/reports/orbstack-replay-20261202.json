@@ -1,6 +1,6 @@
 {
   "baseline": "20261202-orbstack-config-v4",
-  "source": "vts-mysql",
+  "source": "lex-mysql",
   "schema": {
     "schemas": [
       "bladex",
@@ -377,7 +377,7 @@
       "rows": 56
     },
     {
-      "table": "bladex.vts_website",
+      "table": "bladex.lex_website",
       "kind": "configuration",
       "rows": 0
     },

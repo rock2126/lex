@@ -20,7 +20,7 @@ public class MarketQuoteSubscription {
             MqttPahoClientFactory factory, @Qualifier(MqttConstant.INPUT_CHANNEL) MessageChannel input) {
         String prefix = properties.getEnvPrefix() + MqttConstant.TOPIC_SEPARATOR;
         // A distinct session lets the broker expire/drop only quotes under backpressure.
-        var adapter = new MqttPahoMessageDrivenChannelAdapter("vts-market-ws-" + mqtt.getClientId(), factory,
+        var adapter = new MqttPahoMessageDrivenChannelAdapter("lex-market-ws-" + mqtt.getClientId(), factory,
             prefix + TopicServiceConst.TOPIC_SYMBOL, prefix + TopicServiceConst.TOPIC_DEPTH);
         adapter.setQos(1, 1);
         adapter.setCompletionTimeout(properties.getInboundCompletionTimeout());

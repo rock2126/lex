@@ -13,7 +13,7 @@ export async function getPriceStatsList(params?: PriceStatsListParams) {
 }
 
 export async function recalculatePriceStats(symbols?: string[]) {
-  return request<API.Response<void>>('/api/trade-market/marketApi/priceStats/recalculate', {
+  return request<API.Response<number>>('/api/trade-market/marketApi/priceStats/recalculate', {
     method: 'POST',
     data: { symbols }
   })

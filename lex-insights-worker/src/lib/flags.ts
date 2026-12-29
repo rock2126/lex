@@ -165,7 +165,7 @@ export function buildRequestFlagContext(
 		targetingKey,
 		lang,
 		path: pathname,
-		service: "vts-insights-worker",
+		service: "lex-insights-worker",
 	};
 	if (tenantId) context.tenantId = tenantId;
 	return context;

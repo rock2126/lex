@@ -37,11 +37,23 @@
             <if test="dto.status != null">
                AND m.status = #{dto.status.status}
             </if>
+            <if test="dto.statuses != null and !dto.statuses.isEmpty()">
+                AND m.status IN
+                <foreach collection="dto.statuses" item="state" open="(" separator="," close=")">
+                    #{state.status}
+                </foreach>
+            </if>
             <if test="dto.title != null">
-                AND m.title = #{dto.title}
+                AND LOCATE(#{dto.title}, m.title) > 0
+            </if>
+            <if test="dto.actor != null and dto.actor != ''">
+                AND (LOCATE(#{dto.actor}, sender.account) > 0
+                    OR LOCATE(#{dto.actor}, m.user_uid) > 0
+                    OR LOCATE(#{dto.actor}, m.client_group_ids) > 0
+                    OR LOCATE(#{dto.actor}, m.account_group_id) > 0)
             </if>
             AND m.is_deleted = 0
         </where>
-        order by m.create_time desc
+        order by m.create_time desc, m.id desc
     </select>
 </mapper>

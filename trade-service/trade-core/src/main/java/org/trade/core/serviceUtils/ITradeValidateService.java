@@ -46,7 +46,7 @@ public interface ITradeValidateService {
 	 * @param symbol
 	 * @param symbolConf
 	 */
-	void tradeTimeValidate(OrderType orderType, OrderCreateReason orderCreateReason, String symbol, SymbolConfEntity symbolConf);
+	void tradeTimeValidate(Long clientId, OrderType orderType, OrderCreateReason orderCreateReason, String symbol, SymbolConfEntity symbolConf);
 
 	/**
 	 * 止盈止损限价和停损级别校验

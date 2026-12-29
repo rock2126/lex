@@ -125,11 +125,11 @@ def configure_upload_storage(container, database, bucket, access_key, secret_key
     def literal(value):
         return "CONVERT(0x" + value.encode().hex() + " USING utf8mb4)"
     sql = (
-        "UPDATE blade_oss SET endpoint='http://vts-minio:9000',"
+        "UPDATE blade_oss SET endpoint='http://lex-minio:9000',"
         "transform_endpoint='http://localhost:8080',bucket_name=" + literal(bucket)
         + ",access_key=" + literal(access_key) + ",secret_key=" + literal(secret_key)
         + ",update_time=NOW() WHERE id=1132486733992468482 AND category=1 AND oss_code='minio'"
-        " AND endpoint IN ('http://127.0.0.1:9000','http://localhost:9000','http://vts-minio:9000');"
+        " AND endpoint IN ('http://127.0.0.1:9000','http://localhost:9000','http://lex-minio:9000');"
     )
     subprocess.run(
         ["docker", "exec", "-i", container, "sh", "-c",
@@ -137,12 +137,12 @@ def configure_upload_storage(container, database, bucket, access_key, secret_key
         input=sql.encode(), check=True, stdout=subprocess.DEVNULL,
     )
     # The OSS row is cached in Redis and in the resource process. Invalidate only this tenant's OSS entry.
-    config = json.loads(subprocess.check_output(["docker", "inspect", "vts-redis"]))[0]["Config"]
+    config = json.loads(subprocess.check_output(["docker", "inspect", "lex-redis"]))[0]["Config"]
     args = config.get("Cmd", [])
     redis = ["docker", "exec"]
     if "--requirepass" in args:
         redis += ["-e", "REDISCLI_AUTH=" + args[args.index("--requirepass") + 1]]
-    redis += ["vts-redis", "redis-cli", "--raw"]
+    redis += ["lex-redis", "redis-cli", "--raw"]
     subprocess.run(redis + ["DEL", "000000:blade:resource::oss:code:000000"],
                    check=True, stdout=subprocess.DEVNULL)
     subprocess.run(["docker", "restart", "blade-resource"], check=True, stdout=subprocess.DEVNULL)
@@ -155,15 +155,15 @@ def main():
                         help="Apply payment icon defaults to the local MySQL container after upload")
     parser.add_argument("--configure-upload-storage", action="store_true",
                         help="Align the bundled local OSS row with MinIO and restart blade-resource")
-    parser.add_argument("--mysql-container", default="vts-mysql")
+    parser.add_argument("--mysql-container", default="lex-mysql")
     parser.add_argument("--mysql-database", default="bladex")
     args = parser.parse_args()
-    bucket = os.getenv("VTS_MINIO_BUCKET", "trade")
-    endpoint = os.getenv("VTS_MINIO_URL", "http://localhost:9000")
+    bucket = os.getenv("LEX_MINIO_BUCKET", "trade")
+    endpoint = os.getenv("LEX_MINIO_URL", "http://localhost:9000")
     s3 = boto3.client(
         "s3", endpoint_url=endpoint,
-        aws_access_key_id=os.getenv("VTS_MINIO_ACCESS_KEY", "minioadmin"),
-        aws_secret_access_key=os.getenv("VTS_MINIO_SECRET_KEY", "minioadmin"),
+        aws_access_key_id=os.getenv("LEX_MINIO_ACCESS_KEY", "minioadmin"),
+        aws_secret_access_key=os.getenv("LEX_MINIO_SECRET_KEY", "minioadmin"),
         region_name="us-east-1",
         config=Config(proxies={}) if urlsplit(endpoint).hostname in ("localhost", "127.0.0.1", "::1") else None,
     )
@@ -175,8 +175,8 @@ def main():
         configure_payment_channels(args.mysql_container, args.mysql_database)
     if args.configure_upload_storage:
         configure_upload_storage(args.mysql_container, args.mysql_database, bucket,
-                                 os.getenv("VTS_MINIO_ACCESS_KEY", "minioadmin"),
-                                 os.getenv("VTS_MINIO_SECRET_KEY", "minioadmin"))
+                                 os.getenv("LEX_MINIO_ACCESS_KEY", "minioadmin"),
+                                 os.getenv("LEX_MINIO_SECRET_KEY", "minioadmin"))
     print("Verify payment icons at http://localhost:8080/trade/upload/payment/bank.svg")
 
 

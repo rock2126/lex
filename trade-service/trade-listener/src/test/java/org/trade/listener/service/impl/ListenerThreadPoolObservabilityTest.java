@@ -131,8 +131,8 @@ class ListenerThreadPoolObservabilityTest {
 		assertEquals(3L, snapshot.getSubmittedTasks());
 		assertEquals(1L, snapshot.getRejectedOrThrottledTasks(), "Expected exactly 1 backpressure caller-run task");
 		assertTrue(snapshot.getWarnAlerts() + snapshot.getCriticalAlerts() >= 1L, "Expected backlog threshold alert");
-		assertEquals(3.0, registry.get("vts.listener.pool.submitted").tag("pool", "order-margin").gauge().value());
-		assertEquals(1.0, registry.get("vts.listener.pool.rejected").tag("pool", "order-margin").gauge().value());
+		assertEquals(3.0, registry.get("lex.listener.pool.submitted").tag("pool", "order-margin").gauge().value());
+		assertEquals(1.0, registry.get("lex.listener.pool.rejected").tag("pool", "order-margin").gauge().value());
 
 		// Unblock worker and verify all 3 tasks ran (zero silent drops!)
 		releaseWorker.countDown();
@@ -250,9 +250,9 @@ class ListenerThreadPoolObservabilityTest {
 		assertEquals(1L, snap.getRejectedOrThrottledTasks(), "Expected exactly 1 backpressure caller-run task");
 		assertEquals(1L, snap.getFailedTasks(), "Expected 1 caught task failure");
 		assertEquals(2, calls.get(), "Both tasks should execute without silent drop");
-		assertEquals(2.0, registry.get("vts.listener.pool.submitted").tag("pool", "order-limit").gauge().value());
-		assertEquals(1.0, registry.get("vts.listener.pool.rejected").tag("pool", "order-limit").gauge().value());
-		assertEquals(1.0, registry.get("vts.listener.pool.failed").tag("pool", "order-limit").gauge().value());
+		assertEquals(2.0, registry.get("lex.listener.pool.submitted").tag("pool", "order-limit").gauge().value());
+		assertEquals(1.0, registry.get("lex.listener.pool.rejected").tag("pool", "order-limit").gauge().value());
+		assertEquals(1.0, registry.get("lex.listener.pool.failed").tag("pool", "order-limit").gauge().value());
 	}
 
 	private static void inject(Object target, String name, Object value) throws Exception {

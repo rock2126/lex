@@ -7,11 +7,16 @@ export interface QuoteSyncSymbolRow {
   targetTransform?: string
 }
 
+export interface QuoteSyncRoute {
+  sourceCode: string
+  sourceSymbol: string
+  symbol: string
+  fromTime: string
+}
+
 export interface QuoteSyncTaskConfig {
-  server: string
-  account: string
-  password?: string
-  dataType: QuoteSyncDataType
+  sourceCode: string
+  dataType: 'M1'
   mode: QuoteSyncMode
   fromTime?: string
   toTime?: string

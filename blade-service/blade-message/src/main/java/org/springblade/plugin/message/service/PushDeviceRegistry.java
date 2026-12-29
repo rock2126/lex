@@ -13,7 +13,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class PushDeviceRegistry {
-    private static final String PREFIX = "vts:{mobile-push}:";
+    private static final String PREFIX = "lex:{mobile-push}:";
     private static final String TTL = "7776000"; // 90 days; refreshed on authenticated startup
     private final StringRedisTemplate redis;
 

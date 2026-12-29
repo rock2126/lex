@@ -102,6 +102,8 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 	@Autowired
 	private IAccountGroupService accountGroupService;
 	@Autowired
+	private org.trade.core.parity.service.AccountAutomation accountAutomation;
+	@Autowired
 	private IMoneyRecordsService moneyRecordsService;
 	@Autowired
 	private IWsInfoSyncService wsInfoSyncService;
@@ -298,6 +300,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 		Assert.isTrue(super.save(account), I18nUtil.language("return.save_fail"));
 		log.info("新增交易账户：{}", account.getId());
 
+		accountAutomation.apply(account, () -> accountGroup, null);
 		// 是否有默认入金
 		if (accountGroup.getDefaultDeposit() != null && accountGroup.getDefaultDeposit().signum() > 0) {
 			IAccountService accountService = SpringUtil.getBean(IAccountService.class);
@@ -533,6 +536,9 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 					}
 				}
 			}
+		}
+		if (account.getMoney().compareTo(moneyRecords.getOldBalance()) != 0) {
+			accountAutomation.apply(account, () -> accountGroupService.getAccountGroup(account.getAccountGroupId()), moneyRecordsType);
 		}
 		// 账号金额变更发送消息
 		//sendMessageService.msgAccountMoneyChange(account, moneyRecordsType.getName());

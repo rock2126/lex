@@ -18,7 +18,7 @@ spring:
         health-indicator:
           use-services-query: false
   rabbitmq:
-    host: vts-rabbitmq
+    host: lex-rabbitmq
     port: 5672
     username: trade
     password: 1qazse4
@@ -26,7 +26,7 @@ spring:
   data:
     redis:
       ##redis 单机环境配置
-      host: vts-redis
+      host: lex-redis
       port: 6379
       password: blade
       database: 0
@@ -54,7 +54,7 @@ blade:
   #分布式锁配置
   lock:
     enabled: true
-    address: redis://vts-redis:6379
+    address: redis://lex-redis:6379
     password: blade
   #多团队协作服务配置
   loadbalancer:
@@ -72,7 +72,7 @@ blade:
   datasource:
     dev:
       # MySql
-      url: jdbc:mysql://vts-mysql:3306/bladex?useSSL=false&useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&transformedBitIsBoolean=true&tinyInt1isBit=false&allowMultiQueries=true&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true
+      url: jdbc:mysql://lex-mysql:3306/bladex?useSSL=false&useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&transformedBitIsBoolean=true&tinyInt1isBit=false&allowMultiQueries=true&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true
       username: root
       password: root
       # PostgreSQL
@@ -99,7 +99,7 @@ blade:
   plugin:
     mqtt:
       enabled: true
-      host: tcp://vts-rabbitmq:1883
+      host: tcp://lex-rabbitmq:1883
       user: ${spring.rabbitmq.username}
       passwd: ${spring.rabbitmq.password}
       env-prefix: dev
@@ -109,7 +109,7 @@ xxl:
   job:
     accessToken: default_token
     admin:
-      addresses: http://vts-xxl-job-admin:8080/xxl-job-admin
+      addresses: http://lex-xxl-job-admin:8080/xxl-job-admin
     executor:
       ip: ''
       logpath: /tmp/xxl-job/jobhandler

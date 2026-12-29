@@ -80,11 +80,11 @@ export default function PriceStatsPage() {
     setRecalcLoading(true)
     try {
       const res = await recalculatePriceStats()
-      if (!res?.success) {
+      if (!res?.success || typeof res.data !== 'number' || !Number.isInteger(res.data) || res.data <= 0) {
         message.error(res?.msg || '触发重算失败：后端接口未响应成功')
         return
       }
-      message.success('已触发价格统计指标重算')
+      message.success(`已根据日 K 线重算 ${res.data} 个品种的不复权统计`)
       await loadData()
     } finally {
       setRecalcLoading(false)
@@ -133,11 +133,11 @@ export default function PriceStatsPage() {
       width: 100,
       render: (b: PriceAdjustmentBasis) => <Tag color={BASIS_LABEL[b]?.color}>{BASIS_LABEL[b]?.label || b}</Tag>
     },
-    { title: '今开 / 昨收', key: 'openPrev', width: 150, render: (_, r) => `${r.todayOpen} / ${r.prevClose}` },
-    { title: '今日最高 / 最低', key: 'todayHL', width: 160, render: (_, r) => `${r.todayHigh} / ${r.todayLow}` },
-    { title: '今日量 / Tick', key: 'volTick', width: 150, render: (_, r) => `${r.todayVolume} / ${r.todayTicks}` },
+    { title: '日开 / 前收', key: 'openPrev', width: 150, render: (_, r) => `${r.todayOpen} / ${r.prevClose}` },
+    { title: '日最高 / 最低', key: 'todayHL', width: 160, render: (_, r) => `${r.todayHigh} / ${r.todayLow}` },
+    { title: '今日量 / Tick', key: 'volTick', width: 150, render: (_, r) => (r.adjustmentBasis === 'UNADJUSTED' ? '-' : `${r.todayVolume} / ${r.todayTicks}`) },
     {
-      title: '今日涨跌 / 涨幅',
+      title: '日涨跌 / 涨幅',
       key: 'todayChg',
       width: 150,
       render: (_, r) => (
@@ -147,7 +147,7 @@ export default function PriceStatsPage() {
         </Space>
       )
     },
-    { title: '今日振幅', dataIndex: 'todayAmplitudePct', width: 100, render: (v: string) => `${v}%` },
+    { title: '日振幅', dataIndex: 'todayAmplitudePct', width: 100, render: (v: string) => `${v}%` },
     {
       title: '昨结价(期货)',
       dataIndex: 'prevSettlement',
@@ -180,8 +180,8 @@ export default function PriceStatsPage() {
         <Alert
           type="info"
           showIcon
-          message="复权价格优先级与统计口径"
-          description="52周最高/最低、历史最高/最低、近5日/1月/6月/1年/5年/上市至今/年初至今涨跌幅与最大跌幅：优先采用「前复权」价格，不存在则用「后复权」价格，否则用「不复权」价格；昨结价仅期货品种适用。"
+          message="价格统计口径"
+          description="重算使用已保存的不复权日 K 线，按各品种最后一个有行情的交易日统计，历史极值及区间收益限于已有日线。日线不含成交量与 Tick 数，复权数据保持原值。"
         />
 
         <ProCard

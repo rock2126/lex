@@ -71,7 +71,7 @@ public class PlatformLicenseServiceImpl extends BaseServiceImpl<PlatformLicenseM
 	/**
 	 * License 授权校验与交易额上报开关（默认关闭）
 	 */
-	@Value("${vts.license.enabled:false}")
+	@Value("${lex.license.enabled:false}")
 	public boolean licenseEnabled;
 
 	@Override
@@ -332,7 +332,7 @@ public class PlatformLicenseServiceImpl extends BaseServiceImpl<PlatformLicenseM
 		}
 
 		if (!licenseEnabled) {
-			log.debug("License开关已关闭 (vts.license.enabled=false)，跳过远程交易额记录与授权参数强校验[licenseId={}]", licenseId);
+			log.debug("License开关已关闭 (lex.license.enabled=false)，跳过远程交易额记录与授权参数强校验[licenseId={}]", licenseId);
 			return encryptRemoteCheckResult(isSm2, symmetryKey, true);
 		}
 

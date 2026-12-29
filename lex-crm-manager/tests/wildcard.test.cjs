@@ -93,7 +93,7 @@ const SAMPLE_TREE = [
 ]
 
 // ============================================================================
-// 1. Wildcard matching & CT4 syntax rules
+// 1. Wildcard matching & LEX syntax rules
 // ============================================================================
 
 test('wildcard * and /* match both root-level and nested items, while */ excludes root-level items', () => {
@@ -141,7 +141,7 @@ test('standalone !A means *, !A and ! in middle/end is treated as literal charac
     'REAL/BEE!U12D'
   ])
 
-  // CT4 allows `*, !Demo/*`
+  // LEX allows `*, !Demo/*`
   assert.deepEqual(wildcard.evaluateWildcardExpression(candidates, '*, !Demo/*', (s) => s).matched, [
     'Forex/EURUSD',
     'Metals/XPT!USD',

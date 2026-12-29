@@ -34,6 +34,12 @@ public interface IMessageSendRecordsService extends IService<MessageSendRecordsE
 
 	Boolean saveOrUpdate(MessageSendRecordAddDTO messageSendRecordAddDTO);
 
+	boolean editScheduled(MessageSendRecordAddDTO dto);
+
+	boolean cancelScheduled(Long id);
+
+	boolean publishScheduled(Long id);
+
 	void sendMessage();
 
 	List<MessageSendRecordsEntity> findImmediateSendRecords(int status);

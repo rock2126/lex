@@ -73,6 +73,8 @@ public interface IBagOrderService extends IService<BagOrderEntity> {
 	 */
 	void recordInventoryFeesLock(Long bagOrderId, Long tradeAccountId);
 
+	void recordHoldingFeesLock(Long bagOrderId, Long tradeAccountId, java.time.Instant scanTime);
+
 	/**
 	 * 【全仓】查询客户高危交易账号
 	 * @return

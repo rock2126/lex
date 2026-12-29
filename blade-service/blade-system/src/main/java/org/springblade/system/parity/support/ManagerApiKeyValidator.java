@@ -52,7 +52,7 @@ public final class ManagerApiKeyValidator {
 	public static String generatePlaintextSecret(String type) {
 		byte[] bytes = new byte[32];
 		SECURE_RANDOM.nextBytes(bytes);
-		return ("TRADING".equals(type) ? "vts_tk_" : "vts_mk_") + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		return ("TRADING".equals(type) ? "lex_tk_" : "lex_mk_") + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 	}
 
 	public static String sha256Hex(String secret) {
@@ -71,7 +71,7 @@ public final class ManagerApiKeyValidator {
 
 	public static String maskSecret(String secret) {
 		if (secret == null || secret.length() <= 12) {
-			return "vts_mk_****";
+			return "lex_mk_****";
 		}
 		int prefixLen = Math.min(11, secret.length() - 4);
 		return secret.substring(0, prefixLen) + "****" + secret.substring(secret.length() - 4);

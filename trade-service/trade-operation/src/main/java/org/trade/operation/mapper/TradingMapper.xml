@@ -480,18 +480,14 @@ ORDER BY tdd.datestr DESC
                             </if>
 
                )ydata2 GROUP BY ydata2.datestr) tdd
-
-                  <where>
-                      <if test="map.startDate != null">
-                          <![CDATA[ AND tdd.datestr >= #{map.startDate} ]]>
-                      </if>
-                      <if test="map.endDate != null">
-                          <![CDATA[ AND tdd.datestr <= #{map.endDate} ]]>
-                      </if>
-                  </where>
-
         )tsdd ON tsdd.datestr=osu.`show_date_str`
         WHERE osu.type = 10
+        <if test="map.startDate != null">
+            AND osu.show_date_str &gt;= #{map.startDate}
+        </if>
+        <if test="map.endDate != null">
+            AND osu.show_date_str &lt;= #{map.endDate}
+        </if>
         ORDER BY osu.`show_date_str` DESC
     </select>
 
@@ -561,18 +557,14 @@ ORDER BY tdd.datestr DESC
                     <![CDATA[ AND ydata.channel_id = #{map.channelId} ]]>
                 </if>
                 )ydata2 GROUP BY ydata2.datestr) tdd
-
-            <where>
-                <if test="map.startDate != null">
-                    <![CDATA[ AND tdd.datestr >= #{map.startDate} ]]>
-                </if>
-                <if test="map.endDate != null">
-                    <![CDATA[ AND tdd.datestr <= #{map.endDate} ]]>
-                </if>
-            </where>
-
         )tsdd ON tsdd.datestr=osu.`show_date_str`
         WHERE osu.type = 20
+        <if test="map.startDate != null">
+            AND osu.show_date_str &gt;= LEFT(#{map.startDate}, 7)
+        </if>
+        <if test="map.endDate != null">
+            AND osu.show_date_str &lt;= LEFT(#{map.endDate}, 7)
+        </if>
         ORDER BY osu.`show_date_str` DESC
 
     </select>
@@ -580,7 +572,7 @@ ORDER BY tdd.datestr DESC
     <select id="findChannelByPage" resultType="org.trade.operation.vo.StatChannelVO">
         SELECT
         date_str AS dateStr, -- 将日期字符串重命名为 dateStr
-        channel_name, -- 渠道 ID
+        channel_id, channel_name,
         COUNT(1) AS regUserCount, -- 注册用户数量
         COALESCE(SUM(is_kyc_auth), 0) AS kycAuthCount, -- KYC 认证用户数量
         COALESCE(SUM(first_a_money), 0) AS total_first_a_money, -- 首次金额总和
@@ -617,7 +609,7 @@ ORDER BY tdd.datestr DESC
         t1.id AS client_id, -- 客户 ID
         t3.account, -- 账户名
         t1.is_kyc_auth, -- KYC 认证状态
-        t2.channel_name, -- 渠道 ID
+        t2.channel_id, t2.channel_name,
         t3.create_time, -- 创建时间
         DATE_FORMAT(t3.create_time, '%Y-%m-%d') AS date_str, -- 格式化日期
         (
@@ -646,7 +638,7 @@ ORDER BY tdd.datestr DESC
                 <![CDATA[ AND da.channel_id = #{map.channelId} ]]>
             </if>
         </where>
-        GROUP BY da.date_str,da.channel_name
+        GROUP BY da.date_str,da.channel_id,da.channel_name
         ORDER BY da.date_str DESC
 
     </select>

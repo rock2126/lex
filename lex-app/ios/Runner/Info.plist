@@ -51,10 +51,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.vts.vts_app</string>
+			<string>com.lex.lexApp</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>vtsapp</string>
+				<string>lexapp</string>
 			</array>
 		</dict>
 	</array>

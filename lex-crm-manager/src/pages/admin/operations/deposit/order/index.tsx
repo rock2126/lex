@@ -65,7 +65,7 @@ export default function Order(props: TabProps) {
           <a
             className="!text-gray font-medium text-sm cursor-pointer"
             onClick={() => {
-              push(`/operations/customer/view/${record.clientId}`)
+              push(`/operations/customer/view/${record.userId}`)
             }}
           >
             <FormattedMessage id="common.chakan" />

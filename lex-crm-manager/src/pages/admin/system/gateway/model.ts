@@ -111,15 +111,7 @@ export function buildBrowseSymbolItems(
       sourceSymbol: code,
       mappedSymbol: mapped,
       category,
-      diffStatus,
-      digits: inferSymbolDigits(code),
-      contractSize: inferDefaultContractSize(category),
-      marginCurrency: code.slice(0, 3) || 'USD',
-      profitCurrency: code.length >= 6 ? code.slice(3, 6) : 'USD',
-      minLot: '0.01',
-      maxLot: '100.00',
-      lotStep: '0.01',
-      tradingHoursSummary: 'Mon-Fri 00:00-24:00'
+      diffStatus
     })
   }
 
@@ -131,15 +123,7 @@ export function buildBrowseSymbolItems(
       sourceSymbol: code,
       mappedSymbol: applySymbolMapping(code, mappings),
       category,
-      diffStatus: 'REMOVED',
-      digits: inferSymbolDigits(code),
-      contractSize: inferDefaultContractSize(category),
-      marginCurrency: code.slice(0, 3) || 'USD',
-      profitCurrency: code.length >= 6 ? code.slice(3, 6) : 'USD',
-      minLot: '0.01',
-      maxLot: '100.00',
-      lotStep: '0.01',
-      tradingHoursSummary: 'Mon-Fri 00:00-24:00'
+      diffStatus: 'REMOVED'
     })
   }
 

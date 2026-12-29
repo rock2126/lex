@@ -196,7 +196,7 @@ export default function List() {
           hideOptions={false}
           options={{ setting: true, density: true, reload: true }}
           columnsState={{
-            persistenceKey: 'vts.crm.accounts.columns',
+            persistenceKey: 'lex.crm.accounts.columns',
             persistenceType: 'localStorage',
             defaultValue: {
               id: { show: true, disable: true },

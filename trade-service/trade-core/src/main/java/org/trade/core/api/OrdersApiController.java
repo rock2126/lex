@@ -77,16 +77,16 @@ public class OrdersApiController extends BladeController {
 	private final ISymbolsService symbolsService;
 	private final IProfitService profitService;
 
-	@Value("${vts.license.enabled:false}")
+	@Value("${lex.license.enabled:false}")
 	private boolean licenseEnabled;
 
-	@Value("${vts.license.trade-time-limit:}")
+	@Value("${lex.license.trade-time-limit:}")
 	private String licenseTradeTimeLimit;
 
-	@Value("${vts.license.trade-amount-limit:}")
+	@Value("${lex.license.trade-amount-limit:}")
 	private String licenseTradeAmountLimit;
 
-	@Value("${vts.follow.enabled:false}")
+	@Value("${lex.follow.enabled:false}")
 	private boolean followEnabled;
 
 	/**
@@ -160,7 +160,7 @@ public class OrdersApiController extends BladeController {
 		if (orderCreate.getStopLoss()!=null && BigDecimal.ZERO.compareTo(orderCreate.getStopLoss()) == 0) orderCreate.setStopLoss(null);
 		if (orderCreate.getTakeProfit()!=null && BigDecimal.ZERO.compareTo(orderCreate.getTakeProfit()) == 0) orderCreate.setTakeProfit(null);
 
-		// 跟单状态下，用户不可以进行下单操作（受 vts.follow.enabled 开关控制，默认关闭）
+		// 跟单状态下，用户不可以进行下单操作（受 lex.follow.enabled 开关控制，默认关闭）
 		AccountEntity account = accountService.getAccount(orderCreate.getTradeAccountId());
 		if (followEnabled) {
 			Assert.isTrue(account != null && account.getStatus() != AccountStatus.FOLLOW,

@@ -28,7 +28,7 @@ const syncHistoryModel = loadTsModule('src/pages/admin/quoteSource/syncHistory/m
 const priceStatsModel = loadTsModule('src/pages/admin/quoteSource/priceStats/model.ts')
 
 // ============================================================================
-// WS-12: Open Account Settings (URL > Native priority, CS URL ?platform=ct4)
+// WS-12: Open Account Settings (URL > Native priority, CS URL ?platform=lex)
 // ============================================================================
 test('openAccountSetting: 20260616 rule prioritizes Company URL over Native config, hides when both empty', () => {
   const nativeConfigs = [
@@ -64,28 +64,28 @@ test('openAccountSetting: 20260616 rule prioritizes Company URL over Native conf
   assert.equal(demoEmpty.mode, 'HIDDEN_WATCH_ONLY')
 })
 
-test('openAccountSetting: Customer Service URL detects ?platform=ct4 and legacy typo ?platfom=ct4', () => {
-  const canonical = openAccountModel.resolveCustomerServiceUrl('https://cs.example.com/chat?platform=ct4', {
+test('openAccountSetting: Customer Service URL detects ?platform=lex and legacy typo ?platfom=lex', () => {
+  const canonical = openAccountModel.resolveCustomerServiceUrl('https://cs.example.com/chat?platform=lex', {
     language: 'zh-CN',
     darkMode: true,
     platformApp: 'ios'
   })
-  assert.equal(canonical.isCt4Integrated, true)
+  assert.equal(canonical.isLexIntegrated, true)
   assert.equal(canonical.usedLegacyTypoKey, false)
   assert.match(canonical.resolvedUrl, /lang=zh-CN/)
   assert.match(canonical.resolvedUrl, /theme=dark/)
   assert.match(canonical.resolvedUrl, /app=ios/)
 
-  const legacy = openAccountModel.resolveCustomerServiceUrl('https://cs.example.com/chat?platfom=ct4', {
+  const legacy = openAccountModel.resolveCustomerServiceUrl('https://cs.example.com/chat?platfom=lex', {
     language: 'en-US'
   })
-  assert.equal(legacy.isCt4Integrated, true)
+  assert.equal(legacy.isLexIntegrated, true)
   assert.equal(legacy.usedLegacyTypoKey, true)
 
   const external = openAccountModel.resolveCustomerServiceUrl('https://zendesk.example.com/help', {
     language: 'en-US'
   })
-  assert.equal(external.isCt4Integrated, false)
+  assert.equal(external.isLexIntegrated, false)
   assert.equal(external.resolvedUrl, 'https://zendesk.example.com/help')
 })
 
@@ -337,32 +337,30 @@ test('holdingFee: parses & exports CSV and computes exact Balance:Charge refund 
 // ============================================================================
 // WS-15: Quote Sync History V2.1.0 & Price Statistics
 // ============================================================================
-test('syncHistory: validates server:port, concurrency cap=1, stop status transitions, and anomaly navigation', () => {
-  const badHost = syncHistoryModel.validateSyncTaskConfig({
-    server: 'access.demo.ct4.com',
-    account: '1001',
-    password: 'secret',
+test('syncHistory: checks configured mappings, closed UTC windows, concurrency cap and anomaly navigation', () => {
+  const request = {
+    sourceCode: 'feed',
     dataType: 'M1',
-    mode: 'REPLACE',
-    onlyQuoteSession: true,
-    symbols: []
-  })
-  assert.equal(badHost.valid, false)
-
-  const busy = syncHistoryModel.validateSyncTaskConfig(
-    {
-      server: 'access.demo.ct4.com:443',
-      account: '1001',
-      password: 'secret',
-      dataType: 'M1',
-      mode: 'REPLACE',
-      onlyQuoteSession: true,
-      symbols: []
-    },
-    1,
-    1
-  )
-  assert.equal(busy.valid, false)
+    mode: 'MERGE',
+    fromTime: '2025-01-01 00:00:00',
+    toTime: '2025-01-01 01:00:00',
+    onlyQuoteSession: false,
+    symbols: [{ sourcePattern: 'TEST.m', targetTransform: 'TEST' }]
+  }
+  assert.equal(syncHistoryModel.validateSyncTaskConfig(request).valid, true)
+  assert.equal(syncHistoryModel.validateSyncTaskConfig({ ...request, mode: 'REPLACE' }).valid, true)
+  assert.equal(syncHistoryModel.validateSyncTaskConfig(request, 1, 1).valid, false)
+  for (const invalid of [
+    { sourceCode: '' },
+    { symbols: [] },
+    { symbols: [{ sourcePattern: '*' }] },
+    { dataType: 'TICKS' },
+    { onlyQuoteSession: true },
+    { toTime: request.fromTime },
+    { toTime: '2025-01-09 00:00:00' }
+  ]) {
+    assert.equal(syncHistoryModel.validateSyncTaskConfig({ ...request, ...invalid }).valid, false)
+  }
 
   assert.equal(syncHistoryModel.resolveStatusAfterStop({ status: 'WAITING', successSymbols: 0 }), 'FAILED')
   assert.equal(syncHistoryModel.resolveStatusAfterStop({ status: 'SYNCING', successSymbols: 0 }), 'FAILED')

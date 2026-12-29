@@ -1,13 +1,12 @@
 import { FormattedMessage, useAccess, useIntl } from '@umijs/max'
-import { Button, Space } from 'antd'
-import { useRef, useState } from 'react'
+import { Space, Typography } from 'antd'
+import { useRef } from 'react'
 
 import StandardTable, { Instance } from '@/components/Admin/StandardTable'
 import { IconFontButton } from '@/components/Base/Button'
 import { getEmailTemplateList, removeEmailTemplate } from '@/services/api/email/emailTemplate'
 import { push } from '@/utils/navigator'
 
-import HeaderFooterModal from './HeaderFooterModal'
 import { getColumns } from './tableConfig'
 
 export default function List() {
@@ -17,7 +16,6 @@ export default function List() {
   const access = useAccess()
   const canAdd = !!access.canAdmin({ code: 'msg:email:add-template' })
   const canEdit = !!access.canAdmin({ code: 'msg:email:edit-template' })
-  const [headerFooterOpen, setHeaderFooterOpen] = useState(false)
 
   return (
     <>
@@ -27,9 +25,11 @@ export default function List() {
         tableExtraRender={() => (
           <Space>
             {canEdit && (
-              <Button style={{ height: 36 }} onClick={() => setHeaderFooterOpen(true)}>
-                {isZh ? '配置邮件头尾' : 'Header & Footer'}
-              </Button>
+              <Typography.Text type="secondary">
+                {isZh
+                  ? '暂不支持全局邮件头尾，请在各模板中设置。'
+                  : 'Global headers and footers are unavailable. Set them in each template.'}
+              </Typography.Text>
             )}
             {canAdd && (
               <IconFontButton
@@ -56,7 +56,6 @@ export default function List() {
         }}
         getInstance={(instance) => (instanceRef.current = instance)}
       />
-      <HeaderFooterModal open={headerFooterOpen} onClose={() => setHeaderFooterOpen(false)} />
     </>
   )
 }

@@ -33,6 +33,7 @@ import org.springblade.core.tool.utils.Func;
 import org.springblade.plugin.message.dto.MessageSendRecordAddDTO;
 import org.springblade.plugin.message.dto.MessageSendRecordDTO;
 import org.springblade.plugin.message.entity.MessageSendRecordsEntity;
+import org.springblade.plugin.message.enums.MessageStatusEnum;
 import org.springblade.plugin.message.service.IMessageSendRecordsService;
 import org.springblade.plugin.message.vo.MessageSendRecordsVO;
 import org.springframework.beans.BeanUtils;
@@ -82,6 +83,27 @@ public class MessageSendRecordsController extends BladeController {
 		return R.status(messageSendRecordsService.saveOrUpdate(messageSendRecordAddDTO));
 	}
 
+	@PostMapping("/update")
+	@ApiOperationSupport(order = 3)
+	@Operation(summary = "编辑本人尚未到期的定时发送")
+	public R<?> update(@Valid @RequestBody MessageSendRecordAddDTO dto) {
+		return R.status(messageSendRecordsService.editScheduled(dto));
+	}
+
+	@PostMapping("/cancel")
+	@ApiOperationSupport(order = 4)
+	@Operation(summary = "取消本人尚未到期的定时发送")
+	public R<?> cancel(@RequestParam Long id) {
+		return R.status(messageSendRecordsService.cancelScheduled(id));
+	}
+
+	@PostMapping("/publish")
+	@ApiOperationSupport(order = 5)
+	@Operation(summary = "将本人的定时站内信转为立即待发送")
+	public R<?> publish(@RequestParam Long id) {
+		return R.status(messageSendRecordsService.publishScheduled(id));
+	}
+
 	/**
 	 * 消息模版 删除
 	 */
@@ -89,7 +111,7 @@ public class MessageSendRecordsController extends BladeController {
 	@ApiOperationSupport(order = 7)
 	@Operation(summary = "站内信发送记录-删除", description = "传入ids")
 	public R remove(@Parameter(description = "主键集合", required = true) @RequestParam String ids) {
-		return R.status(messageSendRecordsService.remove(tenantRecords().in("id", Func.toLongList(ids))));
+		return R.status(messageSendRecordsService.remove(tenantRecords().ne("status", MessageStatusEnum.SENDING.getStatus()).in("id", Func.toLongList(ids))));
 	}
 
 	private QueryWrapper<MessageSendRecordsEntity> tenantRecords() {

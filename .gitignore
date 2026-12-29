@@ -47,7 +47,7 @@ deploy/docker-compose/data/minio/
 deploy/docker-compose/data/xxl-job/
 deploy/docker-compose/data/*/logs/
 deploy/docker-compose/logs/
-ct4-manager-prototype/
+lex-manager-prototype/
 
 deploy/kline-tools/kline/
 __pycache__/

@@ -1,149 +1,38 @@
-## Node 版本
+# LEX CRM 管理端
 
-> v20.10.0
+CRM 管理客户、交易账户、订单、行情和支付。客服工作台与消息模板分开授权，详见 [IM 接待流程](../docs/im-manager-design.md)。
 
-全局安装 `yarn`
+## 本地运行
 
-```bash
-npm i -g yarn
+在 `lex-crm-manager/` 下执行。使用 Node.js 24 和 [package.json](package.json) 指定的 pnpm 9.15.5。
+
+```sh
+pnpm install
+pnpm run dev:lex:dev
 ```
 
-## 安装依赖
+`dev:lex:dev` 读取 `.env-conf/lex/.env.lex.dev`。使用测试配置时执行 `pnpm run dev:lex:test`。`pnpm run start:mock` 启用项目的模拟接口，未模拟的请求仍需核对目标。`dev:lex:prod` 会加载生产配置，日常调试请用开发环境。
 
-```
-yarn install
-```
+## 修改与验证
 
-## 本地开发启动
+- [路由](config/routes.ts) 定义页面，[访问控制](src/access.ts) 处理前端权限。接口调用经[请求封装](src/utils/request.ts)处理。服务端仍需校验租户、操作权限和对象归属。
+- 界面颜色使用 [CSS 变量](src/theme/theme.config.ts) 与 [Tailwind 主题](src/theme/theme.tailwind.ts) 中的语义色，检查亮色和暗色模式。
+- 改动后运行 `pnpm run tsc` 和 `pnpm run lint`。本地验证构建用 `LEX_SKIP_SENTRY_UPLOAD=1 pnpm run build`，避免上传 source map。正式构建使用 `pnpm run build`。
 
-**环境变量**
+## 静态部署
 
-- `.env-conf/lex` lex 平台环境变量
-- `.env-conf/.env.lynfoo.prod` lynfoo 平台环境变量
+将 `dist/` 作为站点根目录。为前端路由设置 `try_files $uri $uri/ /index.html`，API 和 WebSocket 需各自转发。刷新深层路由时检查页面，另查 `/platform/config.json` 的响应类型，避免把回退页当成 JSON。
 
-```bash
-# lex
-# 开发阶段的环境
-"dev:lex:dev": "REACT_APP_ENV=dev MOCK=none UMI_ENV=dev env-cmd -f .env-conf/lex/.env.lex.dev max dev",
-# 测试阶段的环境
-"dev:lex:test": "REACT_APP_ENV=dev MOCK=none UMI_ENV=dev env-cmd -f .env-conf/lex/.env.lex.test max dev",
-# 线上阶段的环境
-"dev:lex:prod": "REACT_APP_ENV=dev MOCK=none UMI_ENV=dev env-cmd -f .env-conf/lex/.env.lex.prod max dev",
-# lynfoo 线上阶段的环境
-"dev:lynfoo:prod": "REACT_APP_ENV=dev MOCK=none UMI_ENV=dev env-cmd -f .env-conf/.env.lynfoo.prod max dev",
+默认 `build` 最后执行 [clearPlatformFiles](scripts/clearPlatform.js)，清理 `dist/platform`。发布时必须补齐[平台素材和配置](docs/platform-assets/README.md)。
 
-# 启动本地mock服务，用于快速没有服务的情况下联调接口字段 配置根目录下 mock/xx 来使用
-yarn start:mock
-```
+开发 Compose 的 `web-trade-crm-manager` 挂载本项目 `docs/platform-assets/lex/`，并单独挂载运行配置覆盖素材目录中的 `config.json`。 参考[开发 Compose](../deploy/docker-compose/docker-compose_dev.yml)。
 
-## 打包部署
+## 菜单和权限
 
-### 打包
+![LEX CRM 菜单生成与权限检查](docs/菜单定义说明.png)
 
-```bash
-yarn build
-```
+以客服工作台为例，先在 [routes.ts](config/routes.ts) 核对 `/:lng/msg/im-desk` 和 `msg:im-desk`。为对应角色授予服务端菜单后，重新获取权限并检查导航。
 
-打包成功目录是`dist`，把`dist`下的静态资源部署即可
-
-> 配置 Nginx 接口代理
-
-```bash
-server {
-  # 监听端口
-  listen 8000;
-  # 监听地址
-  server_name 127.0.0.1;
-
-  # 静态资源
-  location / {
-    # 静态资源位置
-    root /usr/share/nginx/html;
-    # 设置默认页
-    index index.html;
-    # 重要：访问页面404重定向到index.html
-    try_files $uri $uri/ /index.html;
-  }
-
-  # baseURL接口转发
-  location ~ /api/ {
-    proxy_set_header  X-Real-IP $remote_addr;
-    proxy_set_header  X-Forwarded-Proto https;
-    proxy_set_header  X-Forwarded-For $remote_addr;
-    proxy_set_header  X-Forwarded-Host $remote_addr;
-    # 代理到后台接口服务
-    proxy_pass http://api.mcp.lan;
-  }
-}
-```
-
-**关于分支说明**
-
-- 开发提交分支 `dev`
-- 正式环境分支 `main`（发版需合并`dev`到`main`）
-
-## 提交代码规范
-
-> 使用.husky 来规范提交代码
-
-**按 git commit 提交规范，否则限制代码提交**
-
-- feat：新功能
-- fix：修复 bug
-- docs：仅仅修改了文档，比如 README、CHANGELOG 等
-- style：不影响代码含义的改动，比如去掉空格、改变缩进、增删分号等
-- refactor：既不新增功能，也不是修复 bug 的代码改动
-- perf：提高代码性能的改动
-- test：添加或修改代码的测试
-- build：构建系统或外部依赖项的更改
-- ci：持续集成的配置文件和脚本的修改
-- chore：不修改 src 或 test 的其他修改，比如构建过程或辅助工具的变动
-
-**使用 cz 更方便**
-
-```bash
-# 执行触发lint-staged执行lint规范检查
-yarn cz
-```
-
-## 安装 vscode 插件，规范化代码
-
-> 项目中配置了对应的 lint 插件，结合 vscode 插件保存代码格式化
-
-- Prettier - Code formatter
-- i18n Ally
-- ESLint
-- stylelint
-- EditorConfig for VS Code
-- Tailwind CSS IntelliSense
-- Tailwind Docs
-- px to rem & rpx & vw (cssrem)
-
-## 关于菜单权限配置
-
-1. 在`config/routes.ts`定义菜单编码 `code`
-
-```json
-{
-  "path": "/:lng/asset/supplier-report",
-  "component": "./admin/asset/supplierReport",
-  "name": "supplier-report",
-  "access": "canAdmin", // 权限配置
-  "code": "asset:supplier-report" // 需要与后台配置的菜单编号code一致
-}
-```
-
-2. 在服务端新建菜单，编码和本地定义的 `code` 一致，菜单别名和本地定义的`name`一致
-
-![](./docs/菜单定义说明.png)
-
-> 菜单按钮权限处理逻辑在 `src/access.ts`
-> 菜单过滤逻辑在`utils/menu.ts`
-
-## 主题变量使用注意事项
-
-- 不要使用 `text-gray-xx` `bg-gray-xx` `border-gray-xx` 改变颜色，否则不好统一管理切换主题，尽量使用 css 变量来管理。
-  - 切换黑色主题时，如遇到特殊情况，使用`dark`来改变主题，例如 `dark:bg-gray-xx`， 其他大部分情况使用 css 变量
-  - 如果公用颜色变量，使用 css 变量来管理
-- 使用`src/theme/theme.config`中的 css 变量
-- 使用 tailwindcss `src/theme.tailwind` 自定义快捷类名，具备语义化 `text-primary`(正文) `text-secondary`(次描述文 1) `text-weak`(次描述文 2) `text-brand`（文字品牌主色） 改变文字颜色，或者结合 css 变量使用 `bg-[var(--btn-primary)]`有颜色提示，`bg-[--btn-primary]`没有颜色提示
+1. [getMenuData](src/utils/menu.ts) 用服务端菜单匹配可见的本地路由，排除隐藏项、禁用项和空分组。服务端别名优先，缺省时用本地路由名。
+2. [groupWorkspaceMenus](src/utils/workspaceMenu.ts) 按业务分组。没有预设分组的页面进入“更多功能”。客服工作台单独排在末尾。图标由 [menuPresentation](src/utils/menuPresentation.ts) 提供。
+3. [canAdmin 和 canAction](src/access.ts) 都查询服务端菜单与按钮编码的合集。页面还要求当前登录令牌。隐藏菜单不会撤销访问权限。

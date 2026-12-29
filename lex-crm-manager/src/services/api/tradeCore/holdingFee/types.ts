@@ -47,6 +47,7 @@ export interface SaveHoldingFeeRuleParams {
   cumulative: boolean
   weekdayCoefficients: WeekdayCoefficientMap
   chargeTime: string
+  serverTimeZone?: string
   skipBalanceCheck: boolean
   remark?: string
   symbols: HoldingFeeSymbolItem[]

@@ -1,4 +1,6 @@
-# oneZero FIX 4.4 Taker API（ESP）— 中文参考文档
+# LEX 接入参考 · oneZero FIX 4.4 Taker API（ESP）中文参考文档
+
+本文保留供应商协议术语。LEX 接入范围见 [Java 适配器验证指南](Onezero-FIX-Test-Guide.md)。核对协议版本时区分 [1.16.3](LEX-oneZero-FIX-4.4-Taker-ESP-1.16.3.pdf) 与 [1.16.5](LEX-oneZero-FIX-4.4-Taker-ESP-1.16.5-2026-12-03.pdf)。版本差异以目标会话约定的原版为准。
 
 **机密与专有信息**
 
@@ -108,17 +110,29 @@ FIX 协议的文档和标准请访问 FIX Protocol Limited 官方网站：www.fi
 
 ### 系统架构图
 
+![oneZero 与客户 FIX 引擎的连接路径](diagrams/fix-topology.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
+
 ```mermaid
 flowchart LR
-  OZ[oneZero] --> APIServer[FIX API Server]
-  APIServer --> SSL1[SSL]
-  SSL1 --> FW1[Firewall]
-  FW1 --> NET[Internet / Cross-connect]
-  NET --> FW2[Firewall]
-  FW2 --> SSL2[SSL]
-  SSL2 --> FIXEngine[FIX Engine]
-  FIXEngine --> Client[Client]
+  subgraph Server["oneZero 侧"]
+    direction TB
+    OZ[oneZero] --> APIServer[FIX API Server]
+    APIServer --> SSL1[SSL]
+    SSL1 --> FW1[Firewall]
+  end
+  subgraph Local["客户侧"]
+    direction TB
+    FW2[Firewall] --> SSL2[SSL]
+    SSL2 --> FIXEngine[FIX Engine]
+    FIXEngine --> Client[Client]
+  end
+  Server --> NET[Internet / Cross-connect] --> Local
 ```
+
+</details>
 
 该连接链路表示：客户端侧 FIX Engine 通过 SSL 和防火墙接入公共网络或专线互联，再连接到 oneZero 侧的 FIX API Server。
 
@@ -300,6 +314,11 @@ oneZero 支持两种行情推送方式：**全量刷新**和**增量刷新**。�
 3. 客户端可选择发送 \<263\> = 2 的 Market Data Request (35=V) 取消订阅。
 4. 客户端登出后所有推送停止。
 
+![行情快照订阅与取消](diagrams/fix-stream.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
+
 ```mermaid
 sequenceDiagram
   participant Client as Client FIX Engine
@@ -317,6 +336,8 @@ sequenceDiagram
   end
   Note over Client,Gateway: Client Logout 后停止全部推送
 ```
+
+</details>
 
 ### 增量刷新
 
@@ -338,6 +359,11 @@ sequenceDiagram
    - （如需全量更新）Market Data Full Refresh (35=W)
 4. 客户端登出后所有推送停止。
 
+![增量行情与全量重置](diagrams/fix-incremental.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
+
 ```mermaid
 sequenceDiagram
   participant Client as Client FIX Engine
@@ -356,6 +382,8 @@ sequenceDiagram
   end
   Note over Client,Gateway: Client Logout 后停止全部推送
 ```
+
+</details>
 
 ### 行情数据请求（Market Data Request）
 
@@ -449,6 +477,11 @@ sequenceDiagram
 
 若客户端希望取消正在处理中的交易，可发送撤单请求（Order Cancel Request，35=F）。若订单无法撤单，将返回撤单拒绝消息（Order Cancel Reject，35=9）；若成功撤单，订单完成后 oneZero FIX API 将返回 ExecType \<150\> = 4（Canceled）的执行回报，其中包含已成交数量。
 
+![订单执行与状态回报](diagrams/fix-order.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
+
 ```mermaid
 sequenceDiagram
   participant Client as Client FIX Engine
@@ -476,6 +509,13 @@ sequenceDiagram
   end
 ```
 
+</details>
+
+![撤单请求与结果](diagrams/fix-cancel.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
+
 ```mermaid
 sequenceDiagram
   participant Client as Client FIX Engine
@@ -488,6 +528,8 @@ sequenceDiagram
     Gateway-->>Client: Execution Report (35=8), ExecType=4 Canceled
   end
 ```
+
+</details>
 
 ### 订单类型与有效期行为矩阵
 
@@ -656,6 +698,11 @@ sequenceDiagram
 2. 客户端将**始终**收到持仓请求确认（Request For Positions Ack）消息，该消息指示请求是否成功以及后续将发送的持仓报告数量。请注意，持仓报告数量可能为零，例如请求失败或查询的保证金账户中无非零持仓。
 3. 客户端收到**零条或多条**持仓报告消息（如持仓请求确认中所示）。每条报告包含特定保证金账户中单一品种的聚合持仓信息；持仓为 0 的品种不会生成报告。例如，若初始请求中指定了三个保证金账户，其中第一个账户有 2 个非零持仓，第二个有 7 个，第三个无非零持仓，则将收到 9 条独立的持仓报告。
 
+![持仓请求与结果](diagrams/fix-positions.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
+
 ```mermaid
 sequenceDiagram
   participant Client as Client FIX Engine
@@ -671,6 +718,8 @@ sequenceDiagram
     Note over Client,Gateway: 不发送 Position Report 或发送 0 条
   end
 ```
+
+</details>
 
 ### 持仓请求（Request For Positions）
 
@@ -733,6 +782,11 @@ sequenceDiagram
 
    示例：若初始请求中指定了三个保证金账户，其中第一个账户有 USD 和 EUR 余额，第二个有 CNY 余额，第三个无余额，则将收到 3 条独立的保证金报告，且三条报告均包含相同的标签值：CollInquiryID \<909\>、OZAccountCurrency \<8880\>、OZAccountBalance \<8881\>、OZMarginUtilizationPercentage\<8882\>、OZUsedMargin \<8883\>、OZFreeMargin \<8884\>、OZUnrealizedProfitOrLoss\<8885\> 和 OZEquity\<8886\>。
 
+![保证金请求与结果](diagrams/fix-collateral.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
+
 ```mermaid
 sequenceDiagram
   participant Client as Client FIX Engine
@@ -748,6 +802,8 @@ sequenceDiagram
     Note over Client,Gateway: 不发送 Collateral Report 或发送 0 条
   end
 ```
+
+</details>
 
 ### 保证金查询（Collateral Inquiry）
 

@@ -37,14 +37,14 @@ class DatabaseBootstrapTest(unittest.TestCase):
 
     def setUp(self):
         DB.mysql(self.container, "DROP DATABASE IF EXISTS bladex; DROP DATABASE IF EXISTS `xxl-job-v2.4.1`;")
-        self.previous = os.environ.get("VTS_SEED_SECRETS_JSON")
-        os.environ["VTS_SEED_SECRETS_JSON"] = self.secrets
+        self.previous = os.environ.get("LEX_SEED_SECRETS_JSON")
+        os.environ["LEX_SEED_SECRETS_JSON"] = self.secrets
 
     def tearDown(self):
         if self.previous is None:
-            os.environ.pop("VTS_SEED_SECRETS_JSON", None)
+            os.environ.pop("LEX_SEED_SECRETS_JSON", None)
         else:
-            os.environ["VTS_SEED_SECRETS_JSON"] = self.previous
+            os.environ["LEX_SEED_SECRETS_JSON"] = self.previous
 
     def assert_snapshot(self):
         report = DB.audit(self.container)
@@ -63,9 +63,9 @@ class DatabaseBootstrapTest(unittest.TestCase):
             self.assertEqual(manifest["seed_counts"].get(table, 0), count, table)
         self.assertEqual([["admin"], ["manager"]], DB.query(self.container,
                          "SELECT JSON_ARRAY(account) FROM bladex.blade_user ORDER BY account"))
-        self.assertEqual([[15]], DB.query(self.container,
+        self.assertEqual([[16]], DB.query(self.container,
             "SELECT JSON_ARRAY(COUNT(*)) FROM `xxl-job-v2.4.1`.`xxl_job_info` "
-            "WHERE id BETWEEN 2 AND 16 AND author='VTS'"))
+            "WHERE id BETWEEN 2 AND 17 AND author='LEX'"))
         self.assertEqual([[2]], DB.query(self.container, "SELECT JSON_ARRAY(COUNT(*)) FROM bladex.blade_user_dept"))
         log_grants = DB.query(self.container, """
             SELECT JSON_ARRAY(u.account,COUNT(DISTINCT m.id)) FROM bladex.blade_user u
@@ -98,8 +98,8 @@ class DatabaseBootstrapTest(unittest.TestCase):
         DB.initialize(self.container)
         self.assertEqual([["operator-customized"]], DB.query(self.container, "SELECT JSON_ARRAY(name_en) FROM bladex.blade_country WHERE id=4"))
         manifest = json.loads((DB.HERE / "baseline/manifest.json").read_text())
-        self.assertEqual([[1]], DB.query(self.container, "SELECT JSON_ARRAY(COUNT(*)) FROM bladex.vts_deploy_migrations"))
-        DB.mysql(self.container, "UPDATE bladex.vts_deploy_migrations SET checksum=REPEAT('0',64) WHERE version=" + DB.literal(manifest["baseline"]))
+        self.assertEqual([[1]], DB.query(self.container, "SELECT JSON_ARRAY(COUNT(*)) FROM bladex.lex_deploy_migrations"))
+        DB.mysql(self.container, "UPDATE bladex.lex_deploy_migrations SET checksum=REPEAT('0',64) WHERE version=" + DB.literal(manifest["baseline"]))
         with self.assertRaisesRegex(RuntimeError, "baseline checksum changed"):
             DB.initialize(self.container)
 
@@ -117,26 +117,44 @@ class DatabaseBootstrapTest(unittest.TestCase):
         self.assertEqual(["admin"], accounts(sql + " LIMIT 0,1"))
         self.assertEqual(["manager"], accounts(sql + " LIMIT 1,1"))
 
-    def test_lex_provider_migration_preserves_the_provider_key_and_custom_settings(self):
+    def test_lex_provider_migration_updates_key_and_preserves_custom_settings(self):
         DB.initialize(self.container)
         migration = (DB.HERE / "migrations/20261228-lex-provider.sql").read_text()
         query = ("SELECT JSON_ARRAY(dict_key, dict_value) FROM bladex.blade_dict_biz "
                  "WHERE id=1842912534792318977")
         original = DB.query(self.container, query)[0][1]
+        DB.mysql(self.container, "UPDATE bladex.blade_dict_biz SET dict_key='VTS' WHERE id=1842912534792318977")
         DB.mysql(self.container, migration)
         key, value = DB.query(self.container, query)[0]
-        self.assertEqual("VTS", key)
+        self.assertEqual("LEX", key)
         config = json.loads(value)
         self.assertEqual(("LEX", "LEX"), (config["title"], config["desc"]))
         self.assertEqual("https://client.vtstrade.com", config["serviceUrl"])
         self.assertTrue(config["logoUrl"].startswith("https://file.vtstrade.com/"))
         DB.mysql(self.container, migration)
         self.assertEqual([[key, value]], DB.query(self.container, query))
-        custom = original.replace('"title":"VTS"', '"title":"Custom"')
-        DB.mysql(self.container, "UPDATE bladex.blade_dict_biz SET dict_value=" + DB.literal(custom)
+        custom = original.replace('"title":"LEX"', '"title":"Custom"')
+        DB.mysql(self.container, "UPDATE bladex.blade_dict_biz SET dict_key='VTS',dict_value=" + DB.literal(custom)
                  + " WHERE id=1842912534792318977")
         DB.mysql(self.container, migration)
         self.assertEqual([[key, custom]], DB.query(self.container, query))
+
+    def test_lex_namespace_migration_keeps_history_and_custom_values(self):
+        DB.initialize(self.container)
+        DB.mysql(self.container, """
+            RENAME TABLE bladex.lex_website TO bladex.vts_website,
+                         bladex.lex_deploy_migrations TO bladex.vts_deploy_migrations;
+            UPDATE bladex.blade_dept SET dept_name='custom' WHERE id=1123598813738675201;
+            UPDATE bladex.blade_oss SET endpoint='http://vts-minio:9000' WHERE id=1132486733992468482;
+        """)
+        sql = (DB.HERE / "migrations/20261228-lex-identifiers.sql").read_text()
+        for _ in range(2):
+            DB.mysql(self.container, sql)
+        DB.initialize(self.container)
+        self.assertEqual([["custom", "http://lex-minio:9000"]], DB.query(self.container, """
+            SELECT JSON_ARRAY(d.dept_name,o.endpoint) FROM bladex.blade_dept d CROSS JOIN bladex.blade_oss o
+            WHERE d.id=1123598813738675201 AND o.id=1132486733992468482"""))
+        self.assertEqual([[1]], DB.query(self.container, "SELECT JSON_ARRAY(COUNT(*)) FROM bladex.lex_deploy_migrations"))
 
     def test_fresh_seed_has_vantage_contracts_in_all_active_groups(self):
         DB.initialize(self.container)
@@ -181,7 +199,7 @@ class DatabaseBootstrapTest(unittest.TestCase):
 
     def test_native_docker_entrypoint_replays_and_is_repeatable_without_retaining_secret_input(self):
         result = subprocess.run(["docker", "exec", "-i", self.container, "sh", "-c",
-                                 "IFS= read -r VTS_SEED_SECRETS_JSON; export VTS_SEED_SECRETS_JSON; exec /opt/lex-database/init.sh"],
+                                 "IFS= read -r LEX_SEED_SECRETS_JSON; export LEX_SEED_SECRETS_JSON; exec /opt/lex-database/init.sh"],
                                 input=self.secrets + "\n", text=True, capture_output=True)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assert_snapshot()
@@ -191,7 +209,7 @@ class DatabaseBootstrapTest(unittest.TestCase):
         self.assert_snapshot()
 
     def test_missing_private_settings_fail_before_importing_any_tables(self):
-        os.environ.pop("VTS_SEED_SECRETS_JSON")
+        os.environ.pop("LEX_SEED_SECRETS_JSON")
         with self.assertRaisesRegex(RuntimeError, "Missing runtime private"):
             DB.initialize(self.container)
         self.assertEqual([[0]], DB.query(self.container, "SELECT JSON_ARRAY(COUNT(*)) FROM information_schema.tables WHERE table_schema='bladex'"))
@@ -201,15 +219,15 @@ class DatabaseBootstrapTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "not empty"):
             DB.initialize(self.container)
         # A receipt from a previous baseline must not enable a second import.
-        DB.mysql(self.container, "CREATE TABLE bladex.vts_deploy_migrations(version VARCHAR(128) PRIMARY KEY,checksum CHAR(64)); "
-                 "INSERT INTO bladex.vts_deploy_migrations VALUES ('20261202-orbstack-config-v9',REPEAT('9',64));")
+        DB.mysql(self.container, "CREATE TABLE bladex.lex_deploy_migrations(version VARCHAR(128) PRIMARY KEY,checksum CHAR(64)); "
+                 "INSERT INTO bladex.lex_deploy_migrations VALUES ('20261202-orbstack-config-v9',REPEAT('9',64));")
         with self.assertRaisesRegex(RuntimeError, "not empty"):
             DB.initialize(self.container)
         result = subprocess.run(["docker", "exec", self.container, "/opt/lex-database/init.sh"], capture_output=True, text=True)
         self.assertNotEqual(0, result.returncode)
         self.assertIn("nonempty database", result.stderr)
         self.assertEqual([["20261202-orbstack-config-v9"]], DB.query(self.container,
-            "SELECT JSON_ARRAY(version) FROM bladex.vts_deploy_migrations"))
+            "SELECT JSON_ARRAY(version) FROM bladex.lex_deploy_migrations"))
         self.assertEqual([[7]], DB.query(self.container, "SELECT JSON_ARRAY(id) FROM bladex.operator_data"))
 
     def test_audit_reports_missing_tables_instead_of_failing_with_unknown_column(self):
@@ -221,17 +239,17 @@ class DatabaseBootstrapTest(unittest.TestCase):
     def test_failed_seed_transaction_can_resume_without_partial_configuration(self):
         settings = json.loads(self.secrets)
         settings["s0001"] = "x" * 1024  # Longer than the OAuth client secret column.
-        os.environ["VTS_SEED_SECRETS_JSON"] = json.dumps(settings)
+        os.environ["LEX_SEED_SECRETS_JSON"] = json.dumps(settings)
         with self.assertRaises(RuntimeError):
             DB.initialize(self.container)
         self.assertEqual([[0]], DB.query(self.container, "SELECT JSON_ARRAY(COUNT(*)) FROM bladex.blade_country"))
-        os.environ["VTS_SEED_SECRETS_JSON"] = self.secrets
+        os.environ["LEX_SEED_SECRETS_JSON"] = self.secrets
         DB.initialize(self.container)
         self.assert_snapshot()
 
     def test_adopting_an_aligned_existing_database_does_not_replace_operator_data(self):
         DB.initialize(self.container)
-        DB.mysql(self.container, "DROP TABLE bladex.vts_deploy_migrations; UPDATE bladex.blade_country SET name_en='operator-customized' WHERE id=4;")
+        DB.mysql(self.container, "DROP TABLE bladex.lex_deploy_migrations; UPDATE bladex.blade_country SET name_en='operator-customized' WHERE id=4;")
         DB.adopt(self.container)
         self.assertEqual([["operator-customized"]], DB.query(self.container, "SELECT JSON_ARRAY(name_en) FROM bladex.blade_country WHERE id=4"))
 
@@ -239,7 +257,7 @@ class DatabaseBootstrapTest(unittest.TestCase):
         cold = "lex-database-cold-" + uuid.uuid4().hex[:10]
         subprocess.run(["docker", "run", "-d", "--name", cold, "--network", "none", "--tmpfs", "/var/lib/mysql",
                         "-e", "MYSQL_ALLOW_EMPTY_PASSWORD=yes", "-e", "MYSQL_DATABASE=bladex",
-                        "-e", "VTS_SEED_SECRETS_JSON=" + self.secrets,
+                        "-e", "LEX_SEED_SECRETS_JSON=" + self.secrets,
                         "-v", str(ROOT / "deploy/database") + ":/opt/lex-database:ro",
                         "-v", str(ROOT / "deploy/database/docker-init.sh") + ":/docker-entrypoint-initdb.d/10-lex-database.sh:ro",
                         "mysql:8.0",
@@ -267,20 +285,20 @@ class DatabaseBootstrapTest(unittest.TestCase):
         command = ["docker", "exec", "-i", "-e", "MYSQL_HOST=127.0.0.1", "-e", "MYSQL_PORT=3306",
                    "-e", "MYSQL_USER=bootstrap_test", "-e", "MYSQL_PASSWORD=" + password,
                    "-e", "MYSQL_SSL_MODE=REQUIRED", self.container]
-        result = subprocess.run(command + ["sh", "-c", "IFS= read -r VTS_SEED_SECRETS_JSON; export VTS_SEED_SECRETS_JSON; exec /opt/lex-database/init.sh"],
+        result = subprocess.run(command + ["sh", "-c", "IFS= read -r LEX_SEED_SECRETS_JSON; export LEX_SEED_SECRETS_JSON; exec /opt/lex-database/init.sh"],
                                 input=self.secrets + "\n", text=True, capture_output=True)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assert_snapshot()
-        DB.mysql(self.container, "UPDATE bladex.blade_country SET name_en='production-customized' WHERE id=4; DROP TABLE bladex.vts_deploy_migrations")
+        DB.mysql(self.container, "UPDATE bladex.blade_country SET name_en='production-customized' WHERE id=4; DROP TABLE bladex.lex_deploy_migrations")
         for action in ["check", "adopt", "init"]:
             # Env goes before the container name; the private input is unnecessary for existing data.
-            result = subprocess.run(command[:-1] + ["-e", "VTS_DATABASE_ACTION=" + action, command[-1],
+            result = subprocess.run(command[:-1] + ["-e", "LEX_DATABASE_ACTION=" + action, command[-1],
                                     "sh", "/opt/lex-database/init.sh"], text=True, capture_output=True)
             self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual([["production-customized"]], DB.query(self.container, "SELECT JSON_ARRAY(name_en) FROM bladex.blade_country WHERE id=4"))
 
     def test_production_check_rejects_an_incomplete_schema_without_importing_data(self):
-        result = subprocess.run(["docker", "exec", "-e", "VTS_DATABASE_ACTION=check", self.container,
+        result = subprocess.run(["docker", "exec", "-e", "LEX_DATABASE_ACTION=check", self.container,
                                  "sh", "/opt/lex-database/init.sh"], text=True, capture_output=True)
         self.assertNotEqual(0, result.returncode)
         self.assertIn("applications must not start", result.stderr)
@@ -289,7 +307,7 @@ class DatabaseBootstrapTest(unittest.TestCase):
     def test_production_compose_blocks_all_applications_until_database_success(self):
         compose = ["docker", "compose", "--env-file", str(ROOT / "deploy/docker-compose/.env.prod"),
                    "-f", str(ROOT / "deploy/docker-compose/docker-compose_prod.yml"), "config", "--format", "json"]
-        env = os.environ | {"VTS_DB_HOST": "test-db.invalid", "VTS_DB_USER": "fixture", "VTS_DB_PASSWORD": "fixture"}
+        env = os.environ | {"LEX_DB_HOST": "test-db.invalid", "LEX_DB_USER": "fixture", "LEX_DB_PASSWORD": "fixture"}
         result = subprocess.run(compose, env=env, text=True, capture_output=True)
         self.assertEqual(0, result.returncode, result.stderr)
         services = json.loads(result.stdout)["services"]
@@ -297,8 +315,8 @@ class DatabaseBootstrapTest(unittest.TestCase):
         self.assertEqual(20, len(applications))
         self.assertTrue(all(s["depends_on"]["database-init"]["condition"] == "service_completed_successfully" for s in applications))
         self.assertEqual("host", services["database-init"]["network_mode"])
-        self.assertNotIn("vts-mysql", services)
-        for name in ["VTS_DB_HOST", "VTS_DB_USER", "VTS_DB_PASSWORD"]:
+        self.assertNotIn("lex-mysql", services)
+        for name in ["LEX_DB_HOST", "LEX_DB_USER", "LEX_DB_PASSWORD"]:
             env.pop(name)
         self.assertNotEqual(0, subprocess.run(compose, env=env, capture_output=True).returncode)
 

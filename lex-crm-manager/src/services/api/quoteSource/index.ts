@@ -58,8 +58,9 @@ export async function getQuoteSourceDetail(params: API.IdParam) {
 
 // 行情源-排序
 export async function sortQuoteSourceList(body: { ids: string }) {
-  return request<API.Response<any>>(`/api/trade-market/marketApi/quoteSource/sort?ids=${body.ids}`, {
-    method: 'POST'
+  return request<API.Response<boolean>>('/api/trade-market/marketApi/quoteSource/sort', {
+    method: 'POST',
+    params: body
   })
 }
 
@@ -202,8 +203,9 @@ export async function getQuoteSourceType() {
 }
 
 export async function removeQuoteSource(body: API.IdParam) {
-  return request<API.Response<boolean>>(`/api/trade-market/marketApi/quoteSource/remove/remove?id=${body.id}`, {
-    method: 'POST'
+  return request<API.Response<boolean>>('/api/trade-market/marketApi/quoteSource/remove', {
+    method: 'POST',
+    params: body
   })
 }
 

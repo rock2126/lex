@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicLong;
 @Component
 public class ListenerLeaderElector {
 
-	public static final String DEFAULT_LOCK_KEY = "vts:trade-listener:leader";
+	public static final String DEFAULT_LOCK_KEY = "lex:trade-listener:leader";
 	public static final long DEFAULT_LEASE_MS = 30_000L;
 
 	private static final DefaultRedisScript<Long> RENEW_SCRIPT = createLongScript(
@@ -48,13 +48,13 @@ public class ListenerLeaderElector {
 	@Autowired(required = false)
 	private BladeRedis bladeRedis;
 
-	@Value("${vts.listener.leader-election.enabled:true}")
+	@Value("${lex.listener.leader-election.enabled:true}")
 	private boolean enabled = true;
 
-	@Value("${vts.listener.leader-election.lock-key:" + DEFAULT_LOCK_KEY + "}")
+	@Value("${lex.listener.leader-election.lock-key:" + DEFAULT_LOCK_KEY + "}")
 	private String lockKey = DEFAULT_LOCK_KEY;
 
-	@Value("${vts.listener.leader-election.lease-ms:" + DEFAULT_LEASE_MS + "}")
+	@Value("${lex.listener.leader-election.lease-ms:" + DEFAULT_LEASE_MS + "}")
 	private long leaseMs = DEFAULT_LEASE_MS;
 
 	private final String instanceId;
@@ -88,16 +88,16 @@ public class ListenerLeaderElector {
 		if (meterRegistry == null) {
 			return;
 		}
-		Gauge.builder("vts.listener.leader.active", this, e -> e.isLeader() ? 1.0 : 0.0)
+		Gauge.builder("lex.listener.leader.active", this, e -> e.isLeader() ? 1.0 : 0.0)
 			.description("Whether this trade-listener instance currently holds leadership (1=leader, 0=standby)")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.leader.acquisitions", acquireCount, AtomicLong::doubleValue)
+		Gauge.builder("lex.listener.leader.acquisitions", acquireCount, AtomicLong::doubleValue)
 			.description("Total number of times this instance acquired trade-listener leadership")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.leader.losses", lossCount, AtomicLong::doubleValue)
+		Gauge.builder("lex.listener.leader.losses", lossCount, AtomicLong::doubleValue)
 			.description("Total number of times this instance lost trade-listener leadership")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.leader.errors", errorCount, AtomicLong::doubleValue)
+		Gauge.builder("lex.listener.leader.errors", errorCount, AtomicLong::doubleValue)
 			.description("Total number of Redis errors encountered during trade-listener leader election")
 			.register(meterRegistry);
 	}
@@ -105,7 +105,7 @@ public class ListenerLeaderElector {
 	/**
 	 * Periodic heartbeat to acquire or renew the Redis leader lease.
 	 */
-	@Scheduled(fixedDelayString = "${vts.listener.leader-election.renew-interval-ms:5000}")
+	@Scheduled(fixedDelayString = "${lex.listener.leader-election.renew-interval-ms:5000}")
 	public void renewLease() {
 		tryAcquireOrRenew();
 	}

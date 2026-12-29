@@ -2,7 +2,7 @@ import qs from 'qs'
 
 import { request } from '@/utils/request'
 
-const HOLIDAY_ORDER_STORAGE_KEY = 'vts_crm_holiday_priority_order_v1'
+const HOLIDAY_ORDER_STORAGE_KEY = 'lex_crm_holiday_priority_order_v1'
 
 export function readStoredHolidayOrder(): string[] {
   if (typeof window === 'undefined' || !window.localStorage) return []

@@ -116,7 +116,7 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
 			roleMenus.add(roleMenu);
 		}));
 		// 新增配置
-		roleMenuService.saveBatch(roleMenus);
+		if (!roleMenus.isEmpty() && !roleMenuService.saveBatch(roleMenus)) throw new ServiceException("角色授权写入失败");
 		// 递归设置下属角色菜单集合
 		recursionRoleMenu(roleIds, menuIds);
 		return true;
@@ -149,7 +149,7 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
 			roleDataScopes.add(roleScope);
 		}));
 		// 新增配置
-		roleScopeService.saveBatch(roleDataScopes);
+		if (!roleDataScopes.isEmpty() && !roleScopeService.saveBatch(roleDataScopes)) throw new ServiceException("角色授权写入失败");
 		return true;
 	}
 
@@ -166,7 +166,7 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
 			roleApiScopes.add(roleScope);
 		}));
 		// 新增配置
-		roleScopeService.saveBatch(roleApiScopes);
+		if (!roleApiScopes.isEmpty() && !roleScopeService.saveBatch(roleApiScopes)) throw new ServiceException("角色授权写入失败");
 		return true;
 	}
 

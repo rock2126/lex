@@ -24,11 +24,11 @@
                 AND m.status = #{dto.status.status}
             </if>
             <if test="dto.title != null">
-                AND m.title = #{dto.title}
+                AND LOCATE(#{dto.title}, m.title) > 0
             </if>
             AND m.is_deleted = 0
         </where>
-        order by m.create_time desc
+        order by m.create_time desc, m.id desc
     </select>
 
 

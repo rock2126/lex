@@ -65,13 +65,13 @@ public class OrderLimitListenerImpl implements IOrderLimitListener {
 	@Autowired
 	private RabbitTemplate rabbitTemplate;
 
-	@Value("${vts.listener.limit-pool.warn-threshold:" + DEFAULT_WARN_QUEUE_THRESHOLD + "}")
+	@Value("${lex.listener.limit-pool.warn-threshold:" + DEFAULT_WARN_QUEUE_THRESHOLD + "}")
 	private int warnQueueThreshold = DEFAULT_WARN_QUEUE_THRESHOLD;
 
-	@Value("${vts.listener.limit-pool.critical-threshold:" + DEFAULT_CRITICAL_QUEUE_THRESHOLD + "}")
+	@Value("${lex.listener.limit-pool.critical-threshold:" + DEFAULT_CRITICAL_QUEUE_THRESHOLD + "}")
 	private int criticalQueueThreshold = DEFAULT_CRITICAL_QUEUE_THRESHOLD;
 
-	@Value("${vts.listener.limit-pool.alert-interval-ms:" + DEFAULT_ALERT_INTERVAL_MS + "}")
+	@Value("${lex.listener.limit-pool.alert-interval-ms:" + DEFAULT_ALERT_INTERVAL_MS + "}")
 	private long alertIntervalMs = DEFAULT_ALERT_INTERVAL_MS;
 
 	@Autowired(required = false)
@@ -79,31 +79,31 @@ public class OrderLimitListenerImpl implements IOrderLimitListener {
 		if (meterRegistry == null) {
 			return;
 		}
-		Gauge.builder("vts.listener.pool.queue.depth", this, s -> orderLimitThreadPool.getQueue().size())
+		Gauge.builder("lex.listener.pool.queue.depth", this, s -> orderLimitThreadPool.getQueue().size())
 			.tag("pool", POOL_NAME)
 			.description("Current queued task count in order limit thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.active.threads", this, s -> orderLimitThreadPool.getActiveCount())
+		Gauge.builder("lex.listener.pool.active.threads", this, s -> orderLimitThreadPool.getActiveCount())
 			.tag("pool", POOL_NAME)
 			.description("Active worker threads in order limit thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.size", this, s -> orderLimitThreadPool.getPoolSize())
+		Gauge.builder("lex.listener.pool.size", this, s -> orderLimitThreadPool.getPoolSize())
 			.tag("pool", POOL_NAME)
 			.description("Current pool size of order limit thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.submitted", SUBMITTED_COUNT, AtomicLong::doubleValue)
+		Gauge.builder("lex.listener.pool.submitted", SUBMITTED_COUNT, AtomicLong::doubleValue)
 			.tag("pool", POOL_NAME)
 			.description("Total submitted tasks to order limit thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.rejected", REJECTED_OR_THROTTLED_COUNT, AtomicLong::doubleValue)
+		Gauge.builder("lex.listener.pool.rejected", REJECTED_OR_THROTTLED_COUNT, AtomicLong::doubleValue)
 			.tag("pool", POOL_NAME)
 			.description("Total rejected or caller-throttled tasks in order limit thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.failed", FAILED_COUNT, AtomicLong::doubleValue)
+		Gauge.builder("lex.listener.pool.failed", FAILED_COUNT, AtomicLong::doubleValue)
 			.tag("pool", POOL_NAME)
 			.description("Total failed tasks in order limit thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.alerts", this,
+		Gauge.builder("lex.listener.pool.alerts", this,
 				s -> (double) (WARN_ALERT_COUNT.get() + CRITICAL_ALERT_COUNT.get()))
 			.tag("pool", POOL_NAME)
 			.description("Total backlog threshold alerts emitted by order limit thread pool")

@@ -29,6 +29,10 @@ public interface IEmailSendRecordsService extends IService<EmailSendRecordsEntit
 
 	Boolean saveOrUpdate(EmailSendRecordAddDTO emailSendRecordAddDTO);
 
+	boolean editScheduled(EmailSendRecordAddDTO dto);
+
+	boolean cancelScheduled(Long id);
+
 	IPage<EmailSendRecordsVO> selectEmailSendRecordsPage(IPage<EmailSendRecordsVO> page, EmailSendRecordDTO emailSendRecordDTO);
 
     void sendMessage();

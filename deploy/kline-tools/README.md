@@ -1,4 +1,4 @@
-# K线数据导入工具
+# LEX K 线数据导入工具
 
 ## 概述
 
@@ -223,7 +223,7 @@ pip install boto3 pyarrow
 
 #### 数据库表
 
-所有时间刻度统一写入 **`market_symbol_kline`** 单表。MySQL 写入字段：`symbol`、`kline_time`、`kline_type`、`open`、`high`、`low`、`close`（`tick_vol`/`vol`/`spread` 仅保留在 S3/R2 Parquet 中）。
+工具按其代码写入指定目标。MySQL 示例使用非生产库，执行前须核对当前分支的表结构、数据库名和品种/时间范围。所有时间刻度统一写入 **`market_symbol_kline`** 单表。MySQL 写入字段：`symbol`、`kline_time`、`kline_type`、`open`、`high`、`low`、`close`（`tick_vol`/`vol`/`spread` 仅保留在 S3/R2 Parquet 中）。
 
 `kline_type` 字段对应关系：
 
@@ -247,12 +247,14 @@ pip install boto3 pyarrow
 
 #### 示例命令
 
+以下 MySQL 命令仅用于隔离开发/测试数据库。工具当前把密码作为命令行参数传给进程，即使从环境变量展开也可能出现在进程列表中。不要对生产凭据使用此工具，或在共享主机运行。
+
 **MT5 时间口径（常见场景）**
 
 ```bash
 python3 Mt5ImportAllKline.py AUDUSD_1M_202603080000_202603120300.csv \
   --target mysql --input-time mt5 \
-  --host localhost --port 3306 --user root --password '' --database trading \
+  --host localhost --port 3306 --user kline_import --password "$KLINE_DB_PASSWORD" --database bladex \
   --apply
 ```
 
@@ -261,7 +263,7 @@ python3 Mt5ImportAllKline.py AUDUSD_1M_202603080000_202603120300.csv \
 ```bash
 python3 Mt5ImportAllKline.py AUDUSD_1M_202603080000_202603120300.csv \
   --target mysql --input-time utc --mt5-offset-hours 3 \
-  --host localhost --port 3306 --user root --password '' --database trading \
+  --host localhost --port 3306 --user kline_import --password "$KLINE_DB_PASSWORD" --database bladex \
   --apply
 ```
 
@@ -270,7 +272,7 @@ python3 Mt5ImportAllKline.py AUDUSD_1M_202603080000_202603120300.csv \
 ```bash
 python3 Mt5ImportAllKline.py AUDUSD_1M_202603082125_202603120300.csv \
   --target mysql --input-time mt5 \
-  --host localhost --port 3306 --user root --password '' --database trading \
+  --host localhost --port 3306 --user kline_import --password "$KLINE_DB_PASSWORD" --database bladex \
   --delete-lookback-hours 5 --delete-floor-hour \
   --apply
 ```
@@ -286,10 +288,11 @@ python3 Mt5ImportAllKline.py AUDUSD_1M_202603082125_202603120300.csv \
 | `parquet`（默认） | Snappy 压缩，包含全部 10 列（推荐，存储效率高） |
 | `csv` | UTF-8 文本，包含 header 行 |
 
-**路径结构（按品种 → 时间刻度分层）：**
+**对象键结构：**
 ```
 <prefix>/<SYMBOL>/<TF>/<SYMBOL>_<TF>_<START>_<END>.{parquet,csv}
 ```
+脚本 dry-run 日志会显示该对象键。
 
 所有字段：`symbol`、`kline_time`、`kline_type`、`open`、`high`、`low`、`close`、`tick_vol`、`vol`、`spread`。
 
@@ -313,15 +316,13 @@ python3 Mt5ImportAllKline.py AUDUSD_1H_202603080000_202603120300.csv \
   --apply
 ```
 
-使用自定义 Access Key（非 IAM Role 场景）：
+优先使用 AWS SDK 已配置的短期凭据或 IAM Role。不要把长期 Access Key 放进命令行参数、脚本或 shell 历史。
 
 ```bash
 python3 Mt5ImportAllKline.py AUDUSD_1H_202603080000_202603120300.csv \
   --target s3 --input-time mt5 \
   --s3-bucket my-kline-bucket \
   --aws-region us-east-1 \
-  --aws-access-key-id AKIAXXXXXXXX \
-  --aws-secret-access-key YYYYYYYY \
   --apply
 ```
 
@@ -334,7 +335,7 @@ R2 使用 S3 兼容接口（`boto3`），需提供 Account ID 和 API Token。
 **在 Cloudflare Dashboard 获取：**
 
 1. 进入 R2 → 管理 API 令牌 → 创建令牌（读+写）
-2. 获得 Access Key ID、Secret Access Key 和 Account ID
+2. 记录 Account ID，并为导入创建最小权限、可撤销的 R2 API Token。此工具将凭据作为命令行参数传入，可能被进程列表读取。仅在隔离主机使用短期凭据，不要把 Token 内容写入命令历史或仓库。
 
 ```bash
 python3 Mt5ImportAllKline.py AUDUSD_1H_202603080000_202603120300.csv \
@@ -365,20 +366,18 @@ kline/AUDUSD/1H/AUDUSD_1H_202603080000_202603120300.csv
 
 ## 批量导入（全部 CSV 文件）
 
-将 MT5 导出的 `kline/` 目录中所有文件批量导入 MySQL：
+将 MT5 导出的 `kline/` 目录中所有文件批量导入 MySQL。批量模式会对每个文件重复执行导入。MySQL 写入会先删除文件时间范围内的数据再插入，开始前先用默认 dry-run 检查计划、确认目标库并做好可恢复备份。不要对生产历史数据直接批量运行：
 
 ```bash
 cd /path/to/kline-tools
+set -o pipefail
 
-find kline -name "*.csv" | sort | while read f; do
+find kline -name "*.csv" | sort | while IFS= read -r f; do
   python3 Mt5ImportAllKline.py "$f" \
     --target mysql --input-time mt5 \
-    --host localhost --port 3306 --user root --password root --database bladex \
-    --apply
-done 2>&1 | grep -E "MySQL 导入完成|Error|Traceback" | tee /tmp/kline_import.log
-
-echo "=== 导入完成 ==="
-echo "成功: $(grep -c '导入完成' /tmp/kline_import.log) 个文件"
+    --host localhost --port 3306 --user kline_import --password "$KLINE_DB_PASSWORD" --database bladex \
+    --apply || exit 1
+done | tee /tmp/kline_import.log
 ```
 
 **验证导入结果：**
@@ -421,7 +420,7 @@ FROM market_symbol_kline;
 | `--host` | ✅（mysql） | — | 数据库主机 |
 | `--port` | ✅（mysql） | — | 端口 |
 | `--user` | ✅（mysql） | — | 用户名 |
-| `--password` | — | `''` | 密码 |
+| `--password` | — | 空字符串 | MySQL 密码。当前以命令行参数接收，可能被系统进程列表读取，仅用于隔离或本地测试，禁止用于生产凭据 |
 | `--database` | ✅（mysql） | — | 库名 |
 | `--delete-floor-hour` | — | false | 删除起点向下取整到整点 |
 | `--delete-lookback-hours` | — | `0` | 删除起点额外向前回溯小时数 |

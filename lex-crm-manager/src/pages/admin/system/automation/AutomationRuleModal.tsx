@@ -14,7 +14,6 @@ import {
   Row,
   Select,
   Space,
-  Switch,
   Tag,
   Typography
 } from 'antd'
@@ -60,7 +59,6 @@ export interface AutomationRuleModalProps {
 
 interface AutomationFormValues {
   name: string
-  enabled: boolean
   triggerEvent: AutomationTriggerEvent
   accountGroupWildcard: string
   cooldownSec: number
@@ -123,7 +121,6 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
     if (initialRecord) {
       form.setFieldsValue({
         name: initialRecord.name,
-        enabled: initialRecord.enabled,
         triggerEvent: initialRecord.triggerEvent,
         accountGroupWildcard: initialRecord.accountGroupWildcard || '*',
         cooldownSec: initialRecord.cooldownSec,
@@ -135,7 +132,6 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
     } else {
       form.resetFields()
       form.setFieldsValue({
-        enabled: true,
         triggerEvent: 'ACCOUNT_DEPOSIT',
         accountGroupWildcard: '*',
         cooldownSec: 60
@@ -145,8 +141,8 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
         {
           id: `act_${Date.now()}`,
           type: 'CONFIG',
-          targetField: 'ACCOUNT_GROUP',
-          targetValue: 'Real/VIP'
+          targetField: 'TRADE_LICENSE',
+          targetValue: 'DISABLED'
         }
       ])
     }
@@ -322,7 +318,7 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
   const handleAddAction = (type: AutomationActionType) => {
     const id = `act_${Date.now()}_${actions.length}`
     if (type === 'CONFIG') {
-      setActions((prev) => [...prev, { id, type: 'CONFIG', targetField: 'LEVERAGE', targetValue: '200' }])
+      setActions((prev) => [...prev, { id, type: 'CONFIG', targetField: 'TRADE_LICENSE', targetValue: 'DISABLED' }])
     } else if (type === 'BALANCE') {
       setActions((prev) => [
         ...prev,
@@ -366,7 +362,12 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
         message.error(extractTradeEngineError(res, 'Webhook 测试失败'))
         return
       }
-      message.success(`Webhook 测试成功：HTTP ${res.data?.statusCode ?? 200}（${res.data?.latencyMs ?? 0} ms）`)
+      const status = res.data?.statusCode
+      if (typeof status !== 'number' || !Number.isInteger(status) || status < 200 || status >= 300) {
+        message.error(status ? `Webhook 测试失败，HTTP ${status}` : 'Webhook 测试未返回有效的 HTTP 状态码')
+        return
+      }
+      message.success(`Webhook 测试成功，HTTP ${status}`)
     } finally {
       setTestingWebhookId(null)
     }
@@ -377,7 +378,7 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
     const payload: SaveAutomationRulePayload = {
       id: initialRecord?.id,
       name: values.name.trim(),
-      enabled: values.enabled,
+      enabled: initialRecord?.enabled ?? false,
       phase: 'PHASE_1_ACCOUNT',
       triggerEvent: values.triggerEvent,
       accountGroupWildcard: values.accountGroupWildcard || '*',
@@ -397,11 +398,11 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
     setSubmitting(true)
     try {
       const res = await saveAutomationRule(payload)
-      if (!res?.success) {
-        message.error(extractTradeEngineError(res, '保存自动化规则失败，服务端未生效'))
+      if (!res?.success || !res.data?.id || res.data.enabled !== payload.enabled) {
+        message.error(res?.success ? '未能确认自动化配置已保存' : extractTradeEngineError(res, '保存自动化配置失败'))
         return
       }
-      message.success(initialRecord ? '自动化规则已更新' : '自动化规则已创建')
+      message.success('自动化配置已保存')
       onSaved()
     } finally {
       setSubmitting(false)
@@ -418,14 +419,14 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
       confirmLoading={submitting}
       onCancel={onCancel}
       onOk={handleSubmit}
-      okText="保存规则"
+      okText="保存配置"
       cancelText="取消"
     >
       <Alert
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="账户类自动化规则：当账户触发指定事件且满足嵌套 AND/OR 条件树时，按序执行配置变更 / 资金调整 / 持仓控制 / Webhook 回调。"
+        message="已启用的规则在后续事件中生效。账户状态和交易权限支持 ENABLE 或 DISABLED，其他动作仅可保存草稿。手动测试 Webhook 会发送真实请求。"
       />
 
       <Form form={form} layout="vertical">
@@ -441,8 +442,8 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
             </Form.Item>
           </Col>
           <Col span={6}>
-            <Form.Item name="enabled" label="启用状态" valuePropName="checked">
-              <Switch checkedChildren="启用" unCheckedChildren="禁用" />
+            <Form.Item label="配置标记">
+              <Tag>{initialRecord?.enabled ? '已启用' : '停用'}</Tag>
             </Form.Item>
           </Col>
           <Col span={12}>
@@ -451,7 +452,7 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
                 treeData={accountGroupTree}
                 multiple
                 showPreviewButton
-                previewModalTitle="浏览生效账户组"
+                previewModalTitle="浏览匹配账户组"
                 placeholder="例如 Real/*, !Demo/*"
               />
             </Form.Item>
@@ -548,7 +549,7 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
                   <Col span={14}>
                     <Input
                       size="small"
-                      placeholder="目标值（如 Real/VIP 或 200 或 ONLY_CLOSE）"
+                      placeholder="目标值（如 ENABLE 或 DISABLED）"
                       value={act.targetValue}
                       onChange={(e) => updateAction(act.id, { ...act, targetValue: e.target.value })}
                     />

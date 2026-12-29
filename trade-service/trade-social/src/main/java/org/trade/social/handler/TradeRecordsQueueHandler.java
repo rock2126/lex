@@ -62,7 +62,7 @@ import java.util.Map;
  *
  * <p>Consumes {@code List<TradeRecordsEntity>} (or a single {@code TradeRecordsEntity}) published by
  * {@code TradeServiceImpl.saveTradeData} on {@link RabbitMqConstant#FOLLOW_TRADE_RECORDS_QUEUE}.
- * Guarded by {@code vts.follow.enabled} (default {@code false}).
+ * Guarded by {@code lex.follow.enabled} (default {@code false}).
  *
  * @author yangkai.shen
  */
@@ -77,7 +77,7 @@ public class TradeRecordsQueueHandler {
 	private static final int DEFAULT_VOLUME_SCALE = 2;
 	private static final Gson SYMBOL_CONF_GSON = new Gson();
 
-	@Value("${vts.follow.enabled:false}")
+	@Value("${lex.follow.enabled:false}")
 	private boolean followEnabled = false;
 
 	@Autowired
@@ -105,7 +105,7 @@ public class TradeRecordsQueueHandler {
 		final boolean redelivered = Boolean.TRUE.equals(message.getMessageProperties().isRedelivered());
 
 		if (!followEnabled) {
-			log.debug("Copy-trading trade records consumer disabled (vts.follow.enabled=false), acking deliveryTag={}", deliveryTag);
+			log.debug("Copy-trading trade records consumer disabled (lex.follow.enabled=false), acking deliveryTag={}", deliveryTag);
 			safeAck(channel, deliveryTag);
 			return;
 		}

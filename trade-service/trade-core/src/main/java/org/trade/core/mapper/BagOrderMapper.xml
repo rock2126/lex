@@ -87,7 +87,7 @@
         </if>
         <!-- 持仓时间筛选（秒）-->
         <if test="bagOrderSearch.bagOrderTime != null">
-            and (TIME_TO_SEC(b.finish_time) - TIME_TO_SEC(b.create_time)) &lt; #{bagOrderSearch.bagOrderTime}
+            and b.finish_time >= b.create_time and TIMESTAMPDIFF(SECOND, b.create_time, b.finish_time) &lt; #{bagOrderSearch.bagOrderTime}
         </if>
         <!-- 筛选真实模拟-->
         <if test="bagOrderSearch.isSimulate != null">

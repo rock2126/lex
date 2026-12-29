@@ -18,6 +18,7 @@ export default function List() {
       <StandardTable
         columns={getColumns()}
         showOptionColumn
+        renderDeleteBtn={(record, _index, _action, button) => (record.status === 'SENDING' ? null : button)}
         tableExtraRender={() => (
           <AddButton
             onClick={() => {

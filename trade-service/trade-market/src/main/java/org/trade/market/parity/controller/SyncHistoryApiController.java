@@ -19,6 +19,7 @@ import org.trade.market.parity.dto.SyncHistoryDTOs.QuoteSyncHistoryItem;
 import org.trade.market.parity.dto.SyncHistoryDTOs.QuoteSyncHistoryParams;
 import org.trade.market.parity.dto.SyncHistoryDTOs.QuoteSyncLogEntry;
 import org.trade.market.parity.dto.SyncHistoryDTOs.QuoteSyncTaskConfig;
+import org.trade.market.parity.dto.SyncHistoryDTOs.QuoteSyncRoute;
 import org.trade.market.parity.service.SyncHistoryParityService;
 
 import java.util.List;
@@ -40,7 +41,16 @@ public class SyncHistoryApiController extends BladeController {
 		return R.data(service.list(params));
 	}
 
+	@GetMapping("/routes")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMINISTRATOR)
+	@ApiOperationSupport(order = 5)
+	@Operation(summary = "可用的 MT5 历史报价源与品种映射")
+	public R<List<QuoteSyncRoute>> routes() {
+		return R.data(service.routes());
+	}
+
 	@PostMapping("/start")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMINISTRATOR)
 	@ApiOperationSupport(order = 2)
 	@Operation(summary = "启动报价异步同步任务（单租户并发度=1限制）")
 	public R<QuoteSyncHistoryItem> start(@RequestBody QuoteSyncTaskConfig body) {
@@ -48,6 +58,7 @@ public class SyncHistoryApiController extends BladeController {
 	}
 
 	@PostMapping("/stop")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMINISTRATOR)
 	@ApiOperationSupport(order = 3)
 	@Operation(summary = "停止运行中的报价同步任务")
 	public R<QuoteSyncHistoryItem> stop(@RequestBody Map<String, String> body) {

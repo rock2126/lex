@@ -1,6 +1,10 @@
-# OrbStack 数据库比对与初始化整理（2026-12-01）
+# LEX · OrbStack 数据库比对与初始化整理（历史记录，2026-12-01）
 
-先只读比对运行中的 `vts-mysql`；随后按授权修复角色菜单关联，以修复后的实际库为 v2 基线。全新验证库使用 MySQL 8.0、隔离网络和临时数据卷。
+> 以下结果反映 2026-12-01 当时的源库和回归环境，不代表当前数据库或部署状态。基线后续已演进，当前结构版本与对象数量请以 `deploy/database/baseline/manifest.json` 和现场审计为准。
+
+本文按 LEX 命名展示历史容器和表名，以下为原日期的结果，未在当前环境重跑。
+
+先只读比对运行中的 `lex-mysql`；随后按授权修复角色菜单关联，以修复后的实际库为 v2 基线。全新验证库使用 MySQL 8.0、隔离网络和临时数据卷。
 
 ## 完整覆盖
 
@@ -95,7 +99,7 @@
 | `bladex.trade_symbol_conf` | 180 |
 | `bladex.trade_symbol_group` | 5 |
 | `bladex.trade_symbols` | 36 |
-| `bladex.vts_website` | 0 |
+| `bladex.lex_website` | 0 |
 | `xxl-job-v2.4.1.xxl_job_group` | 6 |
 | `xxl-job-v2.4.1.xxl_job_info` | 16 |
 | `xxl-job-v2.4.1.xxl_job_lock` | 1 |

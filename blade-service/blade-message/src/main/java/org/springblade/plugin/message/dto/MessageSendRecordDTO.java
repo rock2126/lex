@@ -6,6 +6,7 @@ import org.springblade.plugin.message.enums.MessageStatusEnum;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.Date;
+import java.util.List;
 
 @Data
 public class MessageSendRecordDTO {
@@ -20,7 +21,13 @@ public class MessageSendRecordDTO {
 	@Schema(description = "状态（SENDING待发送，SUCCESS已发送，FAIL发送失败）")
 	private MessageStatusEnum status;
 
+	@Schema(description = "多选发送状态")
+	private List<MessageStatusEnum> statuses;
+
 	@Schema(description = "标题")
 	private String title;
+
+	@Schema(description = "发布人账号、接收人或组 ID")
+	private String actor;
 
 }

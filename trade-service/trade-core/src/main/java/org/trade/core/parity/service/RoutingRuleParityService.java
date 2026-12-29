@@ -53,9 +53,9 @@ public class RoutingRuleParityService {
 				.or().like(RoutingRuleEntity::getRemark, kw));
 		}
 		if (enabled != null) {
-			wrapper.eq(RoutingRuleEntity::getEnabled, Boolean.TRUE.equals(enabled) ? 1 : 0);
+			wrapper.eq(RoutingRuleEntity::getEnabled, enabled ? 1 : 0);
 		}
-		return ruleMapper.selectList(wrapper).stream().map(this::toDTO).toList();
+		return ruleMapper.selectList(wrapper).stream().map(RoutingRuleParityService::toDTO).toList();
 	}
 
 	@Transactional(rollbackFor = Exception.class)
@@ -89,7 +89,7 @@ public class RoutingRuleParityService {
 		}
 
 		entity.setName(payload.getName().trim());
-		entity.setEnabled(Boolean.FALSE.equals(payload.getEnabled()) ? 0 : 1);
+		if (isNew || payload.getEnabled()!=null) entity.setEnabled(Boolean.TRUE.equals(payload.getEnabled()) ? 1 : 0);
 		entity.setConditionsJson(ParityJsonSupport.toJson(payload.getConditions() != null ? payload.getConditions() : Collections.emptyList()));
 		entity.setActionType(payload.getActionType().trim().toUpperCase(Locale.ROOT));
 		entity.setTargetGatewayId(payload.getTargetGatewayId());
@@ -102,10 +102,10 @@ public class RoutingRuleParityService {
 		entity.setUpdateUser(userId);
 		entity.setUpdateTime(now);
 
-		if (isNew) {
-			ruleMapper.insert(entity);
-		} else {
-			ruleMapper.updateById(entity);
+		if (Integer.valueOf(1).equals(entity.getEnabled())) validateExecution(entity);
+		int saved = isNew ? ruleMapper.insert(entity) : ruleMapper.updateById(entity);
+		if (saved != 1) {
+			throw new ServiceException("路由规则未保存");
 		}
 		return toDTO(entity);
 	}
@@ -125,9 +125,11 @@ public class RoutingRuleParityService {
 		if (enabled == null) {
 			throw new ServiceException("enabled 参数不能为空");
 		}
+
 		String tenantId = ParityJsonSupport.requireTenantId();
 		RoutingRuleEntity entity = requireOwned(idStr, tenantId);
-		entity.setEnabled(Boolean.TRUE.equals(enabled) ? 1 : 0);
+		if (enabled) validateExecution(entity);
+		entity.setEnabled(enabled ? 1 : 0);
 		entity.setUpdateUser(AuthUtil.getUserId());
 		entity.setUpdateTime(LocalDateTime.now());
 		return ruleMapper.updateById(entity) > 0;
@@ -149,7 +151,8 @@ public class RoutingRuleParityService {
 			RoutingRuleEntity entity = ruleMapper.selectOne(new LambdaQueryWrapper<RoutingRuleEntity>()
 				.eq(RoutingRuleEntity::getId, id)
 				.eq(RoutingRuleEntity::getTenantId, tenantId)
-				.eq(RoutingRuleEntity::getIsDeleted, 0));
+				.eq(RoutingRuleEntity::getIsDeleted, 0)
+				.last("FOR UPDATE"));
 			if (entity != null) {
 				entity.setPriority(i + 1);
 				entity.setUpdateUser(userId);
@@ -200,6 +203,13 @@ public class RoutingRuleParityService {
 		return voPage;
 	}
 
+	private void validateExecution(RoutingRuleEntity entity) {
+		RoutingRule rule = toDTO(entity);
+		OrderRouting.validateActivation(rule);
+		if ("GATEWAY".equals(rule.getActionType()) && ruleMapper.gateway(entity.getTenantId(), rule.getTargetGatewayId()) == null)
+			throw new ServiceException("请先绑定有效的交易网关和对冲源");
+	}
+
 	public static void validateRule(RoutingRule payload) {
 		if (payload == null || !StringUtils.hasText(payload.getName())) {
 			throw new ServiceException("路由规则名称不能为空");
@@ -242,14 +252,15 @@ public class RoutingRuleParityService {
 		RoutingRuleEntity entity = ruleMapper.selectOne(new LambdaQueryWrapper<RoutingRuleEntity>()
 			.eq(RoutingRuleEntity::getId, id)
 			.eq(RoutingRuleEntity::getTenantId, tenantId)
-			.eq(RoutingRuleEntity::getIsDeleted, 0));
+			.eq(RoutingRuleEntity::getIsDeleted, 0)
+			.last("FOR UPDATE"));
 		if (entity == null) {
 			throw new ServiceException("路由规则不存在");
 		}
 		return entity;
 	}
 
-	private RoutingRule toDTO(RoutingRuleEntity entity) {
+	static RoutingRule toDTO(RoutingRuleEntity entity) {
 		RoutingRule dto = new RoutingRule();
 		dto.setId(entity.getId() != null ? String.valueOf(entity.getId()) : null);
 		dto.setName(entity.getName());

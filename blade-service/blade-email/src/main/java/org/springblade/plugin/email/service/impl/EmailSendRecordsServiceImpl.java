@@ -1,5 +1,6 @@
 package org.springblade.plugin.email.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springblade.core.redis.lock.RedisLock;
@@ -43,19 +44,10 @@ public class EmailSendRecordsServiceImpl extends ServiceImpl<EmailSendRecordsMap
 
 	@Override
 	public Boolean saveOrUpdate(EmailSendRecordAddDTO dto) {
-		if (dto.getTitle() == null || dto.getTitle().isBlank() || dto.getContent() == null || dto.getContent().isBlank()
-			|| dto.getTitle().length() > 512 || dto.getTitle().contains("\r") || dto.getTitle().contains("\n")
-			|| dto.getRecipientType() == null || dto.getImmediateSend() == null) {
-			return false;
-		}
+		if (dto.getId() != null) return false;
 		Date now = new Date();
-		if (dto.getImmediateSend() == SendTimeEnum.SCHEDULED
-			&& (dto.getScheduledTime() == null || !dto.getScheduledTime().after(now))) {
-			return false;
-		}
-		EmailSendRecordsEntity record = new EmailSendRecordsEntity();
-		BeanUtils.copyProperties(dto, record);
-		if (!recipients(record).valid()) return false;
+		EmailSendRecordsEntity record = validatedRecord(dto, now);
+		if (record == null) return false;
 		if (record.getImmediateSend() == SendTimeEnum.IMMEDIATE) record.setScheduledTime(now);
 		record.setStatus(MessageStatusEnum.SENDING);
 		Long senderId = AuthUtil.getUserId();
@@ -64,6 +56,57 @@ public class EmailSendRecordsServiceImpl extends ServiceImpl<EmailSendRecordsMap
 		record.setCreateTime(now);
 		record.setIsDeleted(0);
 		return super.save(record);
+	}
+
+	private EmailSendRecordsEntity validatedRecord(EmailSendRecordAddDTO dto, Date now) {
+		if (dto.getTitle() == null || dto.getTitle().isBlank() || dto.getContent() == null || dto.getContent().isBlank()
+			|| dto.getTitle().length() > 512 || dto.getTitle().contains("\r") || dto.getTitle().contains("\n")
+			|| dto.getRecipientType() == null || dto.getImmediateSend() == null) {
+			return null;
+		}
+		if (dto.getImmediateSend() == SendTimeEnum.SCHEDULED
+			&& (dto.getScheduledTime() == null || !dto.getScheduledTime().after(now))) {
+			return null;
+		}
+		EmailSendRecordsEntity record = new EmailSendRecordsEntity();
+		BeanUtils.copyProperties(dto, record);
+		if (!recipients(record).valid()) return null;
+		return record;
+	}
+
+	private UpdateWrapper<EmailSendRecordsEntity> pendingSchedule(Long id) {
+		Long actor = AuthUtil.getUserId();
+		String tenant = AuthUtil.getTenantId();
+		if (id == null || id <= 0 || actor == null || actor <= 0 || tenant == null || tenant.isBlank()) {
+			throw new IllegalArgumentException("Invalid schedule or sender");
+		}
+		Date now = new Date();
+		return new UpdateWrapper<EmailSendRecordsEntity>()
+			.eq("id", id).eq("create_user", actor).eq("is_deleted", 0)
+			.apply("create_user IN (SELECT id FROM blade_user WHERE tenant_id = {0} AND is_deleted = 0)", tenant)
+			.eq("status", MessageStatusEnum.SENDING.getStatus())
+			.eq("immediate_send", SendTimeEnum.SCHEDULED.getStatus()).gt("scheduled_time", now)
+			.set("update_user", actor).set("update_time", now);
+	}
+
+	@Override
+	@RedisLock(value = KeyConstant.PROCESS_MSG_LOCK_A)
+	public boolean editScheduled(EmailSendRecordAddDTO dto) {
+		if (dto.getId() == null || dto.getId() <= 0 || dto.getImmediateSend() != SendTimeEnum.SCHEDULED
+			|| validatedRecord(dto, new Date()) == null) return false;
+		return baseMapper.update(null, pendingSchedule(dto.getId())
+			.eq("recipient_type", dto.getRecipientType().getCode())
+			.eq(dto.getUserUid() != null, "user_uid", dto.getUserUid())
+			.eq(dto.getClientGroupIds() != null, "client_group_ids", dto.getClientGroupIds())
+			.eq(dto.getAccountGroupId() != null, "account_group_id", dto.getAccountGroupId())
+			.set("title", dto.getTitle()).set("content", dto.getContent())
+			.set("scheduled_time", dto.getScheduledTime())) == 1;
+	}
+
+	@Override
+	@RedisLock(value = KeyConstant.PROCESS_MSG_LOCK_A)
+	public boolean cancelScheduled(Long id) {
+		return baseMapper.update(null, pendingSchedule(id).set("status", MessageStatusEnum.CANCELLED.getStatus())) == 1;
 	}
 
 	@Override

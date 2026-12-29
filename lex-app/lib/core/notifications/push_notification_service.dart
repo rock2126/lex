@@ -56,8 +56,8 @@ class PushNotificationService {
   final FlutterSecureStorage _storage;
   final String _platform;
   final state = ValueNotifier(PushState.idle);
-  static const _installationKey = 'vts.push.installation.v1';
-  static const _bindingKey = 'vts.push.binding.v1';
+  static const _installationKey = 'lex.push.installation.v1';
+  static const _bindingKey = 'lex.push.binding.v1';
   StreamSubscription<String>? _refresh;
   Future<void> _queue = Future.value();
   bool _active = false;

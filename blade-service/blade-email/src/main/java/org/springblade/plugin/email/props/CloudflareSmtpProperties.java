@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Cloudflare Email Sending SMTP configuration.
  */
 @Data
-@ConfigurationProperties(prefix = "vts.email.cloudflare")
+@ConfigurationProperties(prefix = "lex.email.cloudflare")
 public class CloudflareSmtpProperties {
 
 	private String token;

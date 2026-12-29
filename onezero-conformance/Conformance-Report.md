@@ -1,4 +1,7 @@
-# oneZero FIX 4.4 Taker Conformance Test Report
+# LEX integration archive · oneZero FIX 4.4 Taker Conformance Test Report
+
+> This historical submission names the company and FIX engine used in the original test. LEX certification requires a separate result for its registered sessions. [LEX test guide](../docs/Onezero-FIX-Test-Guide.md)
+
 
 **Document classification:** Vendor Conformance Submission
 **Report version:** 1.2

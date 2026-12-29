@@ -1,5 +1,5 @@
 {
-  "baseline": "20261225-orbstack-full-v14",
+  "baseline": "20261228-lex-v15",
   "schema": {
     "objects": [
       [
@@ -1229,6 +1229,13 @@
       ],
       [
         "bladex",
+        "lex_website",
+        "BASE TABLE",
+        "InnoDB",
+        "utf8mb4_0900_ai_ci"
+      ],
+      [
+        "bladex",
         "license_current_auth",
         "BASE TABLE",
         "InnoDB",
@@ -1625,13 +1632,6 @@
         "VIEW",
         null,
         null
-      ],
-      [
-        "bladex",
-        "vts_website",
-        "BASE TABLE",
-        "InnoDB",
-        "utf8mb4_0900_ai_ci"
       ],
       [
         "xxl-job-v2.4.1",
@@ -26617,6 +26617,102 @@
       ],
       [
         "bladex",
+        "lex_website",
+        "id",
+        "bigint",
+        "NO",
+        null,
+        "",
+        null,
+        "",
+        "ID"
+      ],
+      [
+        "bladex",
+        "lex_website",
+        "blog_type",
+        "varchar(255)",
+        "YES",
+        null,
+        "",
+        "utf8mb4_0900_ai_ci",
+        "",
+        "类型"
+      ],
+      [
+        "bladex",
+        "lex_website",
+        "title_cn",
+        "varchar(512)",
+        "YES",
+        null,
+        "",
+        "utf8mb4_0900_ai_ci",
+        "",
+        "标题(中文)"
+      ],
+      [
+        "bladex",
+        "lex_website",
+        "content_cn",
+        "text",
+        "YES",
+        null,
+        "",
+        "utf8mb4_0900_ai_ci",
+        "",
+        "内容(中文)"
+      ],
+      [
+        "bladex",
+        "lex_website",
+        "title_en",
+        "varchar(500)",
+        "YES",
+        null,
+        "",
+        "utf8mb4_0900_ai_ci",
+        "",
+        "标题(英文)"
+      ],
+      [
+        "bladex",
+        "lex_website",
+        "content_en",
+        "text",
+        "YES",
+        null,
+        "",
+        "utf8mb4_0900_ai_ci",
+        "",
+        "内容(英文)"
+      ],
+      [
+        "bladex",
+        "lex_website",
+        "send_time",
+        "datetime",
+        "YES",
+        null,
+        "",
+        null,
+        "",
+        "发送时间"
+      ],
+      [
+        "bladex",
+        "lex_website",
+        "create_time",
+        "timestamp",
+        "NO",
+        "CURRENT_TIMESTAMP",
+        "DEFAULT_GENERATED",
+        null,
+        "",
+        "创建时间"
+      ],
+      [
+        "bladex",
         "license_current_auth",
         "id",
         "bigint",
@@ -33593,7 +33689,7 @@
         "server_name",
         "varchar(32)",
         "NO",
-        "VTS",
+        "LEX",
         "",
         "utf8mb4_general_ci",
         "",
@@ -33881,7 +33977,7 @@
         "server_name",
         "varchar(32)",
         "NO",
-        "VTS",
+        "LEX",
         "",
         "utf8mb4_general_ci",
         "",
@@ -36850,102 +36946,6 @@
         "utf8mb4_bin",
         "",
         ""
-      ],
-      [
-        "bladex",
-        "vts_website",
-        "id",
-        "bigint",
-        "NO",
-        null,
-        "",
-        null,
-        "",
-        "ID"
-      ],
-      [
-        "bladex",
-        "vts_website",
-        "blog_type",
-        "varchar(255)",
-        "YES",
-        null,
-        "",
-        "utf8mb4_0900_ai_ci",
-        "",
-        "类型"
-      ],
-      [
-        "bladex",
-        "vts_website",
-        "title_cn",
-        "varchar(512)",
-        "YES",
-        null,
-        "",
-        "utf8mb4_0900_ai_ci",
-        "",
-        "标题(中文)"
-      ],
-      [
-        "bladex",
-        "vts_website",
-        "content_cn",
-        "text",
-        "YES",
-        null,
-        "",
-        "utf8mb4_0900_ai_ci",
-        "",
-        "内容(中文)"
-      ],
-      [
-        "bladex",
-        "vts_website",
-        "title_en",
-        "varchar(500)",
-        "YES",
-        null,
-        "",
-        "utf8mb4_0900_ai_ci",
-        "",
-        "标题(英文)"
-      ],
-      [
-        "bladex",
-        "vts_website",
-        "content_en",
-        "text",
-        "YES",
-        null,
-        "",
-        "utf8mb4_0900_ai_ci",
-        "",
-        "内容(英文)"
-      ],
-      [
-        "bladex",
-        "vts_website",
-        "send_time",
-        "datetime",
-        "YES",
-        null,
-        "",
-        null,
-        "",
-        "发送时间"
-      ],
-      [
-        "bladex",
-        "vts_website",
-        "create_time",
-        "timestamp",
-        "NO",
-        "CURRENT_TIMESTAMP",
-        "DEFAULT_GENERATED",
-        null,
-        "",
-        "创建时间"
       ],
       [
         "xxl-job-v2.4.1",
@@ -42949,6 +42949,17 @@
       ],
       [
         "bladex",
+        "lex_website",
+        "PRIMARY",
+        0,
+        1,
+        "id",
+        "A",
+        null,
+        "BTREE"
+      ],
+      [
+        "bladex",
         "license_current_auth",
         "PRIMARY",
         0,
@@ -44235,17 +44246,6 @@
         "BTREE"
       ],
       [
-        "bladex",
-        "vts_website",
-        "PRIMARY",
-        0,
-        1,
-        "id",
-        "A",
-        null,
-        "BTREE"
-      ],
-      [
         "xxl-job-v2.4.1",
         "xxl_job_group",
         "PRIMARY",
@@ -45243,6 +45243,7 @@
     "bladex.crm_client_group": 1,
     "bladex.crm_manager": 2,
     "bladex.im_faq": 24,
+    "bladex.lex_website": 0,
     "bladex.market_quote_provider": 2,
     "bladex.market_quote_source": 3,
     "bladex.market_quote_source_sub_alias": 12,
@@ -45257,7 +45258,6 @@
     "bladex.trade_symbol_conf": 336,
     "bladex.trade_symbol_group": 5,
     "bladex.trade_symbols": 56,
-    "bladex.vts_website": 0,
     "xxl-job-v2.4.1.xxl_job_group": 6,
     "xxl-job-v2.4.1.xxl_job_info": 17,
     "xxl-job-v2.4.1.xxl_job_lock": 1,
@@ -45282,22 +45282,22 @@
     "bladex.agent_account_group": "2d353f7ce5f314e3a7fb22bb6cd9cefd3834907e98e915899875946fdf57d4fa",
     "bladex.agent_trade_symbol_group": "8716e1e05823fb7ebb91c3f617c7c3930671874ffd7c13b4da8fe8b76d9da88e",
     "bladex.agent_trade_symbols": "6c993435161cbf4e2fe02e0a21be6c6933d7a164ed978b7af4a0ec0de93996e9",
-    "bladex.blade_client": "ef80c19d541a92919652431c35b82db62d6098fbe67cb2e7cda6d6290fc2d932",
+    "bladex.blade_client": "fdb230e9a1f4a4316d9f628b6b13b05c97c7e9d6d3c4818e9913d1f765425630",
     "bladex.blade_country": "618ad20e92a1c7aa02d441659fa1c714f7bf298f4dadb8e31703b91c250fbcfb",
     "bladex.blade_datasource": "7f769286f20dd8709f38cba8891b406f063feffb097a112e159fa15b870c59cc",
-    "bladex.blade_dept": "a3d8b7eb8fa3511212f15b2d783b0de14058ad959a2eb390e497ca72483bc3d3",
+    "bladex.blade_dept": "6d3c839ca544c16fa6fa7bb02c32768443a1e7626c790114910190c4b4872b6e",
     "bladex.blade_dict": "fff6a429ed7b4dbf56440a90b13a69d25b525383e96a8b0a50d13c32b4c90fac",
-    "bladex.blade_dict_biz": "2d96253f2575fe8a922e906437f52153ff77e30bb26d2a41e7423c8ed8aebaa7",
+    "bladex.blade_dict_biz": "d7459fd7d89cf321c70b80786ef218d9c3fc012470904851be7e4d8776d85d88",
     "bladex.blade_email_config": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "bladex.blade_email_plat_address": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "bladex.blade_email_plat_from": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "bladex.blade_email_strategy": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-    "bladex.blade_email_template": "907e912dd5a294a5a544199fed9d5060f7670fa3ea182869da0088928459df20",
-    "bladex.blade_menu": "6e8d962ccbcdf5dcb29f6d9d9655158b44e840bb13c882108a28a6f0710f0d35",
-    "bladex.blade_message_template": "eafb7551a42ed1112f29ff9f2b1fc7ba9ed07347012f023c73cc62287ec99658",
+    "bladex.blade_email_template": "4f7892d164f9d1dcf5253ba149f7dbea612a1e8942ffd6f8ac8f3addda178097",
+    "bladex.blade_menu": "bb7c651661c4eaf7f6bda256c4379f648253f444b5573d24241006424ca37dc1",
+    "bladex.blade_message_template": "7233cf6b01da1c536b0e022fd5f933ee364621db34125766ca3fb67e1a78783a",
     "bladex.blade_message_template_language": "03a4ef5dd3fcc2629418e369c2881ab0bec76defc9a6225e32a0d333c2442ada",
     "bladex.blade_notice": "310128823e75c968d6166bbf901321214440d8304843a01e2e06a89c07452a0a",
-    "bladex.blade_oss": "32929d2bc0166018da6223c343a3320e8ca3f7b32a01f0eb3b7a600c8f144bac",
+    "bladex.blade_oss": "8edd95054e28281400e4c41bc3cbee8f830b471f335772fb027a768078184159",
     "bladex.blade_param": "f89a6884fa78364010dd9bca1ed2645414535fb13d2531835b316a81ef5e75bf",
     "bladex.blade_post": "54ef5ecfb71dd85e0e4b1caabbc03d29bafc105f1f1d75a34338850fca90ece3",
     "bladex.blade_region": "0ce2d4826c00a6f30d8dbcb918080f5efcf9744a5858e678fed7d6d20b34121c",
@@ -45315,6 +45315,7 @@
     "bladex.crm_client_group": "87792c986e81bfc4c1bc86360e3ee63c28b9afaeb732ab7874959e42f97b2d1f",
     "bladex.crm_manager": "8fdae3718e4ceca7f33ff53a438410758e4ea8652076f35dc7c0bdcdc40b684a",
     "bladex.im_faq": "f2921f874e7864ffd11f00af988ed2985887ac39b3afb4158b10e846d08f612b",
+    "bladex.lex_website": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "bladex.market_quote_provider": "cf831f177a3cff7f4de49be77db1c32f3a731cc701a15dd3e5b08563ccce3f42",
     "bladex.market_quote_source": "d2954e3983a1c53a6a24ba0f8df5334afa3437e2e5d06b850441a7b829652c32",
     "bladex.market_quote_source_sub_alias": "02d76867adf5763385120a1d733adfa10a7f316bc7f1cf714c29d623e8b20a3d",
@@ -45329,9 +45330,8 @@
     "bladex.trade_symbol_conf": "02ad142f2533bcb80d885b3955215ed6123af44abedc7955753042f3ada83281",
     "bladex.trade_symbol_group": "8716e1e05823fb7ebb91c3f617c7c3930671874ffd7c13b4da8fe8b76d9da88e",
     "bladex.trade_symbols": "ca6c0c47542a06c703478ad798724f9fb4e6c7a971b586bf2062f48acc2c1b79",
-    "bladex.vts_website": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "xxl-job-v2.4.1.xxl_job_group": "7d201c7ef870ace72224ca218c07d2c1c617cb773b45a04f4d9709f94b767bf2",
-    "xxl-job-v2.4.1.xxl_job_info": "350666680543eeab7a24973816a7579e44aa5533874a4b976e77011e0e3cc9b3",
+    "xxl-job-v2.4.1.xxl_job_info": "d54de829fc8416a6685758ebe30c541fb2cba23441c78e25d00daef4b25b48db",
     "xxl-job-v2.4.1.xxl_job_lock": "3addec87328b1d7d56b16f8bc38ea70ac2ae5e97821d8e8fa2b67266eba51a76",
     "xxl-job-v2.4.1.xxl_job_user": "e57fcbf3c339039ab230b3bf42048d4cba888ec9c111134b12cb20749ca39a76"
   },
@@ -46386,6 +46386,12 @@
       "seeded_rows": 0,
       "purpose": "runtime rows excluded"
     },
+    "bladex.lex_website": {
+      "type": "BASE TABLE",
+      "source_rows": 0,
+      "seeded_rows": 0,
+      "purpose": "configuration"
+    },
     "bladex.license_current_auth": {
       "type": "BASE TABLE",
       "source_rows": 0,
@@ -46728,12 +46734,6 @@
       "seeded_rows": 0,
       "purpose": "runtime rows excluded"
     },
-    "bladex.vts_website": {
-      "type": "BASE TABLE",
-      "source_rows": 0,
-      "seeded_rows": 0,
-      "purpose": "configuration"
-    },
     "xxl-job-v2.4.1.xxl_job_group": {
       "type": "BASE TABLE",
       "source_rows": 6,
@@ -46784,11 +46784,11 @@
     }
   },
   "checksums": {
-    "validate-secrets.sql": "30a148149bd7da43aac72f02587820bd89fc21d0b9f15e878c8bedf4ed17bc78",
-    "private-slots.json": "2b2755da9660576c3b645f0aaf0a48779cbc7030a316afcd732813a8781ee15f",
-    "10-schema.sql": "f02f912097c1bb82b1c9412ad0b2b9321e2e8b43e7a58fd9af4a11ba7b966447",
+    "validate-secrets.sql": "08f19857fcd5fcc0a8a0b67d95ec3771f94e43bf11cefd84d38fd144df69e1e5",
+    "private-slots.json": "6a96dcd75640532c70a1a11340f53882520395059c4b61dafe8a4620acd00f07",
+    "10-schema.sql": "39d390ab153fb4fd0f5e7db2f39a209c0f79881515fa38941a41346245cfe6de",
     "00-databases.sql": "3dfeca9ca8b88ee77dd1424a890dab178823eece910459dd229ce6293ed55d5a",
-    "secrets.example.json": "c3151f995ecf294d9fd0eb2ffc107762fbd15d0622f54fb3b323a5faf68e5960",
-    "20-seed.sql": "3337885602e55442f39d97b929e9c79a7c407b04a17197e8ef2d5949cfe54dd3"
+    "secrets.example.json": "279362009966dae902158fd0511135e9b9ed0ba74acf27938250f4532449cc52",
+    "20-seed.sql": "3d882ad7b81b8ad7390544ad1f6b3c9e67a28058823a469e049aacd9749f9662"
   }
 }

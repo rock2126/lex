@@ -6,6 +6,7 @@ import type {
   GatewayLogItem,
   GatewayPositionOrderRecord,
   GatewayRecord,
+  GatewaySymbolBrowseItem,
   GatewaySymbolImportTask,
   GatewaySymbolSyncRequest,
   LpReportRecord,
@@ -17,12 +18,15 @@ import type {
 // Existing Real Backend Endpoints
 // ============================================================
 
-export async function getGatewayHedgeSymbols(quoteSourceCode: string) {
-  return request<API.Response<string[]>>('/api/trade-market/tradeMarket/hedge/symbols', {
-    method: 'GET',
-    params: { quoteSourceCode },
-    skipErrorHandler: true
-  })
+export async function browseGatewaySymbols(gatewayId: string) {
+  return request<API.Response<Pick<GatewaySymbolBrowseItem, 'sourceSymbol' | 'mappedSymbol'>[]>>(
+    '/api/trade-market/marketApi/gateway/symbols/browse',
+    {
+      method: 'GET',
+      params: { gatewayId },
+      skipErrorHandler: true
+    }
+  )
 }
 
 export interface HedgeReportQueryParams extends API.PageParam {
@@ -86,7 +90,7 @@ export async function reorderGateways(ids: string[]) {
 }
 
 export async function reconnectGateway(id: string) {
-  return request<API.Response<{ reconnectLatencyMs?: number }>>('/api/trade-market/marketApi/gateway/reconnect', {
+  return request<API.Response<{ connected: boolean; reconnectLatencyMs: number }>>('/api/trade-market/marketApi/gateway/reconnect', {
     method: 'POST',
     data: { id },
     skipErrorHandler: true
@@ -152,6 +156,20 @@ export interface GatewayHistoryQueryParams extends API.PageParam {
 
 export async function getGatewayHistory(params?: GatewayHistoryQueryParams) {
   return request<API.Response<API.PageResult<GatewayHistoryRecord>>>('/api/trade-market/marketApi/gateway/history', {
+    method: 'GET',
+    params,
+    skipErrorHandler: true
+  })
+}
+
+export interface GatewayAlerts {
+  config: GatewayAlertRuleConfig
+  timeoutCount: number
+  breachedSymbols: { symbol: string; totalRequests: number; rejectedCount: number; successRatePercent: string }[]
+}
+
+export async function getGatewayAlertConfig(params: GatewayHistoryQueryParams) {
+  return request<API.Response<GatewayAlerts>>('/api/trade-market/marketApi/gateway/history/alert-config', {
     method: 'GET',
     params,
     skipErrorHandler: true

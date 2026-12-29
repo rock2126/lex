@@ -39,7 +39,7 @@ export const getColumns = (): ProColumns<CrmTrading.ChannelListItem>[] => {
     },
     {
       title: <FormattedMessage id="mt.qudao" />,
-      dataIndex: 'channelId',
+      dataIndex: 'channelName',
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       copyable: false,

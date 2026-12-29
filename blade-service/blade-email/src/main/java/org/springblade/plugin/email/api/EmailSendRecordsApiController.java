@@ -33,6 +33,7 @@ import org.springblade.core.tool.utils.Func;
 import org.springblade.plugin.email.dto.EmailSendRecordAddDTO;
 import org.springblade.plugin.email.dto.EmailSendRecordDTO;
 import org.springblade.plugin.email.entity.EmailSendRecordsEntity;
+import org.springblade.plugin.email.enums.MessageStatusEnum;
 import org.springblade.plugin.email.service.IEmailSendRecordsService;
 import org.springblade.plugin.email.vo.EmailSendRecordsVO;
 import org.springframework.beans.BeanUtils;
@@ -79,13 +80,27 @@ public class EmailSendRecordsApiController extends BladeController {
 		return R.status(emailSendRecordsService.saveOrUpdate(emailSendRecordAddDTO));
 	}
 
+	@PostMapping("/update")
+	@ApiOperationSupport(order = 3)
+	@Operation(summary = "编辑本人尚未到期的定时发送")
+	public R<?> update(@Valid @RequestBody EmailSendRecordAddDTO dto) {
+		return R.status(emailSendRecordsService.editScheduled(dto));
+	}
+
+	@PostMapping("/cancel")
+	@ApiOperationSupport(order = 4)
+	@Operation(summary = "取消本人尚未到期的定时发送")
+	public R<?> cancel(@RequestParam Long id) {
+		return R.status(emailSendRecordsService.cancelScheduled(id));
+	}
+
 	/**
 	 * 消息模版 删除
 	 */
 	@PostMapping("/remove")
 	@Operation(summary = "邮件发送记录-删除", description = "传入ids")
 	public R remove(@Parameter(description = "主键集合", required = true) @RequestParam String ids) {
-		return R.status(emailSendRecordsService.remove(tenantRecords().in("id", Func.toLongList(ids))));
+		return R.status(emailSendRecordsService.remove(tenantRecords().ne("status", MessageStatusEnum.SENDING.getStatus()).in("id", Func.toLongList(ids))));
 	}
 
 	private QueryWrapper<EmailSendRecordsEntity> tenantRecords() {

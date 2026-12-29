@@ -1,89 +1,65 @@
-import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage } from '@umijs/max'
+import { Alert, Empty, Table } from 'antd'
+import { useEffect, useState } from 'react'
 
-import StandardTable from '@/components/Admin/StandardTable'
-import { getSymbolPriceList } from '@/services/api/market/symbol'
+import { tradeRecordTimestamp, tradeSecondTicks } from '@/pages/admin/quoteSource/model'
+import { getSymbolPrice } from '@/services/api/quoteSource'
 
-import { OrderInfo } from '.'
+type Props = { info: { symbol?: string; createTime?: string } }
 
-type Params = API.PageParam & { priceValueId: string }
+export default function CloseQuotePrice({ info: { symbol, createTime } }: Props) {
+  const queryTime = tradeRecordTimestamp(createTime)
+  const [rows, setRows] = useState<QuoteSource.SymbolPriceItem[]>([])
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
-type IProps = {
-  info: OrderInfo
-}
-
-export default function CloseQuotePrice({ info }: IProps) {
-  const priceValueId = info.priceValueId
-
-  const columns: ProColumns<MarketSymbol.SymbolPriceListItem>[] = [
-    // {
-    //   title: <FormattedMessage id="mt.riqi" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-    //   dataIndex: 'createTime',
-    //   hideInSearch: true, // 在 table的查询表单 中隐藏
-    //   ellipsis: false,
-    //   fieldProps: {
-    //     placeholder: ''
-    //   },
-    //   formItemProps: {
-    //     label: '' // 去掉form label
-    //   },
-    //   width: 150
-    // },
-    {
-      title: <FormattedMessage id="mt.bidPrice" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: 'sell',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200
-    },
-    {
-      title: <FormattedMessage id="mt.askPrice" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: 'buy',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 200
-    },
-    {
-      title: <FormattedMessage id="mt.jiaoyiliang" />, // 与 antd 中基本相同，但是支持通过传入一个方法
-      dataIndex: 'volume',
-      hideInSearch: true, // 在 table的查询表单 中隐藏
-      ellipsis: false,
-      fieldProps: {
-        placeholder: ''
-      },
-      formItemProps: {
-        label: '' // 去掉form label
-      },
-      width: 140,
-      align: 'right',
-      renderText(text, record, index, action) {
-        return Number(record.buySize || 0) + Number(record.sellSize || 0)
-      }
+  useEffect(() => {
+    if (!symbol || queryTime === undefined) return
+    let active = true
+    setLoading(true)
+    setError('')
+    setRows([])
+    getSymbolPrice({ symbol, queryTime })
+      .then((res) => {
+        if (!active) return
+        if (!res.success || !Array.isArray(res.data?.records)) throw new Error()
+        setRows(tradeSecondTicks(res.data.records, queryTime))
+      })
+      .catch(() => {
+        if (active) setError('读取成交时段的 Tick 归档失败')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
     }
-  ]
+  }, [symbol, queryTime])
 
+  if (!symbol || queryTime === undefined) return <Empty description="成交记录缺少品种或时间，无法查询报价" />
+  if (error) return <Alert type="error" message={error} />
   return (
-    <StandardTable
-      columns={columns}
-      ghost
-      hideSearch
-      cardProps={{ style: { padding: 0 } }}
-      scroll={{ x: 300 }}
-      action={{
-        query: (params: Params) => getSymbolPriceList({ ...params, priceValueId })
-      }}
-    />
+    <>
+      <Alert type="info" message="以下为成交记录创建当秒的归档行情，仅供参考，无法确认下单时使用的具体报价。" />
+      <Table<QuoteSource.SymbolPriceItem>
+        size="small"
+        rowKey="id"
+        loading={loading}
+        dataSource={rows}
+        locale={{ emptyText: '该秒无归档报价' }}
+        pagination={{ pageSize: 10, hideOnSinglePage: true }}
+        scroll={{ x: 540 }}
+        columns={[
+          {
+            title: '时间 (UTC+8)',
+            dataIndex: 'timestamp',
+            render: (value: number) => new Date(value + 8 * 3600000).toISOString().slice(11, 23)
+          },
+          { title: <FormattedMessage id="mt.bidPrice" />, dataIndex: 'bid' },
+          { title: <FormattedMessage id="mt.askPrice" />, dataIndex: 'ask' },
+          { title: '行情源', dataIndex: 'quoteSourceCode' }
+        ]}
+      />
+    </>
   )
 }

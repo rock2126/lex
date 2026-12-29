@@ -34,7 +34,7 @@ class _FaceVerificationPageState extends State<FaceVerificationPage> {
   }
 
   void _handleDeepLink(Uri uri) {
-    if (uri.scheme != 'vtsapp' || uri.host != 'kyc-result') return;
+    if (uri.scheme != 'lexapp' || uri.host != 'kyc-result') return;
     final token =
         uri.queryParameters['BizToken'] ?? uri.queryParameters['bizToken'];
     if (token == null || token.isEmpty || !mounted) return;
@@ -74,7 +74,7 @@ class _FaceVerificationPageState extends State<FaceVerificationPage> {
           .postJson('/api/trade-crm/crmClient/face/getFaceAuthUrl', {
         'idCard': widget.idCard,
         'name': widget.name,
-        'redirectUrl': 'vtsapp://kyc-result'
+        'redirectUrl': 'lexapp://kyc-result'
       });
       final raw = data['url'] ?? data['Url'];
       final url = raw is String ? Uri.tryParse(raw) : null;

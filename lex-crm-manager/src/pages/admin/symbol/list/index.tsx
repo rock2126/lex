@@ -55,7 +55,7 @@ function toTreeSelectOptions(nodes: readonly CategoryTreeNode[], locale: string)
   }))
 }
 
-const SYMBOL_ORDER_STORAGE_KEY = 'vts_crm_symbol_list_order_v1'
+const SYMBOL_ORDER_STORAGE_KEY = 'lex_crm_symbol_list_order_v1'
 
 function saveLocalSymbolOrder(groupKey: string, orderedIds: string[]) {
   try {

@@ -14,7 +14,7 @@ spring:
     nacos:
       config:
         server-addr: 172.31.27.8:8848
-        namespace: vts-dev
+        namespace: lex-dev
         file-extension: yaml
         shared-configs:
           - data-id: blade.yaml
@@ -23,5 +23,5 @@ spring:
             refresh: true
       discovery:
         server-addr: 172.31.27.8:8848
-        namespace: vts-dev
+        namespace: lex-dev
         port: 6004

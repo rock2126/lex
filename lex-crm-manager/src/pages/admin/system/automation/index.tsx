@@ -1,5 +1,5 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Input, message, Popconfirm, Select, Space, Switch, Table, Tabs, Tag } from 'antd'
+import { Alert, Button, Card, Input, message, Popconfirm, Select, Space, Table, Tabs, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -121,14 +121,14 @@ export default function AutomationEnginePage() {
     })
   }, [rules, keyword, triggerFilter])
 
-  const handleToggle = async (record: AutomationRule, enabled: boolean) => {
-    const res = await toggleAutomationRuleStatus(record.id, enabled)
-    if (!res?.success) {
-      message.error(extractTradeEngineError(res, '更新自动化规则状态失败'))
+  const handleToggle = async (record: AutomationRule) => {
+    const res = await toggleAutomationRuleStatus(record.id, !record.enabled)
+    if (!res?.success || res.data !== true) {
+      message.error(extractTradeEngineError(res, '规则状态更新失败'))
       return
     }
-    message.success(`规则 ${record.name} 已${enabled ? '启用' : '禁用'}`)
-    loadRules()
+    message.success(record.enabled ? '自动化规则已停用' : '自动化规则已启用')
+    await loadRules()
   }
 
   const handleDelete = async (record: AutomationRule) => {
@@ -187,10 +187,17 @@ export default function AutomationEnginePage() {
       render: (_, row) => `${row.cooldownSec}s / ${row.maxExecutionsPerAccount ?? '不限'}`
     },
     {
-      title: '启用',
-      dataIndex: 'enabled',
-      width: 80,
-      render: (enabled: boolean, row) => <Switch size="small" checked={enabled} onChange={(val) => handleToggle(row, val)} />
+      title: '状态',
+      key: 'status',
+      width: 180,
+      render: (_, row) => (
+        <Space size={4}>
+          <Tag color={row.enabled ? 'green' : 'default'}>{row.enabled ? '已启用' : '停用'}</Tag>
+          <Popconfirm title={row.enabled ? '确认停用？' : '确认在账户事件发生时自动执行？'} onConfirm={() => handleToggle(row)}>
+            <Button size="small">{row.enabled ? '停用' : '启用'}</Button>
+          </Popconfirm>
+        </Space>
+      )
     },
     {
       title: '操作',
@@ -257,6 +264,12 @@ export default function AutomationEnginePage() {
       )}
     >
       <Card bordered={false}>
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="启用后自动处理开户、入金、出金和余额变更事件。可修改普通账户状态或交易权限。手动测试 Webhook 会发送真实请求。"
+        />
         <Tabs
           activeKey={activeTab}
           onChange={setActiveTab}

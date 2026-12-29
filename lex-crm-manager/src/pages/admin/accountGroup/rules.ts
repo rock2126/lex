@@ -340,7 +340,7 @@ export function validateAccountGroupExpiry(input: ExpiryValidationInput): { vali
 }
 
 // ============================================================================
-// 4. CT4 Wildcard Pattern Matcher (for Account-Group Symbol & Commission Rules)
+// 4. LEX Wildcard Pattern Matcher (for Account-Group Symbol & Commission Rules)
 // ============================================================================
 
 function escapeRegex(s: string): string {
@@ -360,7 +360,7 @@ function matchSingleWildcardToken(target: string, token: string): boolean {
 }
 
 /**
- * Evaluates CT4 sequential wildcard expression (comma or newline separated).
+ * Evaluates LEX sequential wildcard expression (comma or newline separated).
  * Example: "Forex/*, !Forex/USDJPY, Forex/USDJPY" evaluated strictly in order.
  */
 export function matchesWildcardExpression(targetPath: string, expression: string): boolean {

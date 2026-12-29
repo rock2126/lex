@@ -90,10 +90,9 @@ public class LeverageRuleParityService {
 		entity.setUpdateUser(userId);
 		entity.setUpdateTime(now);
 
-		if (isNew) {
-			ruleSetMapper.insert(entity);
-		} else {
-			ruleSetMapper.updateById(entity);
+		int saved = isNew ? ruleSetMapper.insert(entity) : ruleSetMapper.updateById(entity);
+		if (saved != 1) {
+			throw new ServiceException("浮动杠杆配置未保存");
 		}
 		return toDTO(entity);
 	}
@@ -139,7 +138,9 @@ public class LeverageRuleParityService {
 		entity.setUpdatedBy(ParityJsonSupport.resolveOperator());
 		entity.setUpdateUser(AuthUtil.getUserId());
 		entity.setUpdateTime(LocalDateTime.now());
-		ruleSetMapper.updateById(entity);
+		if (ruleSetMapper.updateById(entity) != 1) {
+			throw new ServiceException("浮动杠杆账户组配置未保存");
+		}
 		return toDTO(entity);
 	}
 
@@ -161,7 +162,9 @@ public class LeverageRuleParityService {
 			entity.setUpdatedBy(ParityJsonSupport.resolveOperator());
 			entity.setUpdateUser(AuthUtil.getUserId());
 			entity.setUpdateTime(LocalDateTime.now());
-			ruleSetMapper.updateById(entity);
+			if (ruleSetMapper.updateById(entity) != 1) {
+				throw new ServiceException("浮动杠杆账户组配置未保存");
+			}
 		}
 		return toDTO(entity);
 	}

@@ -74,11 +74,11 @@ export const UpdateSymbolInfoModal: React.FC<UpdateSymbolInfoModalProps> = ({ op
     setSubmitting(true)
     try {
       const res = await saveGatewayUpdateSymbolInfo(gateway.id, payload)
-      if (!res?.success) {
+      if (!res?.success || res.data !== true) {
         message.error(extractTradeEngineError(res, '保存品种自动更新配置失败'))
         return
       }
-      message.success('品种自动更新配置已保存')
+      message.success('配置已保存，当前未执行同步')
       onSaved()
     } finally {
       setSubmitting(false)
@@ -102,11 +102,10 @@ export const UpdateSymbolInfoModal: React.FC<UpdateSymbolInfoModalProps> = ({ op
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="自动更新品种信息（主要适用于 CT4 - CT4 等支持完整规格拉取的网关）"
+        message="品种同步服务尚未接入"
         description={
           <Paragraph style={{ marginBottom: 0, fontSize: 12 }}>
-            按周期向上游 LP 拉取全量品种元数据，以「源品种代码 +
-            后缀」结合映射规则比对本地存量品种，存在差异时自动覆盖合约规格、手数、交易时间、保证金与隔夜利息参数（不改动品种代码与后缀）。
+            这里只保存配置。当前不会从上游拉取品种或自动修改本地合约、保证金及隔夜利息。
           </Paragraph>
         }
       />

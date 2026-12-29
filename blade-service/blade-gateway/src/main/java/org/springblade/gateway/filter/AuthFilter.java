@@ -101,9 +101,9 @@ public class AuthFilter implements GlobalFilter, Ordered {
 		}
 		if (claims.get(TokenConstant.USER_ID) != null && claims.get(TokenConstant.TENANT_ID) != null) {
 			String finalToken = token;
-			String key = CustomerSessions.key(claims.get(TokenConstant.TENANT_ID), claims.get(TokenConstant.USER_ID));
-			return Mono.fromCallable(() -> CustomerSessions.revoked(
-					JwtUtil.getRedisTemplate().opsForValue().get(key), claims.getIssuedAt()))
+			return Mono.fromCallable(() -> CustomerSessions.isRevoked(
+					JwtUtil.getRedisTemplate().opsForValue()::get, claims.get(TokenConstant.TENANT_ID),
+					claims.get(TokenConstant.USER_ID), claims.getIssuedAt()))
 				.subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
 				.flatMap(revoked -> revoked ? unAuth(resp, "令牌已失效") :
 					checkSession(exchange, chain, claims, finalToken, path, originalRequestUrl));

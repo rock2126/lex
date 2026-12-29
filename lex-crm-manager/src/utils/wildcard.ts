@@ -500,7 +500,7 @@ export function matchWildcardExpression(
     return false
   }
 
-  // CT4 rule (20260320): standalone `!A` means `*, !A`.
+  // LEX rule (20260320): standalone `!A` means `*, !A`.
   let matched = parsed.rules[0].negated
 
   for (const rule of parsed.rules) {

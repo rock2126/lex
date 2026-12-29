@@ -13,10 +13,10 @@ services:
   ###=================================  基础设施服务  =============================================###
   ####################################################################################################
 
-  vts-nacos:
+  lex-nacos:
     image: nacos/nacos-server:v2.4.1
-    container_name: vts-nacos
-    hostname: vts-nacos
+    container_name: lex-nacos
+    hostname: lex-nacos
     environment:
       - MODE=standalone
       - PREFER_HOST_MODE=hostname
@@ -44,17 +44,17 @@ services:
       retries: 20
       start_period: 60s
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.10
 
-  vts-mysql:
+  lex-mysql:
     image: mysql:8.0
-    container_name: vts-mysql
-    hostname: vts-mysql
+    container_name: lex-mysql
+    hostname: lex-mysql
     environment:
       - MYSQL_ROOT_PASSWORD=root
       - MYSQL_DATABASE=bladex
-      - VTS_SEED_SECRETS_JSON=${VTS_SEED_SECRETS_JSON:-}
+      - LEX_SEED_SECRETS_JSON=${LEX_SEED_SECRETS_JSON:-}
       - TZ=Asia/Shanghai
     privileged: true
     restart: always
@@ -80,13 +80,13 @@ services:
       retries: 10
       start_period: 30s
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.11
 
-  vts-redis:
+  lex-redis:
     image: redis:7.4
-    container_name: vts-redis
-    hostname: vts-redis
+    container_name: lex-redis
+    hostname: lex-redis
     environment:
       - TZ=Asia/Shanghai
     privileged: true
@@ -104,13 +104,13 @@ services:
       retries: 5
       start_period: 10s
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.12
 
-  vts-rabbitmq:
+  lex-rabbitmq:
     image: rabbitmq:3.12-management
-    container_name: vts-rabbitmq
-    hostname: vts-rabbitmq
+    container_name: lex-rabbitmq
+    hostname: ${LEX_RABBITMQ_HOSTNAME:-lex-rabbitmq}
     environment:
       - TZ=Asia/Shanghai
       - RABBITMQ_DEFAULT_USER=trade
@@ -134,14 +134,14 @@ services:
       retries: 10
       start_period: 30s
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.13
 
-  vts-minio:
+  lex-minio:
     build: ./minio
-    image: vts/minio:2025-10-15
-    container_name: vts-minio
-    hostname: vts-minio
+    image: lex/minio:2025-10-15
+    container_name: lex-minio
+    hostname: lex-minio
     environment:
       - TZ=Asia/Shanghai
       - MINIO_ROOT_USER=minioadmin
@@ -160,23 +160,23 @@ services:
       retries: 10
       start_period: 20s
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.16
 
-  vts-xxl-job-admin:
-    image: vts/xxl-job-admin:2.4.1
+  lex-xxl-job-admin:
+    image: lex/xxl-job-admin:2.4.1
     build:
       context: ./xxl-job-admin
-    container_name: vts-xxl-job-admin
-    hostname: vts-xxl-job-admin
+    container_name: lex-xxl-job-admin
+    hostname: lex-xxl-job-admin
     environment:
       - TZ=Asia/Shanghai
       - JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=2 -Xms128m -Xmx384m
-      - PARAMS=--spring.datasource.url=jdbc:mysql://vts-mysql:3306/xxl-job-v2.4.1?useUnicode=true&characterEncoding=UTF-8&autoReconnect=true&serverTimezone=Asia/Shanghai --spring.datasource.username=root --spring.datasource.password=root --xxl.job.accessToken=default_token --xxl.job.logretentiondays=7
+      - PARAMS=--spring.datasource.url=jdbc:mysql://lex-mysql:3306/xxl-job-v2.4.1?useUnicode=true&characterEncoding=UTF-8&autoReconnect=true&serverTimezone=Asia/Shanghai --spring.datasource.username=root --spring.datasource.password=root --xxl.job.accessToken=default_token --xxl.job.logretentiondays=7
     privileged: true
     restart: always
     depends_on:
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
     ports:
       - "8081:8080"
@@ -189,7 +189,7 @@ services:
     volumes:
       - ./data/xxl-job/logs:/data/applogs
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.14
 
   ####################################################################################################
@@ -197,19 +197,19 @@ services:
   ####################################################################################################
 
   blade-gateway:
-    image: "${IMAGE_REGISTRY:-vts}/blade-gateway:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-gateway:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "blade-gateway"
     hostname: "blade-gateway"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
     privileged: true
     restart: always
@@ -222,9 +222,9 @@ services:
     expose:
       - "8000"
     ports:
-      - "127.0.0.1:${VTS_GATEWAY_PORT:-18080}:8000"
+      - "127.0.0.1:${LEX_GATEWAY_PORT:-18080}:8000"
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.61
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:8000/actuator/health"]
@@ -234,19 +234,19 @@ services:
       start_period: 60s
 
   blade-admin:
-    image: "${IMAGE_REGISTRY:-vts}/blade-admin:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-admin:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "blade-admin"
     hostname: "blade-admin"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
     privileged: true
     restart: always
@@ -261,7 +261,7 @@ services:
     ports:
       - 7002:7002
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.62
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:7002/actuator/health"]
@@ -271,23 +271,23 @@ services:
       start_period: 60s
 
   blade-auth:
-    image: "${IMAGE_REGISTRY:-vts}/blade-auth:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-auth:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "blade-auth"
     hostname: "blade-auth"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
     privileged: true
     restart: always
@@ -302,7 +302,7 @@ services:
     ports:
       - 8100:8100
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.63
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:8100/actuator/health"]
@@ -312,23 +312,23 @@ services:
       start_period: 60s
 
   blade-log:
-    image: "${IMAGE_REGISTRY:-vts}/blade-log:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-log:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "blade-log"
     hostname: "blade-log"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
     privileged: true
     restart: always
@@ -343,7 +343,7 @@ services:
     ports:
       - 8103:8103
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.64
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:8103/actuator/health"]
@@ -353,23 +353,23 @@ services:
       start_period: 60s
 
   blade-resource:
-    image: "${IMAGE_REGISTRY:-vts}/blade-resource:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-resource:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "blade-resource"
     hostname: "blade-resource"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
     privileged: true
     restart: always
@@ -384,7 +384,7 @@ services:
     ports:
       - 8010:8010
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.65
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:8010/actuator/health"]
@@ -394,23 +394,23 @@ services:
       start_period: 60s
 
   blade-system:
-    image: "${IMAGE_REGISTRY:-vts}/blade-system:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-system:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "blade-system"
     hostname: "blade-system"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8106/actuator/health || exit 1"]
@@ -431,35 +431,35 @@ services:
     ports:
       - 8106:8106
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.66
 
   blade-email:
-    image: "${IMAGE_REGISTRY:-vts}/blade-email:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-email:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "blade-email"
     hostname: "blade-email"
     environment:
-      VTS_EMAIL_CLOUDFLARE_TOKEN: "${VTS_EMAIL_CLOUDFLARE_TOKEN:-}"
+      LEX_EMAIL_CLOUDFLARE_TOKEN: "${LEX_EMAIL_CLOUDFLARE_TOKEN:-}"
       CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
-      VTS_EMAIL_CLOUDFLARE_FROM: "${VTS_EMAIL_CLOUDFLARE_FROM:-}"
-      VTS_EMAIL_CLOUDFLARE_SMTP_HOST: "${VTS_EMAIL_CLOUDFLARE_SMTP_HOST:-smtp.mx.cloudflare.net}"
-      VTS_EMAIL_CLOUDFLARE_SMTP_PORT: "${VTS_EMAIL_CLOUDFLARE_SMTP_PORT:-465}"
-      VTS_EMAIL_CLOUDFLARE_USERNAME: "${VTS_EMAIL_CLOUDFLARE_USERNAME:-api_token}"
+      LEX_EMAIL_CLOUDFLARE_FROM: "${LEX_EMAIL_CLOUDFLARE_FROM:-}"
+      LEX_EMAIL_CLOUDFLARE_SMTP_HOST: "${LEX_EMAIL_CLOUDFLARE_SMTP_HOST:-smtp.mx.cloudflare.net}"
+      LEX_EMAIL_CLOUDFLARE_SMTP_PORT: "${LEX_EMAIL_CLOUDFLARE_SMTP_PORT:-465}"
+      LEX_EMAIL_CLOUDFLARE_USERNAME: "${LEX_EMAIL_CLOUDFLARE_USERNAME:-api_token}"
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
-      vts-rabbitmq:
+      lex-rabbitmq:
         condition: service_healthy
     privileged: true
     restart: always
@@ -474,7 +474,7 @@ services:
     ports:
       - 8301:8301
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.67
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:8301/actuator/health"]
@@ -484,25 +484,25 @@ services:
       start_period: 60s
 
   blade-message:
-    image: "${IMAGE_REGISTRY:-vts}/blade-message:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-message:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "blade-message"
     hostname: "blade-message"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
-      vts-rabbitmq:
+      lex-rabbitmq:
         condition: service_healthy
     privileged: true
     restart: always
@@ -523,23 +523,23 @@ services:
     ports:
       - 8167:8164
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.68
 
   blade-swagger:
-    image: "${IMAGE_REGISTRY:-vts}/blade-swagger:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-swagger:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "blade-swagger"
     hostname: "blade-swagger"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
     privileged: true
     restart: always
@@ -554,7 +554,7 @@ services:
     ports:
       - 18000:18000
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.69
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:18000/actuator/health"]
@@ -568,23 +568,23 @@ services:
   ####################################################################################################
 
   trade-core:
-    image: "${IMAGE_REGISTRY:-vts}/trade-core:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-core:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "trade-core"
     hostname: "trade-core"
     environment:
       <<: *local-trading-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
     privileged: true
     restart: always
@@ -601,7 +601,7 @@ services:
       - 6001:6001
       - 20010:20010
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.80
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:6001/actuator/health"]
@@ -611,23 +611,23 @@ services:
       start_period: 90s
 
   trade-crm:
-    image: "${IMAGE_REGISTRY:-vts}/trade-crm:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-crm:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "trade-crm"
     hostname: "trade-crm"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
       blade-system:
         condition: service_healthy
@@ -644,7 +644,7 @@ services:
     ports:
       - 6002:6002
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.81
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:6002/actuator/health"]
@@ -654,7 +654,7 @@ services:
       start_period: 90s
 
   trade-market:
-    image: "${IMAGE_REGISTRY:-vts}/trade-market:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-market:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "trade-market"
     hostname: "trade-market"
     environment:
@@ -669,22 +669,22 @@ services:
       SPRING_CLOUD_SENTINEL_TRANSPORT_DASHBOARD: "${SENTINEL_DASHBOARD:-}"
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
       # 显式指定 Redis 地址，覆盖 bootstrap.yml 中的旧地址
-      SPRING_REDIS_HOST: "vts-redis"
+      SPRING_REDIS_HOST: "lex-redis"
       SPRING_REDIS_PORT: "6379"
       SPRING_REDIS_PASSWORD: "blade"
     depends_on:
-      vts-rabbitmq:
+      lex-rabbitmq:
         condition: service_healthy
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
     privileged: true
     restart: always
@@ -706,7 +706,7 @@ services:
       - 6003:6003
       - 20030:20030
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.82
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:6003/actuator/health"]
@@ -716,7 +716,7 @@ services:
       start_period: 90s
 
   trade-websocket:
-    image: "${IMAGE_REGISTRY:-vts}/trade-websocket:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-websocket:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "trade-websocket"
     hostname: "trade-websocket"
     environment:
@@ -724,16 +724,16 @@ services:
       SPRING_CLOUD_SENTINEL_TRANSPORT_DASHBOARD: "${SENTINEL_DASHBOARD:-}"
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-rabbitmq:
+      lex-rabbitmq:
         condition: service_healthy
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
     privileged: true
     restart: always
@@ -750,7 +750,7 @@ services:
       - 6004:6004
       - 19109:19109
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.83
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:6004/actuator/health"]
@@ -760,25 +760,25 @@ services:
       start_period: 90s
 
   trade-social:
-    image: "${IMAGE_REGISTRY:-vts}/trade-social:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-social:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "trade-social"
     hostname: "trade-social"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
-      vts-rabbitmq:
+      lex-rabbitmq:
         condition: service_healthy
     privileged: true
     restart: always
@@ -795,7 +795,7 @@ services:
       - 6006:6006
       - 20060:20060
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.84
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:6006/actuator/health"]
@@ -805,23 +805,23 @@ services:
       start_period: 90s
 
   trade-operation:
-    image: "${IMAGE_REGISTRY:-vts}/trade-operation:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-operation:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "trade-operation"
     hostname: "trade-operation"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
     privileged: true
     restart: always
@@ -838,7 +838,7 @@ services:
       - 6007:6007
       - 60071:60071
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.85
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:6007/actuator/health"]
@@ -848,25 +848,25 @@ services:
       start_period: 90s
 
   trade-payment:
-    image: "${IMAGE_REGISTRY:-vts}/trade-payment:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-payment:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "trade-payment"
     hostname: "trade-payment"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
-      vts-rabbitmq:
+      lex-rabbitmq:
         condition: service_healthy
     privileged: true
     restart: always
@@ -889,29 +889,29 @@ services:
       - 6008:6008
       - 60081:60081
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.86
 
   trade-listener:
-    image: "${IMAGE_REGISTRY:-vts}/trade-listener:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-listener:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "trade-listener"
     hostname: "trade-listener"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
-      vts-rabbitmq:
+      lex-rabbitmq:
         condition: service_healthy
     privileged: true
     restart: always
@@ -928,7 +928,7 @@ services:
       - 6005:6005
       - 20050:20050
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.87
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:6005/actuator/health"]
@@ -938,7 +938,7 @@ services:
       start_period: 90s
 
   im-manager:
-    image: "${IMAGE_REGISTRY:-vts}/im-manager:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/im-manager:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "im-manager"
     hostname: "im-manager"
     environment:
@@ -956,18 +956,18 @@ services:
       IM_GUEST_TENANT: "${IM_GUEST_TENANT:-000000}"
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
-      vts-rabbitmq:
+      lex-rabbitmq:
         condition: service_healthy
     restart: always
     volumes:
@@ -977,7 +977,7 @@ services:
     ports:
       - 6012:6012
     networks:
-      - vts_dev_net
+      - lex_dev_net
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:6012/actuator/health"]
       interval: 15s
@@ -986,25 +986,25 @@ services:
       start_period: 60s
 
   trade-activity:
-    image: "${IMAGE_REGISTRY:-vts}/trade-activity:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-activity:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "trade-activity"
     hostname: "trade-activity"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
-      vts-rabbitmq:
+      lex-rabbitmq:
         condition: service_healthy
     privileged: true
     restart: always
@@ -1017,7 +1017,7 @@ services:
       - 6009:6009
       - 60091:60091
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.88
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:6009/actuator/health"]
@@ -1027,25 +1027,25 @@ services:
       start_period: 90s
 
   trade-agent:
-    image: "${IMAGE_REGISTRY:-vts}/trade-agent:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-agent:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: "trade-agent"
     hostname: "trade-agent"
     environment:
       <<: *local-java
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"
-      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "vts-dev"
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "vts-nacos:8848"
-      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "vts-dev"
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "lex-dev"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: "lex-nacos:8848"
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "lex-dev"
     depends_on:
-      vts-nacos:
+      lex-nacos:
         condition: service_healthy
-      vts-mysql:
+      lex-mysql:
         condition: service_healthy
-      vts-redis:
+      lex-redis:
         condition: service_healthy
-      vts-rabbitmq:
+      lex-rabbitmq:
         condition: service_healthy
     privileged: true
     restart: always
@@ -1058,7 +1058,7 @@ services:
       - 6010:1001
       - 10011:10011
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.89
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1:1001/actuator/health"]
@@ -1072,16 +1072,16 @@ services:
   ####################################################################################################
 
 #  trade-quote-onezero:
-#    image: "vts/trade-snapshot/trade-quote-onezero:4.7.0.RELEASE"
+#    image: "lex/trade-snapshot/trade-quote-onezero:4.7.0.RELEASE"
 #    container_name: "trade-quote-onezero"
 #    hostname: "trade-quote-onezero"
 #    environment:
 #      - TZ=Asia/Shanghai
 #      - SPRING_PROFILES_ACTIVE=dev
-#      - SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=vts-nacos:8848
-#      - SPRING_CLOUD_NACOS_CONFIG_NAMESPACE=vts-dev
-#      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=vts-nacos:8848
-#      - SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE=vts-dev
+#      - SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=lex-nacos:8848
+#      - SPRING_CLOUD_NACOS_CONFIG_NAMESPACE=lex-dev
+#      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=lex-nacos:8848
+#      - SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE=lex-dev
 #    privileged: true
 #    restart: always
 #    # entrypoint: [
@@ -1090,10 +1090,10 @@ services:
 #    #   "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
 #    command:
 #      -Xms256M -Xmx512M
-#      --spring.cloud.nacos.config.server-addr=vts-nacos:8848
-#      --spring.cloud.nacos.discovery.server-addr=vts-nacos:8848
-#      --spring.cloud.nacos.discovery.namespace=vts-dev
-#      --spring.cloud.nacos.config.namespace=vts-dev
+#      --spring.cloud.nacos.config.server-addr=lex-nacos:8848
+#      --spring.cloud.nacos.discovery.server-addr=lex-nacos:8848
+#      --spring.cloud.nacos.discovery.namespace=lex-dev
+#      --spring.cloud.nacos.config.namespace=lex-dev
 #      --spring.profiles.active=test
 #    volumes:
 #      - ./logs/trade-quote-onezero:/logs
@@ -1102,29 +1102,29 @@ services:
 #    ports:
 #      - 8203:8203
 #    networks:
-#      vts_dev_net:
+#      lex_dev_net:
 #        ipv4_address: 172.36.0.203
 
 
 #  trade-quote-mt5:
-#    image: "vts/trade-quote-mt5:4.7.0.RELEASE"
+#    image: "lex/trade-quote-mt5:4.7.0.RELEASE"
 #    container_name: "trade-quote-mt5"
 #    hostname: "trade-quote-mt5"
 #    environment:
 #      - TZ=Asia/Shanghai
 #      - SPRING_PROFILES_ACTIVE=dev
-#      - SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=vts-nacos:8848
-#      - SPRING_CLOUD_NACOS_CONFIG_NAMESPACE=vts-dev
-#      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=vts-nacos:8848
-#      - SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE=vts-dev
+#      - SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=lex-nacos:8848
+#      - SPRING_CLOUD_NACOS_CONFIG_NAMESPACE=lex-dev
+#      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=lex-nacos:8848
+#      - SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE=lex-dev
 #    privileged: true
 #    restart: always
 #    command:
 #      -Xms256M -Xmx512M
-#      --spring.cloud.nacos.config.server-addr=vts-nacos:8848
-#      --spring.cloud.nacos.discovery.server-addr=vts-nacos:8848
-#      --spring.cloud.nacos.discovery.namespace=vts-dev
-#      --spring.cloud.nacos.config.namespace=vts-dev
+#      --spring.cloud.nacos.config.server-addr=lex-nacos:8848
+#      --spring.cloud.nacos.discovery.server-addr=lex-nacos:8848
+#      --spring.cloud.nacos.discovery.namespace=lex-dev
+#      --spring.cloud.nacos.config.namespace=lex-dev
 #      --spring.profiles.active=test
 #    volumes:
 #      - ./logs/trade-quote-mt5:/logs
@@ -1133,20 +1133,20 @@ services:
 #    ports:
 #      - 8205:8205
 #    networks:
-#      vts_dev_net:
+#      lex_dev_net:
 #        ipv4_address: 172.36.0.205
 
 #  trade-quote-primexm:
-#    image: "vts/trade-snapshot/trade-quote-primexm:4.7.0.RELEASE"
+#    image: "lex/trade-snapshot/trade-quote-primexm:4.7.0.RELEASE"
 #    container_name: "trade-quote-primexm"
 #    hostname: "trade-quote-primexm"
 #    environment:
 #      - TZ=Asia/Shanghai
 #      - SPRING_PROFILES_ACTIVE=dev
-#      - SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=vts-nacos:8848
-#      - SPRING_CLOUD_NACOS_CONFIG_NAMESPACE=vts-dev
-#      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=vts-nacos:8848
-#      - SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE=vts-dev
+#      - SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=lex-nacos:8848
+#      - SPRING_CLOUD_NACOS_CONFIG_NAMESPACE=lex-dev
+#      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=lex-nacos:8848
+#      - SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE=lex-dev
 #    privileged: true
 #    restart: always
 #    # entrypoint: [
@@ -1155,10 +1155,10 @@ services:
 #    #   "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
 #    command:
 #      -Xms256M -Xmx512M
-#      --spring.cloud.nacos.config.server-addr=vts-nacos:8848
-#      --spring.cloud.nacos.discovery.server-addr=vts-nacos:8848
-#      --spring.cloud.nacos.discovery.namespace=vts-dev
-#      --spring.cloud.nacos.config.namespace=vts-dev
+#      --spring.cloud.nacos.config.server-addr=lex-nacos:8848
+#      --spring.cloud.nacos.discovery.server-addr=lex-nacos:8848
+#      --spring.cloud.nacos.discovery.namespace=lex-dev
+#      --spring.cloud.nacos.config.namespace=lex-dev
 #      --spring.profiles.active=test
 #    volumes:
 #      - ./logs/trade-quote-primexm:/logs
@@ -1167,7 +1167,7 @@ services:
 #    ports:
 #      - 8206:8206
 #    networks:
-#      vts_dev_net:
+#      lex_dev_net:
 #        ipv4_address: 172.36.0.206
 
   ####################################################################################################
@@ -1175,16 +1175,16 @@ services:
   ####################################################################################################
 
   web-trade-system:
-    image: "${IMAGE_REGISTRY:-vts}/web-trade-system:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/web-trade-system:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: web-trade-system
     hostname: "web-trade-system"
     environment:
       - TZ=Asia/Shanghai
       - SPRING_PROFILES_ACTIVE=dev
-      - SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=vts-nacos:8848
-      - SPRING_CLOUD_NACOS_CONFIG_NAMESPACE=vts-dev
-      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=vts-nacos:8848
-      - SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE=vts-dev
+      - SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=lex-nacos:8848
+      - SPRING_CLOUD_NACOS_CONFIG_NAMESPACE=lex-dev
+      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=lex-nacos:8848
+      - SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE=lex-dev
     ports:
       - 8080:80
     volumes:
@@ -1195,7 +1195,7 @@ services:
     privileged: true
     restart: always
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.180
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1/"]
@@ -1205,7 +1205,7 @@ services:
       start_period: 15s
 
   web-trade-crm-manager:
-    image: "${IMAGE_REGISTRY:-vts}/web-trade-crm-manager:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/web-trade-crm-manager:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: web-trade-crm-manager
     hostname: "web-trade-crm-manager"
     environment:
@@ -1219,7 +1219,7 @@ services:
     privileged: true
     restart: always
     networks:
-      vts_dev_net:
+      lex_dev_net:
         ipv4_address: 172.36.0.181
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1/"]
@@ -1230,7 +1230,7 @@ services:
 
 
   web-tradingview:
-    image: "${IMAGE_REGISTRY:-vts}/web-tradingview:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/web-tradingview:${IMAGE_VERSION:-4.7.0.RELEASE}"
     container_name: web-tradingview
     depends_on:
       - blade-gateway
@@ -1239,7 +1239,7 @@ services:
     volumes:
       - ../../lex-tradingview/nginx.conf:/etc/nginx/nginx.conf:ro
     networks:
-      - vts_dev_net
+      - lex_dev_net
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "--noproxy", "*", "-fsS", "--max-time", "5", "http://127.0.0.1/"]
@@ -1252,8 +1252,8 @@ volumes:
   market-price-archive:
 
 networks:
-  vts_dev_net:
-    name: vts_dev_net
+  lex_dev_net:
+    name: lex_dev_net
     driver: bridge
     ipam:
       driver: default

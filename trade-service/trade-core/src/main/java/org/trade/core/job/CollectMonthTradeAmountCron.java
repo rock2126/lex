@@ -37,7 +37,7 @@ public class CollectMonthTradeAmountCron {
 	@Autowired
 	private ITradeRecordsService tradeRecordsService;
 
-	@Value("${vts.license.enabled:false}")
+	@Value("${lex.license.enabled:false}")
 	private boolean licenseEnabled;
 
 	/**

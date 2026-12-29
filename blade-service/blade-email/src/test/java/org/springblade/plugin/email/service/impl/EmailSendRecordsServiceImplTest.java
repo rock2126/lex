@@ -1,6 +1,12 @@
 package org.springblade.plugin.email.service.impl;
 
 import org.junit.jupiter.api.Test;
+import org.springblade.plugin.email.dto.EmailSendRecordAddDTO;
+import org.springblade.plugin.email.enums.SendTimeEnum;
+import java.util.Date;
+import org.springblade.core.secure.utils.AuthUtil;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springblade.core.tool.api.R;
 import org.springblade.plugin.email.builder.MailBuilder;
 import org.springblade.plugin.email.entity.EmailSendRecordsEntity;
@@ -15,6 +21,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -105,5 +113,33 @@ class EmailSendRecordsServiceImplTest {
 
 		verifyNoInteractions(sender);
 		assertEquals(MessageStatusEnum.FAIL, record.getStatus());
+	}
+
+	@Test
+	void staleScheduledEditNeverInsertsAnotherDispatch() throws Exception {
+		var dto = new ObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+			.readValue("{\"id\":\"9007199254740993\"}", EmailSendRecordAddDTO.class);
+		dto.setTitle("Title");
+		dto.setContent("Update");
+		dto.setRecipientType(RecipientTypeEnum.CLIENT_GROUP);
+		dto.setClientGroupIds("42,43");
+		dto.setImmediateSend(SendTimeEnum.SCHEDULED);
+		dto.setScheduledTime(new Date(System.currentTimeMillis() + 60000));
+		try (var auth = mockStatic(AuthUtil.class)) {
+			auth.when(AuthUtil::getUserId).thenReturn(33L);
+			auth.when(AuthUtil::getTenantId).thenReturn("tenant-a");
+			assertFalse(service.saveOrUpdate(dto));
+			assertFalse(service.editScheduled(dto));
+			assertFalse(service.cancelScheduled(dto.getId()));
+			when(mapper.update(isNull(), any())).thenReturn(1);
+			assertTrue(service.editScheduled(dto));
+			assertTrue(service.cancelScheduled(dto.getId()));
+			dto.setImmediateSend(SendTimeEnum.IMMEDIATE);
+			assertFalse(service.editScheduled(dto));
+			dto.setId(null);
+			assertFalse(service.editScheduled(dto));
+			verify(mapper, never()).insert(any(EmailSendRecordsEntity.class));
+		}
+		verifyNoInteractions(users, sender);
 	}
 }

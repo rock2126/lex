@@ -1,7 +1,7 @@
 import { DeleteOutlined, EditOutlined, SettingOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { FormattedMessage, useIntl } from '@umijs/max'
 import { useRequest } from 'ahooks'
-import { Popconfirm, Tooltip } from 'antd'
+import { message, Popconfirm, Tooltip } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
@@ -10,15 +10,12 @@ import TableAction from '@/components/Admin/TableAction'
 import Button from '@/components/Base/Button'
 import { useEnv } from '@/context/envProvider'
 import { getQuoteSourceList, removeQuoteSource, sortQuoteSourceList } from '@/services/api/quoteSource'
-import { message } from '@/utils/message'
 import { push } from '@/utils/navigator'
 
 import QuoteSourceSwitchRuleModal from './QuoteSourceSwitchRuleModal'
 import RenameModal from './RenameModal'
 import SubscribeListModal from './SubscribeListModal'
 import { getColumns } from './tableConfig'
-
-type Params = API.PageParams
 
 export default function List() {
   const intl = useIntl()
@@ -29,29 +26,37 @@ export default function List() {
   const renameModalRef = useRef<any>(null)
   const subscribeListModalRef = useRef<any>(null)
 
-  const { data, loading, run } = useRequest(getQuoteSourceList, {
+  const { loading, run } = useRequest(getQuoteSourceList, {
     manual: true,
     onSuccess: (res) => {
-      setQuoteSources(res.data || [])
+      if (res.success && Array.isArray(res.data)) setQuoteSources(res.data)
     }
   })
 
   useEffect(() => {
     run()
-  }, [])
+  }, [run])
 
-  const handleDragSortEnd = useCallback((beforeIndex: number, afterIndex: number, newQuoteSource: any) => {
-    console.log('排序后的数据', newQuoteSource)
-    // 模拟将排序后数据发送到服务器的场景 @TODO 请求接口修改数据
-    // remoteData = newQuoteSource;
-    setQuoteSources(newQuoteSource)
-    sortQuoteSourceList({
-      ids: newQuoteSource.map((item: any) => item.id).join(',')
-    })
-    // 请求成功之后刷新列表
-    // run()
-    message.info(intl.formatMessage({ id: 'mt.xiugailiepaixuchenggong' }))
-  }, [])
+  const [sorting, setSorting] = useState(false)
+  const handleDragSortEnd = useCallback(
+    async (_before: number, _after: number, next: QuoteSource.QuoteSourceListItem[]) => {
+      if (sorting || loading || next.some((row) => !row.id)) return
+      setSorting(true)
+      try {
+        const res = await sortQuoteSourceList({ ids: next.map((row) => row.id).join(',') })
+        if (!res.success || res.data === false) {
+          message.error(res.msg || res.message || '行情源排序失败')
+          run()
+          return
+        }
+        setQuoteSources(next)
+        message.info(intl.formatMessage({ id: 'mt.xiugailiepaixuchenggong' }))
+      } finally {
+        setSorting(false)
+      }
+    },
+    [intl, loading, run, sorting]
+  )
 
   return (
     <PageContainer pageBgColorMode="gray">
@@ -115,9 +120,11 @@ export default function List() {
                   title={intl.formatMessage({ id: 'common.confirmDelete' })}
                   onConfirm={() => {
                     removeQuoteSource({ id: record.id }).then((res) => {
-                      if (res.success) {
+                      if (res.success && res.data !== false) {
                         message.info(intl.formatMessage({ id: 'common.deleteSuccess' }))
                         run()
+                      } else {
+                        message.error(res.msg || res.message || '行情源删除失败')
                       }
                     })
                   }}
@@ -129,6 +136,7 @@ export default function List() {
           )
         }}
         pageSize={100}
+        loading={loading || sorting}
         dataSource={quoteSources}
         onDragSortEnd={handleDragSortEnd}
         dragSortKey="sort"

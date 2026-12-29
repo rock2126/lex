@@ -50,6 +50,10 @@ import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import org.springblade.core.log.exception.ServiceException;
+import org.springblade.core.secure.utils.AuthUtil;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -134,6 +138,37 @@ public class RoleController extends BladeController {
 		return R.status(roleService.submit(role));
 	}
 
+
+	public record RoleUpdate(@Valid @NotNull Role role, @NotNull List<@NotNull Long> menuIds,
+							 @NotNull List<@NotNull Long> dataScopeIds, @NotNull List<@NotNull Long> apiScopeIds) {}
+
+	@PostMapping("/submit-with-grants")
+	@Transactional(rollbackFor = Exception.class)
+	@Operation(summary = "保存角色及其菜单、数据和接口授权")
+	public R<String> submitWithGrants(@Valid @RequestBody RoleUpdate update) {
+		Role role = update.role();
+		String tenant = AuthUtil.getTenantId();
+		if (tenant == null || tenant.isBlank()) throw new ServiceException("缺少租户信息");
+		if (role.getId() != null) requireLocalRole(role.getId(), tenant);
+		if (role.getParentId() != null && role.getParentId() > 0) requireLocalRole(role.getParentId(), tenant);
+		role.setTenantId(tenant);
+		if (!roleService.submit(role) || role.getId() == null ||
+			!roleService.grant(List.of(role.getId()), update.menuIds(), update.dataScopeIds(), update.apiScopeIds())) {
+			throw new ServiceException("角色及授权保存失败");
+		}
+		CacheUtil.clear(SYS_CACHE);
+		CacheUtil.clear(SYS_CACHE, Boolean.FALSE);
+		return R.data(role.getId().toString());
+	}
+
+	private void requireLocalRole(Long id, String tenant) {
+		Role previous = roleService.getById(id);
+		if (previous == null || !tenant.equals(previous.getTenantId()) ||
+			(RoleConstant.ADMINISTRATOR.equals(previous.getRoleAlias()) && !AuthUtil.isAdministrator()) ||
+			(RoleConstant.ADMIN.equals(previous.getRoleAlias()) && !AuthUtil.isAdmin())) {
+			throw new ServiceException("无权限配置该角色");
+		}
+	}
 
 	/**
 	 * 删除

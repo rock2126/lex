@@ -8,8 +8,8 @@
 - 提供分钟、小时、日、周、月等图表周期
 - 提供 MA、MACD 等技术指标
 - 支持画线、图表类型切换、主题和涨跌颜色配置
-- 根据品种、账户组和行情行情源订阅报价
-- 支持独立网页部署和 React Native WebView 离线加载
+- 根据品种、账户组和行情源订阅报价
+- 支持独立网页部署；LEX Flutter 通过仓库内打包的图表资源和共享 datafeed 适配器加载 WebView 图表
 
 该模块属于**行情可视化层**，不负责账户、持仓、保证金校验和订单提交。
 
@@ -25,7 +25,7 @@
 | HTTP 请求 | Axios |
 | 实时通信 | Reconnecting WebSocket |
 | 样式 | Sass |
-| 部署方式 | Next.js 静态导出、Nginx、App WebView 离线包 |
+| 部署方式 | Next.js 静态导出、Nginx；App 使用仓库内打包资源 |
 
 主要入口：
 
@@ -68,11 +68,11 @@ GET /api/trade-market/marketApi/kline/symbol/klineList?chart=true
 模块通过 WebSocket 订阅实时报价。订阅主题根据业务场景分为账户组品种和原始行情源品种两类：
 
 ```text
-/000000/symbol/{symbol}/{accountGroupId}
-/000000/symbol/{quoteSourceCode}/{quoteSourceSymbol}
+/000000/symbol/{symbolName}/{accountGroupId}
+/000000/symbol/{quoteSourceCode}/{symbolName}
 ```
 
-收到报价后，前端使用买价更新当前 K 线的开盘价、最高价、最低价和收盘价，并调用 TradingView 的实时回调刷新图表。
+独立图表的 `ws.ts` 有账户组时使用第一种主题，否则使用第二种。主题里的 `symbolName` 来自查询串或注入参数。收到报价后，前端使用买价更新当前 K 线的开盘价、最高价、最低价和收盘价，并调用 TradingView 的实时回调刷新图表。
 
 相关实现：
 
@@ -92,9 +92,14 @@ GET /api/trade-market/marketApi/kline/symbol/klineList?chart=true
 - 品种切换、时区和水印配置
 - 移动端工具栏及手势兼容
 
-App WebView 模式还可以通过 `message` 事件接收原生应用发送的 `syncQuote` 和 `changeSymbol` 指令。
+独立模块支持通过 `message` 事件接收原生容器发送的 `syncQuote` 和 `changeSymbol` 指令。LEX Flutter 当前的图表集成使用本地打包资源和 Dart 侧 WebView bridge；不要把独立模块的消息协议视为 Flutter bridge 的完整接口。
 
 ## 四、数据链路
+
+![图表的历史查询与实时报价](diagrams/chart-data.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
 
 ```mermaid
 flowchart LR
@@ -104,21 +109,24 @@ flowchart LR
     Redis[(Redis)]
     DB[(数据库)]
     WS[trade-websocket]
-    Quote[行情行情源]
+    Quote[行情源]
 
     TV -->|查询品种信息| Core
     TV -->|查询历史 K 线| Market
     Market --> Redis
     Market --> DB
-    Quote --> WS
+    Quote -->|适配器| Market
+    Market -->|MQTT 价格与深度| WS
     WS -->|WebSocket 实时报价| TV
 ```
+
+</details>
 
 整体流程如下：
 
 1. 图表通过 `trade-core` 获取品种名称、精度和行情源信息。
 2. 图表通过 `trade-market` 获取指定周期的历史 K 线。
-3. `trade-websocket` 接收行情源报价并推送给前端。
+3. `trade-market` 处理行情源报价，经 MQTT 发送至 `trade-websocket`。后者按订阅推送给前端。
 4. 前端将报价合成为当前周期 K 线并实时刷新 TradingView。
 
 ## 五、与 lex-client 的关系
@@ -127,11 +135,7 @@ flowchart LR
 
 ### 独立模块
 
-[lex-tradingview](../lex-tradingview) 可以构建为独立静态站点，适用于：
-
-- 独立 TradingView 域名部署
-- 原生 App WebView 加载
-- App 离线资源包
+[lex-tradingview](../lex-tradingview) 通过 Next.js 静态导出构建为独立站点，可部署到独立域名。`build:app` 生成相对资源路径变体。LEX Flutter 当前使用自己的 WebView 页面和仓库内打包资源，不以该独立站点作为 iframe。
 
 ### 客户端内置模块
 
@@ -146,13 +150,19 @@ flowchart LR
 | 实现 | 主要场景 |
 | --- | --- |
 | `lex-client` 内置 TradingView | Web、H5 交易页面 |
-| 独立 `lex-tradingview` | 独立域名、原生 App WebView、离线包 |
+| 独立 `lex-tradingview` | 独立域名静态站点 |
+| `lex-app` Flutter WebView | 使用仓库内打包的 TradingView 资源 |
 
 ## 六、与下单功能的边界
 
 TradingView 只展示行情和图表，不直接提交订单。
 
 移动端交易页面虽然同时展示图表和买卖操作，但两者是同级功能：
+
+![图表和订单接口的调用边界](diagrams/chart-orders.svg)
+
+<details>
+<summary>查看 Mermaid 流程定义</summary>
 
 ```mermaid
 flowchart LR
@@ -165,6 +175,8 @@ flowchart LR
     Page --> Order
     Order -->|createOrder| Core
 ```
+
+</details>
 
 下单链路为：
 

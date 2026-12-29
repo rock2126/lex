@@ -31,11 +31,11 @@ type AntdDirDataNode = DataNode & {
   raw: GroupDirectoryNode
 }
 
-const STORAGE_KEY = 'vts_crm_account_group_directories_v2'
+const STORAGE_KEY = 'lex_crm_account_group_directories_v2'
 
 function loadPersistedDirectories(): GroupDirectoryNode[] {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem('vts_crm_account_group_directories_v1')
+    const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem('lex_crm_account_group_directories_v1')
     return createDefaultGroupDirectories(raw ? JSON.parse(raw) : undefined)
   } catch {
     // ignore storage errors

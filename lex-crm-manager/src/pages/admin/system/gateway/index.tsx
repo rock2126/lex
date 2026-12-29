@@ -6,21 +6,31 @@ import {
   EditOutlined,
   ExclamationCircleOutlined,
   PlusOutlined,
-  ReloadOutlined,
-  SyncOutlined
+  ReloadOutlined
 } from '@ant-design/icons'
-import { Alert, Badge, Button, Card, Dropdown, Input, message, Popconfirm, Select, Space, Switch, Table, Tabs, Tag, Tooltip } from 'antd'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Dropdown,
+  Input,
+  message,
+  Modal,
+  Popconfirm,
+  Select,
+  Space,
+  Switch,
+  Table,
+  Tabs,
+  Tag,
+  Tooltip
+} from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
-import type {
-  GatewayConnectionStatus,
-  GatewayLogItem,
-  GatewayRecord,
-  GatewaySymbolImportTask,
-  GatewayType
-} from '@/services/api/tradeEngine'
+import type { GatewayConnectionStatus, GatewayLogItem, GatewayRecord, GatewayType } from '@/services/api/tradeEngine'
 import {
   extractTradeEngineError,
   fetchAccountGroupWildcardTree,
@@ -78,10 +88,7 @@ export default function GatewayManagerPage() {
   const [editingGateway, setEditingGateway] = useState<GatewayRecord | null>(null)
   const [updateInfoGateway, setUpdateInfoGateway] = useState<GatewayRecord | null>(null)
   const [browseGateway, setBrowseGateway] = useState<GatewayRecord | null>(null)
-  const [browseOpen, setBrowseOpen] = useState(false)
-  const [browseMinimized, setBrowseMinimized] = useState(false)
-  const [importTask, setImportTask] = useState<GatewaySymbolImportTask | null>(null)
-
+  const [reconnecting, setReconnecting] = useState<string>()
   // Logs tab state
   const [logsLoading, setLogsLoading] = useState(false)
   const [logs, setLogs] = useState<GatewayLogItem[]>([])
@@ -103,11 +110,7 @@ export default function GatewayManagerPage() {
       const res = await getGatewayList({ keyword: keyword.trim() || undefined, gatewayType: typeFilter })
       if (!res?.success) {
         const pending = isPendingBackendResponse(res)
-        setPendingBanner(
-          pending.pendingBackend
-            ? 'Wave-3 网关管理后端接口尚未部署（HTTP 404）。新建/编辑/启停/重连操作将严格 fail-closed 拦截，持仓数据与上游品种浏览仍可复用已有真实接口。'
-            : extractTradeEngineError(res, '加载网关列表失败')
-        )
+        setPendingBanner(pending.pendingBackend ? '网关管理服务暂不可用，请稍后重试。' : extractTradeEngineError(res, '加载网关列表失败'))
         setGateways([])
         return
       }
@@ -180,17 +183,6 @@ export default function GatewayManagerPage() {
     message.success('网关优先级已更新')
   }
 
-  const handleReconnect = async (record: GatewayRecord) => {
-    const res = await reconnectGateway(record.id)
-    if (!res?.success) {
-      message.error(extractTradeEngineError(res, '触发网关重连失败'))
-      return
-    }
-    const latency = res.data?.reconnectLatencyMs
-    message.success(latency !== undefined ? `重连指令已下发（耗时 ${latency} ms）` : '重连指令已下发')
-    loadGateways()
-  }
-
   const handleDelete = async (record: GatewayRecord) => {
     const res = await removeGateway(record.id)
     if (!res?.success) {
@@ -199,6 +191,29 @@ export default function GatewayManagerPage() {
     }
     message.success(`网关 ${record.name} 已删除`)
     loadGateways()
+  }
+
+  const handleReconnect = (gateway: GatewayRecord) => {
+    Modal.confirm({
+      title: `重连 ${gateway.name}？`,
+      content: `将断开并重连行情源 ${gateway.code} 的共享 LP 会话，期间可能影响报价和交易。`,
+      okText: '确认重连',
+      cancelText: '取消',
+      onOk: async () => {
+        setReconnecting(gateway.id)
+        try {
+          const res = await reconnectGateway(gateway.id)
+          if (res.success && res.data?.connected === true) {
+            message.success(`LP 会话已登录，重连耗时 ${res.data.reconnectLatencyMs} ms`)
+          } else {
+            message.error(extractTradeEngineError(res, '未确认 LP 会话登录'))
+          }
+        } finally {
+          setReconnecting(undefined)
+          loadGateways()
+        }
+      }
+    })
   }
 
   const gatewayColumns: ColumnsType<GatewayRecord> = [
@@ -318,23 +333,21 @@ export default function GatewayManagerPage() {
             ? [
                 {
                   key: 'updateSymbolInfo',
-                  label: '更新品种信息（自动同步）',
+                  label: '品种同步配置',
                   onClick: () => setUpdateInfoGateway(row)
                 },
                 {
                   key: 'browseSymbols',
-                  label: '浏览网关品种 / 立即导入',
-                  onClick: () => {
-                    setBrowseGateway(row)
-                    setBrowseOpen(true)
-                    setBrowseMinimized(false)
-                  }
+                  label: '浏览并导入品种',
+                  disabled: !row.enabled,
+                  onClick: () => setBrowseGateway(row)
                 }
               ]
             : []),
           {
             key: 'reconnect',
-            label: '立即重连 LP 会话',
+            label: reconnecting === row.id ? '正在重连…' : '重连 LP 会话',
+            disabled: !row.enabled || row.tradeContextBusy || Boolean(reconnecting),
             onClick: () => handleReconnect(row)
           }
         ]
@@ -395,16 +408,6 @@ export default function GatewayManagerPage() {
       contentStyle={{ paddingTop: 16, paddingInline: 24 }}
       renderRight={() => (
         <Space>
-          {browseMinimized && importTask && (
-            <Button
-              type="primary"
-              ghost
-              icon={<SyncOutlined spin={importTask.status === 'RUNNING'} />}
-              onClick={() => setBrowseMinimized(false)}
-            >
-              品种导入后台运行中（{importTask.progressPercent}%）
-            </Button>
-          )}
           <Button
             type="primary"
             icon={<PlusOutlined />}
@@ -545,46 +548,8 @@ export default function GatewayManagerPage() {
         }}
       />
 
-      <BrowseSymbolsModal
-        open={browseOpen}
-        minimized={browseMinimized}
-        gateway={browseGateway}
-        activeTask={importTask}
-        onTaskChange={setImportTask}
-        onMinimize={() => setBrowseMinimized(true)}
-        onClose={() => {
-          setBrowseOpen(false)
-          setBrowseMinimized(false)
-          if (importTask && importTask.status !== 'RUNNING') {
-            setImportTask(null)
-          }
-        }}
-      />
-
-      {browseMinimized && importTask && (
-        <div
-          style={{
-            position: 'fixed',
-            right: 24,
-            bottom: 24,
-            zIndex: 1050,
-            background: '#1677ff',
-            color: '#fff',
-            padding: '10px 16px',
-            borderRadius: 24,
-            boxShadow: '0 6px 16px rgba(0,0,0,0.2)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8
-          }}
-          onClick={() => setBrowseMinimized(false)}
-        >
-          <SyncOutlined spin={importTask.status === 'RUNNING'} />
-          <span>
-            {importTask.gatewayName} 品种同步 {importTask.progressPercent}%（点击展开）
-          </span>
-        </div>
+      {browseGateway && (
+        <BrowseSymbolsModal key={browseGateway.id} gateway={browseGateway} onImported={loadTrees} onClose={() => setBrowseGateway(null)} />
       )}
     </PageContainer>
   )

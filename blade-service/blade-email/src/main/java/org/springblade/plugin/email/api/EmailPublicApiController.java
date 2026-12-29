@@ -45,7 +45,7 @@ public class EmailPublicApiController {
 		IEmailConfigService emailConfigService,
 		MailBuilder mailBuilder,
 		BladeRedis bladeRedis,
-		@Value("${vts.email.consult-recipient:}") String consultRecipient) {
+		@Value("${lex.email.consult-recipient:}") String consultRecipient) {
 		this.emailOutboxService = emailOutboxService;
 		this.emailConfigService = emailConfigService;
 		this.mailBuilder = mailBuilder;
@@ -62,7 +62,7 @@ public class EmailPublicApiController {
 	public R consult(@Parameter(description = "content", required = true) @NotNull(message = "请传入邮件发送内容") @RequestParam String content) {
 		String recipient = consultRecipient == null ? "" : consultRecipient.trim();
 		if (recipient.isEmpty() || recipient.contains("\r") || recipient.contains("\n")) {
-			throw new IllegalStateException("Consult email recipient is not configured (vts.email.consult-recipient)");
+			throw new IllegalStateException("Consult email recipient is not configured (lex.email.consult-recipient)");
 		}
 
 		// IP 过滤 [同IP 3分钟内不能重复发送]

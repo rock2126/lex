@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "source": "OrbStack vts-mysql, 2026-12-02",
+  "source": "LEX schema and configuration baseline",
   "databases": [
     "bladex",
     "xxl-job-v2.4.1"
@@ -72,7 +72,7 @@
       "trade_symbol_conf",
       "trade_symbol_group",
       "trade_symbols",
-      "vts_website"
+      "lex_website"
     ],
     "xxl-job-v2.4.1": [
       "xxl_job_group",

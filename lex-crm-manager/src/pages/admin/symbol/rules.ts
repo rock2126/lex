@@ -369,7 +369,7 @@ export function matchSymbolWildcard(text: string, rawQuery: string): { matched: 
 }
 
 /**
- * CT4 ASCII+100 alphabetical comparison:
+ * LEX ASCII+100 alphabetical comparison:
  * English letters get ASCII + 100 so digits/symbols sort before letters cleanly.
  */
 export function compareSymbolCodeAsciiPlus100(a: string, b: string): number {

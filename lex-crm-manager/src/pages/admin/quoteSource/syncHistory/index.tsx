@@ -1,19 +1,8 @@
-import {
-  DeleteOutlined,
-  EyeOutlined,
-  FileSearchOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  StopOutlined,
-  SyncOutlined,
-  WarningOutlined
-} from '@ant-design/icons'
+import { EyeOutlined, FileSearchOutlined, ReloadOutlined, StopOutlined, SyncOutlined, WarningOutlined } from '@ant-design/icons'
 import { ProCard } from '@ant-design/pro-components'
 import {
   Alert,
   Button,
-  Checkbox,
-  Col,
   DatePicker,
   Descriptions,
   Drawer,
@@ -23,40 +12,32 @@ import {
   Modal,
   Progress,
   Radio,
-  Row,
   Select,
   Space,
   Table,
-  Tabs,
   Tag,
   Typography
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import dayjs, { type Dayjs } from 'dayjs'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import type { Dayjs } from 'dayjs'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
 import {
   getQuoteSyncHistoryList,
   getQuoteSyncLogs,
+  getQuoteSyncRoutes,
   type QuoteSyncDataType,
   type QuoteSyncHistoryItem,
   type QuoteSyncLogEntry,
   type QuoteSyncMode,
+  type QuoteSyncRoute,
   type QuoteSyncStatus,
-  type QuoteSyncSymbolRow,
   startQuoteSyncTask,
   stopQuoteSyncTask
 } from '@/services/api/market/syncHistory'
 
-import {
-  findNextAnomalyIndex,
-  isAnomalySyncLog,
-  MAX_CONCURRENT_SYNC_TASKS,
-  normalizeSyncSymbols,
-  SYNC_STATUS_META,
-  validateSyncTaskConfig
-} from './model'
+import { findNextAnomalyIndex, isAnomalySyncLog, MAX_CONCURRENT_SYNC_TASKS, SYNC_STATUS_META, validateSyncTaskConfig } from './model'
 
 const { RangePicker } = DatePicker
 const { Text } = Typography
@@ -72,14 +53,30 @@ export default function QuoteSyncHistoryPage() {
 
   // Sync modal
   const [syncModalOpen, setSyncModalOpen] = useState(false)
-  const [server, setServer] = useState('access.demo.ct4.com:443')
-  const [account, setAccount] = useState('')
-  const [password, setPassword] = useState('')
-  const [dataType, setDataType] = useState<QuoteSyncDataType>('M1')
-  const [mode, setMode] = useState<QuoteSyncMode>('REPLACE')
+  const [routes, setRoutes] = useState<QuoteSyncRoute[]>([])
+  const [sourceCode, setSourceCode] = useState('')
+  const [symbols, setSymbols] = useState<string[]>([])
+  const [mode, setMode] = useState<QuoteSyncMode>('MERGE')
   const [timeRange, setTimeRange] = useState<[Dayjs | null, Dayjs | null] | null>(null)
-  const [onlyQuoteSession, setOnlyQuoteSession] = useState(true)
-  const [symbolRows, setSymbolRows] = useState<QuoteSyncSymbolRow[]>([{ sourcePattern: 'Forex/*', targetTransform: '' }])
+  const selectedRoutes = routes.filter((route) => route.sourceCode === sourceCode && symbols.includes(route.symbol))
+  const [current, setCurrent] = useState(1)
+  const [total, setTotal] = useState(0)
+  const taskRequest = useRef(0)
+  const logRequest = useRef(0)
+
+  const openSync = async () => {
+    const res = await getQuoteSyncRoutes()
+    if (!res?.success || !Array.isArray(res.data) || !res.data.length) {
+      message.warning(res?.msg && !res.success ? res.msg : '没有可用的 MT5 历史行情映射，请检查服务端行情源、时区和订阅配置')
+      return
+    }
+    setRoutes(res.data)
+    setSourceCode(res.data[0].sourceCode)
+    setSymbols([])
+    setMode('MERGE')
+    setTimeRange(null)
+    setSyncModalOpen(true)
+  }
 
   // Config inspect drawer
   const [inspectTask, setInspectTask] = useState<QuoteSyncHistoryItem | null>(null)
@@ -91,28 +88,31 @@ export default function QuoteSyncHistoryPage() {
   const [logLoading, setLogLoading] = useState(false)
   const [focusedLogIndex, setFocusedLogIndex] = useState<number>(-1)
 
-  const loadTasks = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await getQuoteSyncHistoryList({
-        current: 1,
-        size: 100,
-        status: statusFilter === 'ALL' ? undefined : statusFilter,
-        dataType: typeFilter === 'ALL' ? undefined : typeFilter
-      })
-      if (res.success && Array.isArray(res.data?.records)) {
-        setTasks(res.data.records)
-        setBackendNotice(null)
-      } else {
-        setTasks([])
-        setBackendNotice(
-          'V2.1.0 报价同步历史后端接口（/api/trade-market/marketApi/syncHistory/*）暂未部署或返回异常。任务启动/停止将严格校验服务端响应。'
-        )
+  const loadTasks = useCallback(
+    async (quiet = false) => {
+      const seq = ++taskRequest.current
+      if (!quiet) setLoading(true)
+      try {
+        const res = await getQuoteSyncHistoryList({
+          current,
+          size: 15,
+          status: statusFilter === 'ALL' ? undefined : statusFilter,
+          dataType: typeFilter === 'ALL' ? undefined : typeFilter
+        })
+        if (seq !== taskRequest.current) return
+        if (res?.success && Array.isArray(res.data?.records)) {
+          setTasks(res.data.records)
+          setTotal(Number(res.data.total))
+          setBackendNotice(null)
+        } else {
+          setBackendNotice(res?.msg || '任务记录加载失败，请刷新重试')
+        }
+      } finally {
+        if (seq === taskRequest.current) setLoading(false)
       }
-    } finally {
-      setLoading(false)
-    }
-  }, [statusFilter, typeFilter])
+    },
+    [current, statusFilter, typeFilter]
+  )
 
   useEffect(() => {
     loadTasks()
@@ -120,39 +120,50 @@ export default function QuoteSyncHistoryPage() {
 
   const activeTasksCount = useMemo(() => tasks.filter((t) => t.status === 'WAITING' || t.status === 'SYNCING').length, [tasks])
 
-  const openLogsForTask = async (taskId?: string) => {
-    const id = taskId ?? logTaskId
-    setLogTaskId(id)
-    setLogModalOpen(true)
-    setLogLoading(true)
-    setFocusedLogIndex(-1)
+  const [queryTaskId, setQueryTaskId] = useState('')
+  const fetchLogs = useCallback(async (id: string, quiet = false) => {
+    const seq = ++logRequest.current
+    if (!quiet) setLogLoading(true)
     try {
       const res = await getQuoteSyncLogs({ taskId: id || undefined })
-      if (res.success && Array.isArray(res.data)) {
+      if (seq !== logRequest.current) return
+      if (res?.success && Array.isArray(res.data)) {
         setLogs(res.data)
       } else {
         setLogs([])
+        if (!quiet) message.error(res?.msg || '同步日志加载失败')
       }
     } finally {
-      setLogLoading(false)
+      if (seq === logRequest.current) setLogLoading(false)
     }
+  }, [])
+
+  const openLogsForTask = (id: string) => {
+    setLogTaskId(id)
+    setQueryTaskId(id)
+    setLogModalOpen(true)
+    setFocusedLogIndex(-1)
+    fetchLogs(id)
   }
 
-  const handleStartSync = async () => {
-    const fromTime = timeRange?.[0] ? timeRange[0].format('YYYY-MM-DD HH:mm:ss') : undefined
-    const toTime = timeRange?.[1] ? timeRange[1].format('YYYY-MM-DD HH:mm:ss') : undefined
-    const normalizedSymbols = normalizeSyncSymbols(symbolRows)
+  useEffect(() => {
+    if (!activeTasksCount && !logModalOpen) return
+    const timer = window.setInterval(() => {
+      if (activeTasksCount) loadTasks(true)
+      if (logModalOpen) fetchLogs(queryTaskId, true)
+    }, 3000)
+    return () => window.clearInterval(timer)
+  }, [activeTasksCount, fetchLogs, loadTasks, logModalOpen, queryTaskId])
 
+  const handleStartSync = async () => {
     const payload = {
-      server: server.trim(),
-      account: account.trim(),
-      password: password.trim(),
-      dataType,
+      sourceCode,
+      dataType: 'M1' as const,
       mode,
-      fromTime,
-      toTime,
-      onlyQuoteSession,
-      symbols: normalizedSymbols
+      fromTime: timeRange?.[0]?.format('YYYY-MM-DD HH:mm:00'),
+      toTime: timeRange?.[1]?.format('YYYY-MM-DD HH:mm:00'),
+      onlyQuoteSession: false,
+      symbols: selectedRoutes.map((route) => ({ sourcePattern: route.sourceSymbol, targetTransform: route.symbol }))
     }
 
     const validation = validateSyncTaskConfig(payload, activeTasksCount, MAX_CONCURRENT_SYNC_TASKS)
@@ -170,7 +181,10 @@ export default function QuoteSyncHistoryPage() {
       }
       message.success(`同步任务已启动${res.data?.id ? ` (ID: ${res.data.id})` : ''}`)
       setSyncModalOpen(false)
-      await loadTasks()
+      setCurrent(1)
+      setStatusFilter('ALL')
+      setTypeFilter('ALL')
+      if (current === 1 && statusFilter === 'ALL' && typeFilter === 'ALL') await loadTasks()
       if (res.data?.id) {
         openLogsForTask(res.data.id)
       }
@@ -228,7 +242,7 @@ export default function QuoteSyncHistoryPage() {
         )
       }
     },
-    { title: '服务器', dataIndex: 'server', width: 200 },
+    { title: '行情源', dataIndex: 'server', width: 200 },
     {
       title: '类型',
       dataIndex: 'dataType',
@@ -241,8 +255,8 @@ export default function QuoteSyncHistoryPage() {
       width: 90,
       render: (m: QuoteSyncMode) => (m === 'REPLACE' ? '替换' : '合并')
     },
-    { title: 'From', dataIndex: 'fromTime', width: 165, render: (v?: string) => v || '不限' },
-    { title: 'To', dataIndex: 'toTime', width: 165, render: (v?: string) => v || '不限' },
+    { title: '起点 UTC', dataIndex: 'fromTime', width: 165, render: (v?: string) => v || '不限' },
+    { title: '终点 UTC', dataIndex: 'toTime', width: 165, render: (v?: string) => v || '不限' },
     {
       title: 'Symbol',
       dataIndex: 'symbolSummary',
@@ -289,17 +303,9 @@ export default function QuoteSyncHistoryPage() {
   ]
 
   return (
-    <PageContainer pageTitle="同步历史" subTitle="V2.1.0 历史行情数据（1分钟K线 / Ticks）异步同步任务与异常日志追踪">
+    <PageContainer pageTitle="同步历史" subTitle="按服务端 MT5 映射同步已收盘的 1 分钟 K 线，追踪任务进度和异常日志">
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
-        {backendNotice && <Alert type="warning" showIcon message="后端 Wave-3 接口状态提示" description={backendNotice} />}
-
-        <Alert
-          type="info"
-          showIcon
-          message="V2.1.0 报价同步规则"
-          description="同一时间默认最多运行 1 条同步任务；当前 1 分钟 K 线与 Ticks 均固定使用「替换」模式（兼容保留合并选项字段）；支持按品种报价时段（跨时区校准）过滤；日志默认保留 180 天，支持按任务 ID 检索及异常高亮定位。"
-        />
-
+        {backendNotice && <Alert type="warning" showIcon message={backendNotice} />}
         <ProCard
           bordered
           title="同步任务记录"
@@ -307,7 +313,10 @@ export default function QuoteSyncHistoryPage() {
             <Space wrap>
               <Select
                 value={statusFilter}
-                onChange={setStatusFilter}
+                onChange={(value) => {
+                  setCurrent(1)
+                  setStatusFilter(value)
+                }}
                 style={{ width: 130 }}
                 options={[
                   { label: '全部状态', value: 'ALL' },
@@ -320,7 +329,10 @@ export default function QuoteSyncHistoryPage() {
               />
               <Select
                 value={typeFilter}
-                onChange={setTypeFilter}
+                onChange={(value) => {
+                  setCurrent(1)
+                  setTypeFilter(value)
+                }}
                 style={{ width: 130 }}
                 options={[
                   { label: '全部类型', value: 'ALL' },
@@ -331,10 +343,10 @@ export default function QuoteSyncHistoryPage() {
               <Button icon={<FileSearchOutlined />} onClick={() => openLogsForTask('')}>
                 同步日志
               </Button>
-              <Button icon={<ReloadOutlined />} loading={loading} onClick={loadTasks}>
+              <Button icon={<ReloadOutlined />} loading={loading} onClick={() => loadTasks()}>
                 刷新
               </Button>
-              <Button type="primary" icon={<SyncOutlined />} onClick={() => setSyncModalOpen(true)}>
+              <Button type="primary" icon={<SyncOutlined />} disabled={activeTasksCount > 0} onClick={openSync}>
                 同步
               </Button>
             </Space>
@@ -346,7 +358,14 @@ export default function QuoteSyncHistoryPage() {
             columns={columns}
             dataSource={tasks}
             scroll={{ x: 1550 }}
-            pagination={{ pageSize: 15, showTotal: (t) => `共 ${t} 条同步记录` }}
+            pagination={{
+              current,
+              total,
+              onChange: setCurrent,
+              pageSize: 15,
+              showSizeChanger: false,
+              showTotal: (t) => `共 ${t} 条同步记录`
+            }}
           />
         </ProCard>
       </Space>
@@ -362,121 +381,51 @@ export default function QuoteSyncHistoryPage() {
         confirmLoading={submitting}
         width={760}
       >
-        <Tabs
-          items={[
-            {
-              key: 'general',
-              label: '常规',
-              children: (
-                <Form layout="vertical">
-                  <Form.Item label="服务器（地址:端口）" required>
-                    <Input value={server} onChange={(e) => setServer(e.target.value)} placeholder="access.demo.ct4.com:443" />
-                  </Form.Item>
-                  <Row gutter={16}>
-                    <Col span={12}>
-                      <Form.Item label="账号" required>
-                        <Input value={account} onChange={(e) => setAccount(e.target.value)} placeholder="交易账号 / 观摩账号" />
-                      </Form.Item>
-                    </Col>
-                    <Col span={12}>
-                      <Form.Item label="密码" required>
-                        <Input.Password value={password} onChange={(e) => setPassword(e.target.value)} placeholder="交易密码或观摩密码" />
-                      </Form.Item>
-                    </Col>
-                  </Row>
-                  <Row gutter={16}>
-                    <Col span={12}>
-                      <Form.Item label="类型" required>
-                        <Radio.Group value={dataType} onChange={(e) => setDataType(e.target.value as QuoteSyncDataType)}>
-                          <Radio value="M1">1分钟K线</Radio>
-                          <Radio value="TICKS">Ticks</Radio>
-                        </Radio.Group>
-                      </Form.Item>
-                    </Col>
-                    <Col span={12}>
-                      <Form.Item label="模式" required extra="当前版本固定为替换模式（暂不可切换合并）">
-                        <Radio.Group value={mode} onChange={(e) => setMode(e.target.value as QuoteSyncMode)}>
-                          <Radio value="REPLACE">替换</Radio>
-                          <Radio value="MERGE" disabled>
-                            合并
-                          </Radio>
-                        </Radio.Group>
-                      </Form.Item>
-                    </Col>
-                  </Row>
-                  <Form.Item label="时间范围（可仅填开始或结束时间）">
-                    <RangePicker
-                      showTime
-                      allowEmpty={[true, true]}
-                      style={{ width: '100%' }}
-                      value={timeRange}
-                      onChange={(vals) => setTimeRange(vals)}
-                    />
-                  </Form.Item>
-                  <Form.Item>
-                    <Checkbox checked={onlyQuoteSession} onChange={(e) => setOnlyQuoteSession(e.target.checked)}>
-                      仅同步当前报价时段的数据（按品种报价时段与服务器时区校准过滤）
-                    </Checkbox>
-                  </Form.Item>
-                </Form>
-              )
-            },
-            {
-              key: 'symbols',
-              label: `品种 (${symbolRows.length})`,
-              children: (
-                <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                  <Text type="secondary">
-                    指定数据将被同步的交易品种（支持通配符，留空默认同步全部
-                    `*`）；转换栏可填写目标品种映射，未填则需两端代码+后缀完全一致。
-                  </Text>
-                  {symbolRows.map((row, idx) => (
-                    <Row gutter={8} key={`sym-row-${idx}`} align="middle">
-                      <Col span={11}>
-                        <Input
-                          addonBefore="品种"
-                          value={row.sourcePattern}
-                          placeholder="如 Forex/* 或 EURUSD"
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setSymbolRows((prev) => prev.map((r, i) => (i === idx ? { ...r, sourcePattern: val } : r)))
-                          }}
-                        />
-                      </Col>
-                      <Col span={11}>
-                        <Input
-                          addonBefore="转换"
-                          value={row.targetTransform}
-                          placeholder="可选，如 *m"
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setSymbolRows((prev) => prev.map((r, i) => (i === idx ? { ...r, targetTransform: val } : r)))
-                          }}
-                        />
-                      </Col>
-                      <Col span={2}>
-                        <Button
-                          type="text"
-                          danger
-                          icon={<DeleteOutlined />}
-                          disabled={symbolRows.length <= 1}
-                          onClick={() => setSymbolRows((prev) => prev.filter((_, i) => i !== idx))}
-                        />
-                      </Col>
-                    </Row>
-                  ))}
-                  <Button
-                    type="dashed"
-                    icon={<PlusOutlined />}
-                    onClick={() => setSymbolRows((prev) => [...prev, { sourcePattern: '', targetTransform: '' }])}
-                  >
-                    + 添加
-                  </Button>
-                </Space>
-              )
-            }
-          ]}
-        />
+        <Form layout="vertical">
+          <Form.Item label="MT5 行情源" required extra="使用服务端已配置的账号。仅支持 M1 分钟线，暂不支持历史逐笔数据。">
+            <Select
+              value={sourceCode}
+              onChange={(value) => {
+                setSourceCode(value)
+                setSymbols([])
+              }}
+              options={Array.from(new Set(routes.map((route) => route.sourceCode)), (value) => ({ value, label: value }))}
+            />
+          </Form.Item>
+          <Form.Item label="上游品种 → 平台品种" required extra="单次最多 50 个品种，仅可选择已配置的映射。">
+            <Select
+              mode="multiple"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="选择品种"
+              value={symbols}
+              onChange={setSymbols}
+              options={routes
+                .filter((route) => route.sourceCode === sourceCode)
+                .map((route) => ({
+                  value: route.symbol,
+                  label: `${route.sourceSymbol} → ${route.symbol} （起点 ${route.fromTime}）`
+                }))}
+            />
+          </Form.Item>
+          <Form.Item label="时间范围（UTC）" required extra="按 UTC 输入，包含开始分钟，不包含结束分钟。单次最长 7 天。">
+            <RangePicker
+              showTime={{ format: 'HH:mm' }}
+              format="YYYY-MM-DD HH:mm"
+              style={{ width: '100%' }}
+              value={timeRange}
+              onChange={setTimeRange}
+            />
+          </Form.Item>
+          <Form.Item label="同步模式" required>
+            <Radio.Group value={mode} onChange={(event) => setMode(event.target.value)}>
+              <Radio value="MERGE">合并，仅补缺失或无效分钟</Radio>
+              <Radio value="REPLACE">替换上游返回的分钟</Radio>
+            </Radio.Group>
+          </Form.Item>
+          {mode === 'REPLACE' && <Alert showIcon type="warning" message="替换将覆盖共享行情中时间相同的分钟线。上游未返回的分钟将保留。" />}
+        </Form>
       </Modal>
 
       {/* 查看配置（只读）Drawer */}
@@ -494,15 +443,17 @@ export default function QuoteSyncHistoryPage() {
                 {SYNC_STATUS_META[inspectTask.status]?.label || inspectTask.status}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="服务器">{inspectTask.server}</Descriptions.Item>
-            <Descriptions.Item label="账号">{inspectTask.account}</Descriptions.Item>
+            <Descriptions.Item label="行情源">{inspectTask.server}</Descriptions.Item>
+            {!inspectTask.configId && <Descriptions.Item label="账号">{inspectTask.account}</Descriptions.Item>}
             <Descriptions.Item label="类型">{inspectTask.dataType === 'M1' ? '1分钟K线' : 'Ticks'}</Descriptions.Item>
             <Descriptions.Item label="模式">{inspectTask.mode === 'REPLACE' ? '替换' : '合并'}</Descriptions.Item>
             <Descriptions.Item label="时间范围">
               {inspectTask.fromTime || '不限'} ~ {inspectTask.toTime || '不限'}
             </Descriptions.Item>
             <Descriptions.Item label="仅同步报价时段">{inspectTask.onlyQuoteSession ? '已启用' : '已禁用'}</Descriptions.Item>
-            <Descriptions.Item label="同步品种">{inspectTask.symbolSummary || '*'}</Descriptions.Item>
+            <Descriptions.Item label="同步品种">
+              {inspectTask.symbols?.map((entry) => entry.targetTransform || entry.sourcePattern).join(', ') || inspectTask.symbolSummary}
+            </Descriptions.Item>
             <Descriptions.Item label="统计">
               总计 {inspectTask.totalSymbols} / 成功 {inspectTask.successSymbols} / 失败 {inspectTask.failedSymbols}
             </Descriptions.Item>
@@ -517,7 +468,7 @@ export default function QuoteSyncHistoryPage() {
 
       {/* 同步日志 Modal */}
       <Modal
-        title="同步日志（最新显示在最底部，异常日志高亮）"
+        title="同步日志（最新 500 条，按时间倒序）"
         open={logModalOpen}
         onCancel={() => setLogModalOpen(false)}
         footer={[
@@ -564,7 +515,7 @@ export default function QuoteSyncHistoryPage() {
             {logLoading ? (
               <div>加载日志中...</div>
             ) : logs.length === 0 ? (
-              <div style={{ color: '#8c8c8c' }}>暂无同步日志（支持查询近 30 天实时日志及 180 天归档日志）</div>
+              <div style={{ color: '#8c8c8c' }}>暂无同步日志</div>
             ) : (
               logs.map((entry, idx) => {
                 const anomaly = isAnomalySyncLog(entry)

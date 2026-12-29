@@ -15,8 +15,8 @@ import java.util.function.IntConsumer;
 @Slf4j
 public class StartupFailureExitListener implements ApplicationListener<ApplicationFailedEvent> {
 
-	public static final String ENABLED_PROPERTY = "vts.startup.exit-on-failure";
-	public static final String ENABLED_ENV = "VTS_STARTUP_EXIT_ON_FAILURE";
+	public static final String ENABLED_PROPERTY = "lex.startup.exit-on-failure";
+	public static final String ENABLED_ENV = "LEX_STARTUP_EXIT_ON_FAILURE";
 	static final long DEFAULT_GRACE_TIMEOUT_MILLIS = 45_000L;
 	static final long DEFAULT_HALT_TIMEOUT_MILLIS = 5_000L;
 	static final int FAILURE_EXIT_CODE = 1;

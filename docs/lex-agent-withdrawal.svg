@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="902" viewBox="0 0 1200 902" role="img" aria-labelledby="title desc">
+<title id="title">LEX · 代理佣金提现与审批</title>
+<desc id="desc">申请先经过准入校验，再由金额上限和审核设置决定自动划转或人工审批。两个通道均列出成功和失败的资金去向。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#436480"/></marker></defs>
+<g font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="0" y="0" width="1200" height="902" rx="0" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1200" height="94" rx="0" fill="#0d253f" stroke="none" stroke-width="1.5"/>
+<text x="40" y="60" font-size="38" fill="#65e3d0" font-weight="800" text-anchor="start">LEX</text>
+<path d="M141 26 V68" fill="none" stroke="#537086" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="170" y="58" font-size="30" fill="#ffffff" font-weight="700" text-anchor="start">代理佣金提现与审批</text>
+<text x="1160" y="53" font-size="17" fill="#bed4ea" font-weight="700" text-anchor="end">IB    /    WITHDRAWAL</text>
+<rect x="36" y="124" width="300" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="186.0" y="165.0" font-size="22" fill="#195eaf" font-weight="700" text-anchor="middle">代理提交申请</text>
+<text x="186.0" y="195.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">选择本人真实交易账户</text>
+<path d="M337 170 H413" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="415" y="124" width="370" height="92" rx="11" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="600.0" y="165.0" font-size="22" fill="#0d253f" font-weight="700" text-anchor="middle">提现准入检查</text>
+<text x="600.0" y="195.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">核对身份、可用余额与频次</text>
+<path d="M786 170 H864" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="825" y="157" font-size="18" fill="#994514" font-weight="700" text-anchor="middle">未通过</text>
+<rect x="866" y="124" width="298" height="92" rx="11" fill="#fff2e8" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="1015.0" y="165.0" font-size="22" fill="#994514" font-weight="700" text-anchor="middle">拒绝受理</text>
+<text x="1015.0" y="195.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">向申请人提示原因</text>
+<path d="M600 216 V262 H311 V294" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M600 262 H889 V294" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="551" y="224" width="98" height="30" rx="0" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="600" y="246" font-size="18" fill="#086e68" font-weight="700" text-anchor="middle">校验通过</text>
+<rect x="36" y="296" width="550" height="514" rx="14" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="311" y="337" font-size="24" fill="#195eaf" font-weight="700" text-anchor="middle">01   自动审核</text>
+<text x="311" y="371" font-size="20" fill="#385670" font-weight="500" text-anchor="middle">开启自动审核，且金额不超过上限</text>
+<rect x="65" y="392" width="492" height="84" rx="11" fill="#f0f4f8" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="311.0" y="429.0" font-size="22" fill="#0d253f" font-weight="700" text-anchor="middle">锁定钱包余额与频控额度</text>
+<text x="311.0" y="459.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">按唯一提现工单号防止重复划转</text>
+<path d="M311 476 v31" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="65" y="509" width="492" height="84" rx="11" fill="#f0f4f8" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="311.0" y="546.0" font-size="22" fill="#0d253f" font-weight="700" text-anchor="middle">发起账户划转</text>
+<text x="311.0" y="576.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">将佣金转入本人的交易账户</text>
+<path d="M311 593 V627 H181 V658" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M311 627 H441 V658" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="65" y="660" width="232" height="126" rx="10" fill="#e0f3ef" stroke="none" stroke-width="1.5"/>
+<text x="181" y="698" font-size="22" fill="#086e68" font-weight="700" text-anchor="middle">划转成功</text>
+<text x="181" y="734" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">核销余额</text>
+<text x="181" y="762" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">记录成功流水</text>
+<rect x="325" y="660" width="232" height="126" rx="10" fill="#fff1e5" stroke="none" stroke-width="1.5"/>
+<text x="441" y="698" font-size="22" fill="#994514" font-weight="700" text-anchor="middle">失败或账户异常</text>
+<text x="441" y="734" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">回滚钱包余额</text>
+<text x="441" y="762" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">退回频控额度</text>
+<rect x="614" y="296" width="550" height="514" rx="14" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="889" y="337" font-size="24" fill="#494f9d" font-weight="700" text-anchor="middle">02   人工审核</text>
+<text x="889" y="371" font-size="20" fill="#385670" font-weight="500" text-anchor="middle">采用人工审核，或金额超过自动审核上限</text>
+<rect x="643" y="392" width="492" height="84" rx="11" fill="#f0f4f8" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="889.0" y="429.0" font-size="22" fill="#0d253f" font-weight="700" text-anchor="middle">创建待处理工单</text>
+<text x="889.0" y="459.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">将申请金额从可用余额转入冻结余额</text>
+<path d="M889 476 v31" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="643" y="509" width="492" height="84" rx="11" fill="#f0f4f8" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="889.0" y="546.0" font-size="22" fill="#0d253f" font-weight="700" text-anchor="middle">CRM 财务审批</text>
+<text x="889.0" y="576.0" font-size="19" fill="#385670" font-weight="500" text-anchor="middle">核对申请人与收款账户</text>
+<path d="M889 593 V627 H759 V658" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M889 627 H1019 V658" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="643" y="660" width="232" height="126" rx="10" fill="#e0f3ef" stroke="none" stroke-width="1.5"/>
+<text x="759" y="698" font-size="22" fill="#086e68" font-weight="700" text-anchor="middle">审批通过</text>
+<text x="759" y="734" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">核销冻结金额</text>
+<text x="759" y="762" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">转入交易账户</text>
+<rect x="903" y="660" width="232" height="126" rx="10" fill="#fff1e5" stroke="none" stroke-width="1.5"/>
+<text x="1019" y="698" font-size="22" fill="#994514" font-weight="700" text-anchor="middle">审批拒绝</text>
+<text x="1019" y="734" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">退回可用余额</text>
+<text x="1019" y="762" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">记录拒绝原因</text>
+<rect x="0" y="834" width="1200" height="68" rx="0" fill="#e1ebf3" stroke="none" stroke-width="1.5"/>
+<text x="40" y="876" font-size="20" fill="#0d253f" font-weight="700" text-anchor="start">核对要点</text>
+<text x="152" y="876" font-size="20" fill="#385670" font-weight="500" text-anchor="start">用提现工单号核对划转结果、冻结余额与钱包流水。结果未确认时，先查原单。</text>
+</g>
+</svg>

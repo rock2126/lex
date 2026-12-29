@@ -48,7 +48,7 @@ public class HoldingFeeRuleParityService {
 				.orderByAsc(HoldingFeeRuleEntity::getSortOrder)
 				.orderByAsc(HoldingFeeRuleEntity::getId))
 			.stream()
-			.map(this::toDTO)
+			.map(HoldingFeeRuleParityService::toDTO)
 			.toList();
 	}
 
@@ -73,7 +73,7 @@ public class HoldingFeeRuleParityService {
 			entity.setCreateTime(now);
 			entity.setIsDeleted(0);
 		} else {
-			entity = requireOwned(payload.getId(), tenantId);
+			entity = requireOwned(payload.getId(), tenantId, true);
 		}
 
 		entity.setName(payload.getName().trim());
@@ -94,10 +94,9 @@ public class HoldingFeeRuleParityService {
 		entity.setUpdateUser(userId);
 		entity.setUpdateTime(now);
 
-		if (isNew) {
-			ruleMapper.insert(entity);
-		} else {
-			ruleMapper.updateById(entity);
+		int saved = isNew ? ruleMapper.insert(entity) : ruleMapper.updateById(entity);
+		if (saved != 1) {
+			throw new ServiceException("持仓费规则未保存");
 		}
 		return toDTO(entity);
 	}
@@ -105,7 +104,7 @@ public class HoldingFeeRuleParityService {
 	@Transactional(rollbackFor = Exception.class)
 	public void remove(String idStr) {
 		String tenantId = ParityJsonSupport.requireTenantId();
-		HoldingFeeRuleEntity entity = requireOwned(idStr, tenantId);
+		HoldingFeeRuleEntity entity = requireOwned(idStr, tenantId, true);
 		entity.setIsDeleted(1);
 		entity.setUpdateUser(AuthUtil.getUserId());
 		entity.setUpdateTime(LocalDateTime.now());
@@ -118,11 +117,14 @@ public class HoldingFeeRuleParityService {
 			throw new ServiceException("无效的持仓费规则状态: " + status);
 		}
 		String tenantId = ParityJsonSupport.requireTenantId();
-		HoldingFeeRuleEntity entity = requireOwned(idStr, tenantId);
+		HoldingFeeRuleEntity entity = requireOwned(idStr, tenantId, true);
 		entity.setStatus(status.trim().toUpperCase(Locale.ROOT));
+		if ("ENABLED".equals(entity.getStatus())) validateRule(toDTO(entity));
 		entity.setUpdateUser(AuthUtil.getUserId());
 		entity.setUpdateTime(LocalDateTime.now());
-		ruleMapper.updateById(entity);
+		if (ruleMapper.updateById(entity) != 1) {
+			throw new ServiceException("持仓费规则状态未更新");
+		}
 		return toDTO(entity);
 	}
 
@@ -139,7 +141,8 @@ public class HoldingFeeRuleParityService {
 			HoldingFeeRuleEntity entity = ruleMapper.selectOne(new LambdaQueryWrapper<HoldingFeeRuleEntity>()
 				.eq(HoldingFeeRuleEntity::getId, id)
 				.eq(HoldingFeeRuleEntity::getTenantId, tenantId)
-				.eq(HoldingFeeRuleEntity::getIsDeleted, 0));
+				.eq(HoldingFeeRuleEntity::getIsDeleted, 0)
+				.last("FOR UPDATE"));
 			if (entity != null) {
 				entity.setSortOrder(i + 1);
 				entity.setUpdateUser(userId);
@@ -209,8 +212,9 @@ public class HoldingFeeRuleParityService {
 		List<HoldingFeeSymbolItem> parsed = parseCsvSymbols(csvContent);
 		if (StringUtils.hasText(ruleId)) {
 			String tenantId = ParityJsonSupport.requireTenantId();
-			HoldingFeeRuleEntity entity = requireOwned(ruleId, tenantId);
+			HoldingFeeRuleEntity entity = requireOwned(ruleId, tenantId, true);
 			entity.setSymbolsJson(ParityJsonSupport.toJson(parsed));
+			validateRule(toDTO(entity));
 			entity.setUpdateUser(AuthUtil.getUserId());
 			entity.setUpdateTime(LocalDateTime.now());
 			ruleMapper.updateById(entity);
@@ -253,7 +257,7 @@ public class HoldingFeeRuleParityService {
 
 	public String exportCsvSymbols(String ruleId) {
 		String tenantId = ParityJsonSupport.requireTenantId();
-		HoldingFeeRuleEntity entity = requireOwned(ruleId, tenantId);
+		HoldingFeeRuleEntity entity = requireOwned(ruleId, tenantId, false);
 		List<HoldingFeeSymbolItem> items = ParityJsonSupport.fromJsonList(
 			entity.getSymbolsJson(), new TypeReference<List<HoldingFeeSymbolItem>>() {});
 		StringBuilder sb = new StringBuilder("symbol,buyFee,sellFee\n");
@@ -280,18 +284,29 @@ public class HoldingFeeRuleParityService {
 		if (payload.getExemptionDays() != null && payload.getExemptionDays() < 0) {
 			throw new ServiceException("豁免天数不能为负数");
 		}
-		if (payload.getChargeFrequencyDays() != null && payload.getChargeFrequencyDays() < 1) {
-			throw new ServiceException("计费周期天数必须大于等于 1");
+		if (payload.getChargeFrequencyDays() != null && payload.getChargeFrequencyDays() < 0) {
+			throw new ServiceException("计费周期天数不能为负数");
 		}
 		if (!StringUtils.hasText(payload.getChargeTime()) || !CHARGE_TIME_PATTERN.matcher(payload.getChargeTime().trim()).matches()) {
 			throw new ServiceException("扣费时间格式必须为 HH:mm");
+		}
+		try {
+			if (StringUtils.hasText(payload.getServerTimeZone())) java.time.ZoneId.of(payload.getServerTimeZone().trim());
+		} catch (java.time.DateTimeException invalid) {
+			throw new ServiceException("无效的持仓费时区");
+		}
+		if ("ENABLED".equals(status) && (
+			!StringUtils.hasText(payload.getAccountGroupExpression()) && !StringUtils.hasText(payload.getIncludeAccounts())
+			|| payload.getSymbols() == null || payload.getSymbols().isEmpty()
+			|| payload.getWeekdayCoefficients() == null || payload.getWeekdayCoefficients().values().stream().noneMatch(StringUtils::hasText))) {
+			throw new ServiceException("启用持仓费规则需要账户范围、交易品种和星期系数");
 		}
 		if (payload.getWeekdayCoefficients() != null) {
 			for (Map.Entry<String, String> entry : payload.getWeekdayCoefficients().entrySet()) {
 				String key = entry.getKey();
 				try {
 					int day = Integer.parseInt(key);
-					if (day < 0 || day > 6) {
+					if (day < 0 || day > 6 || key.length() != 1) {
 						throw new ServiceException("星期系数键值必须在 0..6 之间");
 					}
 				} catch (NumberFormatException e) {
@@ -306,29 +321,32 @@ public class HoldingFeeRuleParityService {
 			}
 		}
 		if (payload.getSymbols() != null) {
+			Set<String> symbols = new java.util.HashSet<>();
 			for (HoldingFeeSymbolItem item : payload.getSymbols()) {
 				if (item == null || !StringUtils.hasText(item.getSymbol())) {
 					throw new ServiceException("品种持仓费配置中品种名称不能为空");
 				}
+				if (!symbols.add(item.getSymbol().trim().toUpperCase(Locale.ROOT))) throw new ServiceException("品种不能重复");
 				ParityJsonSupport.parseDecimal(item.getBuyFee(), item.getSymbol() + ".buyFee");
 				ParityJsonSupport.parseDecimal(item.getSellFee(), item.getSymbol() + ".sellFee");
 			}
 		}
 	}
 
-	private HoldingFeeRuleEntity requireOwned(String idStr, String tenantId) {
+	private HoldingFeeRuleEntity requireOwned(String idStr, String tenantId, boolean forUpdate) {
 		Long id = ParityJsonSupport.parseId(idStr, "id");
 		HoldingFeeRuleEntity entity = ruleMapper.selectOne(new LambdaQueryWrapper<HoldingFeeRuleEntity>()
 			.eq(HoldingFeeRuleEntity::getId, id)
 			.eq(HoldingFeeRuleEntity::getTenantId, tenantId)
-			.eq(HoldingFeeRuleEntity::getIsDeleted, 0));
+			.eq(HoldingFeeRuleEntity::getIsDeleted, 0)
+			.last(forUpdate, "FOR UPDATE"));
 		if (entity == null) {
 			throw new ServiceException("持仓费规则不存在");
 		}
 		return entity;
 	}
 
-	private HoldingFeeRule toDTO(HoldingFeeRuleEntity entity) {
+	static HoldingFeeRule toDTO(HoldingFeeRuleEntity entity) {
 		HoldingFeeRule dto = new HoldingFeeRule();
 		dto.setId(entity.getId() != null ? String.valueOf(entity.getId()) : null);
 		dto.setName(entity.getName());
@@ -360,7 +378,7 @@ public class HoldingFeeRuleParityService {
 		dto.setChargeId(entity.getId() != null ? String.valueOf(entity.getId()) : null);
 		dto.setOrderId(entity.getOrderId());
 		dto.setChargeDate(entity.getChargeDate());
-		dto.setAmount(entity.getAmount() != null ? entity.getAmount().setScale(2, RoundingMode.HALF_UP).toPlainString() : "0.00");
+		dto.setAmount(entity.getAmount() != null ? entity.getAmount().toPlainString() : "0.00");
 		dto.setCurrency(entity.getCurrency());
 		dto.setRemark(entity.getRemark());
 		return dto;

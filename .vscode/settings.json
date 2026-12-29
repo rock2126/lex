@@ -82,7 +82,7 @@
   // DBCode 数据库连接配置
   "dbcode.connections": [
     {
-      "connectionId": "vts-mysql-local",
+      "connectionId": "lex-mysql-local",
       "name": "LEX MySQL (Docker)",
       "driver": "mysql",
       "connectionType": "host",
@@ -104,7 +104,7 @@
       }
     },
     {
-      "connectionId": "vts-redis-local",
+      "connectionId": "lex-redis-local",
       "name": "LEX Redis (Docker)",
       "driver": "redis",
       "connectionType": "host",

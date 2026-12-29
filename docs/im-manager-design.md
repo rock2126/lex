@@ -1,6 +1,6 @@
 # LEX 自研 IM 与智能客服
 
-客户端和代理端保留原有「在线客服」按钮。桌面端点击打开右侧对话面板，移动端和 App WebView 打开当前语言的客服页。两个入口共用 React／TypeScript 会话组件。CRM 从「运营 → 消息管理 → 客服工作台」进入接待队列，也可以打开 `/:lng/msg/im-desk`。
+客户端和代理端保留原有「在线客服」按钮。桌面端点击打开右侧对话面板，移动端和 App WebView 打开当前语言的客服页。两个入口共用 React／TypeScript 会话组件。CRM 在[侧栏末尾](../lex-crm-manager/src/utils/workspaceMenu.ts)单列「客服工作台」。获得 `msg:im-desk` 授权后可打开 `/:lng/msg/im-desk`。
 
 ## 业务流程
 
@@ -16,6 +16,10 @@
 会话输入框支持文字、Emoji、图片、文件和语音。录音需要浏览器麦克风权限和 HTTPS 或 localhost，可以试听、取消或随文字发送。收件人可播放语音，或按「转文字」请求转写。单次可以发送一个附件并添加说明，单个附件上限为 5 MiB（5,242,880 字节）。PNG、JPEG、GIF、WebP 可以在会话中查看，其他格式按文件下载。AI 会话保留附件；有文字说明时处理文字，仅附件时提示用户说明问题。
 
 转写使用聊天的 OpenAI 兼容配置（同一地址、服务端密钥和模型），将音频作为 `input_audio` 发给 `chat/completions`。浏览器录制的 WebM、MP4 或 Ogg 由 IM 容器内的 FFmpeg 转为 MP3。音频输入先用已知短句校验，校验失败时界面保留播放并提示模型无法识别。识别成功后按会话和消息序号缓存，接收方重新查看时会再次校验权限。
+
+## 坐席转交
+
+当前坐席可在转交窗口按用户 ID、姓名或真实姓名搜索。服务端只返回同租户内符合接待权限的候选，排除当前负责坐席，最多返回 50 人。只有品牌代码完全等于 `default` 时适用默认队列规则，其他品牌要求目标坐席属于该品牌队列。提交转交时再次校验目标资格与会话版本。详见 [ImIdentity](../trade-service/im-manager/src/main/java/org/trade/im/ImIdentity.java)。
 
 ## 服务与数据
 
@@ -34,13 +38,15 @@
 | `POST …/sessions/{id}/attachments`、`GET …/sessions/{id}/attachments/{seq}` | 用 multipart 上传 file、clientId 和可选 body；获取附件时重新校验会话读取权限。 |
 | `POST …/sessions/{id}/actions` | 携带当前版本请求转人工、接单、转交、重新排队、恢复 AI 或结束。 |
 | `/im-manager/user/invites`、`/im-manager/user/contacts`、`/im-manager/user/sessions/{id}/block` | 生成邀请码、接受邀请、设置屏蔽。 |
+| `GET /im-manager/desk/sessions/{id}/transfer-targets?keyword=关键词` | 搜索当前会话可转交的坐席。 |
+| `GET /im-manager/desk/me`、`GET /im-manager/{guest,user}/questions`、`POST /im-manager/user/claim-guest` | 当前坐席、常见问题和访客会话关联。 |
 | `/im-manager/desk/sessions`、`/im-manager/desk/faq`、`/im-manager/desk/brand`、`/im-manager/desk/queue` | 接待列表、知识维护、品牌开关与队列授权。 |
 
 完整请求字段和返回类型见 [HTTP 控制器](../trade-service/im-manager/src/main/java/org/trade/im/ImController.java) 与 [共享前端](../packages/im)。
 
 ## 配置和发布
 
-1. 数据库基线（`20261225-orbstack-full-v14` 及以上）已包含 `im_*` 表、`msg:im-desk` 菜单和默认品牌三类操作说明、八种语言的 24 条 FAQ。开发和测试单独启动服务时，默认也会执行随 JAR 打包的同一组幂等脚本，不会覆盖运营编辑。
+1. 数据库基线（`20261228-lex-v15`）已包含 `im_*` 表、`msg:im-desk` 菜单和默认品牌三类操作说明、八种语言的 24 条 FAQ。开发和测试单独启动服务时，默认也会执行随 JAR 打包的同一组幂等脚本，不会覆盖运营编辑。
 2. 启动 `im-manager` 并注册到目标环境的 Nacos。动态路由添加 `/im-manager/** → lb://im-manager`，保留 `PreserveHostHeader`。网关全局过滤器剥离服务名前缀。需要同时发布带访客白名单的 `blade-gateway` 及标注客户／代理身份的 `blade-auth`。[路由示例](nacos/routes/blade-gateway-test.json)
 3. 发布客户端、代理端和 CRM。给接待角色授予 `msg:im-desk` 菜单。默认品牌向持有菜单权限的坐席开放，其他品牌需由主管把坐席加入对应队列。CRM 中可按品牌添加或发布业务问答。
 4. 使用 OpenAI 兼容模型时设置 `IM_OPENAI_BASE_URL` 与 `IM_MODEL`，给 IM 容器只读挂载密钥文件，并用 `IM_MODEL_KEY_FILE` 指向容器内路径。文本问答和语音转写共用这组配置。默认本地知识匹配即可接待。需要模型辅助检索时，在服务环境配置 `IM_MODEL_URL` 为内网 Ollama 的完整 `/api/chat` 地址，`IM_MODEL` 为已安装模型。模型收到候选知识问题、当前提问和本会话最近八条文字。提问及上下文会替换常见邮箱、长数字和链接。模型返回知识条目 ID 或直接答复。[Ollama Chat 接口](https://docs.ollama.com/api/chat)

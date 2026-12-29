@@ -26,13 +26,13 @@ public class Stream {
     public Stream(SessionSettings sessionSettings) {
 		try {
 			MessageStoreFactory storeFactory = new FileStoreFactory(sessionSettings.settings);
-			LogFactory logFactory = new FileLogFactory(sessionSettings.settings);
+			LogFactory logFactory = new CompositeLogFactory(new LogFactory[0]);
 			MessageFactory messageFactory = new DefaultMessageFactory();
 			this.initiator = new StreamInitiator(sessionSettings.quoteSource, sessionSettings.username, sessionSettings.password, sessionSettings.senderCompId, sessionSettings.targetCompId);
 			Initiator acceptor = new ThreadedSocketInitiator(initiator, storeFactory, sessionSettings.settings, logFactory, messageFactory);
 			this.session = acceptor;
 		} catch (Exception e) {
-			log.error("异常 Exception: ", e);
+			log.error("FIX session error: {}", e.getClass().getSimpleName());
 		}
 	}
 
@@ -46,7 +46,7 @@ public class Stream {
 				try {
 					sleep(100);
 				} catch (InterruptedException e) {
-					log.error("异常 Exception: ", e);
+					log.error("FIX session error: {}", e.getClass().getSimpleName());
 				}
 				k++;
             }
@@ -63,7 +63,7 @@ public class Stream {
 			waitSession();
 			return session.isLoggedOn();
 		} catch (ConfigError e) {
-			log.error("异常 Exception: ", e);
+			log.error("FIX session error: {}", e.getClass().getSimpleName());
 			return false;
 		}
     }

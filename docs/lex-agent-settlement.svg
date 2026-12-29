@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1034" viewBox="0 0 1200 1034" role="img" aria-labelledby="title desc">
+<title id="title">LEX · 代理佣金结算时序</title>
+<desc id="desc">真实账户平仓后，代理服务计算未结算佣金。结算任务锁定到期明细，写入流水并更新钱包余额。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#436480"/></marker></defs>
+<g font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="0" y="0" width="1200" height="1034" rx="0" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1200" height="94" rx="0" fill="#0d253f" stroke="none" stroke-width="1.5"/>
+<text x="40" y="60" font-size="38" fill="#65e3d0" font-weight="800" text-anchor="start">LEX</text>
+<path d="M141 26 V68" fill="none" stroke="#537086" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="170" y="58" font-size="30" fill="#ffffff" font-weight="700" text-anchor="start">代理佣金结算时序</text>
+<text x="1160" y="53" font-size="17" fill="#bed4ea" font-weight="700" text-anchor="end">IB    /    SETTLEMENT</text>
+<rect x="36" y="122" width="204" height="62" rx="10" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="138" y="161" font-size="22" fill="#195eaf" font-weight="700" text-anchor="middle">交易客户与代理</text>
+<path d="M138 184 V942" fill="none" stroke="#90a9bf" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<rect x="265" y="122" width="204" height="62" rx="10" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="367" y="161" font-size="22" fill="#195eaf" font-weight="700" text-anchor="middle">交易记录</text>
+<path d="M367 184 V942" fill="none" stroke="#90a9bf" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<rect x="498" y="122" width="204" height="62" rx="10" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="600" y="161" font-size="22" fill="#086e68" font-weight="700" text-anchor="middle">trade-agent</text>
+<path d="M600 184 V942" fill="none" stroke="#90a9bf" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<rect x="731" y="122" width="204" height="62" rx="10" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="833" y="161" font-size="22" fill="#494f9d" font-weight="700" text-anchor="middle">结算任务</text>
+<path d="M833 184 V942" fill="none" stroke="#90a9bf" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<rect x="960" y="122" width="204" height="62" rx="10" fill="#ffffff" stroke="#c8d8e8" stroke-width="1.5"/>
+<text x="1062" y="161" font-size="22" fill="#494f9d" font-weight="700" text-anchor="middle">代理钱包</text>
+<path d="M1062 184 V942" fill="none" stroke="#90a9bf" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<rect x="36" y="206" width="1128" height="48" rx="8" fill="#e1ebf6" stroke="none" stroke-width="1.5"/>
+<text x="54" y="238" font-size="21" fill="#195eaf" font-weight="700" text-anchor="start">01   生成佣金明细</text>
+<text x="1142" y="238" font-size="18" fill="#385670" font-weight="500" text-anchor="end">按待处理的交易记录计算</text>
+<rect x="36" y="654" width="1128" height="48" rx="8" fill="#d9eeec" stroke="none" stroke-width="1.5"/>
+<text x="54" y="686" font-size="21" fill="#086e68" font-weight="700" text-anchor="start">02   结算入账</text>
+<text x="1142" y="686" font-size="18" fill="#385670" font-weight="500" text-anchor="end">即时或按日、周、月、季度执行</text>
+<rect x="40" y="276" width="50" height="34" rx="17" fill="#195eaf" stroke="none" stroke-width="1.5"/>
+<text x="65" y="300" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">01</text>
+<rect x="156" y="268" width="188" height="29" rx="5" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="250" y="290" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">真实账户平仓成交</text>
+<path d="M138 302 H367" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="40" y="333" width="50" height="34" rx="17" fill="#195eaf" stroke="none" stroke-width="1.5"/>
+<text x="65" y="357" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">02</text>
+<rect x="309" y="325" width="348" height="29" rx="5" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="483" y="347" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">processOrderJob 查询待处理记录</text>
+<path d="M600 359 H367" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="40" y="390" width="50" height="34" rx="17" fill="#195eaf" stroke="none" stroke-width="1.5"/>
+<text x="65" y="414" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">03</text>
+<rect x="358" y="382" width="250" height="29" rx="5" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="483" y="404" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">返回状态为 0 的交易记录</text>
+<path d="M367 416 H600" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)" stroke-dasharray="7 6"/>
+<rect x="40" y="447" width="50" height="34" rx="17" fill="#195eaf" stroke="none" stroke-width="1.5"/>
+<text x="65" y="471" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">04</text>
+<rect x="415" y="439" width="370" height="29" rx="5" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="600" y="461" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">核对真实账户、绑定时间与重复记录</text>
+<path d="M600 473 h48 v19 h-46" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="40" y="516" width="50" height="34" rx="17" fill="#195eaf" stroke="none" stroke-width="1.5"/>
+<text x="65" y="540" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">05</text>
+<rect x="395" y="508" width="410" height="29" rx="5" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="600" y="530" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">锁定关系链，按六级优先顺序匹配并算佣</text>
+<path d="M600 542 h48 v19 h-46" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="40" y="585" width="50" height="34" rx="17" fill="#195eaf" stroke="none" stroke-width="1.5"/>
+<text x="65" y="609" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">06</text>
+<rect x="487" y="577" width="226" height="29" rx="5" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="600" y="599" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">保存未结算佣金明细</text>
+<path d="M600 611 h48 v19 h-46" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="40" y="724" width="50" height="34" rx="17" fill="#086e68" stroke="none" stroke-width="1.5"/>
+<text x="65" y="748" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">07</text>
+<rect x="689" y="716" width="288" height="29" rx="5" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="833" y="738" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">锁定结算窗口内到期的明细</text>
+<path d="M833 750 h48 v19 h-46" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="40" y="788" width="50" height="34" rx="17" fill="#086e68" stroke="none" stroke-width="1.5"/>
+<text x="65" y="812" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">08</text>
+<rect x="656" y="780" width="354" height="29" rx="5" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="833" y="802" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">标记为已结算，写入实际结算时间</text>
+<path d="M833 814 h48 v19 h-46" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="40" y="852" width="50" height="34" rx="17" fill="#086e68" stroke="none" stroke-width="1.5"/>
+<text x="65" y="876" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">09</text>
+<rect x="701" y="844" width="410" height="29" rx="5" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="906" y="866" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">按代理逐笔写入转入流水和变动后余额</text>
+<path d="M833 878 H1062" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="40" y="912" width="50" height="34" rx="17" fill="#086e68" stroke="none" stroke-width="1.5"/>
+<text x="65" y="936" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">10</text>
+<rect x="825" y="904" width="245" height="29" rx="5" fill="#f0f4f8" stroke="none" stroke-width="1.5"/>
+<text x="947" y="926" font-size="20" fill="#142b46" font-weight="500" text-anchor="middle">原子累加钱包可用余额</text>
+<path d="M833 938 H1062" fill="none" stroke="#436480" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="0" y="966" width="1200" height="68" rx="0" fill="#e1ebf3" stroke="none" stroke-width="1.5"/>
+<text x="40" y="1008" font-size="20" fill="#0d253f" font-weight="700" text-anchor="start">核对要点</text>
+<text x="152" y="1008" font-size="20" fill="#385670" font-weight="500" text-anchor="start">明细、钱包流水和余额应能逐笔对应。重复处理同一笔交易时，不得重复计佣。</text>
+</g>
+</svg>

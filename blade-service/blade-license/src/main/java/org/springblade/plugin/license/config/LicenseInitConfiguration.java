@@ -25,14 +25,14 @@ public class LicenseInitConfiguration implements ApplicationRunner {
 	@Resource
 	private ICurrentAuthInfoService currentAuthInfoService;
 
-	@Value("${vts.license.enabled:false}")
+	@Value("${lex.license.enabled:false}")
 	private boolean licenseEnabled;
 
 	// 在程序启动完成之后执行
 	@Override
 	public void run(ApplicationArguments args) throws Exception {
 		if (!licenseEnabled) {
-			log.info("License startup verification is disabled (vts.license.enabled=false).");
+			log.info("License startup verification is disabled (lex.license.enabled=false).");
 			return;
 		}
 		List<CurrentAuthInfo> list = currentAuthInfoService.list(Wrappers.<CurrentAuthInfo>lambdaQuery().eq(CurrentAuthInfo::getStatus, 1));

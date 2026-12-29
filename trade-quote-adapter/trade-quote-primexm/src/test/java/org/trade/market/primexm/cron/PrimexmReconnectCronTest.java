@@ -87,7 +87,7 @@ class PrimexmReconnectCronTest {
 		assertEquals(2L, cron.getHealthSnapshot(t0 + 400_000L).get("PRIMEXM_LD4").getAlertCount());
 
 		// Check Micrometer gauge
-		assertEquals(2.0, registry.get("vts.quote.adapter.reconnect.count")
+		assertEquals(2.0, registry.get("lex.quote.adapter.reconnect.count")
 			.tag("adapter", "primexm").tag("quoteSource", "PRIMEXM_LD4").gauge().value());
 
 		// 4) Recovery upon fresh quote

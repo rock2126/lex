@@ -6,7 +6,7 @@ spring:
     password: ${blade.datasource.dev.password}
 
   rabbitmq:
-    host: vts-rabbitmq
+    host: lex-rabbitmq
     port: 5672
     username: trade
     password: 1qazse4

@@ -58,13 +58,13 @@ public class OrderMarginListenerImpl implements IOrderMarginListener {
 	@Autowired
 	private IOrderService orderService;
 
-	@Value("${vts.listener.margin-pool.warn-threshold:" + DEFAULT_WARN_QUEUE_THRESHOLD + "}")
+	@Value("${lex.listener.margin-pool.warn-threshold:" + DEFAULT_WARN_QUEUE_THRESHOLD + "}")
 	private int warnQueueThreshold = DEFAULT_WARN_QUEUE_THRESHOLD;
 
-	@Value("${vts.listener.margin-pool.critical-threshold:" + DEFAULT_CRITICAL_QUEUE_THRESHOLD + "}")
+	@Value("${lex.listener.margin-pool.critical-threshold:" + DEFAULT_CRITICAL_QUEUE_THRESHOLD + "}")
 	private int criticalQueueThreshold = DEFAULT_CRITICAL_QUEUE_THRESHOLD;
 
-	@Value("${vts.listener.margin-pool.alert-interval-ms:" + DEFAULT_ALERT_INTERVAL_MS + "}")
+	@Value("${lex.listener.margin-pool.alert-interval-ms:" + DEFAULT_ALERT_INTERVAL_MS + "}")
 	private long alertIntervalMs = DEFAULT_ALERT_INTERVAL_MS;
 
 	@Autowired(required = false)
@@ -72,31 +72,31 @@ public class OrderMarginListenerImpl implements IOrderMarginListener {
 		if (meterRegistry == null) {
 			return;
 		}
-		Gauge.builder("vts.listener.pool.queue.depth", this, s -> orderProfitThreadPool.getQueue().size())
+		Gauge.builder("lex.listener.pool.queue.depth", this, s -> orderProfitThreadPool.getQueue().size())
 			.tag("pool", POOL_NAME)
 			.description("Current queued task count in order margin thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.active.threads", this, s -> orderProfitThreadPool.getActiveCount())
+		Gauge.builder("lex.listener.pool.active.threads", this, s -> orderProfitThreadPool.getActiveCount())
 			.tag("pool", POOL_NAME)
 			.description("Active worker threads in order margin thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.size", this, s -> orderProfitThreadPool.getPoolSize())
+		Gauge.builder("lex.listener.pool.size", this, s -> orderProfitThreadPool.getPoolSize())
 			.tag("pool", POOL_NAME)
 			.description("Current pool size of order margin thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.submitted", SUBMITTED_COUNT, AtomicLong::doubleValue)
+		Gauge.builder("lex.listener.pool.submitted", SUBMITTED_COUNT, AtomicLong::doubleValue)
 			.tag("pool", POOL_NAME)
 			.description("Total submitted tasks to order margin thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.rejected", REJECTED_OR_THROTTLED_COUNT, AtomicLong::doubleValue)
+		Gauge.builder("lex.listener.pool.rejected", REJECTED_OR_THROTTLED_COUNT, AtomicLong::doubleValue)
 			.tag("pool", POOL_NAME)
 			.description("Total rejected or caller-throttled tasks in order margin thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.failed", FAILED_COUNT, AtomicLong::doubleValue)
+		Gauge.builder("lex.listener.pool.failed", FAILED_COUNT, AtomicLong::doubleValue)
 			.tag("pool", POOL_NAME)
 			.description("Total failed tasks in order margin thread pool")
 			.register(meterRegistry);
-		Gauge.builder("vts.listener.pool.alerts", this,
+		Gauge.builder("lex.listener.pool.alerts", this,
 				s -> (double) (WARN_ALERT_COUNT.get() + CRITICAL_ALERT_COUNT.get()))
 			.tag("pool", POOL_NAME)
 			.description("Total backlog threshold alerts emitted by order margin thread pool")

@@ -6,5 +6,5 @@ oss:
   endpoint: https://ec9b597fa02615ca6a0e62b7ff35d0cc.r2.cloudflarestorage.com
   access-key: ee8c460c4311f956baf00641fb8c0d2a
   secret-key: 6fda07e9e1c24215d88488724a5406414753ceacf725069257070a3b4f4f2fae
-  bucket-name: vts-dev
+  bucket-name: lex-dev
   region: auto

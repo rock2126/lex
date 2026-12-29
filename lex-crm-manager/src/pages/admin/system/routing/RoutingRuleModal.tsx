@@ -14,6 +14,7 @@ import {
   Select,
   Space,
   Switch,
+  Tag,
   Tooltip,
   Typography
 } from 'antd'
@@ -57,7 +58,6 @@ export interface RoutingRuleModalProps {
 
 interface RoutingFormValues {
   name: string
-  enabled: boolean
   priority: number
   actionType: RoutingActionType
   targetGatewayId?: string
@@ -115,7 +115,6 @@ export const RoutingRuleModal: React.FC<RoutingRuleModalProps> = ({
     if (initialRecord) {
       form.setFieldsValue({
         name: initialRecord.name,
-        enabled: initialRecord.enabled,
         priority: initialRecord.priority,
         actionType: initialRecord.actionType,
         targetGatewayId: initialRecord.targetGatewayId,
@@ -136,7 +135,6 @@ export const RoutingRuleModal: React.FC<RoutingRuleModalProps> = ({
     } else {
       form.resetFields()
       form.setFieldsValue({
-        enabled: true,
         priority: existingRuleCount + 1,
         actionType: 'GATEWAY',
         dealerPriority: 10,
@@ -207,7 +205,7 @@ export const RoutingRuleModal: React.FC<RoutingRuleModalProps> = ({
     const payload: SaveRoutingRulePayload = {
       id: initialRecord?.id,
       name: values.name.trim(),
-      enabled: values.enabled,
+      enabled: initialRecord?.enabled ?? false,
       priority: Number(values.priority),
       conditions,
       actionType: values.actionType,
@@ -238,11 +236,11 @@ export const RoutingRuleModal: React.FC<RoutingRuleModalProps> = ({
     setSubmitting(true)
     try {
       const res = await saveRoutingRule(payload)
-      if (!res?.success) {
-        message.error(extractTradeEngineError(res, '保存路由规则失败，服务端未生效'))
+      if (!res?.success || !res.data?.id || res.data.enabled !== payload.enabled) {
+        message.error(res?.success ? '未能确认路由配置已保存' : extractTradeEngineError(res, '保存路由配置失败'))
         return
       }
-      message.success(initialRecord ? '路由规则已更新' : '路由规则已创建')
+      message.success('路由配置已保存')
       onSaved()
     } finally {
       setSubmitting(false)
@@ -259,9 +257,10 @@ export const RoutingRuleModal: React.FC<RoutingRuleModalProps> = ({
       confirmLoading={submitting}
       onCancel={onCancel}
       onOk={handleSubmit}
-      okText="保存规则"
+      okText="保存配置"
       cancelText="取消"
     >
+      <Alert type="warning" showIcon style={{ marginBottom: 16 }} message="已启用规则保存后应用于后续新开仓订单。" />
       <Form form={form} layout="vertical">
         <Row gutter={16}>
           <Col span={12}>
@@ -275,8 +274,8 @@ export const RoutingRuleModal: React.FC<RoutingRuleModalProps> = ({
             </Form.Item>
           </Col>
           <Col span={6}>
-            <Form.Item name="enabled" label="启用规则" valuePropName="checked">
-              <Switch checkedChildren="启用" unCheckedChildren="禁用" />
+            <Form.Item label="配置标记">
+              <Tag>{initialRecord?.enabled ? '执行中' : '停用'}</Tag>
             </Form.Item>
           </Col>
         </Row>
@@ -470,7 +469,7 @@ export const RoutingRuleModal: React.FC<RoutingRuleModalProps> = ({
 
         <Row gutter={16}>
           <Col span={6}>
-            <Form.Item name="preprocessingEnabled" label="启用订单预处理" valuePropName="checked">
+            <Form.Item name="preprocessingEnabled" label="配置订单预处理" valuePropName="checked">
               <Switch />
             </Form.Item>
           </Col>

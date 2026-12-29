@@ -1,6 +1,6 @@
 import { request } from '@/utils/request'
 
-import type { QuoteSyncHistoryItem, QuoteSyncHistoryParams, QuoteSyncLogEntry, QuoteSyncTaskConfig } from './types'
+import type { QuoteSyncHistoryItem, QuoteSyncHistoryParams, QuoteSyncLogEntry, QuoteSyncRoute, QuoteSyncTaskConfig } from './types'
 
 export type * from './types'
 
@@ -8,6 +8,13 @@ export async function getQuoteSyncHistoryList(params?: QuoteSyncHistoryParams) {
   return request<API.Response<API.PageResult<QuoteSyncHistoryItem>>>('/api/trade-market/marketApi/syncHistory/list', {
     method: 'GET',
     params,
+    skipErrorHandler: true
+  })
+}
+
+export async function getQuoteSyncRoutes() {
+  return request<API.Response<QuoteSyncRoute[]>>('/api/trade-market/marketApi/syncHistory/routes', {
+    method: 'GET',
     skipErrorHandler: true
   })
 }

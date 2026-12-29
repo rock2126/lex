@@ -5,6 +5,7 @@ export interface TradeAnalysisQueryParams {
   endTime?: string
   accountGroupId?: string
   groupPath?: string
+  isSimulate?: boolean
   current?: number
   size?: number
 }
@@ -66,6 +67,8 @@ export interface AccountRankRecord {
   accountId: string
   accountGroupCode?: string
   tradeCount: number
+  grossWin?: string
+  grossLoss?: string
   winCount?: number
   lossCount?: number
   tradingVolume: string

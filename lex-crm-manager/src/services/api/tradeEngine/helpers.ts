@@ -40,79 +40,6 @@ export function extractTradeEngineError(res: TradeEngineErrorShape | undefined |
   return fallback
 }
 
-const DEFAULT_ACCOUNT_GROUP_TREE: WildcardTreeNode[] = [
-  {
-    key: 'group:Real',
-    label: 'Real',
-    path: 'Real',
-    children: [
-      { key: 'group:Real/Standard', label: 'Standard', path: 'Real/Standard', isLeaf: true },
-      { key: 'group:Real/ECN', label: 'ECN', path: 'Real/ECN', isLeaf: true },
-      { key: 'group:Real/VIP', label: 'VIP', path: 'Real/VIP', isLeaf: true },
-      { key: 'group:Real/FREE_QUOTE', label: 'FREE_QUOTE', path: 'Real/FREE_QUOTE', isLeaf: true }
-    ]
-  },
-  {
-    key: 'group:Demo',
-    label: 'Demo',
-    path: 'Demo',
-    children: [
-      { key: 'group:Demo/Standard', label: 'Standard', path: 'Demo/Standard', isLeaf: true },
-      { key: 'group:Demo/ECN', label: 'ECN', path: 'Demo/ECN', isLeaf: true }
-    ]
-  }
-]
-
-const DEFAULT_SYMBOL_TREE: WildcardTreeNode[] = [
-  {
-    key: 'sym:Forex',
-    label: 'Forex',
-    path: 'Forex',
-    children: [
-      { key: 'sym:Forex/EURUSD', label: 'EURUSD', path: 'Forex/EURUSD', isLeaf: true },
-      { key: 'sym:Forex/GBPUSD', label: 'GBPUSD', path: 'Forex/GBPUSD', isLeaf: true },
-      { key: 'sym:Forex/USDJPY', label: 'USDJPY', path: 'Forex/USDJPY', isLeaf: true },
-      { key: 'sym:Forex/GBPCHF', label: 'GBPCHF', path: 'Forex/GBPCHF', isLeaf: true }
-    ]
-  },
-  {
-    key: 'sym:Metals',
-    label: 'Metals',
-    path: 'Metals',
-    children: [
-      { key: 'sym:Metals/XAUUSD', label: 'XAUUSD', path: 'Metals/XAUUSD', isLeaf: true },
-      { key: 'sym:Metals/XAGUSD', label: 'XAGUSD', path: 'Metals/XAGUSD', isLeaf: true }
-    ]
-  },
-  {
-    key: 'sym:Cryptos',
-    label: 'Cryptos',
-    path: 'Cryptos',
-    children: [
-      { key: 'sym:Cryptos/BTCUSD', label: 'BTCUSD', path: 'Cryptos/BTCUSD', isLeaf: true },
-      { key: 'sym:Cryptos/ETHUSD', label: 'ETHUSD', path: 'Cryptos/ETHUSD', isLeaf: true }
-    ]
-  },
-  {
-    key: 'sym:Energy',
-    label: 'Energy',
-    path: 'Energy',
-    children: [
-      { key: 'sym:Energy/WTI', label: 'WTI', path: 'Energy/WTI', isLeaf: true },
-      { key: 'sym:Energy/BRENT', label: 'BRENT', path: 'Energy/BRENT', isLeaf: true }
-    ]
-  },
-  {
-    key: 'sym:Indices',
-    label: 'Indices',
-    path: 'Indices',
-    children: [
-      { key: 'sym:Indices/US500', label: 'US500', path: 'Indices/US500', isLeaf: true },
-      { key: 'sym:Indices/NAS100', label: 'NAS100', path: 'Indices/NAS100', isLeaf: true }
-    ]
-  }
-]
-
 function insertPathIntoTree(roots: WildcardTreeNode[], rawPath: string, keyPrefix: string): void {
   const segments = rawPath
     .split('/')
@@ -169,9 +96,9 @@ export async function fetchAccountGroupWildcardTree(): Promise<WildcardTreeNode[
       if (roots.length > 0) return roots
     }
   } catch {
-    // Graceful fallback to baseline tree when accountGroup API is unreachable
+    return []
   }
-  return DEFAULT_ACCOUNT_GROUP_TREE
+  return []
 }
 
 export async function fetchSymbolWildcardTree(): Promise<WildcardTreeNode[]> {
@@ -194,9 +121,8 @@ export async function fetchSymbolWildcardTree(): Promise<WildcardTreeNode[]> {
       }
     }
 
-    if (groupRes?.success && Array.isArray(groupRes.data)) {
-      walkGroups(groupRes.data, '')
-    }
+    if (!groupRes?.success || !Array.isArray(groupRes.data)) return []
+    walkGroups(groupRes.data, '')
 
     const symbolRecords = symbolRes?.data?.records
     if (symbolRes?.success && Array.isArray(symbolRecords) && symbolRecords.length > 0) {
@@ -213,7 +139,7 @@ export async function fetchSymbolWildcardTree(): Promise<WildcardTreeNode[]> {
       if (roots.length > 0) return roots
     }
   } catch {
-    // Graceful fallback to baseline symbol tree when symbol API is unreachable
+    return []
   }
-  return DEFAULT_SYMBOL_TREE
+  return []
 }

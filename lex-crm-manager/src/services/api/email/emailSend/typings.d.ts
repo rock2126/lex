@@ -12,7 +12,7 @@ declare namespace EmailSend {
   /**
    * 状态（DRAFT草稿，PENDING待发送，SENDING发送中，SUCCESS已发送，FAIL发送失败，CANCELLED已取消）
    */
-  type SendStatus = 'DRAFT' | 'PENDING' | 'SENDING' | 'SUCCESS' | 'FAIL' | 'CANCELLED'
+  type SendStatus = 'SENDING' | 'SUCCESS' | 'FAIL' | 'CANCELLED'
 
   // 发送邮件-分页 参数
   type EmailSendListParams = {

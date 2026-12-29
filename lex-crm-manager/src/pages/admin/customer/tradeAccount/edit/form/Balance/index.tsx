@@ -22,7 +22,7 @@ import { message } from '@/utils/message'
 import { useAccountLabels } from '../../../labels'
 import Table from './comp/Table'
 
-const CUSTOM_REMARKS_KEY = 'vts.crm.account.balance.customRemarks.v1'
+const CUSTOM_REMARKS_KEY = 'lex.crm.account.balance.customRemarks.v1'
 
 function loadCustomRemarks(): string[] {
   if (typeof window === 'undefined') return []

@@ -15,8 +15,8 @@ android = json.loads((source / 'google-services.json').read_text())
 ios = plistlib.loads((source / 'GoogleService-Info.plist').read_bytes())
 packages = [c['client_info']['android_client_info']['package_name']
             for c in android['client']]
-if 'com.vts.vts_app' not in packages or ios['BUNDLE_ID'] != 'com.vts.vtsApp':
-    raise SystemExit('Firebase application IDs do not match the LEX platform IDs')
+if 'com.lex.lex_app' not in packages or ios['BUNDLE_ID'] != 'com.lex.lexApp':
+    raise SystemExit('Supply Firebase configs for Android com.lex.lex_app and iOS com.lex.lexApp')
 if android['project_info']['project_id'] != ios['PROJECT_ID']:
     raise SystemExit('Android and iOS must use the same Firebase project')
 

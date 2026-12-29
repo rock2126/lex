@@ -53,9 +53,9 @@ def query(container, statement):
 
 def metadata(container):
     schemas = ",".join(literal(x) for x in DATABASES)
-    columns = query(container, f"SELECT JSON_ARRAY(TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,COLLATION_NAME,GENERATION_EXPRESSION,COLUMN_COMMENT) FROM information_schema.columns WHERE TABLE_SCHEMA IN ({schemas}) AND TABLE_NAME NOT LIKE 'vts_deploy_%' ORDER BY TABLE_SCHEMA,TABLE_NAME,ORDINAL_POSITION")
-    indexes = query(container, f"SELECT JSON_ARRAY(TABLE_SCHEMA,TABLE_NAME,INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COLUMN_NAME,COLLATION,SUB_PART,INDEX_TYPE) FROM information_schema.statistics WHERE TABLE_SCHEMA IN ({schemas}) AND TABLE_NAME NOT LIKE 'vts_deploy_%' ORDER BY TABLE_SCHEMA,TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX")
-    objects = query(container, f"SELECT JSON_ARRAY(TABLE_SCHEMA,TABLE_NAME,TABLE_TYPE,ENGINE,TABLE_COLLATION) FROM information_schema.tables WHERE TABLE_SCHEMA IN ({schemas}) AND TABLE_NAME NOT LIKE 'vts_deploy_%' ORDER BY TABLE_SCHEMA,TABLE_NAME")
+    columns = query(container, f"SELECT JSON_ARRAY(TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,COLLATION_NAME,GENERATION_EXPRESSION,COLUMN_COMMENT) FROM information_schema.columns WHERE TABLE_SCHEMA IN ({schemas}) AND TABLE_NAME NOT LIKE 'lex_deploy_%' ORDER BY TABLE_SCHEMA,TABLE_NAME,ORDINAL_POSITION")
+    indexes = query(container, f"SELECT JSON_ARRAY(TABLE_SCHEMA,TABLE_NAME,INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COLUMN_NAME,COLLATION,SUB_PART,INDEX_TYPE) FROM information_schema.statistics WHERE TABLE_SCHEMA IN ({schemas}) AND TABLE_NAME NOT LIKE 'lex_deploy_%' ORDER BY TABLE_SCHEMA,TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX")
+    objects = query(container, f"SELECT JSON_ARRAY(TABLE_SCHEMA,TABLE_NAME,TABLE_TYPE,ENGINE,TABLE_COLLATION) FROM information_schema.tables WHERE TABLE_SCHEMA IN ({schemas}) AND TABLE_NAME NOT LIKE 'lex_deploy_%' ORDER BY TABLE_SCHEMA,TABLE_NAME")
     foreign_keys = query(container, f"SELECT JSON_ARRAY(CONSTRAINT_SCHEMA,TABLE_NAME,CONSTRAINT_NAME,COLUMN_NAME,ORDINAL_POSITION,REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME) FROM information_schema.key_column_usage WHERE CONSTRAINT_SCHEMA IN ({schemas}) AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY CONSTRAINT_SCHEMA,TABLE_NAME,CONSTRAINT_NAME,ORDINAL_POSITION")
     views = query(container, f"SELECT JSON_ARRAY(TABLE_SCHEMA,TABLE_NAME,VIEW_DEFINITION,CHECK_OPTION,IS_UPDATABLE) FROM information_schema.views WHERE TABLE_SCHEMA IN ({schemas}) ORDER BY TABLE_SCHEMA,TABLE_NAME")
     triggers = query(container, f"SELECT JSON_ARRAY(TRIGGER_SCHEMA,TRIGGER_NAME,EVENT_MANIPULATION,EVENT_OBJECT_SCHEMA,EVENT_OBJECT_TABLE,ACTION_TIMING,ACTION_STATEMENT) FROM information_schema.triggers WHERE TRIGGER_SCHEMA IN ({schemas}) ORDER BY TRIGGER_SCHEMA,TRIGGER_NAME")
@@ -228,7 +228,7 @@ def snapshot(container, version):
                         next_slot += 1
                     requirements.append({"slot": slot, "table": key, "row_key": row_key,
                                          "column": col, "position": position})
-                    values.append("JSON_UNQUOTE(JSON_EXTRACT(@vts_seed_secrets,'$." + slot + "'))")
+                    values.append("JSON_UNQUOTE(JSON_EXTRACT(@lex_seed_secrets,'$." + slot + "'))")
                 else:
                     values.append(literal(row[col]))
             sql.append("INSERT INTO " + ident(db) + "." + ident(table) + " (" + ",".join(ident(c) for c in cols)
@@ -249,8 +249,8 @@ def snapshot(container, version):
         raise RuntimeError("Source schema changed during snapshot; repeat after the other migration finishes")
     manifest = {"baseline": version, "schema": schema, "seed_counts": counts,
                 "seed_hashes": hashes, "inventory": inventory}
-    checks = ["JSON_EXTRACT(@vts_seed_secrets,'$."+x["slot"]+"') IS NOT NULL AND JSON_TYPE(JSON_EXTRACT(@vts_seed_secrets,'$."+x["slot"]+"'))='STRING' AND JSON_UNQUOTE(JSON_EXTRACT(@vts_seed_secrets,'$."+x["slot"]+"')) NOT IN ('','<supply-at-deployment>')" for x in requirements]
-    (baseline / "validate-secrets.sql").write_text("SELECT JSON_VALID(@vts_seed_secrets) AND " + " AND ".join(checks) + ";\n")
+    checks = ["JSON_EXTRACT(@lex_seed_secrets,'$."+x["slot"]+"') IS NOT NULL AND JSON_TYPE(JSON_EXTRACT(@lex_seed_secrets,'$."+x["slot"]+"'))='STRING' AND JSON_UNQUOTE(JSON_EXTRACT(@lex_seed_secrets,'$."+x["slot"]+"')) NOT IN ('','<supply-at-deployment>')" for x in requirements]
+    (baseline / "validate-secrets.sql").write_text("SELECT JSON_VALID(@lex_seed_secrets) AND " + " AND ".join(checks) + ";\n")
     manifest["checksums"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                              for p in baseline.glob("*") if p.name != "manifest.json"}
     (baseline / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2, default=str) + "\n")
@@ -280,10 +280,10 @@ def initialize(target, source=None):
     for filename, expected in manifest["checksums"].items():
         if hashlib.sha256((baseline / filename).read_bytes()).hexdigest() != expected:
             raise RuntimeError("Baseline checksum mismatch: " + filename)
-    existing = query(target, "SELECT JSON_ARRAY(TABLE_SCHEMA,TABLE_NAME) FROM information_schema.tables WHERE TABLE_SCHEMA IN ('bladex','xxl-job-v2.4.1') AND TABLE_NAME NOT LIKE 'vts_deploy_%'")
-    ledger_exists = query(target, "SELECT JSON_ARRAY(COUNT(*)) FROM information_schema.tables WHERE TABLE_SCHEMA='bladex' AND TABLE_NAME='vts_deploy_migrations'")[0][0]
+    existing = query(target, "SELECT JSON_ARRAY(TABLE_SCHEMA,TABLE_NAME) FROM information_schema.tables WHERE TABLE_SCHEMA IN ('bladex','xxl-job-v2.4.1') AND TABLE_NAME NOT LIKE 'lex_deploy_%'")
+    ledger_exists = query(target, "SELECT JSON_ARRAY(COUNT(*)) FROM information_schema.tables WHERE TABLE_SCHEMA='bladex' AND TABLE_NAME='lex_deploy_migrations'")[0][0]
     if ledger_exists:
-        ledger = query(target, "SELECT JSON_ARRAY(version,checksum) FROM bladex.vts_deploy_migrations")
+        ledger = query(target, "SELECT JSON_ARRAY(version,checksum) FROM bladex.lex_deploy_migrations")
         versions = dict(ledger)
     else:
         versions = {}
@@ -296,16 +296,16 @@ def initialize(target, source=None):
             raise RuntimeError("Interrupted baseline checksum changed")
         if existing and preparing is None:
             raise RuntimeError("Target is not empty. Baseline import requires an empty database.")
-        secrets = runtime_secrets(source) if source else json.loads(os.environ.get("VTS_SEED_SECRETS_JSON", "{}"))
+        secrets = runtime_secrets(source) if source else json.loads(os.environ.get("LEX_SEED_SECRETS_JSON", "{}"))
         required = [s["slot"] for s in json.loads((baseline / "private-slots.json").read_text())]
         if any(not isinstance(secrets.get(slot), str) or secrets.get(slot) in ("", "<supply-at-deployment>") for slot in required):
-            raise RuntimeError("Missing runtime private settings; provide --runtime-source-container or VTS_SEED_SECRETS_JSON. See baseline/private-slots.json.")
+            raise RuntimeError("Missing runtime private settings; provide --runtime-source-container or LEX_SEED_SECRETS_JSON. See baseline/private-slots.json.")
         mysql(target, (baseline / "00-databases.sql").read_text())
-        mysql(target, "CREATE TABLE IF NOT EXISTS bladex.vts_deploy_migrations(version VARCHAR(128) PRIMARY KEY,checksum CHAR(64) NOT NULL,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP); INSERT IGNORE INTO bladex.vts_deploy_migrations(version,checksum) VALUES (" + literal(manifest["baseline"]+":preparing") + "," + literal(fingerprint) + ")")
+        mysql(target, "CREATE TABLE IF NOT EXISTS bladex.lex_deploy_migrations(version VARCHAR(128) PRIMARY KEY,checksum CHAR(64) NOT NULL,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP); INSERT IGNORE INTO bladex.lex_deploy_migrations(version,checksum) VALUES (" + literal(manifest["baseline"]+":preparing") + "," + literal(fingerprint) + ")")
         text = "SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO';\n" + (baseline / "10-schema.sql").read_text()
-        text += "\nSET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO,NO_BACKSLASH_ESCAPES'; SET @vts_seed_secrets=" + literal(json.dumps(secrets, default=str)) + ";\n"
+        text += "\nSET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO,NO_BACKSLASH_ESCAPES'; SET @lex_seed_secrets=" + literal(json.dumps(secrets, default=str)) + ";\n"
         text += (baseline / "20-seed.sql").read_text()
-        text += "INSERT INTO bladex.vts_deploy_migrations(version,checksum) VALUES (" + literal(manifest["baseline"]) + "," + literal(fingerprint) + "); DELETE FROM bladex.vts_deploy_migrations WHERE version="+literal(manifest["baseline"]+":preparing")+"; COMMIT;"
+        text += "INSERT INTO bladex.lex_deploy_migrations(version,checksum) VALUES (" + literal(manifest["baseline"]) + "," + literal(fingerprint) + "); DELETE FROM bladex.lex_deploy_migrations WHERE version="+literal(manifest["baseline"]+":preparing")+"; COMMIT;"
         mysql(target, text)
         print("Baseline initialized (private values streamed in memory; not saved)")
     else:
@@ -342,7 +342,7 @@ def adopt(container):
         if hashlib.sha256((HERE / "baseline" / filename).read_bytes()).hexdigest() != checksum:
             raise RuntimeError("Baseline checksum mismatch: " + filename)
     checksum = digest(manifest["checksums"])
-    mysql(container, "CREATE TABLE IF NOT EXISTS bladex.vts_deploy_migrations(version VARCHAR(128) PRIMARY KEY,checksum CHAR(64) NOT NULL,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP); INSERT IGNORE INTO bladex.vts_deploy_migrations(version,checksum) VALUES(" + literal(manifest["baseline"]) + "," + literal(checksum) + ")")
+    mysql(container, "CREATE TABLE IF NOT EXISTS bladex.lex_deploy_migrations(version VARCHAR(128) PRIMARY KEY,checksum CHAR(64) NOT NULL,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP); INSERT IGNORE INTO bladex.lex_deploy_migrations(version,checksum) VALUES(" + literal(manifest["baseline"]) + "," + literal(checksum) + ")")
     initialize(container)
     print("Existing schema registered; all operator data preserved")
 
@@ -350,7 +350,7 @@ def adopt(container):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["snapshot", "init", "audit", "adopt"])
-    parser.add_argument("--container", default="vts-mysql")
+    parser.add_argument("--container", default="lex-mysql")
     parser.add_argument("--runtime-source-container")
     parser.add_argument("--baseline-version", help="Required new version for snapshot; applied baselines are immutable")
     parser.add_argument("--output")

@@ -18,7 +18,7 @@ export const attachmentLimit = 5 * 1024 * 1024
 export type Message = { seq: number; author: string; kind: string; body: string; createdAt: number; attachment?: Attachment | null }
 export type Thread = { session: Session; messages: Message[]; readSeq: number; otherReadSeq: number }
 export type Scope = 'guest' | 'user' | 'desk'
-export const guestKey = 'vts.im.guest.v1'
+export const guestKey = 'lex.im.guest.v1'
 
 export async function api<T>(scope: Scope, path: string, method = 'GET', data?: unknown): Promise<T> {
   const guest = sessionStorage.getItem(guestKey)

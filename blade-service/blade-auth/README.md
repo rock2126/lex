@@ -1,36 +1,18 @@
-## 目前主要支持的oauth协议
+# LEX 身份认证服务
 
-一、 授权码模式
-授权码模式(authorization_code)主要针对第三方应用，是最为复杂也最为安全的一种模式，操作步骤如下
+`blade-auth` 的开发 HTTP 端口为 8100。下表使用服务内路径。经过网关时加 `/blade-auth`，通过 Web 的 `/api/` 代理时再加 `/api`。
 
-1. 访问地址：http://localhost:8100/oauth/authorize?client_id=blade&redirect_uri=http://example.com&code=233333&response_type=code
-2. 获取跳转后的code值(http://example.com/?code=VhYNLR)之后，调用 http://localhost/blade-auth/oauth/token 传入对应的参数
+| 方法与路径 | 处理入口 |
+| --- | --- |
+| `GET /oauth/captcha` | 获取验证码 |
+| `POST /oauth/token` | 校验客户端并按 `grant_type` 颁发或刷新令牌 |
+| `GET /oauth/user-info` | 获取已登录用户信息 |
+| `GET /oauth/logout` | 处理退出登录 |
 
-请求头：
-Authorization ： Basic YmxhZGU6YmxhZGU= （"YmxhZGU6YmxhZGU="为clientId:clientSecret串转换为的base64编码）
+[BladeTokenController](src/main/java/org/springblade/auth/endpoint/BladeTokenController.java) 从 HTTP Basic 头读取客户端身份，用请求参数接收授权信息。当前分支包括 `captcha`、`password`、`social` 和 `refresh_token`。旧版授权码交换示例不适用于此端点。
 
-表单：
-grant_type：authorization_code
-scope：all
-code：VhYNLR
-redirect_uri： http://example.com
+- 用户名登录使用 `username`、`password` 并按所选流程提供验证码、租户和用户类型。
+- 社交登录使用 `source`、`code` 和 `state`。刷新使用 `refresh_token`。
+- 验证码、用户信息与退出入口见 [BladeTokenEndPoint](src/main/java/org/springblade/auth/endpoint/BladeTokenEndPoint.java)。测试请求的头部组合见 [pytest 登录夹具](../../tests/conftest.py)。
 
-二、 密码模式
-密码模式(password)主要针对自家应用，可信度较高，所以可以使用简便安全共存的模式，操作步骤如下
-
-1. 直接调用 http://localhost/blade-auth/oauth/token 传入对应的参数
-
-请求头：
-Authorization ： Basic YmxhZGU6YmxhZGU= （"YmxhZGU6YmxhZGU="为clientId:clientSecret串转换为的base64编码）
-
-表单：
-grant_type：password
-scope：all
-username：admin
-password：123456
-
-## 获取到token后如何获取用户信息
-
-1. 拼接请求头
-Authorization ：bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0ZXN0IjoidGVzdCIsInVzZXJfbmFtZSI6ImFkbWluIiwic2NvcGUiOlsiYWxsIl0sImV4cCI6MTU1MzE2MTA5NSwiYXV0aG9yaXRpZXMiOlsiUk9MRV9VU0VSIl0sImp0aSI6IjE0YmMyYjAyLTgxY2UtNDFiNC04ZTI3LTA5YWE0ZmU4ZWMwYyIsImNsaWVudF9pZCI6ImJsYWRlIn0.jTmioQDq-fSNNn7YCwl3wP0JE-etSWtzLDe545mDbP4
-2. 调用 http://localhost/blade-auth/oauth/user-info 既可获得对应用户信息
+在根目录执行 `make auth`。集成检查需要隔离的网关、认证服务和 Redis，见[测试指南](../../tests/README.md)。排查时记录请求路径、授权类型和响应码，不记录密码、验证码、认证头或令牌。

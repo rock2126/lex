@@ -2,7 +2,7 @@ oss:
   enable: true
   name: minio
   tenant-mode: false
-  endpoint: http://vts-minio:9000
+  endpoint: http://lex-minio:9000
   access-key: minioadmin
   secret-key: minioadmin
   bucket-name: trade

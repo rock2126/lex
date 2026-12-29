@@ -1,4 +1,6 @@
-# FIX 4.4 一致性测试计划（Conformance Test Plan）
+# LEX · oneZero FIX 4.4 一致性测试计划（Conformance Test Plan）
+
+[项目协议原件](LEX-oneZero-FIX-4.4-Conformance.pdf) · 本文保留 oneZero 的协议用例与编号。LEX 执行入口、依赖和模式见[工具说明](README.md)。测试计划本身不代表已通过认证。
 
 **机密与专有（Confidential and Proprietary）**
 

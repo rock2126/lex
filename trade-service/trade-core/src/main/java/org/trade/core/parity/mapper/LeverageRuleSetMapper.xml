@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.trade.core.parity.mapper.LeverageRuleSetMapper">
+    <select id="forAccount" resultType="org.trade.core.parity.mapper.LeverageRuleSetMapper$Assignment">
+        select r.tenant_id,
+               case when g.group_code like '%/%' then g.group_code
+                    else concat(if(g.is_simulate = 1, 'Demo/', 'Real/'),
+                                coalesce(nullif(g.group_code, ''), nullif(g.group_name, ''), g.id)) end as group_path,
+               g.currency_decimal as decimals, r.assigned_groups, r.rules_json
+        from trade_account a
+        join blade_user u on u.id = a.client_id and u.is_deleted = 0
+        join trade_account_group g on g.id = a.account_group_id and g.is_deleted = 0
+        join trade_leverage_rule_set r on BINARY r.tenant_id = BINARY u.tenant_id and r.is_deleted = 0
+        where a.id = #{accountId} and a.is_deleted = 0 and trim(r.assigned_groups) != ''
+        order by r.sort_order, r.id
+    </select>
+</mapper>

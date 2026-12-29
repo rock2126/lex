@@ -71,12 +71,13 @@ public class StreamInitiator extends MessageCracker implements Application {
 
     @Override
     public void onCreate(final SessionID sessionID) {
-        log.info("Session created: " + sessionID);
+        log.info("Session created: " + quoteSourceCode);
     }
 
 	@Override
     public void onLogon(final SessionID sessionID) {
-		log.info("Login: {}", sessionID);
+		log.info("Login: {}", quoteSourceCode);
+        StaticCacheInfo.quoteSourceSymbolsMap.remove(quoteSourceCode);
         sessionId = sessionID;
 		// 登录后自动查询 LP 可交易品种列表
 		requestSecurityList();
@@ -84,7 +85,7 @@ public class StreamInitiator extends MessageCracker implements Application {
 
     @Override
     public void onLogout(final SessionID sessionID) {
-		log.info("Logout: {}", sessionID);
+		log.info("Logout: {}", quoteSourceCode);
     }
 
     @Override
@@ -94,7 +95,6 @@ public class StreamInitiator extends MessageCracker implements Application {
                 message.setField(new Username(fixUsername));
                 message.setField(new Password(fixPassword));
                 message.setField(new ResetSeqNumFlag(true));
-				log.info("Attempting Login: {}", message);
             }
         } catch (Exception e) {
 			log.error("异常 Exception: ", e);
@@ -104,8 +104,6 @@ public class StreamInitiator extends MessageCracker implements Application {
 
     @Override
     public void fromAdmin(final Message message, final SessionID sessionID) {
-		log.info("FromAdmin: {}", message);
-		log.info("Session: {}", sessionID);
     }
 
     @Override
@@ -166,11 +164,11 @@ public class StreamInitiator extends MessageCracker implements Application {
 
     //Cracker
     public void onMessage(Logon message, SessionID sessionID) {
-		log.info("Logon Stream Response: " + message);
+		log.info("Logon Stream Response: " + quoteSourceCode);
 	}
 
     public void onMessage(Logout message, SessionID sessionID) {
-		log.info("Logout Stream Response: " + message);
+		log.info("Logout Stream Response: " + quoteSourceCode);
 	}
 
 	/**

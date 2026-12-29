@@ -18,8 +18,8 @@ GATEWAY_URL = os.getenv("LEX_GATEWAY_URL", "http://localhost:8000")
 AUTH_DIRECT_URL = os.getenv("LEX_AUTH_DIRECT_URL", "http://localhost:8100")
 
 # ── OAuth2 客户端 ─────────────────────────────────────────────
-CLIENT_ID = os.getenv("VTS_CLIENT_ID", "trade-pc-manager")
-CLIENT_SECRET = os.getenv("VTS_CLIENT_SECRET", "trade-pc-manager-secret")
+CLIENT_ID = os.getenv("LEX_CLIENT_ID", "trade-pc-manager")
+CLIENT_SECRET = os.getenv("LEX_CLIENT_SECRET", "trade-pc-manager-secret")
 # Base64("trade-pc-manager:trade-pc-manager-secret")
 BASIC_AUTH = os.getenv(
     "LEX_BASIC_AUTH",

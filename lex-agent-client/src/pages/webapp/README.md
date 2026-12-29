@@ -1,8 +1,7 @@
-> 结构与 APP 保持一致方便同时修改
+# LEX 代理工作台移动端 H5
 
-## 迁移 APP 代码兼容注意
+本目录使用 React。原生 iOS 和 Android 代码见 [lex-app](../../../../lex-app/README.md)。
 
-- 把 `style` 标签替换为 `className`
-- `cn`工具函数，web 不支持传对象 `cn('text-primary',{})` 复制代码过来需要把`{}`去掉转成 `className` 或者`<div style={style} />`
-- `APP`端默认 `flex-column`，`pc` 端默认 `flex-row`，`h5` 兼容处理需要加上 `flex-col`
-- 拷贝过来的代码没有特殊需求，还是用 `View`,`Text` 标签写法，从 `weapp/components/Base` 导入即可
+- 移植布局时使用 [Base](components/Base/) 的 `View`、`Text` 和本地组件。检查 `className` 与内联 `style` 的类型。
+- 纵向容器显式设置 `flex flex-col`。复用[主题变量](../../theme/theme.config.ts)，检查窄屏、深色主题和长文本。
+- 路由由 [routes.ts](../../../config/routes.ts) 定义。网络请求复用 [request.ts](../../utils/request.ts)。切换账户和离开页面时检查订阅清理。

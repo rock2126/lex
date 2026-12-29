@@ -30,6 +30,10 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.trade.core.service.ISymbolConfService;
+import org.trade.core.service.WeeklyScheduleService;
+import org.trade.core.parity.service.ParityJsonSupport;
+import org.springblade.core.log.exception.ServiceException;
+import org.springframework.transaction.annotation.Transactional;
 import org.trade.core.vo.save.SystemSetVO;
 
 import jakarta.validation.Valid;
@@ -50,6 +54,7 @@ public class SystemSetApiController extends BladeController {
 	private final ISymbolConfService symbolConfService;
 	private final ISysClient sysClient;
 	private final MessageSource messageSource;
+	private final WeeklyScheduleService schedules;
 
 	/**
 	 * 系统参数-详情
@@ -67,6 +72,11 @@ public class SystemSetApiController extends BladeController {
 		R<String> dailyR = sysClient.getParamValue("trade.daily");
 		systemSetVO.setDaily(dailyR.isSuccess() ? dailyR.getData() : null);
 
+		var weekly = schedules.load(ParityJsonSupport.requireTenantId());
+		if (weekly != null) {
+			systemSetVO.setWeeklySchedule(weekly.days());
+			systemSetVO.setTimeZone(weekly.timeZone());
+		}
 		return R.data(systemSetVO);
 	}
 
@@ -75,14 +85,24 @@ public class SystemSetApiController extends BladeController {
 	 */
 	@ApiLog(value = "系统参数-修改")
 	@PostMapping("/update")
+	@Transactional(rollbackFor = Exception.class)
 	@ApiOperationSupport(order = 20)
 	@PreAuth("hasPermission('core:systemSet:update')")
 	@Operation(summary = "系统参数-修改", description = "传入manager")
 	public R update(@Valid @RequestBody SystemSetVO systemSetVO) {
+		String tenant = ParityJsonSupport.requireTenantId();
+		if (systemSetVO.getWeeklySchedule() != null) {
+			schedules.save(tenant, new WeeklyScheduleService.Schedule(systemSetVO.getTimeZone(),
+				systemSetVO.getWeeklySchedule()), systemSetVO.getDaily());
+		} else if (schedules.load(tenant) != null) {
+			throw new ServiceException("请刷新页面并提交完整工作时段");
+		}
 		R<Boolean> timeZoneR = sysClient.setParamValue("trade.time-zone", systemSetVO.getTimeZone());
 		R<Boolean> dailyR = sysClient.setParamValue("trade.daily", systemSetVO.getDaily());
 		Boolean daylightTimeBl = symbolConfService.convertDaylightTime(Boolean.valueOf(systemSetVO.getDaylightTime()));
-		return R.status(timeZoneR.isSuccess() && daylightTimeBl && dailyR.isSuccess());
+		if (!timeZoneR.isSuccess() || !Boolean.TRUE.equals(timeZoneR.getData()) || !Boolean.TRUE.equals(daylightTimeBl)
+			|| !dailyR.isSuccess() || !Boolean.TRUE.equals(dailyR.getData())) throw new ServiceException("系统参数保存失败");
+		return R.status(true);
 	}
 
 	/**

@@ -38,8 +38,7 @@ public class PriceStatsApiController extends BladeController {
 	@PostMapping("/recalculate")
 	@ApiOperationSupport(order = 2)
 	@Operation(summary = "触发重新计算价格统计指标")
-	public R<Void> recalculate(@RequestBody(required = false) RecalculateRequest body) {
-		service.recalculate(body != null ? body.getSymbols() : null);
-		return R.status(true);
+	public R<Integer> recalculate(@RequestBody(required = false) RecalculateRequest body) {
+		return R.data(service.recalculate(body != null ? body.getSymbols() : null));
 	}
 }

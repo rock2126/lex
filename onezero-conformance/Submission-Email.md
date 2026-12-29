@@ -1,4 +1,7 @@
-# OZ Conformance Submission Email — Draft
+# LEX integration archive · oneZero submission draft
+
+> Historical draft only. The original party, evidence package and session identifiers refer to the 2026 test. Do not send this draft as a new LEX submission. [LEX test guide](../docs/Onezero-FIX-Test-Guide.md)
+
 
 - Status: DRAFT (not yet sent)
 - Last updated: 2026-05-22

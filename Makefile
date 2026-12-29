@@ -178,7 +178,7 @@ docker-build: ## 构建所有 Docker 镜像
 	@echo "$(YELLOW)>>> 构建 Docker 镜像...$(NC)"
 	@$(MVN) clean package docker:build \
 		-Dmaven.test.skip=true \
-		-Ddocker.namespace=vts \
+		-Ddocker.namespace=lex \
 		-Ddocker.buildArg.http_proxy=$(DOCKER_BUILD_PROXY) \
 		-Ddocker.buildArg.https_proxy=$(DOCKER_BUILD_PROXY) \
 		$(MVN_SETTINGS) $(MVN_PARALLEL)
@@ -191,45 +191,45 @@ docker-push: ## 推送 Docker 镜像到仓库
 
 # ==================== Docker Compose 路径 ====================
 COMPOSE_FILE := deploy/docker-compose/docker-compose_dev.yml
-DOCKER_COMPOSE := docker compose -p vts-projects -f $(COMPOSE_FILE)
+DOCKER_COMPOSE := docker compose -p lex -f $(COMPOSE_FILE)
 
 # ==================== Blade 服务镜像构建（单服务）====================
 # 用法: make docker-{服务名}   例: make docker-gateway  make docker-auth
 docker-gateway: gateway ## 编译 + 构建 blade-gateway 镜像
-	@cd blade-service/blade-gateway && docker build -t vts/blade-gateway:$(VERSION) .
-	@echo "$(GREEN)✅ vts/blade-gateway:$(VERSION) 镜像构建完成$(NC)"
+	@cd blade-service/blade-gateway && docker build -t lex/blade-gateway:$(VERSION) .
+	@echo "$(GREEN)✅ lex/blade-gateway:$(VERSION) 镜像构建完成$(NC)"
 
 docker-auth: auth ## 编译 + 构建 blade-auth 镜像
-	@cd blade-service/blade-auth && docker build -t vts/blade-auth:$(VERSION) .
-	@echo "$(GREEN)✅ vts/blade-auth:$(VERSION) 镜像构建完成$(NC)"
+	@cd blade-service/blade-auth && docker build -t lex/blade-auth:$(VERSION) .
+	@echo "$(GREEN)✅ lex/blade-auth:$(VERSION) 镜像构建完成$(NC)"
 
 docker-system: system ## 编译 + 构建 blade-system 镜像
-	@cd blade-service/blade-system && docker build -t vts/blade-system:$(VERSION) .
-	@echo "$(GREEN)✅ vts/blade-system:$(VERSION) 镜像构建完成$(NC)"
+	@cd blade-service/blade-system && docker build -t lex/blade-system:$(VERSION) .
+	@echo "$(GREEN)✅ lex/blade-system:$(VERSION) 镜像构建完成$(NC)"
 
 docker-log: log ## 编译 + 构建 blade-log 镜像
-	@cd blade-service/blade-log && docker build -t vts/blade-log:$(VERSION) .
-	@echo "$(GREEN)✅ vts/blade-log:$(VERSION) 镜像构建完成$(NC)"
+	@cd blade-service/blade-log && docker build -t lex/blade-log:$(VERSION) .
+	@echo "$(GREEN)✅ lex/blade-log:$(VERSION) 镜像构建完成$(NC)"
 
 docker-admin: admin ## 编译 + 构建 blade-admin 镜像
-	@cd blade-service/blade-admin && docker build -t vts/blade-admin:$(VERSION) .
-	@echo "$(GREEN)✅ vts/blade-admin:$(VERSION) 镜像构建完成$(NC)"
+	@cd blade-service/blade-admin && docker build -t lex/blade-admin:$(VERSION) .
+	@echo "$(GREEN)✅ lex/blade-admin:$(VERSION) 镜像构建完成$(NC)"
 
 docker-email: email ## 编译 + 构建 blade-email 镜像
-	@cd blade-service/blade-email && docker build -t vts/blade-email:$(VERSION) .
-	@echo "$(GREEN)✅ vts/blade-email:$(VERSION) 镜像构建完成$(NC)"
+	@cd blade-service/blade-email && docker build -t lex/blade-email:$(VERSION) .
+	@echo "$(GREEN)✅ lex/blade-email:$(VERSION) 镜像构建完成$(NC)"
 
 docker-message: message ## 编译 + 构建 blade-message 镜像
-	@cd blade-service/blade-message && docker build -t vts/blade-message:$(VERSION) .
-	@echo "$(GREEN)✅ vts/blade-message:$(VERSION) 镜像构建完成$(NC)"
+	@cd blade-service/blade-message && docker build -t lex/blade-message:$(VERSION) .
+	@echo "$(GREEN)✅ lex/blade-message:$(VERSION) 镜像构建完成$(NC)"
 
 docker-resource: resource ## 编译 + 构建 blade-resource 镜像
-	@cd blade-service/blade-resource && docker build -t vts/blade-resource:$(VERSION) .
-	@echo "$(GREEN)✅ vts/blade-resource:$(VERSION) 镜像构建完成$(NC)"
+	@cd blade-service/blade-resource && docker build -t lex/blade-resource:$(VERSION) .
+	@echo "$(GREEN)✅ lex/blade-resource:$(VERSION) 镜像构建完成$(NC)"
 
 docker-swagger: swagger ## 编译 + 构建 blade-swagger 镜像
-	@cd blade-service/blade-swagger && docker build -t vts/blade-swagger:$(VERSION) .
-	@echo "$(GREEN)✅ vts/blade-swagger:$(VERSION) 镜像构建完成$(NC)"
+	@cd blade-service/blade-swagger && docker build -t lex/blade-swagger:$(VERSION) .
+	@echo "$(GREEN)✅ lex/blade-swagger:$(VERSION) 镜像构建完成$(NC)"
 
 # ==================== Blade 服务一键部署（单服务）====================
 # 编译 → 构建镜像 → docker-compose 重建容器
@@ -284,8 +284,8 @@ deploy-swagger: docker-swagger ## 部署 blade-swagger（编译+镜像+重启容
 deploy-blade-services: blade-services ## 编译所有 blade-service → 构建镜像 → 重建所有容器
 	@echo "$(YELLOW)>>> 构建 blade-service 所有镜像...$(NC)"
 	@for svc in blade-gateway blade-auth blade-system blade-log blade-admin blade-email blade-message blade-resource blade-swagger; do \
-		echo "  Building vts/$$svc:$(VERSION)..."; \
-		cd $(CURDIR)/blade-service/$$svc && docker build -t vts/$$svc:$(VERSION) . ; \
+		echo "  Building lex/$$svc:$(VERSION)..."; \
+		cd $(CURDIR)/blade-service/$$svc && docker build -t lex/$$svc:$(VERSION) . ; \
 	done
 	@echo "$(YELLOW)>>> 删除旧容器...$(NC)"
 	@docker rm -f blade-gateway blade-auth blade-system blade-log blade-admin blade-email blade-message blade-resource blade-swagger 2>/dev/null || true
@@ -296,36 +296,36 @@ deploy-blade-services: blade-services ## 编译所有 blade-service → 构建�
 
 # ==================== Trade 服务镜像构建 ====================
 docker-trade-core: trade-core ## 编译 + 构建 trade-core 镜像
-	@cd trade-service/trade-core && docker build -t vts/trade-core:$(VERSION) .
-	@echo "$(GREEN)✅ vts/trade-core:$(VERSION) 镜像构建完成$(NC)"
+	@cd trade-service/trade-core && docker build -t lex/trade-core:$(VERSION) .
+	@echo "$(GREEN)✅ lex/trade-core:$(VERSION) 镜像构建完成$(NC)"
 
 docker-trade-crm: trade-crm ## 编译 + 构建 trade-crm 镜像
-	@cd trade-service/trade-crm && docker build -t vts/trade-crm:$(VERSION) .
-	@echo "$(GREEN)✅ vts/trade-crm:$(VERSION) 镜像构建完成$(NC)"
+	@cd trade-service/trade-crm && docker build -t lex/trade-crm:$(VERSION) .
+	@echo "$(GREEN)✅ lex/trade-crm:$(VERSION) 镜像构建完成$(NC)"
 
 docker-trade-market: trade-market ## 编译 + 构建 trade-market 镜像
-	@cd trade-service/trade-market && docker build -t vts/trade-market:$(VERSION) .
-	@echo "$(GREEN)✅ vts/trade-market:$(VERSION) 镜像构建完成$(NC)"
+	@cd trade-service/trade-market && docker build -t lex/trade-market:$(VERSION) .
+	@echo "$(GREEN)✅ lex/trade-market:$(VERSION) 镜像构建完成$(NC)"
 
 docker-trade-websocket: trade-websocket ## 编译 + 构建 trade-websocket 镜像
-	@cd trade-service/trade-websocket && docker build -t vts/trade-websocket:$(VERSION) .
-	@echo "$(GREEN)✅ vts/trade-websocket:$(VERSION) 镜像构建完成$(NC)"
+	@cd trade-service/trade-websocket && docker build -t lex/trade-websocket:$(VERSION) .
+	@echo "$(GREEN)✅ lex/trade-websocket:$(VERSION) 镜像构建完成$(NC)"
 
 docker-trade-social: trade-social ## 编译 + 构建 trade-social 镜像
-	@cd trade-service/trade-social && docker build -t vts/trade-social:$(VERSION) .
-	@echo "$(GREEN)✅ vts/trade-social:$(VERSION) 镜像构建完成$(NC)"
+	@cd trade-service/trade-social && docker build -t lex/trade-social:$(VERSION) .
+	@echo "$(GREEN)✅ lex/trade-social:$(VERSION) 镜像构建完成$(NC)"
 
 docker-trade-operation: trade-operation ## 编译 + 构建 trade-operation 镜像
-	@cd trade-service/trade-operation && docker build -t vts/trade-operation:$(VERSION) .
-	@echo "$(GREEN)✅ vts/trade-operation:$(VERSION) 镜像构建完成$(NC)"
+	@cd trade-service/trade-operation && docker build -t lex/trade-operation:$(VERSION) .
+	@echo "$(GREEN)✅ lex/trade-operation:$(VERSION) 镜像构建完成$(NC)"
 
 docker-trade-payment: trade-payment ## 编译 + 构建 trade-payment 镜像
-	@cd trade-service/trade-payment && docker build -t vts/trade-payment:$(VERSION) .
-	@echo "$(GREEN)✅ vts/trade-payment:$(VERSION) 镜像构建完成$(NC)"
+	@cd trade-service/trade-payment && docker build -t lex/trade-payment:$(VERSION) .
+	@echo "$(GREEN)✅ lex/trade-payment:$(VERSION) 镜像构建完成$(NC)"
 
 docker-trade-listener: trade-listener ## 编译 + 构建 trade-listener 镜像
-	@cd trade-service/trade-listener && docker build -t vts/trade-listener:$(VERSION) .
-	@echo "$(GREEN)✅ vts/trade-listener:$(VERSION) 镜像构建完成$(NC)"
+	@cd trade-service/trade-listener && docker build -t lex/trade-listener:$(VERSION) .
+	@echo "$(GREEN)✅ lex/trade-listener:$(VERSION) 镜像构建完成$(NC)"
 
 # ==================== Trade 服务一键部署（单服务）====================
 # 用法: make deploy-trade-{服务名}   例: make deploy-trade-crm  make deploy-trade-payment
@@ -378,8 +378,8 @@ build-crm-manager: ## 构建 lex-crm-manager 前端（npm run build）
 
 docker-crm-manager: ## 构建 lex-crm-manager Docker 镜像（含 npm build）
 	@echo "$(YELLOW)>>> 构建 lex-crm-manager Docker 镜像...$(NC)"
-	@cd lex-crm-manager && docker build -t vts/web-trade-crm-manager:$(VERSION) .
-	@echo "$(GREEN)✅ vts/web-trade-crm-manager:$(VERSION) 镜像构建完成$(NC)"
+	@cd lex-crm-manager && docker build -t lex/web-trade-crm-manager:$(VERSION) .
+	@echo "$(GREEN)✅ lex/web-trade-crm-manager:$(VERSION) 镜像构建完成$(NC)"
 
 deploy-crm-manager: docker-crm-manager ## 部署 lex-crm-manager（构建镜像+重启容器）
 	@docker rm -f web-trade-crm-manager 2>/dev/null || true
@@ -390,8 +390,8 @@ deploy-crm-manager: docker-crm-manager ## 部署 lex-crm-manager（构建镜像+
 deploy-trade-services: trade-services ## 编译所有 trade-service → 构建镜像 → 重建所有容器
 	@echo "$(YELLOW)>>> 构建 trade-service 所有镜像...$(NC)"
 	@for svc in trade-core trade-crm trade-market trade-websocket trade-social trade-operation trade-payment trade-listener im-manager; do \
-		echo "  Building vts/$$svc:$(VERSION)..."; \
-		cd $(CURDIR)/trade-service/$$svc && docker build -t vts/$$svc:$(VERSION) . ; \
+		echo "  Building lex/$$svc:$(VERSION)..."; \
+		cd $(CURDIR)/trade-service/$$svc && docker build -t lex/$$svc:$(VERSION) . ; \
 	done
 	@echo "$(YELLOW)>>> 删除旧容器...$(NC)"
 	@docker rm -f trade-core trade-crm trade-market trade-websocket trade-social trade-operation trade-payment trade-listener im-manager 2>/dev/null || true

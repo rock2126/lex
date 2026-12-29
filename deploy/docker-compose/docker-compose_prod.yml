@@ -12,16 +12,16 @@ services:
     network_mode: "host"
     restart: "no"
     environment:
-      MYSQL_HOST: "${VTS_DB_HOST:?Set VTS_DB_HOST to the production MySQL host}"
-      MYSQL_PORT: "${VTS_DB_PORT:-3306}"
-      MYSQL_USER: "${VTS_DB_USER:?Set VTS_DB_USER to the deployment database user}"
-      MYSQL_PASSWORD: "${VTS_DB_PASSWORD:?Set VTS_DB_PASSWORD via the deployment secret provider}"
-      MYSQL_SSL_MODE: "${VTS_DB_SSL_MODE:-REQUIRED}"
-      MYSQL_CONNECT_TIMEOUT: "${VTS_DB_CONNECT_TIMEOUT:-10}"
-      VTS_DATABASE_ACTION: "${VTS_DATABASE_ACTION:-init}"
-      VTS_SEED_SECRETS_JSON: "${VTS_SEED_SECRETS_JSON:-}"
+      MYSQL_HOST: "${LEX_DB_HOST:?Set LEX_DB_HOST to the production MySQL host}"
+      MYSQL_PORT: "${LEX_DB_PORT:-3306}"
+      MYSQL_USER: "${LEX_DB_USER:?Set LEX_DB_USER to the deployment database user}"
+      MYSQL_PASSWORD: "${LEX_DB_PASSWORD:?Set LEX_DB_PASSWORD via the deployment secret provider}"
+      MYSQL_SSL_MODE: "${LEX_DB_SSL_MODE:-REQUIRED}"
+      MYSQL_CONNECT_TIMEOUT: "${LEX_DB_CONNECT_TIMEOUT:-10}"
+      LEX_DATABASE_ACTION: "${LEX_DATABASE_ACTION:-init}"
+      LEX_SEED_SECRETS_JSON: "${LEX_SEED_SECRETS_JSON:-}"
     volumes:
-      - "${VTS_DATABASE_BUNDLE:-../database}:/opt/lex-database:ro"
+      - "${LEX_DATABASE_BUNDLE:-../database}:/opt/lex-database:ro"
 
 
   ####################################################################################################
@@ -30,7 +30,7 @@ services:
 
   blade-gateway:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/blade-gateway:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-gateway:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "blade-gateway"
     container_name: "blade-gateway"
     environment:
@@ -50,7 +50,7 @@ services:
 
   blade-admin:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/blade-admin:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-admin:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "blade-admin"
     container_name: "blade-admin"
     environment:
@@ -70,7 +70,7 @@ services:
 
   blade-auth:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/blade-auth:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-auth:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "blade-auth"
     container_name: "blade-auth"
     environment:
@@ -90,7 +90,7 @@ services:
 
   blade-log:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/blade-log:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-log:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "blade-log"
     container_name: "blade-log"
     environment:
@@ -110,7 +110,7 @@ services:
 
   blade-resource:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/blade-resource:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-resource:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "blade-resource"
     container_name: "blade-resource"
     environment:
@@ -130,7 +130,7 @@ services:
 
   blade-system:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/blade-system:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-system:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "blade-system"
     container_name: "blade-system"
     environment:
@@ -150,16 +150,16 @@ services:
 
   blade-email:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/blade-email:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-email:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "blade-email"
     container_name: "blade-email"
     environment:
-      - VTS_EMAIL_CLOUDFLARE_TOKEN=${VTS_EMAIL_CLOUDFLARE_TOKEN:-}
+      - LEX_EMAIL_CLOUDFLARE_TOKEN=${LEX_EMAIL_CLOUDFLARE_TOKEN:-}
       - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-}
-      - VTS_EMAIL_CLOUDFLARE_FROM=${VTS_EMAIL_CLOUDFLARE_FROM:-}
-      - VTS_EMAIL_CLOUDFLARE_SMTP_HOST=${VTS_EMAIL_CLOUDFLARE_SMTP_HOST:-smtp.mx.cloudflare.net}
-      - VTS_EMAIL_CLOUDFLARE_SMTP_PORT=${VTS_EMAIL_CLOUDFLARE_SMTP_PORT:-465}
-      - VTS_EMAIL_CLOUDFLARE_USERNAME=${VTS_EMAIL_CLOUDFLARE_USERNAME:-api_token}
+      - LEX_EMAIL_CLOUDFLARE_FROM=${LEX_EMAIL_CLOUDFLARE_FROM:-}
+      - LEX_EMAIL_CLOUDFLARE_SMTP_HOST=${LEX_EMAIL_CLOUDFLARE_SMTP_HOST:-smtp.mx.cloudflare.net}
+      - LEX_EMAIL_CLOUDFLARE_SMTP_PORT=${LEX_EMAIL_CLOUDFLARE_SMTP_PORT:-465}
+      - LEX_EMAIL_CLOUDFLARE_USERNAME=${LEX_EMAIL_CLOUDFLARE_USERNAME:-api_token}
       - TZ=Asia/Shanghai
     command:
       - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
@@ -176,7 +176,7 @@ services:
 
   blade-message:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/blade-message:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-message:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "blade-message"
     container_name: "blade-message"
     environment:
@@ -198,7 +198,7 @@ services:
 
   blade-swagger:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/blade-swagger:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/blade-swagger:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "blade-swagger"
     container_name: "blade-swagger"
     environment:
@@ -222,7 +222,7 @@ services:
 
   trade-core:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/trade-core:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-core:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "trade-core"
     container_name: "trade-core"
     environment:
@@ -244,7 +244,7 @@ services:
 
   trade-crm:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/trade-crm:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-crm:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "trade-crm"
     container_name: "trade-crm"
     environment:
@@ -264,7 +264,7 @@ services:
 
   trade-market:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/trade-market:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-market:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "trade-market"
     container_name: "trade-market"
     environment:
@@ -286,7 +286,7 @@ services:
 
   trade-websocket:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/trade-websocket:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-websocket:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "trade-websocket"
     container_name: "trade-websocket"
     environment:
@@ -308,7 +308,7 @@ services:
 
   trade-social:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/trade-social:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-social:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "trade-social"
     container_name: "trade-social"
     environment:
@@ -328,7 +328,7 @@ services:
 
   trade-operation:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/trade-operation:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-operation:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "trade-operation"
     container_name: "trade-operation"
     environment:
@@ -348,7 +348,7 @@ services:
 
   trade-payment:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/trade-payment:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-payment:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "trade-payment"
     container_name: "trade-payment"
     environment:
@@ -370,7 +370,7 @@ services:
 
   trade-listener:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/trade-listener:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-listener:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "trade-listener"
     container_name: "trade-listener"
     environment:
@@ -392,7 +392,7 @@ services:
 
   im-manager: &im-manager-service
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/im-manager:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/im-manager:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "im-manager"
     container_name: "im-manager"
     environment: &im-manager-env
@@ -435,7 +435,7 @@ services:
 
   trade-activity:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/trade-activity:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-activity:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "trade-activity"
     container_name: "trade-activity"
     environment:
@@ -455,7 +455,7 @@ services:
 
   trade-agent:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-vts}/trade-agent:${IMAGE_VERSION:-4.7.0.RELEASE}"
+    image: "${IMAGE_REGISTRY:-lex}/trade-agent:${IMAGE_VERSION:-4.7.0.RELEASE}"
     hostname: "trade-agent"
     container_name: "trade-agent"
     environment:

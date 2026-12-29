@@ -3,7 +3,7 @@ import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
 	worker: {
-		name: "vts-insights-worker",
+		name: "lex-insights-worker",
 		compatibilityDate: "2026-12-08",
 		compatibilityFlags: ["nodejs_compat"],
 		domains: ["insights.vtstrade.com"],
@@ -23,7 +23,7 @@ export default defineConfig({
 		env: {
 			DB: bindings.d1({
 				id: "b1581d5b-2770-453b-a507-41053a8c804d",
-				name: "vts-insights-db",
+				name: "lex-insights-db",
 			}),
 			AI: bindings.ai(),
 			FLAGS: bindings.flagship({

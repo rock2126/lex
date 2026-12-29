@@ -4,7 +4,7 @@ export type VisibleCreateGatewayType = 'TRADE' | 'QUOTE' | 'TRADE_QUOTE'
 
 export type GatewayOrderType = 'MARKET' | 'LIMIT' | 'STOP'
 
-export type GatewayProviderType = 'ONEZERO' | 'LMAX' | 'CT4' | 'PRIME_XM' | 'FIX_44' | 'CUSTOM'
+export type GatewayProviderType = 'ONEZERO' | 'LMAX' | 'LEX' | 'PRIME_XM' | 'FIX_44' | 'CUSTOM'
 
 export type GatewayConnectionStatus = 'CONNECTED' | 'CONNECTING' | 'DISCONNECTED' | 'BUSY' | 'DISABLED'
 
@@ -117,18 +117,11 @@ export interface GatewaySymbolBrowseItem {
   mappedSymbol: string
   category: string
   diffStatus: GatewaySymbolDiffStatus
-  digits: number
-  contractSize: string
-  marginCurrency: string
-  profitCurrency: string
-  minLot: string
-  maxLot: string
-  lotStep: string
-  tradingHoursSummary: string
 }
 
 export interface GatewaySymbolSyncRequest {
   gatewayId: string
+  templateSymbol: string
   symbols: string[]
   onlyImportNew: boolean
   syncHistoryTicks: boolean

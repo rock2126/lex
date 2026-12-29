@@ -31,11 +31,10 @@ export async function removeEmailSend(body: API.IdParam) {
   })
 }
 
-// 邮件发送记录-取消定时发送（若后端未提供独立取消接口则走 remove 回退或返回失败）
-export async function cancelEmailSend(body: API.IdParam) {
-  return request<API.Response>(`/api/blade-email/emailApi/emailSend/cancel`, {
-    method: 'POST',
-    data: { id: String(body.id) },
-    skipErrorHandler: true
-  })
+export async function updateEmailSend(body: EmailSend.SubmitEmailSendParams & { id: string }) {
+  return request<API.Response>('/api/blade-email/emailApi/emailSend/update', { method: 'POST', data: body })
+}
+
+export async function cancelEmailSend(params: API.IdParam) {
+  return request<API.Response>('/api/blade-email/emailApi/emailSend/cancel', { method: 'POST', params })
 }

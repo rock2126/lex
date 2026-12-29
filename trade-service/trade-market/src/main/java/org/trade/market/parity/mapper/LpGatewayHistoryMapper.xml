@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.trade.market.parity.mapper.LpGatewayHistoryMapper">
+    <select id="alertCounts" resultType="org.trade.market.parity.dto.GatewayManagerDTOs$GatewayAlertCounts">
+        SELECT symbol, SUM(in_window) AS totalRequests,
+               SUM(CASE WHEN status = 'rejected' THEN in_window ELSE 0 END) AS rejectedCount,
+               SUM(CASE WHEN status = 'timeout' THEN 1 ELSE 0 END) AS timeoutCount
+        FROM (
+            SELECT symbol, status,
+            <choose>
+                <when test="cutoff != null">
+                    CASE WHEN request_time &gt;= #{cutoff} THEN 1 ELSE 0 END
+                </when>
+                <otherwise>
+                    CASE WHEN ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY request_time DESC, id DESC) &lt;= #{size}
+                         THEN 1 ELSE 0 END
+                </otherwise>
+            </choose> AS in_window
+            FROM trade_lp_gateway_history
+            WHERE tenant_id = #{tenantId} AND is_deleted = 0 AND request_time &lt;= #{end}
+            <if test="start != null">AND request_time &gt;= #{start}</if>
+            <if test="query.gatewayId != null and query.gatewayId != ''">AND gateway_id = #{query.gatewayId}</if>
+            <if test="query.orderType != null and query.orderType != ''">AND order_type = #{query.orderType}</if>
+            <if test="query.symbol != null and query.symbol != ''">AND symbol LIKE CONCAT('%', #{query.symbol}, '%')</if>
+        ) scoped
+        GROUP BY symbol
+        ORDER BY symbol
+    </select>
+</mapper>

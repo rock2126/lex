@@ -1,4 +1,4 @@
-name: vts-tunnel
+name: lex-tunnel
 services:
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -8,12 +8,12 @@ services:
     secrets:
       - tunnel_token
     networks:
-      - vts_dev_net
+      - lex_dev_net
 
 secrets:
   tunnel_token:
-    file: ${HOME}/.cloudflared/vts-tunnel.token
+    file: ${CLOUDFLARED_TOKEN_FILE:-${HOME}/.cloudflared/vts-tunnel.token}
 
 networks:
-  vts_dev_net:
+  lex_dev_net:
     external: true

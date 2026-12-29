@@ -19,7 +19,7 @@ import { deleteAccountGroupSymbol, getAccountGroupSymbolList, saveAccountGroupSy
 import ModalForm from './comp/ModalForm'
 import { getColumns } from './tableConfig'
 
-const GROUP_SYMBOL_ORDER_KEY = 'vts_crm_account_group_symbol_order_v1'
+const GROUP_SYMBOL_ORDER_KEY = 'lex_crm_account_group_symbol_order_v1'
 
 function saveGroupSymbolOrder(groupId: string, orderedIds: string[]) {
   try {

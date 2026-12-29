@@ -89,7 +89,7 @@ interface GatewayFormValues {
 const PROVIDER_OPTIONS: Array<{ label: string; value: GatewayProviderType }> = [
   { label: 'OneZero Bridge', value: 'ONEZERO' },
   { label: 'LMAX Bridge', value: 'LMAX' },
-  { label: 'CT4 - CT4 Gateway', value: 'CT4' },
+  { label: 'LEX Gateway', value: 'LEX' },
   { label: 'PrimeXM XCore', value: 'PRIME_XM' },
   { label: 'Standard FIX 4.4', value: 'FIX_44' },
   { label: 'Custom LP', value: 'CUSTOM' }
@@ -425,7 +425,12 @@ export const TradeQuoteModal: React.FC<TradeQuoteModalProps> = ({
                     </Form.Item>
                   </Col>
                   <Col span={12}>
-                    <Form.Item name="code" label="网关编码 (QuoteSourceCode)" rules={[{ required: true, message: '请输入网关编码' }]}>
+                    <Form.Item
+                      name="code"
+                      label="网关编码 (QuoteSourceCode)"
+                      extra="重连和导入使用同编码、同供应商的已启用行情源，仅支持 OneZero 和 PrimeXM。"
+                      rules={[{ required: true, message: '请输入网关编码' }]}
+                    >
                       <Input placeholder="例如 onezero_lp_01" maxLength={64} disabled={Boolean(initialRecord)} />
                     </Form.Item>
                   </Col>
@@ -505,7 +510,7 @@ export const TradeQuoteModal: React.FC<TradeQuoteModalProps> = ({
                       </Form.Item>
                     </Col>
                     <Col span={8}>
-                      <Form.Item name="authAccount" label="鉴权交易账户（CT4 规格查看）">
+                      <Form.Item name="authAccount" label="鉴权交易账户（LEX 规格查看）">
                         <Input placeholder="用于拉取品种规格的鉴权账号" />
                       </Form.Item>
                     </Col>

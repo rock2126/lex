@@ -76,7 +76,7 @@ public class AutomationRuleParityService {
 		if (enabled != null) {
 			wrapper.eq(AutomationRuleEntity::getEnabled, Boolean.TRUE.equals(enabled) ? 1 : 0);
 		}
-		return ruleMapper.selectList(wrapper).stream().map(this::toDTO).toList();
+		return ruleMapper.selectList(wrapper).stream().map(AutomationRuleParityService::toDTO).toList();
 	}
 
 	@Transactional(rollbackFor = Exception.class)
@@ -99,7 +99,7 @@ public class AutomationRuleParityService {
 		}
 
 		entity.setName(payload.getName().trim());
-		entity.setEnabled(Boolean.FALSE.equals(payload.getEnabled()) ? 0 : 1);
+		if (isNew || payload.getEnabled()!=null) entity.setEnabled(Boolean.TRUE.equals(payload.getEnabled()) ? 1 : 0);
 		entity.setPhase(StringUtils.hasText(payload.getPhase()) ? payload.getPhase().trim() : "PHASE_1_ACCOUNT");
 		entity.setTriggerEvent(payload.getTriggerEvent().trim().toUpperCase(Locale.ROOT));
 		entity.setAccountGroupWildcard(payload.getAccountGroupWildcard() != null ? payload.getAccountGroupWildcard().trim() : "*");
@@ -111,10 +111,10 @@ public class AutomationRuleParityService {
 		entity.setUpdateUser(userId);
 		entity.setUpdateTime(now);
 
-		if (isNew) {
-			ruleMapper.insert(entity);
-		} else {
-			ruleMapper.updateById(entity);
+		if (Integer.valueOf(1).equals(entity.getEnabled())) AccountAutomation.validate(toDTO(entity));
+		int saved = isNew ? ruleMapper.insert(entity) : ruleMapper.updateById(entity);
+		if (saved != 1) {
+			throw new ServiceException("自动化规则未保存");
 		}
 		return toDTO(entity);
 	}
@@ -136,7 +136,8 @@ public class AutomationRuleParityService {
 		}
 		String tenantId = ParityJsonSupport.requireTenantId();
 		AutomationRuleEntity entity = requireOwned(idStr, tenantId);
-		entity.setEnabled(Boolean.TRUE.equals(enabled) ? 1 : 0);
+		if (enabled) AccountAutomation.validate(toDTO(entity));
+		entity.setEnabled(enabled ? 1 : 0);
 		entity.setUpdateUser(AuthUtil.getUserId());
 		entity.setUpdateTime(LocalDateTime.now());
 		return ruleMapper.updateById(entity) > 0;
@@ -442,14 +443,15 @@ public class AutomationRuleParityService {
 		AutomationRuleEntity entity = ruleMapper.selectOne(new LambdaQueryWrapper<AutomationRuleEntity>()
 			.eq(AutomationRuleEntity::getId, id)
 			.eq(AutomationRuleEntity::getTenantId, tenantId)
-			.eq(AutomationRuleEntity::getIsDeleted, 0));
+			.eq(AutomationRuleEntity::getIsDeleted, 0)
+			.last("FOR UPDATE"));
 		if (entity == null) {
 			throw new ServiceException("自动化规则不存在");
 		}
 		return entity;
 	}
 
-	private AutomationRule toDTO(AutomationRuleEntity entity) {
+	static AutomationRule toDTO(AutomationRuleEntity entity) {
 		AutomationRule dto = new AutomationRule();
 		dto.setId(entity.getId() != null ? String.valueOf(entity.getId()) : null);
 		dto.setName(entity.getName());

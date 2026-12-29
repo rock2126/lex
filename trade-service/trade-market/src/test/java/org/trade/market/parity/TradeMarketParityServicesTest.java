@@ -11,29 +11,22 @@ import org.springblade.core.secure.utils.AuthUtil;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayAlertRuleConfig;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayFixParams;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayRecord;
+import org.trade.market.parity.dto.GatewayManagerDTOs.GatewaySymbolSyncRequest;
 import org.trade.market.parity.dto.PriceStatsDTOs.DailyBar;
-import org.trade.market.parity.dto.SyncHistoryDTOs.QuoteSyncHistoryItem;
-import org.trade.market.parity.dto.SyncHistoryDTOs.QuoteSyncSymbolRow;
-import org.trade.market.parity.dto.SyncHistoryDTOs.QuoteSyncTaskConfig;
 import org.trade.market.parity.entity.LpGatewayEntity;
 import org.trade.market.parity.entity.PriceStatsEntity;
-import org.trade.market.parity.entity.QuoteSyncTaskEntity;
 import org.trade.market.parity.mapper.LpGatewayAlertConfigMapper;
 import org.trade.market.parity.mapper.LpGatewayHistoryMapper;
 import org.trade.market.parity.mapper.LpGatewayLogMapper;
 import org.trade.market.parity.mapper.LpGatewayMapper;
 import org.trade.market.parity.mapper.LpGatewayPositionMapper;
 import org.trade.market.parity.mapper.LpGatewaySymbolTaskMapper;
-import org.trade.market.parity.mapper.QuoteSyncLogMapper;
-import org.trade.market.parity.mapper.QuoteSyncTaskMapper;
 import org.trade.market.parity.service.GatewayManagerParityService;
 import org.trade.market.parity.service.PriceStatsCalculator;
-import org.trade.market.parity.service.SyncHistoryParityService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.concurrent.Executor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,6 +38,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class TradeMarketParityServicesTest {
@@ -64,54 +59,27 @@ class TradeMarketParityServicesTest {
 		auth.close();
 	}
 
-	// ---- WS-15: Quote Sync Concurrency = 1 Guard ----
-
 	@Test
-	void syncHistoryEnforcesConcurrencyOnePerTenantAndReleasesOnStop() {
-		QuoteSyncTaskMapper taskMapper = mock(QuoteSyncTaskMapper.class);
-		QuoteSyncLogMapper logMapper = mock(QuoteSyncLogMapper.class);
-		// No-op executor keeps task in SYNCING state so we can deterministically test concurrency=1
-		Executor holdExecutor = runnable -> {};
-		SyncHistoryParityService service = new SyncHistoryParityService(taskMapper, logMapper, holdExecutor);
-
-		when(taskMapper.selectCount(any())).thenReturn(0L);
-		when(taskMapper.insert(any(QuoteSyncTaskEntity.class))).thenReturn(1);
-
-		QuoteSyncTaskConfig cfg = sampleSyncConfig();
-		QuoteSyncHistoryItem started = service.startTask(cfg);
-		assertEquals("SYNCING", started.getStatus());
-		assertTrue(service.isTenantSyncRunning("000000"));
-
-		// Second concurrent start for same tenant MUST fail
-		assertThrows(ServiceException.class, () -> service.startTask(cfg));
-
-		// Stopping releases guard
-		QuoteSyncTaskEntity runningEntity = new QuoteSyncTaskEntity();
-		runningEntity.setId(Long.parseLong(started.getId()));
-		runningEntity.setTenantId("000000");
-		runningEntity.setStatus("SYNCING");
-		runningEntity.setSuccessSymbols(0);
-		runningEntity.setIsDeleted(0);
-		when(taskMapper.selectOne(any())).thenReturn(runningEntity);
-		when(taskMapper.updateById(any(QuoteSyncTaskEntity.class))).thenReturn(1);
-
-		QuoteSyncHistoryItem stopped = service.stopTask(started.getId());
-		assertEquals("FAILED", stopped.getStatus());
-		assertFalse(service.isTenantSyncRunning("000000"));
-
-		// After stopping, a new task can start
-		QuoteSyncHistoryItem restarted = service.startTask(cfg);
-		assertEquals("SYNCING", restarted.getStatus());
-	}
-
-	@Test
-	void syncHistoryRejectsStartWhenDbHasActiveTask() {
-		QuoteSyncTaskMapper taskMapper = mock(QuoteSyncTaskMapper.class);
-		QuoteSyncLogMapper logMapper = mock(QuoteSyncLogMapper.class);
-		SyncHistoryParityService service = new SyncHistoryParityService(taskMapper, logMapper, runnable -> {});
-		when(taskMapper.selectCount(any())).thenReturn(1L);
-
-		assertThrows(ServiceException.class, () -> service.startTask(sampleSyncConfig()));
+	void gatewayWithoutBoundAdapterCannotInventConnectionOrImportCounts() {
+		LpGatewayMapper gateways = mock(LpGatewayMapper.class);
+		LpGatewayLogMapper logs = mock(LpGatewayLogMapper.class);
+		LpGatewaySymbolTaskMapper tasks = mock(LpGatewaySymbolTaskMapper.class);
+		GatewayManagerParityService service = new GatewayManagerParityService(gateways, tasks,
+			mock(LpGatewayPositionMapper.class), mock(LpGatewayHistoryMapper.class), mock(LpGatewayAlertConfigMapper.class), logs, null);
+		LpGatewayEntity gw = new LpGatewayEntity();
+		gw.setId(7001L);
+		gw.setTenantId("000000");
+		gw.setEnabled(1);
+		gw.setIsDeleted(0);
+		when(gateways.selectOne(any())).thenReturn(gw);
+		GatewaySymbolSyncRequest request = new GatewaySymbolSyncRequest();
+		request.setGatewayId("7001");
+		request.setSymbols(List.of("EURUSD"));
+		request.setSyncHistoryTicks(true);
+		assertThrows(ServiceException.class, () -> service.startSymbolSync(request));
+		assertThrows(ServiceException.class, () -> service.reconnect("7001"));
+		verify(gateways, never()).updateById(any(LpGatewayEntity.class));
+		verifyNoInteractions(tasks, logs);
 	}
 
 	// ---- WS-15: Price Stats BigDecimal Return & Max Drawdown Calculation ----
@@ -171,11 +139,12 @@ class TradeMarketParityServicesTest {
 			mock(LpGatewayPositionMapper.class),
 			mock(LpGatewayHistoryMapper.class),
 			mock(LpGatewayAlertConfigMapper.class),
-			mock(LpGatewayLogMapper.class)
+			mock(LpGatewayLogMapper.class), null
 		);
 
 		GatewayAlertRuleConfig badAlert = new GatewayAlertRuleConfig();
 		badAlert.setWindowSize(5);
+		badAlert.setWindowType("MINUTES");
 		badAlert.setMinSuccessRatePercent("105.5");
 		assertThrows(ServiceException.class, () -> service.saveAlertConfig(badAlert));
 
@@ -198,7 +167,7 @@ class TradeMarketParityServicesTest {
 			mock(LpGatewayPositionMapper.class),
 			mock(LpGatewayHistoryMapper.class),
 			mock(LpGatewayAlertConfigMapper.class),
-			logMapper
+			logMapper, null
 		);
 		when(gwMapper.selectCount(any())).thenReturn(0L);
 		when(gwMapper.insert(any(LpGatewayEntity.class))).thenAnswer(inv -> {
@@ -210,7 +179,7 @@ class TradeMarketParityServicesTest {
 		GatewayFixParams fix = new GatewayFixParams();
 		fix.setHost("fix.onezero.example.com");
 		fix.setPort(443);
-		fix.setSenderCompId("VTS_SENDER");
+		fix.setSenderCompId("LEX_SENDER");
 		fix.setTargetCompId("OZ_TARGET");
 		fix.setPassword("SuperSecretFixPass!2026");
 
@@ -245,7 +214,7 @@ class TradeMarketParityServicesTest {
 		GatewayFixParams blankFix = new GatewayFixParams();
 		blankFix.setHost("fix.onezero.example.com");
 		blankFix.setPort(443);
-		blankFix.setSenderCompId("VTS_SENDER");
+		blankFix.setSenderCompId("LEX_SENDER");
 		blankFix.setTargetCompId("OZ_TARGET");
 		blankFix.setPassword("");
 		payload.setId("8001");
@@ -266,20 +235,6 @@ class TradeMarketParityServicesTest {
 		assertEquals("return_6m", PriceStatsEntity.class.getDeclaredField("return6m").getAnnotation(TableField.class).value());
 		assertEquals("return_1y", PriceStatsEntity.class.getDeclaredField("return1y").getAnnotation(TableField.class).value());
 		assertEquals("return_5y", PriceStatsEntity.class.getDeclaredField("return5y").getAnnotation(TableField.class).value());
-	}
-
-	private QuoteSyncTaskConfig sampleSyncConfig() {
-		QuoteSyncSymbolRow row = new QuoteSyncSymbolRow();
-		row.setSourcePattern("EURUSD*");
-		QuoteSyncTaskConfig cfg = new QuoteSyncTaskConfig();
-		cfg.setServer("mt5.example.com:443");
-		cfg.setAccount("10001");
-		cfg.setPassword("secret-not-logged");
-		cfg.setDataType("M1");
-		cfg.setMode("MERGE");
-		cfg.setOnlyQuoteSession(true);
-		cfg.setSymbols(List.of(row));
-		return cfg;
 	}
 
 	private static BigDecimal bd(String v) {

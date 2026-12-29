@@ -17,6 +17,8 @@ import org.trade.core.enums.*;
 import org.trade.core.service.IAccountGroupService;
 import org.trade.core.service.IAccountService;
 import org.trade.core.service.IHolidayService;
+import org.trade.core.service.WeeklyScheduleService;
+import java.time.Instant;
 import org.trade.core.serviceUtils.ITradeService;
 import org.trade.core.serviceUtils.ITradeValidateService;
 import org.trade.core.utils.QuoteFreshnessValidator;
@@ -39,11 +41,13 @@ public class TradeValidateServiceImpl implements ITradeValidateService {
 	@Autowired
 	private IHolidayService holidayService;
 	@Autowired
+	private WeeklyScheduleService schedules;
+	@Autowired
 	private IAccountService accountService;
 	@Autowired
 	private ITradeService tradeService;
 
-	@Value("${vts.trade.max-quote-age-ms:" + QuoteFreshnessValidator.DEFAULT_MAX_QUOTE_AGE_MS + "}")
+	@Value("${lex.trade.max-quote-age-ms:" + QuoteFreshnessValidator.DEFAULT_MAX_QUOTE_AGE_MS + "}")
 	private long maxQuoteAgeMs = QuoteFreshnessValidator.DEFAULT_MAX_QUOTE_AGE_MS;
 
 	/**
@@ -93,7 +97,7 @@ public class TradeValidateServiceImpl implements ITradeValidateService {
 	public void validate(OrderCreateVO orderCreate, AccountEntity account,
 									  AccountGroupEntity accountGroup, SymbolsEntity symbol, JSONObject priceJson, SymbolConfEntity symbolConf) {
 		// 判断交易时间和假期
-		tradeTimeValidate(orderCreate.getType(), orderCreate.getCreateReason(), symbol.getSymbol(), symbolConf);
+		tradeTimeValidate(account.getClientId(), orderCreate.getType(), orderCreate.getCreateReason(), symbol.getSymbol(), symbolConf);
 
 		// 最高报价延迟（校验非空、正数、未来时钟偏移 <= 5s 且未超过 min(quotationDelay, maxQuoteAgeMs)）
 		long nowTime = System.currentTimeMillis();
@@ -175,10 +179,12 @@ public class TradeValidateServiceImpl implements ITradeValidateService {
 	 * @param symbolConf
 	 */
 	@Override
-	public void tradeTimeValidate(OrderType orderType, OrderCreateReason orderCreateReason, String symbol, SymbolConfEntity symbolConf) {
+	public void tradeTimeValidate(Long clientId, OrderType orderType, OrderCreateReason orderCreateReason, String symbol, SymbolConfEntity symbolConf) {
 		// 除强制平仓、止盈止损单创建，其他订单均要判断交易时间和假期
 		if(orderType != OrderType.TAKE_PROFIT_ORDER && orderType != OrderType.STOP_LOSS_ORDER
 			&& orderCreateReason != OrderCreateReason.STOP_OUT) {
+			var weekly = schedules.forClient(clientId);
+			Assert.isTrue(weekly == null || weekly.allows(Instant.now()), I18nUtil.language("core.current_not_trade_time"));
 			// 判断是否假期
 			Boolean isHoliday;
 			try (var timer = new SlowTradeStep("holiday.symbolIsHoliday", symbol)) {

@@ -3031,6 +3031,25 @@ CREATE TABLE IF NOT EXISTS `im_work` (
   KEY `im_work_due` (`kind`,`available_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `lex_deploy_migrations` (
+  `version` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `checksum` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `applied_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `lex_website` (
+  `id` bigint NOT NULL COMMENT 'ID',
+  `blog_type` varchar(255) DEFAULT NULL COMMENT '类型',
+  `title_cn` varchar(512) DEFAULT NULL COMMENT '标题(中文)',
+  `content_cn` text COMMENT '内容(中文)',
+  `title_en` varchar(500) DEFAULT NULL COMMENT '标题(英文)',
+  `content_en` text COMMENT '内容(英文)',
+  `send_time` datetime DEFAULT NULL COMMENT '发送时间',
+  `create_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='LEX网站内容';
+
 CREATE TABLE IF NOT EXISTS `license_current_auth` (
   `id` bigint NOT NULL COMMENT '主键',
   `tenant_id` varchar(12) DEFAULT '000000' COMMENT '租户ID',
@@ -3775,7 +3794,7 @@ CREATE TABLE IF NOT EXISTS `trade_corporate_action_adjustment` (
   `user_account` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
   `trade_account_id` bigint NOT NULL,
   `account_group_id` bigint DEFAULT NULL,
-  `server_name` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'VTS',
+  `server_name` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'LEX',
   `position_id` bigint NOT NULL,
   `symbol` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
   `buy_sell` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
@@ -3807,7 +3826,7 @@ CREATE TABLE IF NOT EXISTS `trade_corporate_action_event` (
   `id` bigint NOT NULL,
   `event_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'CASH_DIVIDEND',
   `event_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `server_name` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'VTS',
+  `server_name` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'LEX',
   `symbol_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
   `symbol` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
   `calc_template` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'PER_SHARE',
@@ -4122,25 +4141,6 @@ CREATE TABLE IF NOT EXISTS `trade_websocket_client_info` (
   PRIMARY KEY (`id`) USING BTREE,
   KEY `tenant_id` (`tenant_id`,`is_deleted`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='客户端信息';
-
-CREATE TABLE IF NOT EXISTS `vts_deploy_migrations` (
-  `version` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `checksum` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `applied_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`version`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `vts_website` (
-  `id` bigint NOT NULL COMMENT 'ID',
-  `blog_type` varchar(255) DEFAULT NULL COMMENT '类型',
-  `title_cn` varchar(512) DEFAULT NULL COMMENT '标题(中文)',
-  `content_cn` text COMMENT '内容(中文)',
-  `title_en` varchar(500) DEFAULT NULL COMMENT '标题(英文)',
-  `content_en` text COMMENT '内容(英文)',
-  `send_time` datetime DEFAULT NULL COMMENT '发送时间',
-  `create_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='VTS网站内容';
 
 SET NAMES 'utf8mb4' COLLATE 'utf8mb4_0900_ai_ci';
 

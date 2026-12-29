@@ -16,6 +16,7 @@
  */
 package org.springblade.plugin.message.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springblade.core.redis.lock.LockType;
@@ -74,19 +75,10 @@ public class MessageSendRecordsServiceImpl extends ServiceImpl<MessageSendRecord
 
 	@Override
 	public Boolean saveOrUpdate(MessageSendRecordAddDTO dto) {
-		if (dto.getTitle() == null || dto.getTitle().isBlank() || dto.getContent() == null || dto.getContent().isBlank()
-			|| dto.getTitle().length() > 64 || dto.getContent().length() > 255
-			|| dto.getRecipientType() == null || dto.getImmediateSend() == null) {
-			return false;
-		}
+		if (dto.getId() != null) return false;
 		Date now = new Date();
-		if (dto.getImmediateSend() == SendTimeEnum.SCHEDULED
-			&& (dto.getScheduledTime() == null || !dto.getScheduledTime().after(now))) {
-			return false;
-		}
-		MessageSendRecordsEntity record = new MessageSendRecordsEntity();
-		BeanUtils.copyProperties(dto, record);
-		if (!recipients(record).valid()) return false;
+		MessageSendRecordsEntity record = validatedRecord(dto, now);
+		if (record == null) return false;
 		if (record.getImmediateSend() == SendTimeEnum.IMMEDIATE) record.setScheduledTime(now);
 		record.setStatus(MessageStatusEnum.SENDING);
 		Long senderId = AuthUtil.getUserId();
@@ -95,6 +87,64 @@ public class MessageSendRecordsServiceImpl extends ServiceImpl<MessageSendRecord
 		record.setCreateTime(now);
 		record.setIsDeleted(0);
 		return super.save(record);
+	}
+
+	private MessageSendRecordsEntity validatedRecord(MessageSendRecordAddDTO dto, Date now) {
+		if (dto.getTitle() == null || dto.getTitle().isBlank() || dto.getContent() == null || dto.getContent().isBlank()
+			|| dto.getTitle().length() > 64 || dto.getContent().length() > 255
+			|| dto.getRecipientType() == null || dto.getImmediateSend() == null) {
+			return null;
+		}
+		if (dto.getImmediateSend() == SendTimeEnum.SCHEDULED
+			&& (dto.getScheduledTime() == null || !dto.getScheduledTime().after(now))) {
+			return null;
+		}
+		MessageSendRecordsEntity record = new MessageSendRecordsEntity();
+		BeanUtils.copyProperties(dto, record);
+		if (!recipients(record).valid()) return null;
+		return record;
+	}
+
+	private UpdateWrapper<MessageSendRecordsEntity> pendingSchedule(Long id) {
+		Long actor = AuthUtil.getUserId();
+		String tenant = AuthUtil.getTenantId();
+		if (id == null || id <= 0 || actor == null || actor <= 0 || tenant == null || tenant.isBlank()) {
+			throw new IllegalArgumentException("Invalid schedule or sender");
+		}
+		Date now = new Date();
+		return new UpdateWrapper<MessageSendRecordsEntity>()
+			.eq("id", id).eq("create_user", actor).eq("is_deleted", 0)
+			.apply("create_user IN (SELECT id FROM blade_user WHERE tenant_id = {0} AND is_deleted = 0)", tenant)
+			.eq("status", MessageStatusEnum.SENDING.getStatus())
+			.eq("immediate_send", SendTimeEnum.SCHEDULED.getStatus()).gt("scheduled_time", now)
+			.set("update_user", actor).set("update_time", now);
+	}
+
+	@Override
+	@RedisLock(value = KeyConstant.PROCESS_MSG_LOCK_A, type = LockType.FAIR)
+	public boolean editScheduled(MessageSendRecordAddDTO dto) {
+		if (dto.getId() == null || dto.getId() <= 0 || dto.getImmediateSend() != SendTimeEnum.SCHEDULED
+			|| validatedRecord(dto, new Date()) == null) return false;
+		return baseMapper.update(null, pendingSchedule(dto.getId())
+			.eq("recipient_type", dto.getRecipientType().getCode())
+			.eq(dto.getUserUid() != null, "user_uid", dto.getUserUid())
+			.eq(dto.getClientGroupIds() != null, "client_group_ids", dto.getClientGroupIds())
+			.eq(dto.getAccountGroupId() != null, "account_group_id", dto.getAccountGroupId())
+			.set("title", dto.getTitle()).set("content", dto.getContent())
+			.set("scheduled_time", dto.getScheduledTime())) == 1;
+	}
+
+	@Override
+	@RedisLock(value = KeyConstant.PROCESS_MSG_LOCK_A, type = LockType.FAIR)
+	public boolean cancelScheduled(Long id) {
+		return baseMapper.update(null, pendingSchedule(id).set("status", MessageStatusEnum.CANCELLED.getStatus())) == 1;
+	}
+
+	@Override
+	@RedisLock(value = KeyConstant.PROCESS_MSG_LOCK_A, type = LockType.FAIR)
+	public boolean publishScheduled(Long id) {
+		return baseMapper.update(null, pendingSchedule(id)
+			.set("immediate_send", SendTimeEnum.IMMEDIATE.getStatus()).set("scheduled_time", new Date())) == 1;
 	}
 
 	@Override

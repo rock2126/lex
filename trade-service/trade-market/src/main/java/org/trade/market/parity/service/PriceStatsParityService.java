@@ -4,21 +4,27 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.secure.utils.AuthUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.trade.market.entity.SymbolKlineEntity;
 import org.trade.market.parity.dto.PriceStatsDTOs.DailyBar;
 import org.trade.market.parity.dto.PriceStatsDTOs.PriceStatsItem;
 import org.trade.market.parity.dto.PriceStatsDTOs.PriceStatsListParams;
 import org.trade.market.parity.entity.PriceStatsEntity;
 import org.trade.market.parity.mapper.PriceStatsMapper;
+import org.trade.market.parity.mapper.PriceStatsMapper.Instrument;
+import org.trade.market.utils.BrokerZone;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -58,39 +64,59 @@ public class PriceStatsParityService {
 	}
 
 	@Transactional(rollbackFor = Exception.class)
-	public void recalculate(List<String> symbols) {
+	public int recalculate(List<String> symbols) {
 		String tenantId = MarketParitySupport.requireTenantId();
-		LambdaQueryWrapper<PriceStatsEntity> wrapper = new LambdaQueryWrapper<PriceStatsEntity>()
-			.eq(PriceStatsEntity::getTenantId, tenantId)
-			.eq(PriceStatsEntity::getIsDeleted, 0);
-		if (symbols != null && !symbols.isEmpty()) {
-			wrapper.in(PriceStatsEntity::getSymbol, symbols);
-		}
-		List<PriceStatsEntity> existing = priceStatsMapper.selectList(wrapper);
-		LocalDateTime now = LocalDateTime.now();
 		Long userId = AuthUtil.getUserId();
-		for (PriceStatsEntity e : existing) {
-			int digits = e.getDigits() != null ? e.getDigits() : 5;
-			BigDecimal last = e.getLastPrice() != null ? e.getLastPrice() : BigDecimal.ZERO;
-			BigDecimal prev = e.getPrevClose() != null ? e.getPrevClose() : BigDecimal.ZERO;
-			BigDecimal high = e.getTodayHigh() != null ? e.getTodayHigh() : last;
-			BigDecimal low = e.getTodayLow() != null ? e.getTodayLow() : last;
+		LocalDateTime now = LocalDateTime.now();
+		long cutoff = System.currentTimeMillis();
+		int written = 0;
+		String after = null;
+		while (true) {
+			List<Instrument> batch = priceStatsMapper.instruments(symbols, after);
+			if (batch.isEmpty()) break;
+			List<String> codes = batch.stream().map(Instrument::symbol).toList();
+			after = codes.get(codes.size() - 1);
+			Map<String, List<SymbolKlineEntity>> bars = priceStatsMapper.dailyBars(codes, cutoff).stream()
+				.collect(Collectors.groupingBy(SymbolKlineEntity::getSymbol));
+			if (bars.isEmpty()) continue;
+			Map<String, PriceStatsEntity> existing = priceStatsMapper.selectList(new LambdaQueryWrapper<PriceStatsEntity>()
+				.eq(PriceStatsEntity::getTenantId, tenantId)
+				.eq(PriceStatsEntity::getIsDeleted, 0)
+				.eq(PriceStatsEntity::getAdjustmentBasis, "UNADJUSTED")
+				.in(PriceStatsEntity::getSymbol, codes)
+				.last("FOR UPDATE")).stream().collect(Collectors.toMap(PriceStatsEntity::getSymbol, Function.identity()));
 
-			e.setTodayChange(last.subtract(prev).setScale(digits, RoundingMode.HALF_UP));
-			e.setTodayChangePct(PriceStatsCalculator.percentChange(last, prev));
-			e.setTodayAmplitudePct(prev.compareTo(BigDecimal.ZERO) > 0
-				? high.subtract(low).multiply(new BigDecimal("100")).divide(prev, 4, RoundingMode.HALF_UP)
-				: BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP));
-			if (e.getAllTimeHigh() == null || high.compareTo(e.getAllTimeHigh()) > 0) {
-				e.setAllTimeHigh(high.setScale(digits, RoundingMode.HALF_UP));
+			for (Instrument instrument : batch) {
+				List<SymbolKlineEntity> series = bars.get(instrument.symbol());
+				if (series == null) continue;
+				if (instrument.digits() == null || instrument.digits() < 0 || instrument.digits() > 8) {
+					throw new ServiceException("价格统计仅支持 0 到 8 位小数，请检查品种精度");
+				}
+				var zone = BrokerZone.resolve(instrument.zone());
+				List<DailyBar> daily = series.stream().map(k -> new DailyBar(
+					Instant.ofEpochMilli(k.getKlineTime()).atZone(zone).toLocalDate(),
+					k.getOpen(), k.getHigh(), k.getLow(), k.getClose())).toList();
+				PriceStatsEntity stats = PriceStatsCalculator.compute(instrument.symbol(), instrument.digits(), "UNADJUSTED", daily);
+				stats.setTenantId(tenantId);
+				stats.setSymbolGroup(instrument.symbolGroup());
+				stats.setAssetClass(instrument.assetClass());
+				stats.setUpdateTime(now);
+				stats.setUpdateUser(userId);
+				PriceStatsEntity prior = existing.get(instrument.symbol());
+				if (prior == null) {
+					stats.setCreateUser(userId);
+					stats.setCreateTime(now);
+					stats.setIsDeleted(0);
+				} else {
+					stats.setId(prior.getId());
+				}
+				int changed = prior == null ? priceStatsMapper.insert(stats) : priceStatsMapper.updateById(stats);
+				if (changed != 1) throw new ServiceException("价格统计保存失败");
+				written++;
 			}
-			if (e.getAllTimeLow() == null || (low.compareTo(BigDecimal.ZERO) > 0 && low.compareTo(e.getAllTimeLow()) < 0)) {
-				e.setAllTimeLow(low.setScale(digits, RoundingMode.HALF_UP));
-			}
-			e.setUpdateUser(userId);
-			e.setUpdateTime(now);
-			priceStatsMapper.updateById(e);
 		}
+		if (written == 0) throw new ServiceException("没有可重算的有效日 K 线，未更新价格统计");
+		return written;
 	}
 
 	public PriceStatsItem calculateFromBars(String symbol, int digits, String adjustmentBasis, List<DailyBar> bars) {

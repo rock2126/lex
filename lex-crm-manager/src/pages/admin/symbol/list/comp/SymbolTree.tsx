@@ -58,7 +58,7 @@ function normalizeTreeNodes(items: SymbolGroup.SymbolGroupTreeItem[], parentId =
   }))
 }
 
-const CATEGORY_ORDER_STORAGE_KEY = 'vts_crm_symbol_category_order_v1'
+const CATEGORY_ORDER_STORAGE_KEY = 'lex_crm_symbol_category_order_v1'
 
 function loadSavedOrderMap(): Record<string, number> {
   try {

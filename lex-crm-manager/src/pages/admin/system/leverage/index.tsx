@@ -131,7 +131,7 @@ export default function FloatingLeveragePage() {
         setBackendNotice(null)
       } else {
         setBackendNotice(
-          '浮动杠杆规则后端接口（/api/trade-core/coreApi/leverageRule/*）暂未部署或返回异常。所有配置、30 条上限校验、生效时间校验与保存均严格 fail-closed。'
+          '浮动杠杆规则后端接口（/api/trade-core/coreApi/leverageRule/*）暂未部署或返回异常。所有配置、30 条上限校验、适用时段校验与保存均严格 fail-closed。'
         )
       }
 
@@ -239,14 +239,14 @@ export default function FloatingLeveragePage() {
     for (const sch of ruleDraft.schedules) {
       const schCheck = validateLeverageSchedule(sch)
       if (!schCheck.valid) {
-        message.error('生效时间存在错误设置（Incorrect settings），请检查星期/日期组合与时间段')
+        message.error('适用时段存在错误设置（Incorrect settings），请检查星期/日期组合与时间段')
         return
       }
     }
 
     const normalized: LeverageSymbolRule = {
       ...ruleDraft,
-      tiers: sortTiersAscending(ruleDraft.tiers)
+      tiers: sortTiersAscending(ruleDraft.tiers).map((tier) => ({ ...tier, to: tier.to.trim() === '∞' ? 'INFINITY' : tier.to.trim() }))
     }
 
     setSetRules((prev) => {
@@ -277,11 +277,11 @@ export default function FloatingLeveragePage() {
         assignedGroups: setAssignedGroups.trim(),
         rules: setRules
       })
-      if (!res?.success) {
+      if (!res?.success || !res.data?.id) {
         message.error(res?.msg || '保存浮动杠杆设置失败：后端接口未响应成功')
         return
       }
-      message.success(editingSetId ? '浮动杠杆设置已更新' : '浮动杠杆设置已新增')
+      message.success('浮动杠杆已保存，下次全仓保证金计算时自动匹配')
       setSetModalOpen(false)
       await loadData()
     } finally {
@@ -294,7 +294,7 @@ export default function FloatingLeveragePage() {
     Modal.confirm({
       title: '提示',
       content: hasAssigned
-        ? `删除该杠杆「${record.name}」，使用该杠杆的交易组（${record.assignedGroups}）将更改为默认设置。是否确定删除？`
+        ? `确定删除「${record.name}」及其账户组配置（${record.assignedGroups}）吗？删除后下次计算将不再应用此设置。`
         : `是否确定删除该杠杆设置「${record.name}」？`,
       okText: '确定',
       cancelText: '取消',
@@ -342,11 +342,11 @@ export default function FloatingLeveragePage() {
     setSaving(true)
     try {
       const res = await assignLeverageRuleGroups(assignTargetSet.id, assignExpr.trim())
-      if (!res?.success) {
+      if (!res?.success || !res.data?.id) {
         message.error(res?.msg || '分配账户组失败：后端接口未响应成功')
         return
       }
-      message.success('已更新杠杆关联账户组')
+      message.success('账户组已保存，下次全仓保证金计算时自动匹配')
       setAssignModalOpen(false)
       await loadData()
     } finally {
@@ -364,11 +364,11 @@ export default function FloatingLeveragePage() {
           .map((g) => g.trim())
           .filter(Boolean)
         const res = await removeLeverageRuleGroups(record.id, groups)
-        if (!res?.success) {
+        if (!res?.success || !res.data?.id) {
           message.error(res?.msg || '移除账户组失败：后端接口未响应成功')
           return Promise.reject(new Error(res?.msg || 'remove groups failed'))
         }
-        message.success('已移除分配的账户组')
+        message.success('已移除配置中的账户组')
         await loadData()
       }
     })
@@ -476,15 +476,15 @@ export default function FloatingLeveragePage() {
   ]
 
   return (
-    <PageContainer pageTitle="浮动杠杆" subTitle="配置独立浮动杠杆规则集（单集上限 30 条），支持账户组通配符分配与生效时间调度">
+    <PageContainer pageTitle="浮动杠杆" subTitle="配置独立浮动杠杆规则集（单集上限 30 条），支持账户组通配符与时段设置">
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
         {backendNotice && <Alert type="warning" showIcon message="后端 Wave-3 接口状态提示" description={backendNotice} />}
 
         <Alert
-          type="info"
+          type="warning"
           showIcon
-          message="浮动杠杆规则说明（20250825 更新）"
-          description="适用计算类型为零售外汇、CFD、期货的账户组（含锁仓与净仓）。若一个品种触发多条规则：生效时间不同则取并集；生效时间重叠则以排在最后（下方）的规则为准。未配置生效时间表示全时段生效；挂单沿用持仓落层继续计算。"
+          message="分配账户组后，规则自动用于全仓保证金预检和成交重算。"
+          description="预检先按维持倍率计算持仓，再按初始倍率接续计算挂单和新请求。维持倍率留空时该档持仓不收保证金。逐仓不受影响。"
         />
 
         <ProCard
@@ -555,7 +555,7 @@ export default function FloatingLeveragePage() {
               value={setAssignedGroups}
               onChange={setSetAssignedGroups}
               multiple
-              previewModalTitle="浏览生效账户组"
+              previewModalTitle="浏览匹配账户组"
               placeholder="例如：Real/forex-usd, Real/metals-usd, !Real/VIP*"
             />
           </div>
@@ -563,7 +563,7 @@ export default function FloatingLeveragePage() {
           <ProCard
             bordered
             size="small"
-            title={`杠杆规则列表 (${setRules.length} / ${LEVERAGE_MAX_RULES_PER_SET}，重叠时段以后者为准)`}
+            title={`杠杆规则列表 (${setRules.length} / ${LEVERAGE_MAX_RULES_PER_SET})`}
             extra={
               <Button
                 type="primary"
@@ -592,7 +592,7 @@ export default function FloatingLeveragePage() {
                 },
                 { title: '货币', dataIndex: 'currency', width: 90, render: (v?: string) => v || '账户货币' },
                 {
-                  title: '等级 / 生效时间',
+                  title: '等级 / 适用时段',
                   key: 'tiers',
                   render: (_, r) => (
                     <Space direction="vertical" size={2}>
@@ -603,8 +603,8 @@ export default function FloatingLeveragePage() {
                       </Text>
                       <Text type="secondary" style={{ fontSize: 11 }}>
                         {r.schedules.some((s) => s.enabled)
-                          ? `已配置 ${r.schedules.filter((s) => s.enabled).length} 条生效时间`
-                          : '全时段生效'}
+                          ? `已配置 ${r.schedules.filter((s) => s.enabled).length} 条适用时段`
+                          : '未限制时段'}
                       </Text>
                     </Space>
                   )
@@ -698,7 +698,7 @@ export default function FloatingLeveragePage() {
                       value={ruleDraft.symbolExpression}
                       onChange={(val) => setRuleDraft((p) => ({ ...p, symbolExpression: val }))}
                       multiple
-                      previewModalTitle="浏览生效品种"
+                      previewModalTitle="浏览匹配品种"
                       placeholder="输入或选择交易品种（默认 *）"
                     />
                   </div>
@@ -856,7 +856,7 @@ export default function FloatingLeveragePage() {
               label: (
                 <Space size={6}>
                   <ClockCircleOutlined />
-                  <span>生效时间</span>
+                  <span>适用时段</span>
                 </Space>
               ),
               children: (
@@ -864,7 +864,7 @@ export default function FloatingLeveragePage() {
                   <Alert
                     type="info"
                     showIcon
-                    message="同时配置了多个生效时间时，实际生效时间会取并集（未启用则全时段生效）"
+                    message="未启用任何时段时全天适用。时段重叠时，同一设置内最后一条匹配规则优先。"
                     description="允许：全选(All)、单选星期/月/日、月+星期、月+日；禁止：星期+日、星期+月+日（提示 Incorrect settings）。"
                   />
 
@@ -875,13 +875,13 @@ export default function FloatingLeveragePage() {
                         key={sch.id}
                         bordered
                         size="small"
-                        title={`生效时间 #${idx + 1}`}
+                        title={`适用时段 #${idx + 1}`}
                         extra={
                           <Space>
                             <Switch
                               checked={sch.enabled}
-                              checkedChildren="启用"
-                              unCheckedChildren="停用"
+                              checkedChildren="选中"
+                              unCheckedChildren="未选"
                               onChange={(enabled) =>
                                 setRuleDraft((p) => ({
                                   ...p,
@@ -1096,7 +1096,7 @@ export default function FloatingLeveragePage() {
                     icon={<PlusOutlined />}
                     onClick={() => setRuleDraft((p) => ({ ...p, schedules: [...p.schedules, createEmptySchedule()] }))}
                   >
-                    添加生效时间组
+                    添加适用时段组
                   </Button>
                 </Space>
               )

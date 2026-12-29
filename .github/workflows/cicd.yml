@@ -28,7 +28,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}/vts
+  IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}/lex
   IMAGE_VERSION: ${{ github.sha }}
 
 jobs:
@@ -92,39 +92,39 @@ jobs:
         working-directory: lex-client
         env:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-          SENTRY_PROJECT: vts-client
+          SENTRY_PROJECT: lex-client
           SENTRY_DSN: ${{ secrets.SENTRY_DSN_CLIENT }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
           SENTRY_RELEASE: ${{ github.sha }}
           SENTRY_TRACES_SAMPLE_RATE: '0.1'
-          VTS_SKIP_SENTRY_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && '1' || '0' }}
+          LEX_SKIP_SENTRY_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && '1' || '0' }}
         run: pnpm run build:lex:prod
 
       - name: Build agent frontend
         working-directory: lex-agent-client
         env:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-          SENTRY_PROJECT: vts-agent-client
+          SENTRY_PROJECT: lex-agent-client
           SENTRY_DSN: ${{ secrets.SENTRY_DSN_AGENT }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
           SENTRY_RELEASE: ${{ github.sha }}
           SENTRY_TRACES_SAMPLE_RATE: '0.1'
-          VTS_SKIP_SENTRY_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && '1' || '0' }}
+          LEX_SKIP_SENTRY_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && '1' || '0' }}
         run: HUSKY=0 pnpm install --frozen-lockfile && pnpm run build:lex:prod
 
       - name: Build CRM frontend
         working-directory: lex-crm-manager
         env:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-          SENTRY_PROJECT: vts-crm-manager
+          SENTRY_PROJECT: lex-crm-manager
           SENTRY_DSN: ${{ secrets.SENTRY_DSN_CRM }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
           SENTRY_RELEASE: ${{ github.sha }}
           SENTRY_TRACES_SAMPLE_RATE: '0.1'
-          VTS_SKIP_SENTRY_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && '1' || '0' }}
+          LEX_SKIP_SENTRY_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && '1' || '0' }}
         run: HUSKY=0 pnpm install --frozen-lockfile && node --test tests/*.test.cjs && pnpm run build:lex:prod
 
       - name: Log in to GitHub Container Registry
@@ -202,7 +202,7 @@ jobs:
             -e "s|^IMAGE_VERSION=.*|IMAGE_VERSION=${IMAGE_VERSION}|" \
             deploy/docker-compose/.env.prod > /tmp/lex.env.prod
           bundle="database-$GITHUB_SHA"
-          printf '\nVTS_DATABASE_BUNDLE=./%s\n' "$bundle" >> /tmp/lex.env.prod
+          printf '\nLEX_DATABASE_BUNDLE=./%s\n' "$bundle" >> /tmp/lex.env.prod
           ssh "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_DIR/$bundle'"
           tar -czf - -C deploy/database init.sh check-schema.sql schema-check.sha256 baseline.id baseline.checksum SHA256SUMS baseline |
             ssh "$DEPLOY_USER@$DEPLOY_HOST" "tar -xzf - -C '$DEPLOY_DIR/$bundle'"

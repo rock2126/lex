@@ -85,7 +85,7 @@ export function validateLeverageRuleCap(rules: readonly LeverageSymbolRule[]): {
  * - Max 20 tiers per rule
  * - No duplicate upper bounds (returns duplicateBounds so UI highlights both in red)
  * - Strictly positive upper bounds (except final 'INFINITY')
- * - Initial margin rate >= 0; maintenance margin rate optional (empty = 0 / not charged)
+ * - Initial margin rate > 0; maintenance margin rate optional (empty = 0 / not charged)
  */
 export function validateLeverageTiers(tiers: readonly LeverageTier[]): TierValidationResult {
   if (tiers.length === 0) {
@@ -114,8 +114,8 @@ export function validateLeverageTiers(tiers: readonly LeverageTier[]): TierValid
     }
 
     const initRate = safeBig(tier.initialMarginRate)
-    if (!initRate || initRate.lt(0)) {
-      return { valid: false, duplicateBounds: [], message: '初始保证金率必须为大于等于 0 的数值' }
+    if (!initRate || initRate.lte(0)) {
+      return { valid: false, duplicateBounds: [], message: '初始保证金率必须大于 0' }
     }
 
     if (tier.maintenanceMarginRate.trim() !== '') {

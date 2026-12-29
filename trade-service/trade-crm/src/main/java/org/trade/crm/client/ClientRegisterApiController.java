@@ -59,7 +59,7 @@ public class ClientRegisterApiController extends BladeController {
 	private static String registrationSource() {
 		var request = WebUtil.getRequest();
 		if (request == null) return "Other";
-		String platform = request.getHeader("X-VTS-Platform");
+		String platform = request.getHeader("X-LEX-Platform");
 		if ("Android".equalsIgnoreCase(platform)) return "Android";
 		if ("iOS".equalsIgnoreCase(platform)) return "iOS";
 		String agent = request.getHeader("User-Agent");

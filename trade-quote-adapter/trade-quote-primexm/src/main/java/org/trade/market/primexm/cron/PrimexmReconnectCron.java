@@ -42,13 +42,13 @@ public class PrimexmReconnectCron {
 	@Autowired(required = false)
 	private MeterRegistry meterRegistry;
 
-	@Value("${vts.quote.primexm.unhealthy-reconnect-threshold:" + DEFAULT_UNHEALTHY_RECONNECT_THRESHOLD + "}")
+	@Value("${lex.quote.primexm.unhealthy-reconnect-threshold:" + DEFAULT_UNHEALTHY_RECONNECT_THRESHOLD + "}")
 	private int unhealthyReconnectThreshold = DEFAULT_UNHEALTHY_RECONNECT_THRESHOLD;
 
-	@Value("${vts.quote.primexm.unhealthy-stale-multiplier:" + DEFAULT_UNHEALTHY_STALE_MULTIPLIER + "}")
+	@Value("${lex.quote.primexm.unhealthy-stale-multiplier:" + DEFAULT_UNHEALTHY_STALE_MULTIPLIER + "}")
 	private int unhealthyStaleMultiplier = DEFAULT_UNHEALTHY_STALE_MULTIPLIER;
 
-	@Value("${vts.quote.primexm.alert-interval-ms:" + DEFAULT_ALERT_INTERVAL_MS + "}")
+	@Value("${lex.quote.primexm.alert-interval-ms:" + DEFAULT_ALERT_INTERVAL_MS + "}")
 	private long alertIntervalMs = DEFAULT_ALERT_INTERVAL_MS;
 
 	public static ConcurrentHashMap<String, Long> syncTimeMap = new ConcurrentHashMap<>();
@@ -239,16 +239,16 @@ public class PrimexmReconnectCron {
 		if (meterRegistry == null || !registeredMetricSources.add(quoteSource)) {
 			return;
 		}
-		Gauge.builder("vts.quote.adapter.stale.ms", this, cron -> {
+		Gauge.builder("lex.quote.adapter.stale.ms", this, cron -> {
 			QuoteHealthSnapshot snap = cron.getHealthSnapshot().get(quoteSource);
 			return snap != null ? (double) snap.getStaleDurationMs() : 0.0;
 		}).tag("adapter", ADAPTER_NAME).tag("quoteSource", quoteSource).register(meterRegistry);
 
-		Gauge.builder("vts.quote.adapter.reconnect.count", this,
+		Gauge.builder("lex.quote.adapter.reconnect.count", this,
 				cron -> (double) getCounter(reconnectCountMap, quoteSource))
 			.tag("adapter", ADAPTER_NAME).tag("quoteSource", quoteSource).register(meterRegistry);
 
-		Gauge.builder("vts.quote.adapter.unhealthy", this, cron -> {
+		Gauge.builder("lex.quote.adapter.unhealthy", this, cron -> {
 			QuoteHealthSnapshot snap = cron.getHealthSnapshot().get(quoteSource);
 			return (snap != null && snap.getStatus() == HealthStatus.UNHEALTHY) ? 1.0 : 0.0;
 		}).tag("adapter", ADAPTER_NAME).tag("quoteSource", quoteSource).register(meterRegistry);

@@ -18,6 +18,7 @@ import org.trade.market.utils.KlineUtil;
 import org.trade.market.vo.SaveKlineVO;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntConsumer;
 import org.springblade.core.redis.lock.RedisLockClient;
 import org.springblade.core.redis.lock.LockType;
 import org.trade.market.vo.SymbolNewTickerVO;
@@ -93,9 +94,13 @@ public class KlineWriter {
             Set<Long> validMinutes = onlyMissing && !bars.isEmpty()
                 ? new HashSet<>(mapper.validMinuteTimes(symbol, bars.stream().map(SaveKlineVO::getTimestamp).toList()))
                 : Collections.emptySet();
+            Set<Long> verified = coverage == null || bars.isEmpty() ? Set.of()
+                : new HashSet<>(mapper.verifiedMinuteTimes(symbol, coverage.getSourceIdentity(),
+                    bars.stream().map(SaveKlineVO::getTimestamp).toList()));
             List<SaveKlineVO> changed = new ArrayList<>();
             for (SaveKlineVO bar : bars) {
                 // Historical source owns confirmed minutes; late local ticks cannot replace them.
+                if (verified.contains(bar.getTimestamp())) continue;
                 if (coverage != null && bar.getTimestamp() >= coverage.getBackwardCursor()
                         && bar.getTimestamp() < coverage.getForwardCursor()) continue;
                 if (mergeTicks) {
@@ -141,8 +146,7 @@ public class KlineWriter {
         invalidate(symbol);
     }
 
-    /** A successful empty response also advances the window; failures roll back M1, parents and cursors. */
-    public void writeHistory(Mt5HistoryProperties.Route route, Mt5HistorySource.Result result, boolean forward) {
+    private long validateWindow(Mt5HistoryProperties.Route route, Mt5HistorySource.Result result) {
         route.validate();
         long closedEnd = System.currentTimeMillis() / 60_000 * 60_000;
         if (historyMapper == null || result.from() < route.start() || result.from() % 60_000 != 0
@@ -155,6 +159,52 @@ public class KlineWriter {
             if (bar.getTimestamp() < result.from() || bar.getTimestamp() >= result.to() || !seen.add(bar.getTimestamp()))
                 throw new IllegalArgumentException("INVALID_HISTORY_MINUTE");
         }
+        return closedEnd;
+    }
+
+    /** Operator windows may be disjoint. Never advance the scheduled repair's contiguous cursors. */
+    public void syncHistory(Mt5HistoryProperties.Route route, Mt5HistorySource.Result result,
+                            boolean onlyMissing, IntConsumer recordProgress) {
+        long closedEnd = validateWindow(route, result);
+        if (result.bars().isEmpty()) {
+            writeTransaction(() -> recordProgress.accept(0));
+            return;
+        }
+        String symbol = route.getSymbol();
+        withLock(symbol, () -> {
+            writeTransaction(() -> {
+                mapper.ensureWriteLock(symbol);
+                mapper.lockSymbol(symbol);
+                var coverage = historyMapper.progress(symbol);
+                if (coverage == null) {
+                    historyMapper.initialize(symbol, result.sourceIdentity(), route.start(), closedEnd, route.getCalendarZone());
+                    coverage = historyMapper.progress(symbol);
+                }
+                if (!result.sourceIdentity().equals(coverage.getSourceIdentity())
+                        || !route.getCalendarZone().equals(coverage.getCalendarZone()) || route.start() != coverage.getStartTime())
+                    throw new IllegalStateException("HISTORY_SOURCE_CHANGED_REQUIRES_NEW_PLAN");
+                List<SaveKlineVO> updates = result.bars();
+                if (onlyMissing) {
+                    var existing = new HashSet<>(mapper.validMinuteTimes(symbol,
+                        updates.stream().map(SaveKlineVO::getTimestamp).toList()));
+                    updates = updates.stream().filter(bar -> !existing.contains(bar.getTimestamp())).toList();
+                }
+                if (!updates.isEmpty()) {
+                    mapper.upsertHistoryMinutes(symbol, updates, result.sourceIdentity());
+                    rebuildCovered(route, result.from(), result.to(), coverage, closedEnd, updates);
+                }
+                recordProgress.accept(updates.size());
+            });
+            try { invalidate(symbol); }
+            catch (RuntimeException cacheFailure) {
+                log.warn("手动历史同步已提交，缓存等待例行修复 symbol={}", symbol);
+            }
+        });
+    }
+
+    /** A successful empty response also advances the window; failures roll back M1, parents and cursors. */
+    public void writeHistory(Mt5HistoryProperties.Route route, Mt5HistorySource.Result result, boolean forward) {
+        long closedEnd = validateWindow(route, result);
         withLock(route.getSymbol(), () -> {
             writeTransaction(() -> {
                 mapper.ensureWriteLock(route.getSymbol());
@@ -168,7 +218,7 @@ public class KlineWriter {
                 HistoryProgress coverage = historyMapper.progress(route.getSymbol());
                 if (!route.getCalendarZone().equals(coverage.getCalendarZone()))
                     throw new IllegalStateException("HISTORY_CALENDAR_CHANGED");
-                rebuildCovered(route, result.from(), result.to(), coverage, closedEnd);
+                rebuildCovered(route, result.from(), result.to(), coverage, closedEnd, null);
             });
             try { invalidate(route.getSymbol()); }
             catch (RuntimeException cacheFailure) {
@@ -178,12 +228,17 @@ public class KlineWriter {
     }
 
     private void rebuildCovered(Mt5HistoryProperties.Route route, long from, long to,
-                                HistoryProgress coverage, long closedEnd) {
+                                HistoryProgress coverage, long closedEnd, List<SaveKlineVO> updates) {
         for (KlineTypeEnum period : KlineTypeEnum.values()) {
             if (period == KlineTypeEnum.MIN1) continue;
             Set<HistoryCalendar.Bucket> buckets = new LinkedHashSet<>();
-            for (long time = from; time < to; time += 60_000)
-                buckets.add(HistoryCalendar.bucket(time, period.getCode(), route.getCalendarZone()));
+            if (updates == null) {
+                for (long time = from; time < to; time += 60_000)
+                    buckets.add(HistoryCalendar.bucket(time, period.getCode(), route.getCalendarZone()));
+            } else {
+                for (var bar : updates)
+                    buckets.add(HistoryCalendar.bucket(bar.getTimestamp(), period.getCode(), route.getCalendarZone()));
+            }
             for (var bucket : buckets) {
                 long requiredEnd = Math.min(bucket.end(), closedEnd);
                 if (bucket.start() < coverage.getBackwardCursor() || requiredEnd > coverage.getForwardCursor()) continue;

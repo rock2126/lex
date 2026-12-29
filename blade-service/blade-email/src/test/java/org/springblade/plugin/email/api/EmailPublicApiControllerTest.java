@@ -44,7 +44,7 @@ class EmailPublicApiControllerTest {
 		Parameter recipientParam = ctor.getParameters()[4];
 		Value valueAnnotation = recipientParam.getAnnotation(Value.class);
 		assertNotNull(valueAnnotation);
-		assertEquals("${vts.email.consult-recipient:}", valueAnnotation.value());
+		assertEquals("${lex.email.consult-recipient:}", valueAnnotation.value());
 	}
 
 	@Test
@@ -59,7 +59,7 @@ class EmailPublicApiControllerTest {
 				outboxService, configService, mailBuilder, bladeRedis, invalid
 			);
 			IllegalStateException ex = assertThrows(IllegalStateException.class, () -> controller.consult("hello"));
-			assertTrue(ex.getMessage().contains("vts.email.consult-recipient"));
+			assertTrue(ex.getMessage().contains("lex.email.consult-recipient"));
 		}
 		verifyNoInteractions(outboxService, configService, mailBuilder, bladeRedis);
 	}

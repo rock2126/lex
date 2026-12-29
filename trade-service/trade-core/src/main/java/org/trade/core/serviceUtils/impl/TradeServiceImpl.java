@@ -58,7 +58,7 @@ public class TradeServiceImpl implements ITradeService {
 
 	private Boolean logInput = false;
 
-	@Value("${vts.follow.enabled:false}")
+	@Value("${lex.follow.enabled:false}")
 	private boolean followEnabled;
 
 	@Autowired
@@ -96,7 +96,7 @@ public class TradeServiceImpl implements ITradeService {
 	@Autowired
 	private RabbitTemplate rabbitTemplate;
 
-	@Value("${vts.trade.max-quote-age-ms:" + QuoteFreshnessValidator.DEFAULT_MAX_QUOTE_AGE_MS + "}")
+	@Value("${lex.trade.max-quote-age-ms:" + QuoteFreshnessValidator.DEFAULT_MAX_QUOTE_AGE_MS + "}")
 	private long maxQuoteAgeMs = QuoteFreshnessValidator.DEFAULT_MAX_QUOTE_AGE_MS;
 
 	/** -------------------------------------------------------- 成交记录 start -------------------------------------------------------- */
@@ -986,7 +986,7 @@ public class TradeServiceImpl implements ITradeService {
 		// 7、其他操作
 		tradeService.orderFinishUpdate(order, symbolMarginExchangeRate);
 		tradeService.bagOrderFinishUpdate(bagOrder, symbolMarginExchangeRate);
-		// 发送消息队列(跟单-成交记录信息)，受配置开关 vts.follow.enabled 控制（默认关闭）
+		// 发送消息队列(跟单-成交记录信息)，受配置开关 lex.follow.enabled 控制（默认关闭）
 		if (followEnabled && rabbitTemplate != null && !tradeRecordsFollow.isEmpty()) {
 			try {
 				rabbitTemplate.convertAndSend(RabbitMqConstant.FOLLOW_TRADE_RECORDS_QUEUE, JSON.toJSONString(tradeRecordsFollow));
@@ -1029,7 +1029,15 @@ public class TradeServiceImpl implements ITradeService {
 			SymbolsEntity symbol = symbolsService.getSymbol(order.getSymbol());
 			BookType book = symbol != null && symbol.getBookType() != null ? symbol.getBookType() : group.getBookType();
 			String source = symbol != null && symbol.getHedgeSourceCode() != null ? symbol.getHedgeSourceCode() : group.getHedgeSourceCode();
-			Integer contractSize = JSON.parseObject(order.getConf(), SymbolConfEntity.class).getContractSize();
+			JSONObject snapshot = JSON.parseObject(order.getConf());
+			if ("B".equals(snapshot.getString("executionBook"))) {
+				book = BookType.B_BOOK;
+				source = null;
+			} else if ("A".equals(snapshot.getString("executionBook"))) {
+				book = BookType.A_BOOK;
+				source = snapshot.getString("executionSource");
+			}
+			Integer contractSize = snapshot.getInteger("contractSize");
 			for (TradeRecordsEntity fill : tradeRecordsUpdateList) {
 				hedgeLedger.record(fill, book, source, contractSize);
 			}

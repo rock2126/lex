@@ -100,7 +100,7 @@ class Mt5ReconnectCronTest {
 		assertEquals(3L, cron.getHealthSnapshot(t0 + 390_000L).get("MT5_LIVE").getAlertCount());
 
 		// Micrometer gauges reflect reconnect count & unhealthy state
-		assertEquals(2.0, registry.get("vts.quote.adapter.reconnect.count")
+		assertEquals(2.0, registry.get("lex.quote.adapter.reconnect.count")
 			.tag("adapter", "mt5").tag("quoteSource", "MT5_LIVE").gauge().value());
 
 		// 5) Fresh quote arrives -> status recovers to HEALTHY, consecutive resets, totalReconnectCount preserved

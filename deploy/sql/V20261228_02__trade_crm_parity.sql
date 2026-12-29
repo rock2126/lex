@@ -373,7 +373,7 @@ CREATE TABLE IF NOT EXISTS `trade_lp_gateway` (
     `name`                         VARCHAR(128) NOT NULL,
     `code`                         VARCHAR(64)  NOT NULL,
     `gateway_type`                 VARCHAR(32)  NOT NULL COMMENT 'TRADE | QUOTE | TRADE_QUOTE | SPLIT | DIVIDEND | SWAP',
-    `provider_type`                VARCHAR(32)  NOT NULL COMMENT 'ONEZERO | LMAX | CT4 | PRIME_XM | FIX_44 | CUSTOM',
+    `provider_type`                VARCHAR(32)  NOT NULL COMMENT 'ONEZERO | LMAX | LEX | PRIME_XM | FIX_44 | CUSTOM',
     `enabled`                      TINYINT      NOT NULL DEFAULT 1,
     `priority`                     INT          NOT NULL DEFAULT 1,
     `connection_status`            VARCHAR(32)  NOT NULL DEFAULT 'DISCONNECTED',

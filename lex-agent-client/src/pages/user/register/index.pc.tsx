@@ -60,7 +60,7 @@ function Content() {
       })
     } else {
       form.setFieldsValue({
-        platformEnumType: 'VTS',
+        platformEnumType: 'LEX',
         accountType: accountGroupName
       })
     }

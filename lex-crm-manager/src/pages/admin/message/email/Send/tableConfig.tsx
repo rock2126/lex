@@ -4,12 +4,8 @@ import { Tag } from 'antd'
 
 import { getEnum } from '@/constants/enum'
 
-import { type EmailSendLifecycleStatus, normalizeEmailSendStatus } from '../../comp/templateRules'
-
-const STATUS_META: Record<EmailSendLifecycleStatus, { zh: string; en: string; color: string }> = {
-  DRAFT: { zh: '草稿', en: 'Draft', color: 'default' },
-  PENDING: { zh: '待发送', en: 'Pending', color: 'processing' },
-  SENDING: { zh: '发送中', en: 'Sending', color: 'blue' },
+const STATUS_META: Record<EmailSend.SendStatus, { zh: string; en: string; color: string }> = {
+  SENDING: { zh: '待发送', en: 'Pending', color: 'blue' },
   SUCCESS: { zh: '已发送', en: 'Sent', color: 'success' },
   FAIL: { zh: '发送失败', en: 'Failed', color: 'error' },
   CANCELLED: { zh: '已取消', en: 'Cancelled', color: 'warning' }
@@ -18,7 +14,7 @@ const STATUS_META: Record<EmailSendLifecycleStatus, { zh: string; en: string; co
 export const getColumns = (): ProColumns<EmailSend.EmailSendListItem>[] => {
   const intl = useIntl()
   const isZh = intl.locale.startsWith('zh')
-  const statusOptions = (Object.keys(STATUS_META) as EmailSendLifecycleStatus[]).map((key) => ({
+  const statusOptions = (Object.keys(STATUS_META) as EmailSend.SendStatus[]).map((key) => ({
     value: key,
     label: isZh ? STATUS_META[key].zh : STATUS_META[key].en
   }))
@@ -51,8 +47,8 @@ export const getColumns = (): ProColumns<EmailSend.EmailSendListItem>[] => {
       },
       width: 120,
       render: (_, record) => {
-        const normalized = normalizeEmailSendStatus(record.status, record.immediateSend)
-        const meta = STATUS_META[normalized]
+        const meta = record.status && STATUS_META[record.status]
+        if (!meta) return '--'
         return <Tag color={meta.color}>{isZh ? meta.zh : meta.en}</Tag>
       }
     },

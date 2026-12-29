@@ -1,11 +1,9 @@
 package org.springblade.plugin.message.dto;
 
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import org.springblade.plugin.message.entity.MessageSendRecordsEntity;
-import org.springblade.plugin.message.enums.MessageStatusEnum;
 import org.springblade.plugin.message.enums.RecipientTypeEnum;
 import org.springblade.plugin.message.enums.SendTimeEnum;
 
@@ -14,9 +12,9 @@ import java.util.Date;
 @Data
 public class MessageSendRecordAddDTO {
 
-//	@JsonSerialize(using = ToStringSerializer.class)
-//	@Schema(description = "主键")
-//	private Long id;
+	@JsonSetter(nulls = Nulls.FAIL)
+	@Schema(description = "仅更新定时发送时传入记录 ID")
+	private Long id;
 
 	@Schema(description = "标题")
 	private String title;

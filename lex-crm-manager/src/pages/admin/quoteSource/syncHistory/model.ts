@@ -29,30 +29,16 @@ export function validateSyncTaskConfig(
     errors.push(`当前已有 ${activeTasksCount} 条同步任务正在运行，一次仅可运行 ${maxConcurrent} 条同步任务`)
   }
 
-  const server = (config.server || '').trim()
-  if (!server) {
-    errors.push('服务器地址为必填项（格式如 access.demo.ct4.com:443）')
-  } else if (!/^[^:\s]+:\d{1,5}$/.test(server)) {
-    errors.push('服务器地址须包含端口（格式：host:port）')
-  } else {
-    const port = Number(server.split(':').pop())
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      errors.push('服务器端口必须在 1 ~ 65535 之间')
-    }
+  if (!config.sourceCode?.trim()) errors.push('请选择 MT5 行情源')
+  if (config.dataType !== 'M1' || config.onlyQuoteSession) errors.push('仅支持已收盘的 M1，不支持历史逐笔或时段过滤')
+  if (!config.symbols?.length || config.symbols.length > 50 || config.symbols.some((row) => !row.sourcePattern || !row.targetTransform)) {
+    errors.push('请选择 1 至 50 个已配置映射的品种')
   }
-
-  if (!(config.account || '').trim()) {
-    errors.push('账号为必填项')
+  const from = Date.parse(`${config.fromTime?.replace(' ', 'T')}Z`)
+  const to = Date.parse(`${config.toTime?.replace(' ', 'T')}Z`)
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to || to > Date.now() || to - from > 7 * 86400000) {
+    errors.push('请选择已收盘的 UTC 时间范围，最长 7 天')
   }
-  if (!(config.password || '').trim()) {
-    errors.push('密码为必填项')
-  }
-
-  if (config.fromTime && config.toTime && config.fromTime > config.toTime) {
-    errors.push('开始时间不能晚于结束时间')
-  }
-
-  // Per V2.1.0 spec, both M1 and Ticks currently enforce REPLACE mode
   if (config.mode !== 'REPLACE' && config.mode !== 'MERGE') {
     errors.push('同步模式无效')
   }
@@ -75,19 +61,6 @@ export function resolveStatusAfterStop(task: Pick<QuoteSyncHistoryItem, 'status'
     return task.successSymbols >= 1 ? 'PARTIAL_SUCCESS' : 'FAILED'
   }
   return task.status
-}
-
-export function normalizeSyncSymbols(rows: QuoteSyncTaskConfig['symbols']): QuoteSyncTaskConfig['symbols'] {
-  const cleaned = rows
-    .map((r) => ({
-      sourcePattern: r.sourcePattern.trim(),
-      targetTransform: r.targetTransform?.trim() || ''
-    }))
-    .filter((r) => r.sourcePattern.length > 0)
-  if (cleaned.length === 0) {
-    return [{ sourcePattern: '*', targetTransform: '' }]
-  }
-  return cleaned
 }
 
 export function isAnomalySyncLog(entry: QuoteSyncLogEntry): boolean {

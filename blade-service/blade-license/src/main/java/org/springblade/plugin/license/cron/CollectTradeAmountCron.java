@@ -48,7 +48,7 @@ public class CollectTradeAmountCron {
 	@Autowired
 	private ICurrentAuthInfoService currentAuthInfoService;
 
-	@Value("${vts.license.enabled:false}")
+	@Value("${lex.license.enabled:false}")
 	private boolean licenseEnabled;
 
 	/**

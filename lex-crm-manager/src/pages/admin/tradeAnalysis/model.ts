@@ -228,7 +228,10 @@ export function computeHistoryMetrics(
       lossTrades += acc.tradeCount || 1
     }
 
-    if (p.gt(0)) {
+    if (acc.grossWin !== undefined && acc.grossLoss !== undefined) {
+      grossWinProfit = grossWinProfit.plus(acc.grossWin)
+      grossLossAbs = grossLossAbs.plus(acc.grossLoss)
+    } else if (p.gt(0)) {
       grossWinProfit = grossWinProfit.plus(p)
     } else if (p.lt(0)) {
       grossLossAbs = grossLossAbs.plus(p.abs())

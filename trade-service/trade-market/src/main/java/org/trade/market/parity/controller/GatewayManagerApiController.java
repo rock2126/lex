@@ -16,12 +16,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayAlertRuleConfig;
+import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayAlerts;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayHistoryQuery;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayHistoryRecord;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayLogItem;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayLogQuery;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayPositionOrderRecord;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayRecord;
+import org.trade.market.parity.dto.GatewayManagerDTOs.GatewayReconnectResult;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewaySymbolBrowseItem;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewaySymbolImportTask;
 import org.trade.market.parity.dto.GatewayManagerDTOs.GatewaySymbolSyncRequest;
@@ -86,8 +88,9 @@ public class GatewayManagerApiController extends BladeController {
 	@PostMapping("/reconnect")
 	@ApiOperationSupport(order = 6)
 	@Operation(summary = "重连 LP 网关")
-	public R<Map<String, Object>> reconnect(@RequestBody Map<String, String> body) {
-		return R.data(service.reconnect(body != null ? body.get("id") : null));
+	public R<GatewayReconnectResult> reconnect(@RequestBody Map<String, String> body) {
+		var result = service.reconnect(body != null ? body.get("id") : null);
+		return result.connected() ? R.data(result) : R.fail("未确认 LP 会话登录，请检查网关日志");
 	}
 
 	@PostMapping("/update-symbol-info")
@@ -148,6 +151,13 @@ public class GatewayManagerApiController extends BladeController {
 	@Operation(summary = "分页查询网关历史订单执行记录")
 	public R<IPage<GatewayHistoryRecord>> history(GatewayHistoryQuery query) {
 		return R.data(service.listHistory(query));
+	}
+
+	@GetMapping("/history/alert-config")
+	@ApiOperationSupport(order = 16)
+	@Operation(summary = "读取租户网关预警配置和跨页预警统计")
+	public R<GatewayAlerts> historyAlerts(GatewayHistoryQuery query) {
+		return R.data(service.historyAlerts(query));
 	}
 
 	@PostMapping("/history/alert-config")

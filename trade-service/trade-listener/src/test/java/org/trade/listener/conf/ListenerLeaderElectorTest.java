@@ -121,7 +121,7 @@ class ListenerLeaderElectorTest {
 		elector.bindMetrics(registry);
 
 		assertTrue(elector.tryAcquireOrRenew());
-		assertEquals(1.0, registry.get("vts.listener.leader.active").gauge().value());
+		assertEquals(1.0, registry.get("lex.listener.leader.active").gauge().value());
 
 		when(template.execute(any(RedisScript.class), anyList(), any(), any()))
 			.thenThrow(new RuntimeException("Redis connection refused"));
@@ -130,8 +130,8 @@ class ListenerLeaderElectorTest {
 		assertFalse(elector.isLeader());
 		assertEquals(1L, elector.getErrorCount());
 		assertEquals(1L, elector.getLossCount());
-		assertEquals(0.0, registry.get("vts.listener.leader.active").gauge().value());
-		assertEquals(1.0, registry.get("vts.listener.leader.errors").gauge().value());
+		assertEquals(0.0, registry.get("lex.listener.leader.active").gauge().value());
+		assertEquals(1.0, registry.get("lex.listener.leader.errors").gauge().value());
 	}
 
 	@Test

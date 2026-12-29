@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.trade.market.parity.mapper.LpGatewayMapper">
+    <select id="lockTemplate" resultType="org.trade.market.parity.mapper.LpGatewayMapper$Template">
+        SELECT s.symbol_conf_id, s.symbol_group_id, s.symbol_decimal, s.classify
+        FROM trade_symbols s
+        JOIN trade_symbol_conf c ON c.id = s.symbol_conf_id
+        WHERE s.symbol = #{symbol} AND s.is_deleted = 0 AND s.status = '1'
+          AND s.symbol_decimal IS NOT NULL AND c.order_type IS NOT NULL
+        FOR UPDATE
+    </select>
+
+    <select id="existingSymbols" resultType="string">
+        SELECT symbol FROM trade_symbols WHERE symbol IN
+        <foreach collection="symbols" item="symbol" open="(" separator="," close=")">#{symbol}</foreach>
+    </select>
+
+    <insert id="insertDrafts">
+        INSERT INTO trade_symbols
+            (id, symbol, alias, symbol_conf_id, symbol_group_id, symbol_decimal, classify,
+             sub_symbol, quote_source_code, quote_source_symbol, status, is_deleted)
+        VALUES
+        <foreach collection="drafts" item="row" separator=",">
+            (#{row.id}, #{row.target}, #{row.target}, #{row.confId}, #{template.groupId}, #{template.digits},
+             #{template.classify}, #{row.source}, #{sourceCode}, #{row.source}, '0', 0)
+        </foreach>
+    </insert>
+
+    <insert id="copyConfigs">
+        INSERT INTO trade_symbol_conf (id,
+            depth_of_market, spread_conf, base_currency, base_currency_decimal,
+            profit_currency, profit_currency_decimal, prepayment_currency, prepayment_currency_decimal,
+            contract_size, calculation_type, quotation_size, trade_license,
+            order_type, gtc, limit_stop_level, quotation_delay,
+            min_trade, max_trade, trade_step, trade_limit,
+            nominal_value, prepayment_conf, enable_holding_cost, holding_cost_conf,
+            trade_time_conf, quotation_conf, transaction_fee_conf)
+        SELECT s.symbol_conf_id,
+            c.depth_of_market, c.spread_conf, c.base_currency, c.base_currency_decimal,
+            c.profit_currency, c.profit_currency_decimal, c.prepayment_currency, c.prepayment_currency_decimal,
+            c.contract_size, c.calculation_type, c.quotation_size, c.trade_license,
+            c.order_type, c.gtc, c.limit_stop_level, c.quotation_delay,
+            c.min_trade, c.max_trade, c.trade_step, c.trade_limit,
+            c.nominal_value, c.prepayment_conf, c.enable_holding_cost, c.holding_cost_conf,
+            c.trade_time_conf, c.quotation_conf, c.transaction_fee_conf
+        FROM trade_symbols s CROSS JOIN trade_symbol_conf c
+        WHERE c.id = #{confId} AND s.id IN
+        <foreach collection="drafts" item="row" open="(" separator="," close=")">#{row.id}</foreach>
+    </insert>
+</mapper>

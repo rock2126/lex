@@ -2,7 +2,7 @@
 
 Self-hosted Cloudflare Worker aggregator providing **Economic Calendar**, **Market News**, and **Trading Signals** for `trade-service/trade-market`, backed by **Cloudflare D1**, **5-minute Cron Triggers**, and **Cloudflare Workers AI**.
 
-Live custom domain: `https://insights.vtstrade.com`
+The Worker `lex-insights-worker`, D1 name `lex-insights-db` and unchanged custom domain are deployment identifiers in [cloudflare.config.ts](cloudflare.config.ts). Check the target environment before relying on a configured domain.
 
 ## Endpoints
 
@@ -38,6 +38,8 @@ pnpm run build    # production Worker bundle
 
 ## Deploy to Cloudflare
 
+Before deploying, check that the configured D1 ID belongs to the intended database, its name matches the environment, and the existing domain can be routed to the new Worker. A local rename does not migrate bindings or stored data.
+
 ```bash
 npx cf auth login
 pnpm run deploy
@@ -45,7 +47,7 @@ pnpm run deploy
 
 ## Feature Flags (Cloudflare Flagship)
 
-Bound via `env.FLAGS` (`cloudflare.config.ts`, app `vts-insights-worker`, ID `511ec62f-07eb-49a4-bee9-590bd3eb9a67`).
+The Worker reads `env.FLAGS`. Check [cloudflare.config.ts](cloudflare.config.ts) for the configured application.
 
 - `ai-enrichment-enabled` (boolean kill switch): toggle Workers AI news enrichment without redeploying
 - `ai-enrichment-model` (string): switch Workers AI model dynamically
@@ -54,15 +56,6 @@ Bound via `env.FLAGS` (`cloudflare.config.ts`, app `vts-insights-worker`, ID `51
 - `fxstreet-rss-cron-enabled` (boolean kill switch): mute FXStreet RSS during Cron runs
 - `disabled-news-adapters` (object `{ "adapters": string[] }`): circuit-breaker list of news adapters to skip
 
-Inspect live evaluated values via `GET /api/v1/status` (`data.flags`). Seed local dev flags into `.cloudflare/state`:
+Inspect the live evaluated values through `GET /api/v1/status` (`data.flags`). This repository uses `cf/config` and the `cf` CLI package; it has no Wrangler configuration file.
 
-```bash
-npx wrangler flagship flags pull 511ec62f-07eb-49a4-bee9-590bd3eb9a67 --persist-to .cloudflare/state
-```
-
-Configure `trade-market` (default `base-url` is already `https://insights.vtstrade.com`):
-
-```bash
-INSIGHTS_WORKER_BASE_URL=https://insights.vtstrade.com
-INSIGHTS_WORKER_API_TOKEN=<optional-token>
-```
+Set `INSIGHTS_WORKER_BASE_URL` in `trade-market` for the selected environment. Supply `INSIGHTS_WORKER_API_TOKEN` through the runtime secret store when required.

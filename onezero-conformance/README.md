@@ -1,54 +1,30 @@
-# oneZero FIX 4.4 一致性测试 Harness
+# LEX 的 oneZero FIX 4.4 一致性工具
 
-> 配套测试用例文档：[oneZero-FIX-4.4-一致性测试计划.md](./oneZero-FIX-4.4-%E4%B8%80%E8%87%B4%E6%80%A7%E6%B5%8B%E8%AF%95%E8%AE%A1%E5%88%92.md)
+本目录是独立的 Go 测试程序。Java 适配器的离线测试和 UAT 对账步骤见 [FIX 验证指南](../docs/Onezero-FIX-Test-Guide.md)。
 
----
+## 运行条件
 
-## 一、目标
+[driver.go](driver.go) 和 [订单用例](part4_5_6_order.go) 引用 `decode/utils/onezero`。当前仓库没有随附该 SDK、`go.mod` 或 `go.work`。运行这些目标需要能解析上述依赖的 Go 工作区。仅安装 Go 无法补齐 SDK。
 
-通过自研 Go 客户端连接 oneZero **Conformance Bridge (UAT)**，按官方测试计划执行 **Part 1–9 共 51 条用例**，输出可交付的 Markdown 测试报告，最终通过 oneZero 审核。
+1. 参考 [配置模板](configs/conformance.yaml.example) 准备仓库外的测试配置。[加载器](config.go) 支持展开环境变量。按实际授权配置 Quote、Trade 和 Inquiry 会话。
+2. 检查日志目录的写权限和保密范围。即使只列出用例，程序也会先加载配置并创建日志目录。
+3. 在 LEX 仓库根目录执行 `make list-conformance CONF_CFG=/path/to/local.yaml`，核对注册清单。`-list` 在建立 FIX 连接前返回。
 
-环境：UAT 一致性测试桥（`taker-conformance-uat.onezero.com:10319/10320`），不接入生产 LP；本地通过 SSH 隧道转发到 `127.0.0.1:10319/10320`。
+## 执行模式
 
----
+[main.go](main.go) 的 `-mode` 默认为 `all`。除 `-list` 外，程序先调用 `Connect`，然后才按模式、Part 或用例编号筛选。`make conformance-report` 使用 `-mode verify`，同样会建立连接。需要离线查看历史结果时直接阅读已归档报告。
 
-## 二、目录结构（当前实际）
+| 入口或参数 | 行为 |
+| --- | --- |
+| `make conformance` | 构建并执行测试，可能向 LP 发送指令。仅在批准的 UAT 窗口运行 |
+| `-part`、`-case` | 选择章节或单项用例 |
+| `-mode auto`、`assisted`、`verify` | 选择自动、协助或验证类用例 |
+| `-keepalive`、`-subscribe` | 保持启用的会话，可订阅指定品种，不执行用例 |
+| `-report-out` | 指定 Markdown 报告，默认写到日志目录的 `report.md` |
 
-```
-decode/onezero-conformance/
-├── main.go                 # CLI 入口：-config -part -case -mode -list -report-out
-├── config.go               # YAML 加载，三会话 + Inquiry + Logging
-├── driver.go               # Driver：建会话、收 35=W/X/Z/8/9/AO/AP/BG/BA、Capture* 取最新
-├── fixlog.go               # RawMessageHook → logs/conformance/{session}-{ts}.fixlog
-├── verify.go               # 解析 .fixlog（SOH→|），FilterMsgs / Get / Has / MsgType
-├── report.go               # 生成 Markdown 报告
-├── part1_logon.go          # 1.a–1.i  (9)
-├── part2_3_quote.go        # 2.a–2.f (6) + 3.a–3.f (6)
-├── part4_5_6_order.go      # 4.a–4.e (5) + 5.a–5.h (8) + 6.a–6.e (5)
-├── part7_8_9_inquiry.go    # 7.a/b (2) + 8.a/b × Pos/Coll (4) + 9.a/b/c × Pos/Coll (6)
-├── configs/
-│   ├── conformance.yaml.example   # 模板（提交）
-│   └── conformance.yaml           # 真实凭据（gitignore）
-└── README.md
-```
+同一组会话标识不要同时分配给 Java 服务与测试进程。FIX 原始报文可能含登录信息和交易标识，交付前另行脱敏。
 
-CLI 用 `make list-conformance` 可以看到 51 条注册用例。
-
----
-
-## 三、SDK 复用
-
-`decode/utils/onezero/` 内的会话 / 行情 / 交易 / 查询客户端与生产网关同源，已具备本测试所需的全部能力：
-
-- `35=f` (CFDDividend) 解析 + `OnCFDDividend` 回调（Part 7）
-- `SessionConfig.ResetSeqNumOnLogon *bool` 三态 + `IsConnected()`（Part 1.h）
-- `SessionConfig.AutoAckServerLogout` —— 收 35=5 自动回 ACK 35=5（Part 1.f）
-- `SessionConfig.RawMessageHook(direction, raw)` —— 每条出入报文落 `.fixlog`（Part 2/4/6/9 自动校验依赖）
-- `TradeClientConfig` / `InquiryClientConfig` 透传 `InsecureSkipVerify` + `TLSServerName`（隧道 + SNI）
-
----
-
-## 四、用例覆盖矩阵（51 条，与官方 1:1 对齐）
+## 用例范围
 
 | Part | 已实现 | 范围摘要 |
 | --- | --- | --- |
@@ -62,164 +38,4 @@ CLI 用 `make list-conformance` 可以看到 51 条注册用例。
 | 8 | 4 (Pos/Coll × a/b) | 持仓/保证金请求 + 计数核对 |
 | 9 | 6 (Pos/Coll × a/b/c) | ID 一致 / TotNumReports 一致 / 字段含 OZ 私有 8880-8882 |
 
-执行方式分桶：
-
-| 类型 | 数量 | 触发 |
-| --- | --- | --- |
-| **A** 自动 | 26 | `-mode auto` 即可独立完成 |
-| **M** OZ 协助 | 8 | 需联调窗口（1.f / 1.h-Trade / 1.i / 3.d / 5.d / 5.e / 5.h / 7.a） |
-| **S** 系统校验 | 17 | 跑完 A/M 后扫 .fixlog 一次性出结果（Part 2/4/6/9 verify） |
-
----
-
-## 五、配置（`configs/conformance.yaml`）
-
-实际 UAT 模板（已提交 `.example`，真实文件 `gitignore`）：
-
-```yaml
-quote_session:
-  enabled: true
-  host: "127.0.0.1"          # SSH 隧道；远端 IP 147.160.254.6
-  port: 10319
-  use_tls: true
-  insecure_skip_verify: true                            # 桥端使用过期自签证书
-  tls_server_name: "taker-conformance-uat.onezero.com"  # SNI 必须为真实域名
-  sender_comp_id: "Decode_UAT_Q"
-  target_comp_id: "Onezero_UAT_Q"
-  username: "Decode_UAT_Q"
-  password: "<UAT_PASSWORD>"
-  heart_beat_int: 30
-  reconnect_wait: 5s
-  # 行情会话默认 141=Y（每次重置）
-  log_prefix: "[Conf-Quote]"
-
-trade_session:
-  enabled: true
-  host: "127.0.0.1"
-  port: 10320
-  use_tls: true
-  insecure_skip_verify: true
-  tls_server_name: "taker-conformance-uat.onezero.com"
-  sender_comp_id: "Decode_UAT_T"
-  target_comp_id: "Onezero_UAT_T"
-  username: "Decode_UAT_T"
-  password: "<UAT_PASSWORD>"
-  heart_beat_int: 30
-  reconnect_wait: 5s
-  reset_seq_num_on_logon: false   # 交易会话约定不重置序号
-  log_prefix: "[Conf-Trade]"
-
-inquiry_session:
-  enabled: false                  # oneZero 未开通 Inquiry 端口；拿到后置 true
-  port: 0
-  ...
-
-inquiry:
-  margin_account: ""              # Part 8 用，待 OZ 提供
-  test_symbols: ["EURUSD", "GBPUSD", "XAUUSD"]
-  unsupported_symbol: "ZZZNOPE"
-
-logging:
-  dir: "logs/conformance"
-```
-
-> 凭据通过环境变量注入更佳，已支持 `${VAR}` 展开。
-
----
-
-## 六、SSH 隧道
-
-```bash
-# 一次性
-pkill -f 'ssh -N -f -L 1031' 2>/dev/null
-ssh -i ~/.ssh/id_ed25519_vts -N -f -L 10319:147.160.254.6:10319 ec2-user@13.215.120.134
-ssh -i ~/.ssh/id_ed25519_vts -N -f -L 10320:147.160.254.6:10320 ec2-user@13.215.120.134
-
-# 验证
-lsof -nP -iTCP -sTCP:LISTEN | grep -E '10319|10320'
-```
-
-oneZero SSH 隧道需手动建立；跳板机与端口转发说明详见 [docs/README.md](../docs/README.md)。
-
----
-
-## 七、CLI 与 Makefile
-
-```bash
-# 列出全部 51 个注册用例
-make list-conformance
-
-# 运行（默认 -mode auto，按 Part/ID 顺序）
-make conformance
-
-# 仅指定 Part / Case
-go run ./onezero-conformance -part 1
-go run ./onezero-conformance -case 5.b
-go run ./onezero-conformance -mode assisted    # 仅 OZ 协助类
-go run ./onezero-conformance -mode verify      # 不发消息，仅扫描 fixlog
-
-# 自定义配置
-go run ./onezero-conformance -config configs/conformance.yaml \
-    -report-out logs/conformance/report.md
-```
-
-`Makefile` 中：
-
-```make
-CONF_CFG ?= onezero-conformance/configs/conformance.yaml
-conformance:
-	go build -o bin/onezero-conformance ./onezero-conformance
-	./bin/onezero-conformance -config $(CONF_CFG)
-list-conformance:
-	go run ./onezero-conformance -list -config $(CONF_CFG)
-```
-
----
-
-## 八、报告与日志
-
-- 每个会话的出/入消息原文写入 `logs/conformance/{session}-{HHMMSS}.fixlog`，SOH 替换为 `|`
-- Markdown 报告默认写到 `logs/conformance/report.md`，可用 `-report-out` 覆盖
-- 报告字段：用例 ID / 状态（PASS/FAIL/SKIP/PENDING）/ 证据（fixlog 行号）/ 失败样本前 N 个 tag
-- Part 2/4/6/9 verify 用例**依赖** Part 3/5 先发出对应消息：建议保持默认排序（按 Part/ID）一次性跑完
-
----
-
-## 九、安全与合规
-
-- `configs/conformance.yaml`（含明文密码）和 `*.fixlog`（含 Logon Password 554）已加入根 `.gitignore`：
-  ```
-  onezero-conformance/configs/conformance.yaml
-  onezero-conformance/logs/
-  logs/conformance/
-  *.fixlog
-  ```
-- 仓库仅保留 `configs/conformance.yaml.example`
-- 报告对外发送前请人工核对 `554=`、`8881 OZAccountBalance` 等敏感字段是否需要脱敏
-- 一致性测试不接入 CI，仅本地 `make conformance` 手动触发
-
----
-
-## 十、执行状态
-
-| 阶段 | 状态 | 备注 |
-| --- | --- | --- |
-| M1 凭据 | ✅ | UAT Q/T CompID + Password 就绪；Inquiry 端口待 OZ 开通 |
-| M2 骨架 | ✅ | 51 用例全部注册；`make list-conformance` 可见 |
-| M3 自跑 | 🔄 | Trade 会话 Logon 通过；Quote 会话 Logon 当前被 OZ UAT 关闭，待 oneZero 复核 |
-| M4 联调 | ⏳ | 待预约 OZ 协助窗口跑 8 条 M 类 |
-| M5 报告 | ⏳ | — |
-| M6 审核 | ⏳ | — |
-
----
-
-## 十一、与生产代码的隔离
-
-| 维度 | 隔离方式 |
-| --- | --- |
-| 配置 | 独立 `onezero-conformance/configs/conformance.yaml`，与生产服务配置互不引用 |
-| 入口 | 独立 `onezero-conformance/` 包，不进入生产服务构建产物 |
-| 部署 | 不打 Docker，仅本地 `go run` / `go build` |
-| K8s | 不创建 Deployment / Service |
-| SDK 改动 | 仅新增字段 / 可选回调，向后兼容 |
-| CI | 不自动跑（避免凭据泄漏） |
+[中文计划](oneZero-FIX-4.4-一致性测试计划.md)和[协助清单](OZ-Assistance-Required.md)用于安排测试。[历史报告](Conformance-Report.md)与[邮件草稿](Submission-Email.md)保留当时的参与方与结果。用例登记、测试通过和供应商签署是三个不同状态。

@@ -1,176 +1,56 @@
-# LEX Test Suite
+# LEX 测试指南
 
-基于 **pytest** 的多层测试框架，覆盖 LEX 平台所有核心服务的 REST API、WebSocket、工具模块边界及高并发场景。
+从仓库根目录执行命令。只有集成、模糊与压力测试需要运行中的测试服务。执行会产生外部请求的用例前，先核对隔离环境、测试账户和数据范围。
 
----
+## 本地检查
 
-## 目录结构
+| 范围 | 命令 | 说明 |
+| --- | --- | --- |
+| 共享图表和报价 | `node --test tests/*.test.mjs` | 使用 Node 24，覆盖 K 线、行情、时段和转账预览 |
+| Java | `make test` | 根 Maven 工程。首次构建先执行 `make all` |
+| Java 集成 | `make test-integration` | [临时依赖脚本](with-test-services.sh) 需要 Docker |
+| Python | `python -m pytest tests/unit -v` | [配置](unit/config/)与[工具](unit/utils/)的单元测试 |
+| Flutter | 在 [lex-app](../lex-app/README.md) 运行 `flutter test` | 原生应用有独立测试目录 |
+| 文档 | `python3 docs/check-docs.py` | 检查本地链接、服务端口和数据库字段参考 |
 
-```
-tests/
-├── config.py                  # 全局配置（支持环境变量 / .env 覆盖）
-├── conftest.py                # 全局 fixtures（token、auth_headers、client）
-├── requirements.txt           # Python 依赖
-│
-├── unit/                      # 单元测试（纯内存，无需外部服务）
-│   ├── conftest.py            # mock fixtures（mock_response、mock_page_response 等）
-│   ├── config/
-│   │   └── test_config.py    # 配置默认值 & env 覆盖逻辑
-│   └── utils/
-│       ├── test_assertions.py # assert_blade_ok / assert_page_ok 等工具函数
-│       └── test_http_client.py# LEXSession 重试逻辑、header 注入
-│
-├── integration/               # 集成测试（需要 Docker Compose 环境运行）
-│   ├── conftest.py            # 自动打 integration 标记
-│   ├── blade/                 # BladeX 平台服务
-│   │   ├── test_auth.py       # 认证授权（验证码、登录、Token）
-│   │   ├── test_blade_system.py
-│   │   ├── test_blade_system_full.py  # 版本管理
-│   │   ├── test_blade_message.py
-│   │   └── test_blade_email.py
-│   └── trade/                 # 交易业务服务
-│       ├── test_trade_core.py
-│       ├── test_trade_crm.py
-│       ├── test_trade_crm_full.py
-│       ├── test_trade_payment.py
-│       ├── test_trade_market.py
-│       ├── test_trade_social.py
-│       ├── test_trade_operation.py
-│       ├── test_trade_agent.py
-│       ├── test_trade_activity.py
-│       └── test_websocket.py
-│
-├── fuzz/                      # 模糊测试（Hypothesis，需要服务运行）
-│   ├── conftest.py            # Hypothesis profile 配置 & access_token_or_skip fixture
-│   ├── test_fuzz_auth.py      # 随机凭证 / grant_type / tenant_id / 验证码
-│   └── test_fuzz_payment.py   # 越界分页 / 异常金额 / SQL注入 / XSS 检测
-│
-├── stress/                    # 压力测试（Locust，独立运行，不经过 pytest）
-│   ├── locustfile.py          # 三类用户行为：只读(70%)、管理员(20%)、匿名(10%)
-│   └── tasks/
-│       ├── auth_tasks.py      # 登录获取 token
-│       ├── market_tasks.py    # 行情接口任务
-│       └── payment_tasks.py   # 支付接口任务
-│
-└── utils/                     # 共享工具（所有层均可使用）
-    ├── assertions.py          # BladeX R<T> 断言工具
-    ├── captcha.py             # 从 Redis 读取验证码
-    └── http_client.py         # LEXSession（预鉴权 + GET 网络错误重试）
+使用 Python 3.12 创建隔离环境，依赖见 [requirements.txt](requirements.txt)。
+
+```sh
+python3.12 -m venv /tmp/lex-tests
+source /tmp/lex-tests/bin/activate
+python -m pip install -r tests/requirements.txt
+python -m pytest tests/unit -v
 ```
 
----
+## 集成环境
 
-## 环境要求
+[配置加载器](config.py) 读取环境变量和本地 `.env`，键名可查[环境模板](../.env.example)。认证夹具需要验证码、Redis 和隔离的测试身份。不要将认证头、账号或密钥写入报告。
 
-- Python 3.9+
-- 本地 Docker Compose 环境正常运行（网关 / 认证 / Redis）
-- 单元测试无需外部依赖
+| 变量 | 配置差异 |
+| --- | --- |
+| `LEX_GATEWAY_URL` | 代码默认 `http://localhost:8000`。开发 Compose 从宿主机访问通常为 `http://127.0.0.1:18080` |
+| `LEX_AUTH_DIRECT_URL` | 默认 `http://localhost:8100`，用于直连认证服务 |
+| `LEX_WS_URL` | 默认 `ws://localhost:19109/websocketServer` |
+| `LEX_REDIS_HOST`、`LEX_REDIS_PORT`、`LEX_REDIS_DB` | 与验证码写入的 Redis 实例和库保持一致 |
+| `LEX_CLIENT_ID`、`LEX_CLIENT_SECRET`、`LEX_BASIC_AUTH` | 前两个是代码保留的客户端变量，后者可覆盖组合认证头 |
 
----
-
-## 安装依赖
-
-```bash
-pip install -r tests/requirements.txt
-```
-
----
-
-## 配置
-
-所有配置有合理默认值（指向 `localhost`），本地开发无需修改即可运行。
-
-如需覆盖（CI 或非标准环境），在项目根目录创建 `.env`（参考 [`.env.example`](../.env.example)）：
-
-```bash
-cp .env.example .env
-```
-
-| 环境变量 | 默认值 | 说明 |
-|---|---|---|
-| `LEX_GATEWAY_URL` | `http://localhost:8000` | API 网关地址 |
-| `LEX_AUTH_DIRECT_URL` | `http://localhost:8100` | blade-auth 直连地址（fallback） |
-| `LEX_REDIS_HOST` | `localhost` | Redis 主机 |
-| `LEX_REDIS_PASSWORD` | `blade` | Redis 密码 |
-| `LEX_ADMIN_USERNAME` | `admin` | 测试账户 |
-| `LEX_ADMIN_PASSWORD_MD5` | `4e71002969...` | 密码 MD5（默认 `Aa123456.`） |
-| `LEX_WS_URL` | `ws://localhost:19109/websocketServer` | WebSocket 地址 |
-| `LEX_HTTP_TIMEOUT` | `10` | HTTP 超时（秒） |
-
----
-
-## 运行测试
-
-所有命令从**项目根目录**执行（`pytest.ini` 位于根目录）。
-
-### 单元测试（无需服务，秒级完成）
-
-```bash
-pytest tests/unit -v
-```
-
-### 集成测试（需 Docker Compose 运行）
-
-```bash
-# 全部集成测试
-pytest tests/integration -v
-
-# 按服务筛选
+```sh
+export LEX_GATEWAY_URL=http://127.0.0.1:18080
 pytest tests/integration/blade -v
 pytest tests/integration/trade -v
-
-# 按 marker 筛选
-pytest -m auth
-pytest -m payment
-pytest -m crm
-pytest -m ws
+pytest tests/integration -m ws
 ```
 
-### Fuzz 测试（需服务运行）
+## 模糊和压力测试
 
-```bash
-# 默认使用 ci profile（max_examples=50）
+[Hypothesis 配置](fuzz/conftest.py) 显式加载 `ci`，每个属性默认最多 50 个样例。文件还注册了 `dev` 和 `exhaustive`。不要仅凭环境变量认定运行档位已切换。
+
+```sh
 pytest tests/fuzz -v
-
-# 使用 dev profile 增加样本量（max_examples=200）
-HYPOTHESIS_PROFILE=dev pytest tests/fuzz -v
-
-# 穷举模式（max_examples=1000，耗时较长）
-HYPOTHESIS_PROFILE=exhaustive pytest tests/fuzz -v
+locust -f tests/stress/locustfile.py --host "$LEX_GATEWAY_URL"
 ```
 
-### 压力测试（Locust，独立运行）
-
-```bash
-# 命令行无 UI（推荐 CI）
-locust -f tests/stress/locustfile.py \
-       --headless -u 50 -r 5 --run-time 2m \
-       --host http://localhost:8000
-
-# Web UI（访问 http://localhost:8089）
-locust -f tests/stress/locustfile.py --host http://localhost:8000
-```
-
-### 常用选项
-
-```bash
-# 失败快速退出
-pytest tests/unit -x
-
-# 失败时显示完整堆栈
-pytest tests/integration -v --tb=long
-
-# 不稳定测试自动重跑
-pytest tests/integration --reruns 2
-
-# 生成 HTML 报告
-pytest tests/ --html=reports/report.html --self-contained-html
-
-# 排除集成测试（仅跑单元）
-pytest -m "not integration and not fuzz"
-```
-
----
+Locust 启动后在本地 8089 端口选择已批准的并发和时长。IM 双实例压测另见 [IM 验收步骤](../docs/im-manager-design.md)。单元测试通过不能替代容量或外部通道验收。
 
 ## Marker 定义
 
@@ -211,7 +91,7 @@ pytest -m "not integration and not fuzz"
 
 ---
 
-## 编写新测试指南
+## 新增测试
 
 ### 单元测试
 
@@ -228,49 +108,4 @@ class TestMyUtil:
         assert result is not None
 ```
 
-### 集成测试
-
-```python
-# tests/integration/trade/test_trade_xxx.py
-import pytest, requests
-from tests.config import GATEWAY_URL, HTTP_TIMEOUT
-
-pytestmark = [pytest.mark.xxx, pytest.mark.integration]
-
-class TestXxx:
-    def test_page_no_token(self):
-        resp = requests.get(f"{GATEWAY_URL}/trade-xxx/xxxApi/page", timeout=HTTP_TIMEOUT)
-        assert resp.status_code == 401
-
-    def test_page_with_token(self, auth_headers):
-        resp = requests.get(
-            f"{GATEWAY_URL}/trade-xxx/xxxApi/page",
-            params={"current": 1, "size": 10},
-            headers=auth_headers, timeout=HTTP_TIMEOUT,
-        )
-        assert resp.status_code != 500
-```
-
-### Fuzz 测试
-
-```python
-# tests/fuzz/test_fuzz_xxx.py
-import pytest, requests
-from hypothesis import given, settings
-from hypothesis import strategies as st
-from tests.config import GATEWAY_URL, HTTP_TIMEOUT
-
-pytestmark = [pytest.mark.fuzz, pytest.mark.integration]
-
-class TestFuzzXxx:
-    @given(param=st.text(min_size=0, max_size=100))
-    @settings(max_examples=30, deadline=5000)
-    def test_random_param_no_500(self, access_token_or_skip, param):
-        headers, _ = access_token_or_skip
-        resp = requests.get(
-            f"{GATEWAY_URL}/trade-xxx/xxxApi/search",
-            params={"keyword": param},
-            headers=headers, timeout=HTTP_TIMEOUT,
-        )
-        assert resp.status_code != 500
-```
+集成测试使用 [conftest.py](conftest.py) 的身份夹具和[已有业务示例](integration/trade/test_trade_core.py)，按 [pytest.ini](../pytest.ini) 选择实际注册的标记。只对已确认幂等的请求使用重试。

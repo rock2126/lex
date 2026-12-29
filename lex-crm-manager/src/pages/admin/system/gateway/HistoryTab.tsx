@@ -2,18 +2,23 @@ import { BellOutlined, ReloadOutlined, WarningOutlined } from '@ant-design/icons
 import { Alert, Button, Checkbox, DatePicker, Form, Input, InputNumber, message, Modal, Select, Space, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs, { type Dayjs } from 'dayjs'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import type {
   GatewayAlertRuleConfig,
+  GatewayAlerts,
   GatewayHistoryOrderType,
   GatewayHistoryRecord,
   GatewayHistoryStatus,
   GatewayRecord
 } from '@/services/api/tradeEngine'
-import { extractTradeEngineError, getGatewayHistory, isPendingBackendResponse, saveGatewayAlertConfig } from '@/services/api/tradeEngine'
-
-import { DEFAULT_ALERT_CONFIG, evaluateGatewayHistoryAlerts } from './model'
+import {
+  extractTradeEngineError,
+  getGatewayAlertConfig,
+  getGatewayHistory,
+  isPendingBackendResponse,
+  saveGatewayAlertConfig
+} from '@/services/api/tradeEngine'
 
 const { RangePicker } = DatePicker
 
@@ -66,7 +71,10 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
   const [records, setRecords] = useState<GatewayHistoryRecord[]>([])
   const [pendingNotice, setPendingNotice] = useState<string>('')
 
-  const [alertConfig, setAlertConfig] = useState<GatewayAlertRuleConfig>(DEFAULT_ALERT_CONFIG)
+  const [alerts, setAlerts] = useState<GatewayAlerts>()
+  const [alertError, setAlertError] = useState('')
+  const alertRequest = useRef(0)
+  const alertConfig = alerts?.config
   const [alertModalOpen, setAlertModalOpen] = useState(false)
   const [savingAlert, setSavingAlert] = useState(false)
   const [dismissedTimeoutAlert, setDismissedTimeoutAlert] = useState(false)
@@ -97,7 +105,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
         const pending = isPendingBackendResponse(res)
         setPendingNotice(
           pending.pendingBackend
-            ? 'Wave-3 网关请求与 LP 执行历史接口尚未部署（HTTP 404），待后端上线后自动展示 CT4 请求 vs LP 执行明细。'
+            ? 'Wave-3 网关请求与 LP 执行历史接口尚未部署（HTTP 404），待后端上线后自动展示 LEX 请求 vs LP 执行明细。'
             : extractTradeEngineError(res, '加载网关历史记录失败')
         )
         setRecords([])
@@ -115,9 +123,36 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
     loadHistory()
   }, [loadHistory])
 
-  const alertEval = useMemo(() => evaluateGatewayHistoryAlerts(records, alertConfig), [records, alertConfig])
+  const loadAlerts = useCallback(async () => {
+    const requestId = ++alertRequest.current
+    setDismissedTimeoutAlert(false)
+    setDismissedRejectAlert(false)
+    setAlerts(undefined)
+    setAlertError('')
+    const res = await getGatewayAlertConfig({
+      gatewayId,
+      symbol: symbol.trim() || undefined,
+      orderType,
+      startTime: dateRange[0].format('YYYY-MM-DD HH:mm:ss'),
+      endTime: dateRange[1].format('YYYY-MM-DD HH:mm:ss')
+    })
+    if (requestId !== alertRequest.current) return
+    if (!res.success || !res.data?.config || !Array.isArray(res.data.breachedSymbols)) {
+      setAlertError(extractTradeEngineError(res, '读取预警配置失败，请刷新重试'))
+      return
+    }
+    setAlerts(res.data)
+  }, [gatewayId, symbol, orderType, dateRange])
+
+  useEffect(() => {
+    loadAlerts()
+    return () => {
+      alertRequest.current++
+    }
+  }, [loadAlerts])
 
   const handleOpenAlertSettings = () => {
+    if (!alertConfig) return
     alertForm.setFieldsValue(alertConfig)
     setAlertModalOpen(true)
   }
@@ -127,13 +162,11 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
     setSavingAlert(true)
     try {
       const res = await saveGatewayAlertConfig(values)
-      if (!res?.success) {
+      if (!res?.success || res.data !== true) {
         message.error(extractTradeEngineError(res, '保存预警阈值失败，服务端未生效'))
         return
       }
-      setAlertConfig(values)
-      setDismissedTimeoutAlert(false)
-      setDismissedRejectAlert(false)
+      loadAlerts()
       setAlertModalOpen(false)
       message.success('网关异常预警配置已保存')
     } finally {
@@ -152,7 +185,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
 
   const columns: ColumnsType<GatewayHistoryRecord> = [
     {
-      title: 'CT4 请求侧',
+      title: 'LEX 请求侧',
       children: [
         { title: '网关', dataIndex: 'gatewayName', width: 150, fixed: 'left' },
         { title: '请求时间', dataIndex: 'requestTime', width: 165 },
@@ -195,7 +228,8 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
     <div>
       {pendingNotice && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={pendingNotice} />}
 
-      {alertEval.hasTimeoutAlert && !dismissedTimeoutAlert && (
+      {alertError && <Alert type="warning" showIcon message={alertError} />}
+      {alerts && alerts.timeoutCount > 0 && !dismissedTimeoutAlert && (
         <Alert
           type="error"
           showIcon
@@ -203,7 +237,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
           closable
           onClose={() => setDismissedTimeoutAlert(true)}
           style={{ marginBottom: 12 }}
-          message={`超时订单警告：检测到 ${alertEval.timeoutCount} 笔 timeout 异常订单，请及时查看`}
+          message={`超时订单警告：检测到 ${alerts.timeoutCount} 笔 timeout 异常订单，请及时查看`}
           action={
             <Button
               size="small"
@@ -219,7 +253,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
         />
       )}
 
-      {alertEval.hasRejectRateAlert && !dismissedRejectAlert && (
+      {alerts && alertConfig && alerts.breachedSymbols.length > 0 && !dismissedRejectAlert && (
         <Alert
           type="warning"
           showIcon
@@ -229,7 +263,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
           message={`拒单率异常警告：以下品种在最近 ${alertConfig.windowSize}${
             alertConfig.windowType === 'MINUTES' ? '分钟' : '个请求'
           } 内交易成功率低于 ${alertConfig.minSuccessRatePercent}%`}
-          description={alertEval.breachedSymbols
+          description={alerts.breachedSymbols
             .map((m) => `${m.symbol}（成功率 ${m.successRatePercent}%，被拒 ${m.rejectedCount}/${m.totalRequests}）`)
             .join('；')}
           action={
@@ -269,7 +303,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
               }
             }}
           />
-          <Input placeholder="CT4 品种" allowClear style={{ width: 130 }} value={symbol} onChange={(e) => setSymbol(e.target.value)} />
+          <Input placeholder="LEX 品种" allowClear style={{ width: 130 }} value={symbol} onChange={(e) => setSymbol(e.target.value)} />
           <Select
             allowClear
             placeholder="订单类型"
@@ -293,12 +327,20 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ gateways, initialStatusF
             options={STATUS_OPTIONS}
           />
           <Button onClick={handleReset}>重置</Button>
-          <Button type="primary" icon={<ReloadOutlined />} loading={loading} onClick={loadHistory}>
+          <Button
+            type="primary"
+            icon={<ReloadOutlined />}
+            loading={loading}
+            onClick={() => {
+              loadHistory()
+              loadAlerts()
+            }}
+          >
             刷新
           </Button>
         </Space>
 
-        <Button icon={<BellOutlined />} onClick={handleOpenAlertSettings}>
+        <Button icon={<BellOutlined />} disabled={!alertConfig} onClick={handleOpenAlertSettings}>
           预警设置
         </Button>
       </Space>

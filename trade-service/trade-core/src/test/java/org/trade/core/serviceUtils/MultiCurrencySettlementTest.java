@@ -199,6 +199,7 @@ class MultiCurrencySettlementTest {
 
 		setField(marginService, "exchangeSettlementService", settlement);
 		setField(marginService, "redisService", redisService);
+		setField(marginService, "leverageRules", mock(org.trade.core.parity.mapper.LeverageRuleSetMapper.class));
 		setField(marginService, "cacheService", cacheService);
 		setField(marginService, "accountGroupService", accountGroupService);
 
@@ -404,7 +405,7 @@ class MultiCurrencySettlementTest {
 		try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
 			spring.when(() -> SpringUtil.getBean(ITradeService.class)).thenReturn(persistence);
 
-			// 1. Default vts.follow.enabled=false: must NOT publish to FOLLOW_TRADE_RECORDS_QUEUE
+			// 1. Default lex.follow.enabled=false: must NOT publish to FOLLOW_TRADE_RECORDS_QUEUE
 			tradeService.saveTradeData(order, bag, List.of(fill), null, account, group);
 			verifyNoInteractions(rabbitTemplate);
 			verify(marginService).computeOrderBaseMargin(eq(bd("0.01")), isNull(), eq(bag.getConf()), eq(bd("1.1")), isNull(), eq("EUR"));

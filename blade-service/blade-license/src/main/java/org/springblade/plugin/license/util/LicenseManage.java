@@ -73,7 +73,7 @@ public class LicenseManage extends BaseLicenseVO {
 		if (context == null) {
 			return false;
 		}
-		return Boolean.parseBoolean(context.getEnvironment().getProperty("vts.license.enabled", "false"));
+		return Boolean.parseBoolean(context.getEnvironment().getProperty("lex.license.enabled", "false"));
 	}
 
 	/**
@@ -382,7 +382,7 @@ public class LicenseManage extends BaseLicenseVO {
 	public static boolean remoteCheckLicense(String licenseId, String remoteUrl, Integer secretType,
 			String serverPublicKey, String licStr, BigDecimal tradeAmount, Integer tradeCount) throws Exception {
 		if (!isLicenseEnabled()) {
-			log.debug("License remote check skipped because vts.license.enabled=false.");
+			log.debug("License remote check skipped because lex.license.enabled=false.");
 			return true;
 		}
 		String timestamp = String.valueOf(System.currentTimeMillis());

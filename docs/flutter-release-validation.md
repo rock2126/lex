@@ -1,6 +1,11 @@
-# Flutter release validation — 2026-12-15
+# LEX Flutter release validation · 2026-12-15
 
 Validation checkout: `codex/firebase-validation`, Flutter 3.24.5 / Dart 3.5.4.
+
+This is a dated validation record for the checkout above, not the current SDK
+baseline. The current `lex-app/pubspec.yaml` requires Flutter 3.41.0 or newer;
+rerun the release checks with that baseline before treating this record as
+current release evidence.
 
 | Check | Evidence |
 | --- | --- |
@@ -13,10 +18,11 @@ Validation checkout: `codex/firebase-validation`, Flutter 3.24.5 / Dart 3.5.4.
 | iOS unsigned debug build | Failed locally (`Application not configured for iOS`); full Xcode is absent |
 | Hosted CI | Run 49264154718: neither job started; GitHub billing/spending restriction |
 
-Firebase project `vts-trading` has registered Android and iOS applications and
-FCM HTTP v1 enabled. Client configuration secrets are installed in GitHub.
-No development/production APNs keys or certificates are present. Server delivery
-authorization, release signing and physical device acceptance remain open.
+The earlier Firebase registration and GitHub configuration applied to the
+previous app IDs. The LEX application IDs require matching Firebase apps and
+CI secrets. Verify APNs credentials and delivery on signed devices before
+release. The commands below use the new package names and do not constitute
+a new acceptance run.
 
 The existing frontend pre-commit hook could not run in this checkout because
 `lex-client/.husky/_/husky.sh` is absent. The Flutter checks above were run directly.
@@ -52,8 +58,8 @@ The debug entry point consumes and deletes the copy inside the app sandbox.
 adb reverse tcp:18080 tcp:8080
 flutter build apk --debug --dart-define=LEX_LOCAL_LOGIN=true -t tool/push_acceptance.dart
 adb install -r -t -g build/app/outputs/flutter-apk/app-debug.apk
-adb shell 'run-as com.vts.vts_app sh -c "cat > cache/push-fixture.json"' < "$LEX_TEST_ACCOUNT_FILE"
-adb shell am start -S -n com.vts.vts_app/.MainActivity
+adb shell 'run-as com.lex.lex_app sh -c "cat > cache/push-fixture.json"' < "$LEX_TEST_ACCOUNT_FILE"
+adb shell am start -S -n com.lex.lex_app/.MainActivity
 adb logcat -s flutter:I | grep LEX_CHECK
 ```
 

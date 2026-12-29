@@ -31,7 +31,7 @@ public class CheckLicenseCron {
 	@Autowired
 	private ITradeAmountRecordsService tradeAmountRecordsService;
 
-	@Value("${vts.license.enabled:false}")
+	@Value("${lex.license.enabled:false}")
 	private boolean licenseEnabled;
 
 	/**
@@ -40,7 +40,7 @@ public class CheckLicenseCron {
 	@Scheduled(cron = "0 0 1 * * ? ")
 	public void checkLicense() {
 		if (!licenseEnabled) {
-			log.debug("License remote check is disabled (vts.license.enabled=false).");
+			log.debug("License remote check is disabled (lex.license.enabled=false).");
 			return;
 		}
 		List<CurrentAuthInfo> list = currentAuthInfoService.list(

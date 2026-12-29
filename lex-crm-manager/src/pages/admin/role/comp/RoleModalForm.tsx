@@ -4,15 +4,7 @@ import type { DataNode, TreeProps } from 'antd/es/tree'
 import React, { useEffect, useMemo, useState } from 'react'
 
 import type { MenuTreeNode, RoleDataMaskConfig, RoleTableRow } from '@/services/api/role'
-import {
-  getMenuGrantTree,
-  getRoleList,
-  getRoleTreeKeys,
-  getSystemParamList,
-  grantRolePermissions,
-  submitRole,
-  submitSystemParam
-} from '@/services/api/role'
+import { getMenuGrantTree, getRoleTreeKeys, getSystemParamList, saveRoleWithGrants, submitSystemParam } from '@/services/api/role'
 
 import type { PermissionTreeNodeView } from '../roleHelpers'
 import {
@@ -24,7 +16,6 @@ import {
   countSelectedInBranch,
   filterLeafCheckedKeys,
   filterPermissionTree,
-  flattenRoleTree,
   isSuperAdminUser,
   maskEmail,
   maskPhone,
@@ -74,6 +65,7 @@ export default function RoleModalForm({ open, editingRole, onCancel, onSuccess }
   const { initialState } = useModel('@@initialState')
   const [form] = Form.useForm<RoleFormValues>()
   const [activeTab, setActiveTab] = useState<'permission' | 'masking'>('permission')
+  const [grantsReady, setGrantsReady] = useState(false)
   const [loadingTree, setLoadingTree] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
@@ -95,6 +87,7 @@ export default function RoleModalForm({ open, editingRole, onCancel, onSuccess }
   const isEdit = Boolean(editingRole?.id)
 
   useEffect(() => {
+    setGrantsReady(false)
     if (!open) return
 
     let active = true
@@ -102,6 +95,9 @@ export default function RoleModalForm({ open, editingRole, onCancel, onSuccess }
     setSearchKeyword('')
     setMaskParamId(undefined)
     setMaskConfig({ unmaskPhone: false, unmaskEmail: false })
+    setMenuTree([])
+    setCheckedMenuKeys([])
+    setHalfCheckedMenuKeys([])
     setExistingDataScopeIds([])
     setExistingApiScopeIds([])
 
@@ -117,6 +113,8 @@ export default function RoleModalForm({ open, editingRole, onCancel, onSuccess }
       try {
         const treeRes = await getMenuGrantTree()
         if (!active) return
+        if (!treeRes.success || !Array.isArray(treeRes.data?.menu) || !treeRes.data.menu.length || !Array.isArray(treeRes.data.dataScope))
+          throw new Error()
         const normalizedMenu = normalizeMenuTree(treeRes?.data?.menu || [])
         setMenuTree(normalizedMenu)
         setDataScopeNodes(treeRes?.data?.dataScope || [])
@@ -132,6 +130,14 @@ export default function RoleModalForm({ open, editingRole, onCancel, onSuccess }
           ])
           if (!active) return
 
+          if (
+            !keysRes.success ||
+            !Array.isArray(keysRes.data?.menu) ||
+            !Array.isArray(keysRes.data.dataScope) ||
+            !Array.isArray(keysRes.data.apiScope)
+          )
+            throw new Error()
+          if (canManageMasking && (!paramRes?.success || !Array.isArray(paramRes.data?.records))) throw new Error()
           const rawMenuKeys = (keysRes?.data?.menu || []).map((item) => String(item))
           const leafKeys = filterLeafCheckedKeys(rawMenuKeys, normalizedMenu)
           setCheckedMenuKeys(leafKeys)
@@ -150,6 +156,9 @@ export default function RoleModalForm({ open, editingRole, onCancel, onSuccess }
           setCheckedMenuKeys([])
           setHalfCheckedMenuKeys([])
         }
+        if (active) setGrantsReady(true)
+      } catch {
+        if (active) message.error('权限数据加载失败，已禁止保存，请关闭后重新打开')
       } finally {
         if (active) setLoadingTree(false)
       }
@@ -195,6 +204,7 @@ export default function RoleModalForm({ open, editingRole, onCancel, onSuccess }
   }
 
   const handleSubmit = async () => {
+    if (!grantsReady || loadingTree || submitting) return
     try {
       const values = await form.validateFields()
       const payload = buildRoleSubmitPayload(values, editingRole || undefined)
@@ -204,54 +214,29 @@ export default function RoleModalForm({ open, editingRole, onCancel, onSuccess }
       }
 
       setSubmitting(true)
-      const saveRes = await submitRole(payload)
-      if (!saveRes?.success) {
-        message.error(saveRes?.message || saveRes?.msg || '保存角色失败')
+      const saveRes = await saveRoleWithGrants(payload, {
+        menuIds: collectGrantMenuIds(checkedMenuKeys, halfCheckedMenuKeys),
+        dataScopeIds: canManageMasking ? resolveUnmaskDataScopeIds(dataScopeNodes, maskConfig, existingDataScopeIds) : existingDataScopeIds,
+        apiScopeIds: existingApiScopeIds
+      })
+      if (!saveRes.success || !saveRes.data) {
+        message.error(saveRes.message || saveRes.msg || '保存角色和权限失败')
         return
       }
-
-      let targetRoleId = editingRole?.id ? String(editingRole.id) : ''
-      if (!targetRoleId) {
-        const listRes = await getRoleList({ roleName: payload.roleName })
-        const flatRoles = flattenRoleTree(listRes?.data || [])
-        const matched =
-          flatRoles.find((item) => item.roleName === payload.roleName && item.roleAlias === payload.roleAlias) ||
-          flatRoles.find((item) => item.roleName === payload.roleName)
-        if (matched?.id) {
-          targetRoleId = String(matched.id)
+      if (canManageMasking) {
+        const paramRes = await submitSystemParam({
+          ...(maskParamId ? { id: maskParamId } : {}),
+          paramName: `角色数据脱敏配置(${payload.roleName})`,
+          paramKey: roleDataMaskParamKey(saveRes.data),
+          paramValue: serializeDataMaskConfig(maskConfig),
+          remark: '角色手机/邮箱不脱敏权限配置'
+        }).catch(() => undefined)
+        if (!paramRes?.success) {
+          message.warning('角色与菜单权限已保存，脱敏参数同步失败，请重新编辑')
+          onSuccess()
+          return
         }
       }
-
-      if (targetRoleId) {
-        const grantMenuIds = collectGrantMenuIds(checkedMenuKeys, halfCheckedMenuKeys)
-        const nextDataScopeIds = canManageMasking
-          ? resolveUnmaskDataScopeIds(dataScopeNodes, maskConfig, existingDataScopeIds)
-          : existingDataScopeIds
-
-        const grantRes = await grantRolePermissions({
-          roleIds: [targetRoleId],
-          menuIds: grantMenuIds,
-          dataScopeIds: nextDataScopeIds,
-          apiScopeIds: existingApiScopeIds
-        })
-        if (!grantRes?.success) {
-          message.warning(grantRes?.message || grantRes?.msg || '角色已保存，但权限分配未完全生效')
-        }
-
-        if (canManageMasking) {
-          const paramRes = await submitSystemParam({
-            ...(maskParamId ? { id: maskParamId } : {}),
-            paramName: `角色数据脱敏配置(${payload.roleName})`,
-            paramKey: roleDataMaskParamKey(targetRoleId),
-            paramValue: serializeDataMaskConfig(maskConfig),
-            remark: '角色手机/邮箱不脱敏权限配置'
-          })
-          if (!paramRes?.success) {
-            message.warning('角色与菜单权限已保存，但数据脱敏参数同步失败，请稍后重试')
-          }
-        }
-      }
-
       message.success(isEdit ? '角色更新成功' : '角色创建成功')
       onSuccess()
     } catch (error) {
@@ -334,7 +319,7 @@ export default function RoleModalForm({ open, editingRole, onCancel, onSuccess }
                   type="info"
                   showIcon
                   message="仅超级管理员 (admin) 可配置数据脱敏权限"
-                  description="默认情况下，所有角色的客户手机号与邮箱均脱敏展示。勾选以下选项后，对应角色可查看明文数据。"
+                  description="此处保存角色的脱敏配置。客户列表和详情接口仍会隐藏手机和邮箱，勾选后不会直接开放明文。"
                 />
 
                 <div className="border border-gray-200 rounded-md p-4 space-y-3 bg-white">
@@ -387,6 +372,7 @@ export default function RoleModalForm({ open, editingRole, onCancel, onSuccess }
       centered
       destroyOnClose
       maskClosable={false}
+      okButtonProps={{ disabled: !grantsReady || loadingTree }}
       confirmLoading={submitting}
       okText="保存"
       cancelText="取消"

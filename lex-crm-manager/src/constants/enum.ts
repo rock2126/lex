@@ -353,6 +353,7 @@ export const getEnum = () => {
     },
     // 消息状态
     MessageSendStatus: {
+      CANCELLED: { text: intl.formatMessage({ id: 'mt.yiquxiao' }) },
       SUCCESS: { text: intl.formatMessage({ id: 'mt.yifasong' }) },
       SENDING: { text: intl.formatMessage({ id: 'mt.daifasong' }) },
       FAIL: { text: intl.formatMessage({ id: 'mt.fasongshibai' }) }

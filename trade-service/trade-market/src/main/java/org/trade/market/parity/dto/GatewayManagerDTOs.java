@@ -113,6 +113,8 @@ public final class GatewayManagerDTOs {
 		private String updatedAt;
 	}
 
+	public record GatewayReconnectResult(boolean connected, int reconnectLatencyMs) {}
+
 	@Data
 	public static class GatewaySymbolBrowseItem implements Serializable {
 		private String sourceSymbol;
@@ -133,6 +135,7 @@ public final class GatewayManagerDTOs {
 	public static class GatewaySymbolSyncRequest implements Serializable {
 		private String gatewayId;
 		private List<String> symbols = new ArrayList<>();
+		private String templateSymbol;
 		private Boolean onlyImportNew;
 		private Boolean syncHistoryTicks;
 		private Boolean syncHistoryKline;
@@ -212,6 +215,12 @@ public final class GatewayManagerDTOs {
 		private Integer windowSize;
 		private String minSuccessRatePercent;
 	}
+
+	public record GatewayAlertCounts(String symbol, long totalRequests, long rejectedCount, long timeoutCount) {}
+
+	public record GatewayAlertMetric(String symbol, long totalRequests, long rejectedCount, String successRatePercent) {}
+
+	public record GatewayAlerts(GatewayAlertRuleConfig config, long timeoutCount, List<GatewayAlertMetric> breachedSymbols) {}
 
 	@Data
 	public static class GatewayLogItem implements Serializable {

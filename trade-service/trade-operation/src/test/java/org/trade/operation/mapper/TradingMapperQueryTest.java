@@ -43,6 +43,19 @@ class TradingMapperQueryTest {
 	}
 
 	@Test
+	void retentionRestrictsTheCalendarAndChannelFilterUsesProjectedColumn() {
+		var params = Map.of("map", Map.of("startDate","2026-12-28","endDate","2026-12-28","channelId","5","listDays",java.util.List.of(1)));
+		for (String name : java.util.List.of("findUserRetentionByPage", "findUserRetentionByPageMonth")) {
+			String sql = boundSql(name,params);
+			assertTrue(sql.contains("AND osu.show_date_str >="));
+			assertTrue(sql.contains("AND osu.show_date_str <="));
+		}
+		String channel = boundSql("findChannelByPage", params);
+		assertTrue(channel.contains("t2.channel_id,"));
+		assertTrue(channel.contains("da.channel_id = ?"));
+	}
+
+	@Test
 	void findUserTradingByPageMapsEveryWhitelistedSortFieldAndRejectsUncheckedInput() {
 		for (UserTradingOrderByField field : UserTradingOrderByField.values()) {
 			Map<String, Object> inner = new HashMap<>();

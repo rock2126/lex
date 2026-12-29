@@ -39,7 +39,7 @@ class SessionStore {
   SessionStore({FlutterSecureStorage? storage})
       : _storage = storage ?? const FlutterSecureStorage();
 
-  static const _key = 'vts.session.v1';
+  static const _key = 'lex.session.v1';
   final FlutterSecureStorage _storage;
 
   Future<LexSession?> read() async {

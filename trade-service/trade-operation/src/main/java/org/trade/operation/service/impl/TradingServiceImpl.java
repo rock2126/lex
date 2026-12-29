@@ -104,7 +104,6 @@ public class TradingServiceImpl implements ITradingService {
 			statChannelVOS.forEach(statChannelVO -> {
 				statChannelVO.setActive("New");
 				statChannelVO.setGroup("Real");
-				statChannelVO.setChannelId(statChannelVO.getChannelName());
 			});
 		}
 		return page.setRecords(statChannelVOS);

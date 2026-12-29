@@ -106,6 +106,8 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersMapper, OrdersEntity> i
 	private ITradeService tradeService;
 	@Autowired
 	private ITradeValidateService tradeValidateService;
+	@Autowired
+	private org.trade.core.parity.service.OrderRouting orderRouting;
 
 	/**
 	 * 订单全部详情
@@ -332,7 +334,7 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersMapper, OrdersEntity> i
 			orderCreate.setStopLoss(null);
 
 			// 判断交易时间和假期
-			tradeValidateService.tradeTimeValidate(orderCreate.getType(), orderCreate.getCreateReason(), symbol.getSymbol(), symbolConf);
+			tradeValidateService.tradeTimeValidate(account.getClientId(), orderCreate.getType(), orderCreate.getCreateReason(), symbol.getSymbol(), symbolConf);
 			// 最高报价延迟
 			Long nowTime = System.currentTimeMillis();
 			Long priceTime = priceJson.getLong("id");
@@ -413,6 +415,7 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersMapper, OrdersEntity> i
 		if (orderCreate.getType() == OrderType.STOP_LOSS_ORDER || orderCreate.getType() == OrderType.TAKE_PROFIT_ORDER)
 			order.setBagOrderIds(String.valueOf(orderCreate.getExecuteOrderId()));
 
+		orderRouting.apply(order, accountGroup, priceJson, symbol.getSymbolDecimal());
 		return order;
 	}
 

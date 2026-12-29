@@ -6,6 +6,9 @@ import lombok.Data;
 
 import jakarta.validation.constraints.NotBlank;
 import java.io.Serializable;
+import java.util.List;
+import java.util.Map;
+import org.trade.core.service.WeeklyScheduleService.Session;
 
 /**
  * 系统设置
@@ -35,4 +38,6 @@ public class SystemSetVO implements Serializable {
 	@NotBlank(message = "{param.not_null}")
 	@Schema(description = "日结", requiredMode = Schema.RequiredMode.REQUIRED)
 	private String daily;
+
+	private Map<String, List<Session>> weeklySchedule;
 }

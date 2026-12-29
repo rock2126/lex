@@ -81,12 +81,13 @@ public class StreamInitiator extends MessageCracker implements Application {
 
     @Override
     public void onCreate(final SessionID sessionID) {
-        log.info("OneZero Session created: {}", sessionID);
+        log.info("OneZero Session created: {}", quoteSourceCode);
     }
 
     @Override
     public void onLogon(final SessionID sessionID) {
-        log.info("OneZero Login: {}", sessionID);
+        log.info("OneZero Login: {}", quoteSourceCode);
+        StaticCacheInfo.quoteSourceSymbolsMap.remove(quoteSourceCode);
         sessionId = sessionID;
         // 登录后自动查询 LP 可交易品种列表
         requestSecurityList();
@@ -94,7 +95,7 @@ public class StreamInitiator extends MessageCracker implements Application {
 
     @Override
     public void onLogout(final SessionID sessionID) {
-        log.info("OneZero Logout: {}", sessionID);
+        log.info("OneZero Logout: {}", quoteSourceCode);
     }
 
     @Override
@@ -104,7 +105,6 @@ public class StreamInitiator extends MessageCracker implements Application {
                 message.setField(new Username(fixUsername));
                 message.setField(new Password(fixPassword));
                 message.setField(new ResetSeqNumFlag(true));
-                log.info("OneZero Attempting Login: {}", message);
             }
         } catch (Exception e) {
             log.error("toAdmin exception: ", e);
@@ -113,7 +113,6 @@ public class StreamInitiator extends MessageCracker implements Application {
 
     @Override
     public void fromAdmin(final Message message, final SessionID sessionID) {
-        log.info("OneZero FromAdmin: {}", message);
         // Update syncTimeMap on any admin message (Heartbeat/TestRequest/Logon/Logout).
         // Critical for trade-only sessions (e.g. onezero5, symbols=null) that never receive
         // market data (35=W/35=X), so the reconnect cron does not falsely force-disconnect them.
@@ -173,11 +172,11 @@ public class StreamInitiator extends MessageCracker implements Application {
     }
 
     public void onMessage(Logon message, SessionID sessionID) {
-        log.info("OneZero Logon response: {}", message);
+        log.info("OneZero Logon response: {}", quoteSourceCode);
     }
 
     public void onMessage(Logout message, SessionID sessionID) {
-        log.info("OneZero Logout response: {}", message);
+        log.info("OneZero Logout response: {}", quoteSourceCode);
     }
 
     /**

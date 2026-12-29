@@ -371,6 +371,23 @@ export function decodeTickRow(line: string, index: number): QuoteSource.SymbolPr
   }
 }
 
+export function tradeRecordTimestamp(createTime?: string): number | undefined {
+  if (!createTime) return undefined
+  const date = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(createTime) ? createTime.replace(' ', 'T') + '+08:00' : createTime
+  const timestamp = Date.parse(date)
+  return Number.isFinite(timestamp) ? timestamp : undefined
+}
+
+export function tradeSecondTicks(rows: string[], queryTime: number): QuoteSource.SymbolPriceItem[] {
+  const start = Math.floor(queryTime / 1000) * 1000
+  const ticks: QuoteSource.SymbolPriceItem[] = []
+  rows.forEach((row, index) => {
+    const time = Number(row.slice(0, row.indexOf(',')))
+    if (time >= start && time < start + 1000) ticks.push(decodeTickRow(row, index))
+  })
+  return ticks.sort((a, b) => Number(a.timestamp) - Number(b.timestamp))
+}
+
 const tickDecimal = /^\d{1,20}(?:\.\d{1,18})?$/
 
 export function toTickInput(record: TickRecord, startTime: number): QuoteSource.TickInput | null {

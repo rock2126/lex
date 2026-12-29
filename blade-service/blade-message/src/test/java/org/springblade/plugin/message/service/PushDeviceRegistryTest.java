@@ -15,10 +15,10 @@ class PushDeviceRegistryTest {
         factory.afterPropertiesSet();
         var redis = new StringRedisTemplate(factory);
         String installation = UUID.randomUUID().toString().replace("-", "");
-        String device = "vts:{mobile-push}:device:" + installation;
+        String device = "lex:{mobile-push}:device:" + installation;
         String first = "test:" + installation + ":1";
         String second = "test:" + installation + ":2";
-        String index = "vts:{mobile-push}:user:";
+        String index = "lex:{mobile-push}:user:";
         var registry = new PushDeviceRegistry(redis);
         try {
             registry.register(first, installation, "old-token", "android");

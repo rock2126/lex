@@ -1,28 +1,6 @@
 import dayjs, { Dayjs } from 'dayjs'
 
-export type NotificationType = 'SYSTEM' | 'ANNOUNCEMENT' | 'TRADE'
-export type NotificationStatus = 'PENDING' | 'PUBLISHED' | 'CANCELLED' | 'EXPIRED'
-export type NotificationChannel = 'APP' | 'WEB' | 'PC'
-export type NotificationRecipientMode = 'ALL_USERS' | 'ACCOUNT_TYPE' | 'CUSTOMER'
-
-export type NotificationRecord = {
-  id: string
-  title: string
-  content?: string
-  type: NotificationType
-  channels: NotificationChannel[]
-  status: NotificationStatus
-  recipientType: NotificationRecipientMode
-  recipients?: string
-  accountGroupId?: string
-  userUid?: string
-  startTime?: string
-  endTime?: string
-  pinned?: boolean
-  publisher?: string
-  createTime?: string
-  raw?: MessageSend.MessageSendListItem
-}
+export type NotificationStatus = 'PENDING' | 'PUBLISHED' | 'CANCELLED' | 'FAILED' | 'UNKNOWN' | 'EXPIRED'
 
 export type NotificationTimeLocks = {
   startLocked: boolean
@@ -41,27 +19,19 @@ export function getNotificationTimeLocks(
   return { startLocked, endLocked }
 }
 
-export function deriveNotificationStatus(
-  item: {
-    status?: string
-    immediateSend?: string
-    scheduledTime?: string
-    endTime?: string
-    cancelled?: boolean
-  },
-  now: Dayjs = dayjs()
-): NotificationStatus {
-  if (item.cancelled || item.status === 'CANCELLED' || item.status === 'CANCELED') return 'CANCELLED'
-  const end = item.endTime ? dayjs(item.endTime) : null
-  if (end && end.isValid() && !end.isAfter(now)) return 'EXPIRED'
-  if (item.status === 'SUCCESS') return 'PUBLISHED'
-  if (item.status === 'SENDING' && item.immediateSend === 'SCHEDULED') {
-    const start = item.scheduledTime ? dayjs(item.scheduledTime) : null
-    if (!start || !start.isValid() || start.isAfter(now)) return 'PENDING'
-    return 'PUBLISHED'
+export function deriveNotificationStatus(item: { status?: string }): NotificationStatus {
+  switch (item.status) {
+    case 'SUCCESS':
+      return 'PUBLISHED'
+    case 'CANCELLED':
+      return 'CANCELLED'
+    case 'FAIL':
+      return 'FAILED'
+    case 'SENDING':
+      return 'PENDING'
+    default:
+      return 'UNKNOWN'
   }
-  if (item.status === 'SENDING') return 'PENDING'
-  return 'PUBLISHED'
 }
 
 export function sortNotifications<T extends { pinned?: boolean; createTime?: string; startTime?: string }>(items: readonly T[]): T[] {
@@ -88,12 +58,4 @@ export function validateNotificationWindow(
     if (startTime && !endTime.isAfter(startTime)) return { valid: false, reason: 'end_before_start' }
   }
   return { valid: true }
-}
-
-export function canCancelNotification(status: NotificationStatus): boolean {
-  return status === 'PENDING' || status === 'PUBLISHED'
-}
-
-export function canPublishNow(status: NotificationStatus): boolean {
-  return status === 'PENDING'
 }

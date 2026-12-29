@@ -22,7 +22,7 @@ const gitRevisionPlugin = new GitRevisionPlugin({
 
 const sentryRelease = process.env.SENTRY_RELEASE || gitRevisionPlugin.commithash() || undefined
 const shouldUploadSentrySourceMaps =
-  process.env.NODE_ENV === 'production' && Boolean(process.env.SENTRY_AUTH_TOKEN) && process.env.VTS_SKIP_SENTRY_UPLOAD !== '1'
+  process.env.NODE_ENV === 'production' && Boolean(process.env.SENTRY_AUTH_TOKEN) && process.env.LEX_SKIP_SENTRY_UPLOAD !== '1'
 const sentryEnvironment =
   process.env.SENTRY_ENVIRONMENT ||
   (process.env.NODE_ENV === 'production'

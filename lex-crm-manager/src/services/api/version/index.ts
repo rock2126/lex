@@ -1,6 +1,6 @@
 import { request } from '@/utils/request'
 
-const PUSH_META_STORAGE_KEY = 'vts_crm_version_push_meta_v1'
+const PUSH_META_STORAGE_KEY = 'lex_crm_version_push_meta_v1'
 
 type PushMetaRecord = {
   pushMode: Version.PushMode

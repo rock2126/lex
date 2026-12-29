@@ -47,31 +47,3 @@ export async function updateSwitch(body: { id: string | number; sendSwitch: bool
     data: body
   })
 }
-
-export type EmailHeaderFooterPayload = {
-  backgroundImageUrl: string
-  logoUrl: string
-  themeMode: 'DARK' | 'LIGHT'
-  footerBgColor: string
-  appDownloads: { id: string; store: 'App Store' | 'Google Play'; url: string }[]
-  socials: { platform: string; url: string }[]
-  companyIntroByLang: Record<string, string>
-  copyright: string
-}
-
-// 邮件头尾配置-获取
-export async function getEmailHeaderFooterConfig() {
-  return request<API.Response<EmailHeaderFooterPayload>>('/api/blade-email/emailApi/template/headerFooter/detail', {
-    method: 'GET',
-    skipErrorHandler: true
-  })
-}
-
-// 邮件头尾配置-保存
-export async function saveEmailHeaderFooterConfig(body: EmailHeaderFooterPayload) {
-  return request<API.Response>('/api/blade-email/emailApi/template/headerFooter/save', {
-    method: 'POST',
-    data: body,
-    skipErrorHandler: true
-  })
-}

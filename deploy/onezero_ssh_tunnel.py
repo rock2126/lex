@@ -147,7 +147,7 @@ def parse_args() -> argparse.Namespace:
 	)
 	parser.add_argument("--bastion-user", default="ec2-user")
 	parser.add_argument("--bastion-host", default="13.215.120.134")
-	parser.add_argument("--ssh-key", default="~/.ssh/id_ed25519_vts")
+	parser.add_argument("--ssh-key", default=os.environ.get("LEX_FIX_SSH_KEY", "~/.ssh/id_ed25519_lex"))
 	return parser.parse_args()
 
 

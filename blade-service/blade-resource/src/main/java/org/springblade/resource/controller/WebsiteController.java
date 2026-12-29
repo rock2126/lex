@@ -51,7 +51,7 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 @RestController
 @AllArgsConstructor
-@RequestMapping("vts/website")
+@RequestMapping("lex/website")
 @Tag(name = "LEX网站内容接口")
 public class WebsiteController extends BladeController {
 
