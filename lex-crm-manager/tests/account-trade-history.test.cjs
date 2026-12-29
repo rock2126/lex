@@ -36,6 +36,7 @@ const ledger = require(form + 'Balance/comp/Table/tableConfig')
 const order = '../src/pages/admin/order/'
 const { dealPrice, dealRequestPrice } = require(order + 'tradeDisplay')
 const { buildOrderFieldDiffs, calculateSlippagePoints, dealDetailPath, selectDeal } = require(order + 'model')
+const { rememberDealTab } = require('../src/components/Admin/HeaderTabsView/dealSelection')
 const list = require(order + 'list/tableConfig')
 const pendingOrders = { getColumns: require(order + 'pending/tableConfig').getPendingColumns }
 const positionOrders = require(order + 'position/tableConfig')
@@ -144,6 +145,33 @@ test('viewing an entry targets that exact deal in a shared position and never se
   assert.equal(selectDeal(rows, null), exit)
   assert.equal(selectDeal(rows, '404'), undefined)
   assert.equal(selectDeal([], null), undefined)
+})
+
+test('a grouped deal tab returns to its own selected execution and keeps unrelated query fields out of the tab', () => {
+  const targets = new Map()
+  const tabs = ['/customer/account', '/order/close', '/order/position']
+  rememberDealTab(targets, tabs, '/order/close/view/9', '?dealId=12&keyword=test')
+  rememberDealTab(targets, tabs, '/order/position/view/15', '?dealId=16')
+  rememberDealTab(targets, tabs, '/customer/account', '?dealId=22')
+  assert.equal(targets.get('/order/close'), '/order/close/view/9?dealId=12')
+  assert.equal(targets.get('/order/position'), '/order/position/view/15?dealId=16')
+  assert.equal(targets.has('/customer/account'), false)
+  rememberDealTab(targets, tabs, '/order/close/view/9', '?dealId=13')
+  assert.equal(targets.get('/order/close'), '/order/close/view/9?dealId=13')
+  rememberDealTab(targets, tabs.slice(0, 2), '/order/close', '')
+  assert.equal(targets.size, 0)
+})
+
+test('independent order tabs never share a selection or restore a malformed deal id', () => {
+  const targets = new Map()
+  const tabs = ['/order/list/view/5,6', '/order/list/view/7']
+  rememberDealTab(targets, tabs, tabs[0], '?dealId=17')
+  rememberDealTab(targets, tabs, tabs[1], '?dealId=23')
+  assert.equal(targets.get(tabs[0]), '/order/list/view/5,6?dealId=17')
+  rememberDealTab(targets, tabs, tabs[1], '?dealId=-1')
+  assert.equal(targets.has(tabs[1]), false)
+  rememberDealTab(targets, tabs, tabs[0], '')
+  assert.equal(targets.size, 0)
 })
 
 test('open positions and entry deals do not show realized profit', () => {

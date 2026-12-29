@@ -38,7 +38,7 @@ export const getColumns = (zh = true): ProColumns<Order.TradeRecordsPageListItem
         if (record.recordCategory === 'CANCELLED_ORDER') {
           return <Tag color="default">{t('已取消挂单', 'Cancelled Order')}</Tag>
         }
-        return <Tag color="blue">{t('成交记录', 'Closed Deal')}</Tag>
+        return <Tag color="blue">{t('成交记录', 'Deal')}</Tag>
       }
     },
     {
@@ -292,7 +292,7 @@ export const getColumns = (zh = true): ProColumns<Order.TradeRecordsPageListItem
       hideInTable: true,
       fieldProps: {
         className: '!w-[250px]',
-        placeholder: [t('平仓开始时间', 'Close Start'), t('平仓结束时间', 'Close End')]
+        placeholder: [t('成交开始时间', 'Deal Start'), t('成交结束时间', 'Deal End')]
       },
       colSize: 0.9
     }
