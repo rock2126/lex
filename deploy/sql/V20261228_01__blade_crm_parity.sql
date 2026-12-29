@@ -1,4 +1,4 @@
--- LEX CRM Manager Wave 3 Parity Tables (blade-system & blade-resource)
+-- LEX CRM Manager Wave 3 Parity Tables (blade-system)
 -- Safe idempotent DDL migration with tenant isolation, logical delete, audit columns, and indexes.
 
 SET NAMES utf8mb4;
@@ -106,33 +106,3 @@ CREATE TABLE IF NOT EXISTS `blade_brand_setting` (
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE KEY `uk_brand_setting_tenant` (`tenant_id`, `is_deleted`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='CRM Tenant Brand Settings';
-
--- 4. Download Center Export Jobs (blade-resource)
-CREATE TABLE IF NOT EXISTS `blade_download_job` (
-  `id` bigint NOT NULL COMMENT 'Primary key (Snowflake ID)',
-  `tenant_id` varchar(12) NOT NULL DEFAULT '000000' COMMENT 'Tenant ID',
-  `file_name` varchar(128) NOT NULL COMMENT 'Formatted filename <ModuleEnglishName>_<MMDDHHmmss>.xlsx',
-  `row_count` int NOT NULL COMMENT 'Export row count (1..50000)',
-  `module_code` varchar(64) NOT NULL COMMENT 'Export module code',
-  `module_name` varchar(64) NOT NULL COMMENT 'Export module display name',
-  `module_english_name` varchar(64) NOT NULL COMMENT 'Export module English name',
-  `applicant_id` bigint NOT NULL COMMENT 'Owner manager user ID (strict user isolation)',
-  `applicant_name` varchar(64) NOT NULL COMMENT 'Owner manager display name',
-  `filters_json` json DEFAULT NULL COMMENT 'Captured query filters JSON',
-  `visible_columns_json` json DEFAULT NULL COMMENT 'Captured visible columns JSON',
-  `job_status` varchar(32) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING | PROCESSING | COMPLETED | FAILED',
-  `failure_reason` varchar(512) DEFAULT NULL COMMENT 'Failure reason when status=FAILED',
-  `completed_at` datetime DEFAULT NULL COMMENT 'Completion timestamp',
-  `expires_at` datetime NOT NULL COMMENT 'Expiration timestamp (created + 7 days)',
-  `create_user` bigint DEFAULT NULL COMMENT 'Creator user ID',
-  `create_dept` bigint DEFAULT NULL COMMENT 'Creator dept ID',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Creation time',
-  `update_user` bigint DEFAULT NULL COMMENT 'Updater user ID',
-  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Update time',
-  `status` int DEFAULT 1 COMMENT 'BladeX base status',
-  `is_deleted` int NOT NULL DEFAULT 0 COMMENT 'Logical delete flag (0=active, 1=deleted)',
-  PRIMARY KEY (`id`) USING BTREE,
-  KEY `idx_download_job_owner_time` (`tenant_id`, `applicant_id`, `is_deleted`, `create_time`) USING BTREE,
-  KEY `idx_download_job_owner_status` (`tenant_id`, `applicant_id`, `job_status`, `is_deleted`) USING BTREE,
-  KEY `idx_download_job_expires` (`expires_at`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='CRM Download Center Export Jobs';

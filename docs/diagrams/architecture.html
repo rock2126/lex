@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh">
+    <head>
+        <meta charset="utf-8" />
+        <title>LEX 交易系统架构</title>
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                width: 1240px;
+                margin: 0;
+                background: #f0f4f8;
+                font: 18px/1.5 "PingFang SC", sans-serif;
+                color: #142b46;
+            }
+            header {
+                background: #0d253f;
+                color: white;
+                padding: 28px 44px;
+                display: flex;
+                align-items: center;
+                gap: 26px;
+            }
+            header b {
+                font: 900 36px Arial;
+                color: #65e3d0;
+                letter-spacing: -1px;
+                border-right: 1px solid #537086;
+                padding-right: 24px;
+            }
+            header strong {
+                font-size: 30px;
+                font-weight: 600;
+            }
+            header small {
+                margin-left: auto;
+                font: bold 14px Arial;
+                letter-spacing: 2px;
+                color: #a1c0d9;
+            }
+            main {
+                padding: 22px 38px 28px;
+            }
+            section {
+                display: flex;
+                align-items: center;
+                gap: 18px;
+                padding: 19px 0;
+                border-bottom: 1px solid #d3dee8;
+            }
+            section:last-child {
+                border: 0;
+                padding-bottom: 0;
+            }
+            h2 {
+                flex: 0 0 142px;
+                font-size: 20px;
+                margin: 0;
+                line-height: 1.55;
+            }
+            h2 span {
+                display: block;
+                font: bold 15px monospace;
+                color: var(--accent);
+                letter-spacing: 0.07em;
+                margin-bottom: 3px;
+            }
+            article {
+                display: flex;
+                flex: 1;
+                gap: 10px;
+                align-items: stretch;
+            }
+            div {
+                background: white;
+                border: 1px solid #d2dee9;
+                box-shadow: 0 2px 3px #163c6806;
+                border-radius: 10px;
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                padding: 14px 4px;
+                text-align: center;
+            }
+            div b {
+                color: var(--accent);
+                font-size: 20px;
+                white-space: nowrap;
+                line-height: 1.4;
+            }
+            p {
+                margin: 4px 0 0;
+                color: #385670;
+                font-size: 16px;
+            }
+            i {
+                display: flex;
+                align-items: center;
+                color: var(--accent);
+                font: 500 25px Arial;
+            }
+            footer {
+                display: flex;
+                gap: 28px;
+                padding: 18px 44px;
+                background: #e1ebf3;
+                font-size: 17px;
+                color: #425e79;
+            }
+            footer b {
+                color: #122f50;
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <b>LEX</b>
+            <strong>交易系统架构</strong>
+            <small>SYSTEM / DATA FLOW</small>
+        </header>
+        <main>
+            <section style="--accent: #195eaf">
+                <h2>
+                    <span>01</span>
+                    应用入口
+                </h2>
+                <article>
+                    <div>
+                        <b>lex-client</b>
+                        <p>客户 Web 与 H5</p>
+                    </div>
+                    <div>
+                        <b>lex-crm-manager</b>
+                        <p>管理后台</p>
+                    </div>
+                    <div>
+                        <b>lex-agent-client</b>
+                        <p>代理工作台</p>
+                    </div>
+                    <div>
+                        <b>lex-app</b>
+                        <p>iOS 与 Android</p>
+                    </div>
+                    <div>
+                        <b>lex-tradingview</b>
+                        <p>独立图表</p>
+                    </div>
+                </article>
+            </section>
+            <section style="--accent: #086e68">
+                <h2>
+                    <span>02</span>
+                    业务请求
+                </h2>
+                <article>
+                    <div>
+                        <b>Web 代理或 App</b>
+                        <p>HTTP 请求</p>
+                    </div>
+                    <i>→</i>
+                    <div>
+                        <b>blade-gateway</b>
+                        <p>认证与服务路由</p>
+                    </div>
+                    <i>→</i>
+                    <div>
+                        <b>按路由选择服务</b>
+                        <p>
+                            trade-core · trade-crm
+                            <br />
+                            trade-payment · im-manager 等
+                        </p>
+                    </div>
+                </article>
+            </section>
+            <section style="--accent: #494f9d">
+                <h2>
+                    <span>03</span>
+                    实时行情
+                </h2>
+                <article>
+                    <div>
+                        <b>报价适配器</b>
+                        <p>MT5 · PrimeXM · oneZero</p>
+                    </div>
+                    <i>→</i>
+                    <div>
+                        <b>trade-market</b>
+                        <p>映射、点差与快照</p>
+                    </div>
+                    <i>→</i>
+                    <div>
+                        <b>MQTT</b>
+                        <p>价格与深度主题</p>
+                    </div>
+                    <i>→</i>
+                    <div>
+                        <b>trade-websocket</b>
+                        <p>按终端订阅推送</p>
+                    </div>
+                </article>
+            </section>
+            <section style="--accent: #9c4b20">
+                <h2>
+                    <span>04</span>
+                    外部对冲
+                </h2>
+                <article>
+                    <div>
+                        <b>trade-core</b>
+                        <p>内部成交与对冲登记</p>
+                    </div>
+                    <i>→</i>
+                    <div>
+                        <b>派单任务</b>
+                        <p>领取待发送的对冲指令</p>
+                    </div>
+                    <i>→</i>
+                    <div>
+                        <b>trade-market</b>
+                        <p>FIX 下单与回报投递</p>
+                    </div>
+                    <i>→</i>
+                    <div>
+                        <b>外部 LP</b>
+                        <p>oneZero · PrimeXM</p>
+                    </div>
+                </article>
+            </section>
+            <section style="--accent: #125b86">
+                <h2>
+                    <span>05</span>
+                    异步业务
+                </h2>
+                <article>
+                    <div>
+                        <b>RabbitMQ</b>
+                        <p>跟单事件、活动与通知</p>
+                    </div>
+                    <div>
+                        <b>trade-social</b>
+                        <p>跟随关系与下单</p>
+                    </div>
+                    <div>
+                        <b>trade-listener</b>
+                        <p>挂单与保证金监控</p>
+                    </div>
+                    <div>
+                        <b>trade-agent</b>
+                        <p>返佣与周期结算</p>
+                    </div>
+                </article>
+            </section>
+            <section style="--accent: #086e68">
+                <h2>
+                    <span>06</span>
+                    数据与运行
+                </h2>
+                <article>
+                    <div>
+                        <b>MySQL</b>
+                        <p>交易与业务账本</p>
+                    </div>
+                    <div>
+                        <b>Redis</b>
+                        <p>快照、缓存与锁</p>
+                    </div>
+                    <div>
+                        <b>Nacos</b>
+                        <p>配置与注册发现</p>
+                    </div>
+                    <div>
+                        <b>MinIO</b>
+                        <p>对象存储</p>
+                    </div>
+                    <div>
+                        <b>XXL-Job</b>
+                        <p>任务调度</p>
+                    </div>
+                </article>
+            </section>
+        </main>
+        <footer>
+            <b>回报路径</b>
+            外部 LP → trade-market 持久化执行回报 → trade-core
+            核对累计成交量并更新对冲状态
+        </footer>
+    </body>
+</html>

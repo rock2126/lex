@@ -103,6 +103,39 @@ class DatabaseBootstrapTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "baseline checksum changed"):
             DB.initialize(self.container)
 
+    def test_crm_and_sync_are_ready_without_post_install_sql(self):
+        DB.initialize(self.container)
+        for table, columns in {
+            "blade_role": "remark",
+            "crm_client": "tags, registration_source, client_type, preferred_contact, wechat",
+            "blade_email_template": "title, type",
+            "blade_manager_api_key": "default_account_group, trade_instructions_json, order_types_json, allow_create_account",
+            "blade_integration_setting": "kind, name, payload, revision",
+            "trade_quote_sync_task": "id, status, mode, operator, progress_percent",
+            "trade_quote_sync_log": "task_id, log_time, tag, message, is_anomaly",
+            "trade_weekly_schedule": "tenant_id, time_zone, sessions",
+        }.items():
+            DB.mysql(self.container, f"SELECT {columns} FROM bladex.{table} LIMIT 0")
+        self.assertEqual([[0]], DB.query(self.container, """
+            SELECT JSON_ARRAY(COUNT(*)) FROM information_schema.tables
+            WHERE table_schema='bladex' AND table_name IN ('blade_download_job','blade_prop_site_config')
+        """))
+        self.assertEqual([[0]], DB.query(self.container, """
+            SELECT JSON_ARRAY(COUNT(*)) FROM bladex.blade_menu WHERE code IN ('prop-config','download-center')
+        """))
+        self.assertEqual([["quote-sources:sync-history"]], DB.query(self.container, """
+            SELECT JSON_ARRAY(code) FROM bladex.blade_menu
+            WHERE code='quote-sources:sync-history' AND is_deleted=0
+        """))
+        self.assertEqual([["AAPL", 1]], DB.query(self.container, """
+            SELECT JSON_ARRAY(h.symbol,h.sort_order) FROM bladex.trade_hot_symbol h
+            JOIN bladex.trade_symbols s ON BINARY s.symbol = BINARY h.symbol AND s.is_deleted=0
+            WHERE h.tenant_id='000000' AND h.is_deleted=0 ORDER BY h.sort_order
+        """))
+        for table in ("trade_quote_sync_task", "trade_quote_sync_log", "blade_manager_api_key",
+                      "trade_automation_rule", "trade_routing_rule", "trade_account", "crm_client"):
+            self.assertEqual([[0]], DB.query(self.container, f"SELECT JSON_ARRAY(COUNT(*)) FROM bladex.{table}"), table)
+
     def test_system_user_profiles_list_existing_accounts(self):
         import xml.etree.ElementTree as ET
         DB.initialize(self.container)

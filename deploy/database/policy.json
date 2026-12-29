@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "source": "LEX schema and configuration baseline",
   "databases": [
     "bladex",
@@ -69,6 +69,7 @@
       "trade_account_group",
       "trade_account_group_symbols",
       "trade_holiday",
+      "trade_hot_symbol",
       "trade_symbol_conf",
       "trade_symbol_group",
       "trade_symbols",
@@ -190,6 +191,13 @@
       "LOCKED": 0,
       "LOCKGRANTED": null,
       "LOCKEDBY": null
+    },
+    "bladex.blade_role": {
+      "remark": null
+    },
+    "bladex.trade_hot_symbol": {
+      "create_user": null,
+      "update_user": null
     }
   },
   "exclude_reason": "Customers, accounts, orders, money, logs, tokens, attachments, live sessions and progress cursors are runtime data; schemas are retained, rows are not initial configuration.",
@@ -197,7 +205,10 @@
     "bladex.blade_user": "id IN (1123598821738675201,1123598821738675203)",
     "bladex.blade_user_dept": "user_id IN (1123598821738675201,1123598821738675203)",
     "bladex.crm_manager": "id IN (1123598821738675201,1123598821738675203)",
-    "bladex.im_faq": "published = 1"
+    "bladex.im_faq": "published = 1",
+    "bladex.trade_hot_symbol": "tenant_id='000000' AND is_deleted=0",
+    "bladex.blade_menu": "is_deleted=0",
+    "bladex.blade_role_menu": "menu_id IN (SELECT id FROM bladex.blade_menu WHERE is_deleted=0)"
   },
   "runtime_tables": {
     "bladex": [
@@ -367,7 +378,37 @@
       "trade_hedge_lot",
       "trade_hedge_allocation",
       "trade_hedge_leg",
-      "trade_lp_report_delivery"
+      "trade_lp_report_delivery",
+      "app_version_management",
+      "blade_brand_setting",
+      "blade_email_channel",
+      "blade_email_template_language",
+      "blade_firewall_config",
+      "blade_firewall_rule",
+      "blade_integration_setting",
+      "blade_manager_api_key",
+      "crm_client_closure",
+      "trade_automation_execution_log",
+      "trade_automation_rule",
+      "trade_feedback",
+      "trade_guest_quote_config",
+      "trade_holding_fee_charge",
+      "trade_holding_fee_rule",
+      "trade_leverage_rule_set",
+      "trade_lp_gateway",
+      "trade_lp_gateway_alert_config",
+      "trade_lp_gateway_history",
+      "trade_lp_gateway_log",
+      "trade_lp_gateway_position",
+      "trade_lp_gateway_symbol_task",
+      "trade_open_account_setting",
+      "trade_open_account_type",
+      "trade_price_stats",
+      "trade_quote_sync_log",
+      "trade_quote_sync_task",
+      "trade_routing_log",
+      "trade_routing_rule",
+      "trade_weekly_schedule"
     ],
     "xxl-job-v2.4.1": [
       "xxl_job_log",

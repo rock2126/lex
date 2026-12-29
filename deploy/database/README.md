@@ -1,23 +1,13 @@
 # LEX 数据库部署入口
 
-当前版本为 `20261228-lex-v15`。新库只加载 `baseline/` 中的建库、结构和种子 SQL。两个数据库共有 241 个对象（240 张表和 1 个视图）、3,007 个字段和 10 个 `trade-agent` 同步触发器；70 张配置表初始化 6,350 条记录，170 张运行时表初始化为空。
+当前基线为 `20261229-lex-v16`。全新 MySQL 8.0 实例使用本目录的初始化入口即可，无需再执行 `deploy/sql/` 或 `migrations/` 中的脚本。不要对非空库重复导入种子数据。
 
-v15 从 v14 在隔离的 MySQL 8 中重放并迁移。新库使用 `lex_website` 和 `lex_deploy_migrations`，保留原有 47 个私密参数与行、列的映射。配置行的排序可能变化，按参数名注入。v15 不包含下方独立的 CRM 功能迁移。
-
-### 从 v14 升级
-
-1. 核对原版本回执与备份。若有未完成的初始化，先用原版本处理完毕。停止旧服务写入，检查目标表名与新客户端标识是否已被占用。
-2. 审核并依次应用[服务商迁移](migrations/20261228-lex-provider.sql)和[内部标识迁移](migrations/20261228-lex-identifiers.sql)。前者更新默认记录的键并保留自定义内容。后者重命名网站表、版本表，更新默认名称、客户端 ID、MinIO 地址和任务作者。DDL 会单独提交。不要同时启动两套服务。
-3. 先做结构检查，再登记 v15。仅有基线结构时可用下文的 `manage.py audit` 与 `adopt`。已加业务扩展列的库需先核对额外差异，按生产 Compose 的 `check`、`adopt` 顺序登记。验证旧回执仍在，新回执与 `baseline.checksum` 一致。不要向已有库重放种子 SQL。
-4. 若需回退，停写后按备份恢复原库和对应配置，连同旧应用一起恢复。单独切回旧镜像无法识别已改名的表。
-
-### v14 来源
-
-v14 基于本地 OrbStack 快照整理，包含以下变更。
-
-- 纳入 19 张 `agent_*` 表及 10 个同步触发器、14 张 `im_*` 表和 2 张 `trade_corporate_action_*` 表，以及 `xxl_job_log.I_alarm_status_handle` 索引；`follow_follower`、`follow_follower_record` 的 `stop_loss_ratio` 注释与 OrbStack 对齐。
-- 合并原 `migrations/` 中的全部一次性增量 SQL（短信渠道 `Twilio`、`msg:im-desk` 与 `corporate-action` 菜单权限、24 条已发布默认 `im_faq`、下线 `binance` 行情源、5 个活跃账户组默认锁仓 `order_mode='20'` 且移除 `usc_mt4_real`、假期规则与 `holidayUpdate` 定时任务、`GER40` 图标路径），并移除 `deploy/` 下已不再使用的 SQL 文件。
-- 清理基线中的脏/敏感状态：`admin` 的 `google_status` 重置为 `0`、`google_secret_key` 置空（不新增私密槽位，私密槽位保持 47 个）；排除 `im_faq` 未发布测试草稿；补回 `admin` 的 `blade_user_dept` 关联；移除 `agent_account_group` 中已软删的 `usc_mt4_real`；恢复此前清理 `usc_mt4_real` 时误删的 36 条非美股品种默认 `trade_symbol_conf`（`trade_symbols.symbol_conf_id` 悬空引用归零，合计 336 条）。
+| 核对项 | 本版内容 |
+| --- | --- |
+| 结构 | 2 个数据库，271 张表，1 个视图，3,553 个字段，781 条索引列定义，61 条外键列定义，10 个触发器 |
+| 初始配置 | 71 张表共 6,439 条记录。462 个有效菜单和操作项，616 条角色菜单关联。默认热门品种为 AAPL |
+| 私密参数 | 47 项，仅在部署时注入。槽位与记录、列的映射见 `baseline/private-slots.json` |
+| 运行数据 | 200 张表初始为空。客户、交易账户、资金、订单、历史行情、同步任务、操作记录和 API 密钥均不随版本发布 |
 
 ## 目录与执行顺序
 
@@ -27,7 +17,6 @@ v14 基于本地 OrbStack 快照整理，包含以下变更。
 | `baseline/10-schema.sql` | 全部表、字段、索引、外键、视图及触发器；不带业务记录 |
 | `baseline/20-seed.sql` | 当前基础配置数据，显式列名；由入口在事务中加载 |
 | `baseline/manifest.json` | 每个对象、配置表记录数、校验值和版本清单 |
-| `reports/orbstack-replay-20261202.json` | v4 空库恢复与 OrbStack 逐表核对结果，包含私密参数核对数量和空表清单 |
 | `baseline/private-slots.json` | 运行时私密字段与表、记录的映射，不含字段值 |
 | `baseline/secrets.example.json` | 私密参数格式示例，只有占位符 |
 | `policy.json` | 哪些表是基础配置，哪些是运行数据；字段脱敏及重置规则 |
@@ -35,27 +24,14 @@ v14 基于本地 OrbStack 快照整理，包含以下变更。
 | `init.sh` / `docker-init.sh` | MySQL 容器首次启动的唯一入口 |
 | `manage.py` / `bootstrap.sh` | 主机侧初始化、只读审计、既有库登记工具，仅依赖 Python 标准库与 Docker |
 
-开发、测试和生产 Compose 已接入同一入口。`docs/sql/mysql/20-lex-seed.sh` 与原 `mysql-init/20-lex-seed.sh` 仅作兼容转发。生产使用外部 MySQL 8.0，由一次性 `database-init` 客户端任务先完成 SQL；20 个应用依赖该任务成功完成后才启动，不新增生产 MySQL 服务。
+开发、测试和生产 Compose 使用同一入口。生产使用外部 MySQL，由一次性 `database-init` 客户端任务执行检查和初始化，20 个应用依赖其成功完成后再启动。
 
-IM 表、客服工作台菜单、默认知识条目、`trade-agent` 表与同步触发器已直接包含在基线中。
+## 当前基线内容
 
-> `reports/` 中历史文件的容器和表名已统一为 LEX，时间、数据量与结果沿用原记录。旧备份路径仅供追溯，当前环境需另行核验。运行环境状态需现场检查。
-
-## 基线后的迁移
-
-`baseline/` 固定在 v15。初始化和既有库登记都不会自动执行以下脚本。部署对应版本前，先查目标库实际结构和变更记录。保留数据备份，按缺失项安排迁移。
-
-| 功能 | 迁移和验证点 |
-| --- | --- |
-| CRM 角色说明 | 新库和既有库均在启动新版 `blade-system` 前执行[角色说明迁移](migrations/20261229-role-remark.sql)。核对 `bladex.blade_role.remark` 为可空的 `VARCHAR(255)`。脚本可重复执行，回退应用时保留此列。 |
-| 交易规则和行情 | 在启动新版 trade-core 和 trade-market 前，对 bladex 执行 [交易与行情表](../sql/V20261228_02__trade_crm_parity.sql)。核对路由、账户自动化、持仓费、分层杠杆、网关与同步表。已有启用规则在下次匹配时直接执行，不补跑历史事件。 |
-| 每周工作时段 | 在启动新版 trade-core 之前，对新库与已升级库的 bladex 执行 [每周时段迁移](migrations/20261229-weekly-trade-schedule.sql)。脚本不写入默认时段。未迁移时保留原交易时段校验并拒绝保存新周计划，迁移后重启服务。 |
-| CRM 客户资料 | [crm-profile](migrations/20261228-crm-profile.sql) 给 `crm_client` 增加 `tags`、`registration_source`、`client_type`、`preferred_contact`、`wechat`。这是一次性 `ALTER TABLE`，执行前检查全部五列，避免重复执行 |
-| 客户注销 | [crm-closure](migrations/20261228-crm-closure.sql) 创建 `crm_client_closure`。升级 `trade-crm` 和 `trade-core` 前核对租户内待处理申请的唯一键与截止时间索引。回退应用时保留审批记录和已关闭身份 |
-| CRM 邮件 | [crm-message](migrations/20261228-crm-message.sql) 新建 `blade_email_channel`、`blade_email_template_language`，按需补充 `blade_email_template.title` 和 `type`。核对字段、索引与实际渠道配置 |
-
-字段级查询见 [LEX 数据库字段参考](../../docs/sql/db/database-ddl.md)。对照基线做审计时应区分预期迁移差异和未解释的结构变化。
-
+- 角色说明保存在 `blade_role.remark`，后台新建角色时允许留空。初始角色不携带内部备注。客户资料、注销申请、邮件模板、品牌设置、访问控制和 App 版本管理表已包含在结构文件中。
+- 开户设置、每周交易时段、浮动杠杆、持仓费、路由、自动化规则和网关配置由部署环境维护。新库不预置启用中的规则或外部连接。
+- 历史行情任务和日志分别写入 `trade_quote_sync_task` 与 `trade_quote_sync_log`。新库不导入旧任务、游标和报价数据。
+- 初始化时仅保留启用的菜单及其角色关联。品种和交易时段配置、消息模板、渠道、任务定义和客服知识条目按 `policy.json` 导入。字段说明见[数据库字段参考](../../docs/sql/db/database-ddl.md)。
 
 ## 生产 Compose
 
@@ -72,7 +48,7 @@ docker compose --env-file deploy/docker-compose/.env.prod -p lex-prod \
 
 `LEX_DATABASE_ACTION` 默认 `init`：空库加载完整基线（须提供 `LEX_SEED_SECRETS_JSON`），已登记当前版本的库校验回执和结构。非空库缺少当前基线回执时，初始化会退出，不覆盖其数据，应用也不会提前启动。
 
-已有生产库先进行只读兼容性检查：
+已有生产库先只读检查所需结构。
 
 ```sh
 docker compose --env-file deploy/docker-compose/.env.prod -p lex-prod \
@@ -88,7 +64,7 @@ docker compose --env-file deploy/docker-compose/.env.prod -p lex-prod \
 
 ## 新建数据库：一条命令加载全部 SQL
 
-目标是已经启动的**空 MySQL 8.0 容器**，其 `MYSQL_ROOT_PASSWORD` 环境变量须与实际 root 密码一致。当前 OrbStack 可以作为私密参数来源：
+目标是已经启动的**空 MySQL 8.0 容器**，其 `MYSQL_ROOT_PASSWORD` 环境变量须与实际 root 密码一致。已按当前结构配置的本机 MySQL 容器可以提供部署参数。
 
 ```sh
 ./deploy/database/bootstrap.sh --container NEW_MYSQL --runtime-source-container lex-mysql
@@ -139,7 +115,7 @@ python3 deploy/database/manage.py init --container lex-mysql
 
 ## 数据范围
 
-基础配置使用当前库的实际 ID 和值，包括国家/地区、字典、菜单与权限、OAuth 客户端、系统参数、账户组、品种及费用/交易时间配置、行情源映射、消息模板、支付渠道和任务定义。收款账号、收款人、银行、收款码及备注的非空值通过私密槽位注入。使用 v2/v3 参数文件部署新库时，需要按新版私密槽位清单补齐支付相关参数；原有槽位仍指向原记录。
+基础配置使用当前库的实际 ID 和值，包括国家/地区、字典、菜单与权限、OAuth 客户端、系统参数、账户组、品种及费用/交易时间配置、行情源映射、消息模板、支付渠道和任务定义。收款账号、收款人、银行、收款码及备注的非空值通过私密槽位注入。部署前核对私密槽位清单。
 
 管理账户初始化 `admin`、`manager` 两条现有记录及各自的部门关联，保留原角色关系；两个账户的密码摘要及非空二次验证密钥分别通过运行时私密参数注入。客户、交易账户、订单、资金流水、日志、行情历史、附件、其他用户、令牌、在线会话、历史补齐游标和任务执行记录均不作为初始记录导入，但保留完整表结构。连接状态、调度时间、自动发现地址及引擎锁状态重置；两个管理账户的个人联系方式、登录轨迹及随登录刷新的修改时间清空。具体范围见 `policy.json` 和清单中的 `inventory`。
 
@@ -147,7 +123,7 @@ python3 deploy/database/manage.py init --container lex-mysql
 
 ## 后续维护
 
-结构或初始配置调整后，从包含全部基线对象的数据库生成新版本。请使用隔离容器作为快照源，并确认它包含完整结构和所需基础配置，同时记录实际基线版本。不要使用运行中的生产数据库作为快照源。缺少带单评级表的原 OrbStack 库仍可作为私密参数来源。
+结构或初始配置调整后，从包含全部基线对象的数据库生成新版本。请使用隔离容器作为快照源，并确认它包含完整结构和所需基础配置，同时记录实际基线版本。不要使用运行中的生产数据库作为快照源。
 
 `snapshot` 可重新从授权源库生成候选基线，源数据中的私密值会转为运行时参数。新增表必须先在 `policy.json` 明确归类，新增敏感列必须配置保护规则，否则导出中止。快照期间结构变化同样会中止，避免混合两个版本。
 

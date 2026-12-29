@@ -4,6 +4,8 @@
 
 ![LEX 服务分层与关键数据流](LEX-Architecture.png)
 
+[架构图排版源文件](diagrams/architecture.html)按 1,240 像素宽排版，以两倍分辨率导出 PNG。
+
 ## 终端和接入
 
 | 入口 | 代码边界 |

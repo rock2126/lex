@@ -53,7 +53,7 @@ footer{padding-bottom:28px;color:#47617a}
 <li><a href="LEX-TradingView.md">图表</a>查询历史 K 线，再合并增量报价。核查时比对时间戳、品种和账户组。</li></ol></article>
 <article><h3>03　成交与对冲</h3><ol>
 <li>trade-core 校验账户与交易条件，记录内部成交和持仓变动。挂单需等待触发。</li>
-<li>需要对冲时，派单任务领取已登记的对冲腿，经 trade-market 发送至 LP。</li>
+<li>需要对冲时，派单任务领取已登记的对冲指令，经 trade-market 发送至 LP。</li>
 <li>行情服务持久化执行回报。交易核心按累计成交量更新<a href="LEX-LP-Abook.md">对冲账本</a>。超时先查原指令。</li></ol></article>
 <article><h3>04　通道回调与资金</h3><ol>
 <li>trade-payment 保存申请和通道信息。出金要核对扣款确认和审核结果。</li>

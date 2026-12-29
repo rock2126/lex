@@ -1,8 +1,8 @@
 # LEX 数据库字段参考
 
-以下各节列出 `bladex` 的常用业务表和平台表。字段顺序、类型和可空性来自 [v15 结构清单](../../../deploy/database/baseline/manifest.json)。完整索引、默认值、视图及触发器见[基线 DDL](../../../deploy/database/baseline/10-schema.sql)。本文不列出种子数据或运行环境的值。
+以下各节列出 `bladex` 的常用业务表和平台表。字段顺序、类型和可空性来自 [v16 结构清单](../../../deploy/database/baseline/manifest.json)。完整索引、默认值、视图及触发器见[基线 DDL](../../../deploy/database/baseline/10-schema.sql)。本文不列出种子数据或运行环境的值。
 
-**升级时先查[基线后的迁移](../../../deploy/database/README.md#基线后的迁移)。** 例如 `crm_client` 的标签和注册来源由单独迁移新增。仅查看下表无法确定现有库是否已执行该迁移。
+新库直接使用[当前基线](../../../deploy/database/README.md#当前基线内容)初始化。使用已有库时，先核对实际结构。
 
 ## 查表入口
 
@@ -16,6 +16,7 @@
 | 跟单与返佣 | [`follow_lead`](#follow_lead)、[`follow_follower`](#follow_follower)、[`follow_follower_orders`](#follow_follower_orders)、[`agent_trade_records`](#agent_trade_records)、[`agent_commission_records`](#agent_commission_records)、[`agent_withdrawal_record`](#agent_withdrawal_record) |
 | 客服 | [`im_session`](#im_session)、[`im_message`](#im_message)、[`im_queue_agent`](#im_queue_agent)、[`im_faq`](#im_faq)、[`im_work`](#im_work) |
 | 平台管理 | [`blade_attach`](#blade_attach)、[`blade_client`](#blade_client)、[`blade_code`](#blade_code)、[`blade_datasource`](#blade_datasource)、[`blade_dept`](#blade_dept)、[`blade_dict`](#blade_dict)、[`blade_dict_biz`](#blade_dict_biz)、[`blade_log_api`](#blade_log_api)、[`blade_log_error`](#blade_log_error)、[`blade_log_usual`](#blade_log_usual)、[`blade_menu`](#blade_menu)、[`blade_model`](#blade_model)、[`blade_model_prototype`](#blade_model_prototype)、[`blade_notice`](#blade_notice)、[`blade_oss`](#blade_oss)、[`blade_param`](#blade_param)、[`blade_post`](#blade_post)、[`blade_process_leave`](#blade_process_leave)、[`blade_region`](#blade_region)、[`blade_report_file`](#blade_report_file)、[`blade_role`](#blade_role)、[`blade_role_menu`](#blade_role_menu)、[`blade_role_scope`](#blade_role_scope)、[`blade_scope_api`](#blade_scope_api)、[`blade_scope_data`](#blade_scope_data)、[`blade_sms`](#blade_sms)、[`blade_tenant`](#blade_tenant)、[`blade_top_menu`](#blade_top_menu)、[`blade_top_menu_setting`](#blade_top_menu_setting)、[`blade_user`](#blade_user)、[`blade_user_dept`](#blade_user_dept)、[`blade_user_oauth`](#blade_user_oauth)、[`blade_user_web`](#blade_user_web)、[`blade_user_app`](#blade_user_app)、[`blade_user_other`](#blade_user_other) |
+| 客户与交易配置 | [`crm_client_closure`](#crm_client_closure)、[`trade_quote_sync_task`](#trade_quote_sync_task)、[`trade_quote_sync_log`](#trade_quote_sync_log)、[`trade_weekly_schedule`](#trade_weekly_schedule)、[`trade_hot_symbol`](#trade_hot_symbol)、[`blade_email_template`](#blade_email_template) |
 
 ## 客户与账户
 
@@ -37,6 +38,11 @@
 | `kyc_auth_id` | `bigint` | 是 |  | KYC身份认证ID |
 | `remark` | `varchar(255)` | 是 |  | 备注 |
 | `biz_token` | `varchar(256)` | 是 |  | bizToken |
+| `tags` | `json` | 是 |  | Manual CRM labels |
+| `registration_source` | `varchar(24)` | 否 |  |  |
+| `client_type` | `varchar(16)` | 否 |  |  |
+| `preferred_contact` | `varchar(16)` | 是 |  |  |
+| `wechat` | `varchar(64)` | 是 |  |  |
 
 ### crm_client_group
 
@@ -1339,8 +1345,6 @@
 
 ### blade_role
 
-角色表
-
 | 字段 | 类型 | 可空 | 主键 | 备注 |
 | --- | --- | --- | --- | --- |
 | `id` | `bigint` | 否 | 是 | 主键 |
@@ -1350,6 +1354,7 @@
 | `sort` | `int` | 是 |  | 排序 |
 | `role_alias` | `varchar(255)` | 是 |  | 角色别名 |
 | `is_deleted` | `int` | 是 |  | 是否已删除 |
+| `remark` | `varchar(255)` | 是 |  | 角色说明 |
 
 ### blade_role_menu
 
@@ -1595,3 +1600,116 @@
 | `id` | `bigint` | 否 | 是 | 主键 |
 | `user_id` | `bigint` | 是 |  | 用户ID |
 | `user_ext` | `varchar(255)` | 是 |  | 用户拓展信息 |
+
+## 客户与交易配置
+
+### crm_client_closure
+
+| 字段 | 类型 | 可空 | 主键 | 备注 |
+| --- | --- | --- | --- | --- |
+| `id` | `bigint` | 否 | 是 |  |
+| `tenant_id` | `varchar(64)` | 否 |  |  |
+| `client_id` | `bigint` | 否 |  |  |
+| `requested_by` | `bigint` | 否 |  |  |
+| `requested_at` | `datetime(3)` | 否 |  |  |
+| `deadline` | `datetime(3)` | 否 |  |  |
+| `state` | `varchar(12)` | 否 |  |  |
+| `resolved_by` | `bigint` | 是 |  |  |
+| `resolved_at` | `datetime(3)` | 是 |  |  |
+| `active_client` | `bigint` | 是 |  |  |
+
+### trade_quote_sync_task
+
+| 字段 | 类型 | 可空 | 主键 | 备注 |
+| --- | --- | --- | --- | --- |
+| `id` | `bigint` | 否 | 是 | Primary key |
+| `tenant_id` | `varchar(12)` | 否 |  | Tenant ID |
+| `config_id` | `varchar(64)` | 是 |  |  |
+| `start_time` | `datetime` | 否 |  |  |
+| `end_time` | `datetime` | 是 |  |  |
+| `status` | `varchar(32)` | 否 |  | WAITING 、 SYNCING 、 SUCCESS 、 PARTIAL_SUCCESS 、 FAILED |
+| `server` | `varchar(255)` | 否 |  |  |
+| `account` | `varchar(128)` | 否 |  |  |
+| `data_type` | `varchar(16)` | 否 |  | M1 、 TICKS |
+| `mode` | `varchar(16)` | 否 |  | REPLACE 、 MERGE |
+| `from_time` | `varchar(64)` | 是 |  |  |
+| `to_time` | `varchar(64)` | 是 |  |  |
+| `only_quote_session` | `tinyint` | 否 |  |  |
+| `symbol_summary` | `varchar(512)` | 是 |  |  |
+| `symbols_json` | `longtext` | 是 |  | QuoteSyncSymbolRow[] JSON |
+| `total_symbols` | `int` | 否 |  |  |
+| `success_symbols` | `int` | 否 |  |  |
+| `failed_symbols` | `int` | 否 |  |  |
+| `progress_percent` | `int` | 否 |  |  |
+| `operator` | `varchar(64)` | 是 |  |  |
+| `error_summary` | `varchar(512)` | 是 |  |  |
+| `create_user` | `bigint` | 是 |  |  |
+| `create_time` | `datetime` | 否 |  |  |
+| `update_user` | `bigint` | 是 |  |  |
+| `update_time` | `datetime` | 否 |  |  |
+| `is_deleted` | `tinyint` | 否 |  |  |
+
+### trade_quote_sync_log
+
+| 字段 | 类型 | 可空 | 主键 | 备注 |
+| --- | --- | --- | --- | --- |
+| `id` | `bigint` | 否 | 是 | Primary key |
+| `tenant_id` | `varchar(12)` | 否 |  | Tenant ID |
+| `task_id` | `varchar(64)` | 否 |  |  |
+| `log_time` | `datetime` | 否 |  |  |
+| `level` | `varchar(16)` | 否 |  | INFO 、 WARN 、 ERROR |
+| `tag` | `varchar(64)` | 否 |  |  |
+| `message` | `varchar(1024)` | 否 |  |  |
+| `is_anomaly` | `tinyint` | 否 |  |  |
+| `create_user` | `bigint` | 是 |  |  |
+| `create_time` | `datetime` | 否 |  |  |
+| `update_user` | `bigint` | 是 |  |  |
+| `update_time` | `datetime` | 否 |  |  |
+| `is_deleted` | `tinyint` | 否 |  |  |
+
+### trade_weekly_schedule
+
+| 字段 | 类型 | 可空 | 主键 | 备注 |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | `varchar(12)` | 否 | 是 |  |
+| `time_zone` | `varchar(16)` | 否 |  |  |
+| `sessions` | `json` | 否 |  |  |
+| `updated_at` | `timestamp` | 否 |  |  |
+
+### trade_hot_symbol
+
+| 字段 | 类型 | 可空 | 主键 | 备注 |
+| --- | --- | --- | --- | --- |
+| `id` | `bigint` | 否 | 是 | Primary key |
+| `tenant_id` | `varchar(12)` | 否 |  | Tenant ID |
+| `symbol` | `varchar(64)` | 否 |  | Symbol code |
+| `alias` | `varchar(128)` | 是 |  | Display alias |
+| `symbol_group_name` | `varchar(128)` | 是 |  | Symbol group name |
+| `sort_order` | `int` | 否 |  | Display order |
+| `create_user` | `bigint` | 是 |  |  |
+| `create_time` | `datetime` | 否 |  |  |
+| `update_user` | `bigint` | 是 |  |  |
+| `update_time` | `datetime` | 否 |  |  |
+| `is_deleted` | `tinyint` | 否 |  |  |
+
+### blade_email_template
+
+| 字段 | 类型 | 可空 | 主键 | 备注 |
+| --- | --- | --- | --- | --- |
+| `id` | `bigint` | 否 | 是 | ID |
+| `tenant_id` | `varchar(12)` | 是 |  | 租户ID |
+| `code` | `varchar(64)` | 否 |  | 模版Code |
+| `name` | `varchar(64)` | 是 |  | 模版名称 |
+| `remark` | `varchar(128)` | 是 |  | 模版描述 |
+| `content` | `varchar(5000)` | 是 |  | 模版内容 |
+| `language` | `varchar(128)` | 是 |  | 语言 |
+| `send_switch` | `int` | 否 |  | 发送开关 |
+| `create_user` | `bigint` | 是 |  | 创建人 |
+| `create_dept` | `bigint` | 是 |  | 创建部门 |
+| `create_time` | `datetime` | 是 |  | 创建时间 |
+| `update_time` | `datetime` | 是 |  | 修改时间 |
+| `update_user` | `bigint` | 是 |  | 修改人 |
+| `status` | `int` | 是 |  | 状态 |
+| `is_deleted` | `int` | 是 |  | 是否删除：关联字典yes_no |
+| `title` | `varchar(512)` | 是 |  |  |
+| `type` | `int` | 是 |  |  |

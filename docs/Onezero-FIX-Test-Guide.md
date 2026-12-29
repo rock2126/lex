@@ -24,7 +24,7 @@ mvn -s .mvn/settings.xml -pl trade-service/trade-core,trade-service/trade-market
 | 数量 | `qty` 表示手数。`contractSize` 必须为正。0.01 手乘以 100000，FIX `OrderQty(38)` 为 1000 |
 | 类型与时效 | 正价生成 Limit 并带 `Price(44)`，否则为 Market。oneZero 适配器两种类型均设置 `TimeInForce(59)=3`，即 IOC |
 | 成交关联 | 有 `legId` 的派单使用稳定的 `ClOrdID(11)`。部分成交后继续核对同一原始指令 |
-| 撤单 | 同一订单存在多条活动腿时，只有订单 ID 不能确定撤销目标。给出原 ClOrdID，并核对撤单报告 |
+| 撤单 | 同一订单有多条有效对冲指令时，用原 ClOrdID 指定要撤销的指令，并核对撤单报告 |
 | 迟到与重复 | 核对已成交量、预留量和剩余可平量。回报重放不得重复派发同一数量 |
 
 实现见 [StreamInitiator](../trade-quote-adapter/trade-quote-onezero/src/main/java/org/trade/market/onezero/market/StreamInitiator.java)、[HedgeFixTest](../trade-service/trade-market/src/test/java/org/trade/market/hedge/HedgeFixTest.java) 和[账本测试](../trade-service/trade-core/src/test/java/org/trade/core/service/HedgeFillLedgerTest.java)。

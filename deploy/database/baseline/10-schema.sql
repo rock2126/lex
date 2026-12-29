@@ -1753,6 +1753,28 @@ CREATE TABLE IF NOT EXISTS `agent_withdrawal_record` (
   KEY `idx_withdrawal_status_type` (`status`,`transaction_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='代理商钱包流水与提现记录表';
 
+CREATE TABLE IF NOT EXISTS `app_version_management` (
+  `id` bigint NOT NULL,
+  `name` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `platform` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `version_number` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `channel_number` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `device` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `status` tinyint NOT NULL,
+  `update_content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `download_url` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `blocked_regions` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `ab_control` tinyint(1) NOT NULL DEFAULT '0',
+  `remark` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `created_user` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `updated_user` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_app_release` (`channel_number`,`device`,`version_number`),
+  KEY `idx_app_version_time` (`create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE IF NOT EXISTS `blade_attach` (
   `id` bigint NOT NULL COMMENT '主键',
   `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '000000' COMMENT '租户ID',
@@ -1771,6 +1793,29 @@ CREATE TABLE IF NOT EXISTS `blade_attach` (
   `is_deleted` int DEFAULT NULL COMMENT '是否已删除',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='附件表';
+
+CREATE TABLE IF NOT EXISTS `blade_brand_setting` (
+  `id` bigint NOT NULL COMMENT 'Primary key (Snowflake ID)',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '000000' COMMENT 'Tenant ID',
+  `logo_light_url` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '' COMMENT 'Company light logo URL (72x80)',
+  `logo_dark_url` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '' COMMENT 'Company dark logo URL (72x80)',
+  `login_logo_url` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '' COMMENT 'Login page logo URL (96x96)',
+  `system_title` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'LEX CRM Manager' COMMENT 'Backoffice system title',
+  `light_theme_json` json NOT NULL COMMENT 'Light mode theme tokens JSON',
+  `dark_theme_json` json NOT NULL COMMENT 'Dark mode theme tokens JSON',
+  `im_brand_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'default' COMMENT 'Optional im-manager brand code',
+  `im_ai_enabled` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Optional im-manager AI toggle',
+  `updated_by_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Last updater display name',
+  `create_user` bigint DEFAULT NULL COMMENT 'Creator user ID',
+  `create_dept` bigint DEFAULT NULL COMMENT 'Creator dept ID',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Creation time',
+  `update_user` bigint DEFAULT NULL COMMENT 'Updater user ID',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Update time',
+  `status` int DEFAULT '1' COMMENT 'BladeX base status',
+  `is_deleted` int NOT NULL DEFAULT '0' COMMENT 'Logical delete flag (0=active, 1=deleted)',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_brand_setting_tenant` (`tenant_id`,`is_deleted`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='CRM Tenant Brand Settings';
 
 CREATE TABLE IF NOT EXISTS `blade_client` (
   `id` bigint NOT NULL COMMENT '主键',
@@ -1894,6 +1939,22 @@ CREATE TABLE IF NOT EXISTS `blade_dict_biz` (
   `is_deleted` int DEFAULT '0' COMMENT '是否已删除',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='业务字典表';
+
+CREATE TABLE IF NOT EXISTS `blade_email_channel` (
+  `id` bigint NOT NULL,
+  `channel_name` varchar(255) NOT NULL,
+  `channel_type_code` varchar(128) NOT NULL,
+  `config_info` longtext,
+  `create_user` bigint DEFAULT NULL,
+  `create_dept` bigint DEFAULT NULL,
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime DEFAULT NULL,
+  `status` int NOT NULL DEFAULT '1' COMMENT '1 disabled, 2 enabled',
+  `is_deleted` int NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_email_channel_list` (`is_deleted`,`create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS `blade_email_config` (
   `id` bigint NOT NULL COMMENT 'ID',
@@ -2058,9 +2119,94 @@ CREATE TABLE IF NOT EXISTS `blade_email_template` (
   `update_user` bigint DEFAULT NULL COMMENT '修改人',
   `status` int DEFAULT NULL COMMENT '状态',
   `is_deleted` int DEFAULT NULL COMMENT '是否删除：关联字典yes_no',
+  `title` varchar(512) DEFAULT NULL,
+  `type` int DEFAULT NULL,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE KEY `unique_code_language` (`code`,`language`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='邮件内容模版';
+
+CREATE TABLE IF NOT EXISTS `blade_email_template_language` (
+  `id` bigint NOT NULL,
+  `template_id` bigint NOT NULL,
+  `title` varchar(512) DEFAULT NULL,
+  `content` longtext,
+  `language` varchar(128) NOT NULL,
+  `remark` varchar(1024) DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_dept` bigint DEFAULT NULL,
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime DEFAULT NULL,
+  `status` int DEFAULT NULL,
+  `is_deleted` int NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_email_template_language` (`template_id`,`is_deleted`,`language`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `blade_firewall_config` (
+  `id` bigint NOT NULL COMMENT 'Primary key (Snowflake ID)',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '000000' COMMENT 'Tenant ID',
+  `block_message` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'Custom block message displayed to denied IPs',
+  `last_applied_at` datetime DEFAULT NULL COMMENT 'Timestamp when firewall rules were last applied',
+  `create_user` bigint DEFAULT NULL COMMENT 'Creator user ID',
+  `create_dept` bigint DEFAULT NULL COMMENT 'Creator dept ID',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Creation time',
+  `update_user` bigint DEFAULT NULL COMMENT 'Updater user ID',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Update time',
+  `status` int DEFAULT '1' COMMENT 'BladeX base status',
+  `is_deleted` int NOT NULL DEFAULT '0' COMMENT 'Logical delete flag (0=active, 1=deleted)',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_firewall_config_tenant` (`tenant_id`,`is_deleted`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='CRM Firewall Tenant Configuration';
+
+CREATE TABLE IF NOT EXISTS `blade_firewall_rule` (
+  `id` bigint NOT NULL COMMENT 'Primary key (Snowflake ID)',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '000000' COMMENT 'Tenant ID',
+  `action` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'ALLOW | DENY | ALWAYS_ALLOW',
+  `scope` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'CLIENT | ADMIN | ALL',
+  `ip_expression` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'Single IPv4, CIDR, or last-octet range',
+  `remark` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Rule remark',
+  `enabled` tinyint(1) NOT NULL DEFAULT '1' COMMENT 'Whether rule is enabled (1=true, 0=false)',
+  `rule_status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'PENDING_ADD' COMMENT 'ACTIVE | PENDING_ADD | PENDING_UPDATE | PENDING_DELETE',
+  `prev_action` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Snapshot action prior to pending draft',
+  `prev_scope` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Snapshot scope prior to pending draft',
+  `prev_ip_expression` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Snapshot IP expression prior to pending draft',
+  `prev_remark` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Snapshot remark prior to pending draft',
+  `prev_enabled` tinyint(1) DEFAULT NULL COMMENT 'Snapshot enabled flag prior to pending draft',
+  `created_by_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Creator display name',
+  `updated_by_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Updater display name',
+  `create_user` bigint DEFAULT NULL COMMENT 'Creator user ID',
+  `create_dept` bigint DEFAULT NULL COMMENT 'Creator dept ID',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Creation time',
+  `update_user` bigint DEFAULT NULL COMMENT 'Updater user ID',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Update time',
+  `status` int DEFAULT '1' COMMENT 'BladeX base status',
+  `is_deleted` int NOT NULL DEFAULT '0' COMMENT 'Logical delete flag (0=active, 1=deleted)',
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_firewall_rule_tenant_deleted` (`tenant_id`,`is_deleted`) USING BTREE,
+  KEY `idx_firewall_rule_tenant_status` (`tenant_id`,`rule_status`,`is_deleted`) USING BTREE,
+  KEY `idx_firewall_rule_scope_action` (`tenant_id`,`scope`,`action`,`is_deleted`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='CRM Firewall Rules';
+
+CREATE TABLE IF NOT EXISTS `blade_integration_setting` (
+  `id` bigint NOT NULL,
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `kind` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `name` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `payload` json NOT NULL,
+  `revision` int NOT NULL,
+  `published_payload` json DEFAULT NULL,
+  `published_revision` int DEFAULT NULL,
+  `published_at` datetime DEFAULT NULL,
+  `create_user` bigint NOT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint NOT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  `active_name` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci GENERATED ALWAYS AS (if((`is_deleted` = 0),`name`,NULL)) STORED,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_integration_name` (`tenant_id`,`kind`,`active_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS `blade_log_api` (
   `id` bigint NOT NULL COMMENT '编号',
@@ -2132,6 +2278,44 @@ CREATE TABLE IF NOT EXISTS `blade_log_usual` (
   `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='通用日志表';
+
+CREATE TABLE IF NOT EXISTS `blade_manager_api_key` (
+  `id` bigint NOT NULL COMMENT 'Primary key (Snowflake ID)',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '000000' COMMENT 'Tenant ID',
+  `name` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'API key name',
+  `key_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'MANAGER' COMMENT 'MANAGER | TRADING',
+  `key_status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED | DISABLED',
+  `remark` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Remark',
+  `secret_hash` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'SHA-256 hex digest of secret (never store plaintext)',
+  `masked_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'Masked key prefix/suffix for display',
+  `account_group_scope` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '*' COMMENT 'Wildcard expression for account group scope',
+  `allow_trade_request` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Whether trade requests are allowed',
+  `restrict_specific_accounts` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Whether restricted to specific accounts',
+  `allowed_account_ids` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci COMMENT 'Allowed account IDs expression',
+  `excluded_account_ids` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci COMMENT 'Excluded account IDs expression',
+  `symbol_group_scope` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '*' COMMENT 'Wildcard expression for symbol group scope',
+  `action_permissions_json` json DEFAULT NULL COMMENT 'Normalized action permissions matrix JSON',
+  `ip_whitelist_json` json DEFAULT NULL COMMENT 'Allowed IPv4/CIDR whitelist JSON array',
+  `webhook_url` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Optional callback webhook URL',
+  `created_by_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Creator display name',
+  `create_user` bigint DEFAULT NULL COMMENT 'Creator user ID',
+  `create_dept` bigint DEFAULT NULL COMMENT 'Creator dept ID',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Creation time',
+  `update_user` bigint DEFAULT NULL COMMENT 'Updater user ID',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Update time',
+  `status` int DEFAULT '1' COMMENT 'BladeX base status',
+  `is_deleted` int NOT NULL DEFAULT '0' COMMENT 'Logical delete flag (0=active, 1=deleted)',
+  `default_account_group` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `trade_instructions_json` json DEFAULT NULL,
+  `order_types_json` json DEFAULT NULL,
+  `allow_create_account` tinyint(1) NOT NULL DEFAULT '0',
+  `active_key_name` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci GENERATED ALWAYS AS (if((`is_deleted` = 0),`name`,NULL)) VIRTUAL,
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_manager_api_key_secret_hash` (`secret_hash`) USING BTREE,
+  UNIQUE KEY `uk_api_key_active_name` (`tenant_id`,`active_key_name`),
+  KEY `idx_manager_api_key_tenant_deleted` (`tenant_id`,`is_deleted`) USING BTREE,
+  KEY `idx_manager_api_key_tenant_status` (`tenant_id`,`key_status`,`is_deleted`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='CRM Manager API Keys';
 
 CREATE TABLE IF NOT EXISTS `blade_menu` (
   `id` bigint NOT NULL COMMENT '主键',
@@ -2420,6 +2604,7 @@ CREATE TABLE IF NOT EXISTS `blade_role` (
   `sort` int DEFAULT NULL COMMENT '排序',
   `role_alias` varchar(255) DEFAULT NULL COMMENT '角色别名',
   `is_deleted` int DEFAULT '0' COMMENT '是否已删除',
+  `remark` varchar(255) DEFAULT NULL COMMENT '角色说明',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='角色表';
 
@@ -2675,8 +2860,30 @@ CREATE TABLE IF NOT EXISTS `crm_client` (
   `kyc_auth_id` bigint DEFAULT NULL COMMENT 'KYC身份认证ID',
   `remark` varchar(255) DEFAULT NULL COMMENT '备注',
   `biz_token` varchar(256) DEFAULT NULL COMMENT 'bizToken',
+  `tags` json DEFAULT NULL COMMENT 'Manual CRM labels',
+  `registration_source` varchar(24) NOT NULL DEFAULT 'Other',
+  `client_type` varchar(16) NOT NULL DEFAULT 'PERSONAL',
+  `preferred_contact` varchar(16) DEFAULT NULL,
+  `wechat` varchar(64) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='客户';
+
+CREATE TABLE IF NOT EXISTS `crm_client_closure` (
+  `id` bigint NOT NULL,
+  `tenant_id` varchar(64) NOT NULL,
+  `client_id` bigint NOT NULL,
+  `requested_by` bigint NOT NULL,
+  `requested_at` datetime(3) NOT NULL,
+  `deadline` datetime(3) NOT NULL,
+  `state` varchar(12) NOT NULL,
+  `resolved_by` bigint DEFAULT NULL,
+  `resolved_at` datetime(3) DEFAULT NULL,
+  `active_client` bigint GENERATED ALWAYS AS ((case when (`state` = _utf8mb4'PENDING') then `client_id` else NULL end)) STORED,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_closure_pending` (`tenant_id`,`active_client`),
+  KEY `idx_closure_client` (`tenant_id`,`client_id`,`state`),
+  KEY `idx_closure_deadline` (`tenant_id`,`state`,`deadline`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS `crm_client_group` (
   `id` bigint NOT NULL COMMENT '主健ID',
@@ -3753,6 +3960,52 @@ CREATE TABLE IF NOT EXISTS `trade_account_group_symbols` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='交易账户组关联产品';
 
+CREATE TABLE IF NOT EXISTS `trade_automation_execution_log` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `rule_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `rule_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `trigger_event` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_group` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `matched` tinyint NOT NULL DEFAULT '0',
+  `action_summary` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'SUCCESS | PARTIAL_FAILED | FAILED | SKIPPED',
+  `error_message` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `duration_ms` int NOT NULL DEFAULT '0',
+  `executed_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_automation_log_tenant_time` (`tenant_id`,`is_deleted`,`executed_at`),
+  KEY `idx_automation_log_rule` (`tenant_id`,`is_deleted`,`rule_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Automation execution logs';
+
+CREATE TABLE IF NOT EXISTS `trade_automation_rule` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Rule name',
+  `enabled` tinyint NOT NULL DEFAULT '1',
+  `phase` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PHASE_1_ACCOUNT',
+  `trigger_event` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_group_wildcard` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `condition_tree_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Nested AND/OR AutomationConditionGroup JSON',
+  `actions_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'AutomationAction[] JSON',
+  `cooldown_sec` int NOT NULL DEFAULT '0',
+  `max_executions_per_account` int DEFAULT NULL,
+  `remark` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_automation_rule_tenant_event` (`tenant_id`,`is_deleted`,`trigger_event`,`enabled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Automation engine rules';
+
 CREATE TABLE IF NOT EXISTS `trade_bag_order` (
   `id` bigint NOT NULL COMMENT '订单号',
   `trade_account_id` bigint NOT NULL COMMENT '交易账户ID',
@@ -3859,6 +4112,42 @@ CREATE TABLE IF NOT EXISTS `trade_delay_user` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='交易延迟用户记录表';
 
+CREATE TABLE IF NOT EXISTS `trade_feedback` (
+  `id` bigint NOT NULL COMMENT 'Primary key (Snowflake)',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `client_id` bigint DEFAULT NULL COMMENT 'Client ID',
+  `client_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Client display name',
+  `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Feedback content',
+  `contact` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Client contact info',
+  `status` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING | REPLIED | ARCHIVED',
+  `reply_content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'Admin reply content',
+  `reply_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Admin operator name',
+  `reply_time` datetime DEFAULT NULL COMMENT 'Reply timestamp',
+  `create_user` bigint DEFAULT NULL COMMENT 'Creator user ID',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Created timestamp',
+  `update_user` bigint DEFAULT NULL COMMENT 'Updater user ID',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Updated timestamp',
+  `is_deleted` tinyint NOT NULL DEFAULT '0' COMMENT 'Soft delete flag (0=active,1=deleted)',
+  PRIMARY KEY (`id`),
+  KEY `idx_feedback_tenant_status` (`tenant_id`,`is_deleted`,`status`,`create_time`),
+  KEY `idx_feedback_tenant_client` (`tenant_id`,`is_deleted`,`client_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Client feedback records';
+
+CREATE TABLE IF NOT EXISTS `trade_guest_quote_config` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `account_group_path` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Real/FREE_QUOTE' COMMENT 'Default guest quote account group path',
+  `account_group_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Account group ID',
+  `updated_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_guest_quote_tenant` (`tenant_id`,`is_deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Guest default quote group config';
+
 CREATE TABLE IF NOT EXISTS `trade_hedge_allocation` (
   `lot_id` bigint NOT NULL,
   `close_fill_id` bigint NOT NULL,
@@ -3910,6 +4199,53 @@ CREATE TABLE IF NOT EXISTS `trade_hedge_lot` (
   KEY `idx_hedge_position` (`position_id`,`open_side`,`fill_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `trade_holding_fee_charge` (
+  `id` bigint NOT NULL COMMENT 'Charge ID',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `rule_id` bigint DEFAULT NULL COMMENT 'Holding fee rule ID',
+  `order_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Order ID',
+  `charge_date` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Charge date YYYY-MM-DD',
+  `amount` decimal(20,8) NOT NULL COMMENT 'Charge amount (negative)',
+  `currency` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'USD',
+  `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_holding_fee_charge_order` (`tenant_id`,`is_deleted`,`order_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Holding fee charge entries for refund preview';
+
+CREATE TABLE IF NOT EXISTS `trade_holding_fee_rule` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Rule name',
+  `status` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED | DISABLED',
+  `account_group_expression` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Account group wildcard expression',
+  `include_accounts` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'Included account IDs',
+  `exclude_accounts` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'Excluded account IDs',
+  `charge_mode` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'POINTS | BASE_CURRENCY | PROFIT_CURRENCY | MARGIN_CURRENCY | DEPOSIT_CURRENCY',
+  `exemption_days` int NOT NULL DEFAULT '0' COMMENT 'Exemption days before charging',
+  `charge_frequency_days` int NOT NULL DEFAULT '1' COMMENT 'Charge frequency in days',
+  `cumulative` tinyint NOT NULL DEFAULT '0' COMMENT 'Cumulative flag',
+  `weekday_coefficients_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'WeekdayCoefficientMap JSON',
+  `charge_time` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '00:00' COMMENT 'HH:mm',
+  `server_time_zone` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'UTC+0',
+  `skip_balance_check` tinyint NOT NULL DEFAULT '0',
+  `remark` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `symbols_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'HoldingFeeSymbolItem[] JSON',
+  `sort_order` int NOT NULL DEFAULT '0',
+  `created_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_holding_fee_tenant_sort` (`tenant_id`,`is_deleted`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Holding fee rules';
+
 CREATE TABLE IF NOT EXISTS `trade_holiday` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主健ID',
   `start_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '开始时间',
@@ -3922,6 +4258,23 @@ CREATE TABLE IF NOT EXISTS `trade_holiday` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='假期日历';
 
+CREATE TABLE IF NOT EXISTS `trade_hot_symbol` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `symbol` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Symbol code',
+  `alias` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Display alias',
+  `symbol_group_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Symbol group name',
+  `sort_order` int NOT NULL DEFAULT '0' COMMENT 'Display order',
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_hot_symbol_tenant_sort` (`tenant_id`,`is_deleted`,`sort_order`),
+  KEY `idx_hot_symbol_tenant_sym` (`tenant_id`,`is_deleted`,`symbol`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Ordered hot symbols list';
+
 CREATE TABLE IF NOT EXISTS `trade_inventory_fee_settlement` (
   `bag_order_id` bigint NOT NULL,
   `settlement_date` date NOT NULL,
@@ -3931,6 +4284,24 @@ CREATE TABLE IF NOT EXISTS `trade_inventory_fee_settlement` (
   `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`bag_order_id`,`settlement_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Atomic daily inventory accrual ledger; settlement date uses Asia/Shanghai';
+
+CREATE TABLE IF NOT EXISTS `trade_leverage_rule_set` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Rule set name',
+  `description` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Description',
+  `assigned_groups` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'Assigned account group paths',
+  `rules_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'LeverageSymbolRule[] JSON (<=20 tiers per rule)',
+  `sort_order` int NOT NULL DEFAULT '0' COMMENT 'Priority order',
+  `updated_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_leverage_rule_tenant_sort` (`tenant_id`,`is_deleted`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Floating leverage rule sets (max 30 per tenant)';
 
 CREATE TABLE IF NOT EXISTS `trade_listener_cache_sync` (
   `bag_order_id` bigint NOT NULL,
@@ -3943,6 +4314,162 @@ CREATE TABLE IF NOT EXISTS `trade_listener_cache_sync` (
   PRIMARY KEY (`bag_order_id`),
   KEY `idx_listener_sync_ready` (`available_at`,`lease_until`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Listener持仓缓存同步待办，成功后删除，失败重试';
+
+CREATE TABLE IF NOT EXISTS `trade_lp_gateway` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `gateway_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'TRADE | QUOTE | TRADE_QUOTE | SPLIT | DIVIDEND | SWAP',
+  `provider_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ONEZERO | LMAX | LEX | PRIME_XM | FIX_44 | CUSTOM',
+  `enabled` tinyint NOT NULL DEFAULT '1',
+  `priority` int NOT NULL DEFAULT '1',
+  `connection_status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'DISCONNECTED',
+  `trade_context_busy` tinyint NOT NULL DEFAULT '0',
+  `reconnect_latency_ms` int DEFAULT NULL,
+  `quote_latency_ms` int DEFAULT NULL,
+  `last_connected_at` datetime DEFAULT NULL,
+  `last_disconnected_at` datetime DEFAULT NULL,
+  `order_types_json` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `account_group_wildcard` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `symbol_wildcard` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `fix_params_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `symbol_mappings_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `reconnect_config_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `auto_sync_config_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `update_symbol_info_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `remark` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_lp_gateway_tenant_prio` (`tenant_id`,`is_deleted`,`priority`),
+  KEY `idx_lp_gateway_tenant_code` (`tenant_id`,`is_deleted`,`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LP Gateway configurations';
+
+CREATE TABLE IF NOT EXISTS `trade_lp_gateway_alert_config` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `monitor_timeout` tinyint NOT NULL DEFAULT '1',
+  `monitor_reject_rate` tinyint NOT NULL DEFAULT '1',
+  `window_type` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'MINUTES',
+  `window_size` int NOT NULL DEFAULT '5',
+  `min_success_rate_percent` decimal(10,4) NOT NULL DEFAULT '95.0000',
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_lp_gw_alert_tenant` (`tenant_id`,`is_deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LP Gateway alert rule config';
+
+CREATE TABLE IF NOT EXISTS `trade_lp_gateway_history` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `gateway_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `gateway_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `request_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `account_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `order_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `symbol` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `exec_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `order_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `volume` decimal(20,8) NOT NULL DEFAULT '0.00000000',
+  `customer_price` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `broker_price` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `fill_mode` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Market',
+  `execution_policy` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'IOC',
+  `expire_time` datetime DEFAULT NULL,
+  `trade_reason` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `comment` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `broker_order_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `broker_deal_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `filled_volume` decimal(20,8) NOT NULL DEFAULT '0.00000000',
+  `canceled_volume` decimal(20,8) NOT NULL DEFAULT '0.00000000',
+  `avg_fill_price` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `execution_time` datetime DEFAULT NULL,
+  `cancel_time` datetime DEFAULT NULL,
+  `latency_ms` int DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_lp_gw_hist_tenant_time` (`tenant_id`,`is_deleted`,`request_time`),
+  KEY `idx_lp_gw_hist_gw` (`tenant_id`,`is_deleted`,`gateway_id`,`symbol`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LP Gateway execution history';
+
+CREATE TABLE IF NOT EXISTS `trade_lp_gateway_log` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `gateway_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `gateway_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `level` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'INFO | WARN | ERROR',
+  `event_type` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `message` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `latency_ms` int DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_lp_gw_log_tenant_time` (`tenant_id`,`is_deleted`,`create_time`),
+  KEY `idx_lp_gw_log_gw` (`tenant_id`,`is_deleted`,`gateway_id`,`level`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LP Gateway event logs';
+
+CREATE TABLE IF NOT EXISTS `trade_lp_gateway_position` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `gateway_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `gateway_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `symbol` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `side` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'BUY | SELL',
+  `order_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'FILLED | UNFILLED',
+  `lots` decimal(20,8) NOT NULL DEFAULT '0.00000000',
+  `price` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `digits` int NOT NULL DEFAULT '5',
+  `calc_mode` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'FOREX',
+  `contract_size` decimal(24,8) NOT NULL DEFAULT '100000.00000000',
+  `tick_price` decimal(24,8) DEFAULT NULL,
+  `tick_size` decimal(24,8) DEFAULT NULL,
+  `usd_rate` decimal(24,8) NOT NULL DEFAULT '1.00000000',
+  `trade_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_lp_gw_pos_tenant` (`tenant_id`,`is_deleted`,`gateway_code`,`symbol`,`trade_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LP Gateway position orders';
+
+CREATE TABLE IF NOT EXISTS `trade_lp_gateway_symbol_task` (
+  `id` bigint NOT NULL COMMENT 'Task ID',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `gateway_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `gateway_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'PENDING | RUNNING | COMPLETED | STOPPED | FAILED',
+  `progress_percent` int NOT NULL DEFAULT '0',
+  `total_count` int NOT NULL DEFAULT '0',
+  `imported_new_count` int NOT NULL DEFAULT '0',
+  `updated_count` int NOT NULL DEFAULT '0',
+  `failed_count` int NOT NULL DEFAULT '0',
+  `message` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_lp_gw_sym_task` (`tenant_id`,`is_deleted`,`gateway_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='LP Gateway symbol sync/import tasks';
 
 CREATE TABLE IF NOT EXISTS `trade_lp_report_delivery` (
   `id` bigint NOT NULL AUTO_INCREMENT,
@@ -3987,6 +4514,45 @@ CREATE TABLE IF NOT EXISTS `trade_money_records` (
   PRIMARY KEY (`id`),
   KEY `idx_payment_order_type` (`order_no`,`type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='资金变更记录';
+
+CREATE TABLE IF NOT EXISTS `trade_open_account_setting` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `declarations_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'MultiLangText[] JSON',
+  `agreements_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'OpenAccountAgreementItem[] JSON',
+  `company_urls_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'CompanyUrlsConfig (10 URLs) JSON',
+  `filter_official_server_in_list` tinyint NOT NULL DEFAULT '0' COMMENT 'Filter official server flag',
+  `updated_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Last operator name',
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_open_acct_setting_tenant` (`tenant_id`,`is_deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Open account meta settings per tenant';
+
+CREATE TABLE IF NOT EXISTS `trade_open_account_type` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `environment` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'DEMO | REAL',
+  `islamic` tinyint NOT NULL DEFAULT '0' COMMENT 'Swap-free / Islamic flag',
+  `account_type_names_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'MultiLangText[] JSON',
+  `group_ids_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'String[] group IDs JSON',
+  `group_codes_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'String[] group codes JSON',
+  `default_opening_groups_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'CurrencyDefaultGroup[] JSON',
+  `leverages_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'String[] leverages JSON',
+  `default_leverage` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Default leverage value',
+  `initial_funds_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'InitialFundOption[] JSON',
+  `status` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED | DISABLED',
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_open_acct_type_tenant_env` (`tenant_id`,`is_deleted`,`environment`,`islamic`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Native Demo/Real account type configs';
 
 CREATE TABLE IF NOT EXISTS `trade_orders` (
   `id` bigint NOT NULL COMMENT '订单ID',
@@ -4038,6 +4604,99 @@ CREATE TABLE IF NOT EXISTS `trade_payment_posting` (
   PRIMARY KEY (`order_no`,`operation_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='支付资金操作幂等凭据，与余额变更同事务';
 
+CREATE TABLE IF NOT EXISTS `trade_price_stats` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `symbol` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `symbol_group` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `asset_class` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'FOREX | CFD | FUTURES | STOCK | CRYPTO',
+  `digits` int NOT NULL DEFAULT '5',
+  `adjustment_basis` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UNADJUSTED' COMMENT 'FORWARD | BACKWARD | UNADJUSTED',
+  `today_open` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `prev_close` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `last_price` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `today_high` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `today_low` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `today_volume` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `today_ticks` bigint NOT NULL DEFAULT '0',
+  `today_change` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `today_change_pct` decimal(16,4) NOT NULL DEFAULT '0.0000',
+  `today_amplitude_pct` decimal(16,4) NOT NULL DEFAULT '0.0000',
+  `prev_settlement` decimal(24,8) DEFAULT NULL,
+  `high_52w` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `low_52w` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `all_time_high` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `all_time_low` decimal(24,8) NOT NULL DEFAULT '0.00000000',
+  `return_5d` decimal(16,4) NOT NULL DEFAULT '0.0000',
+  `return_1m` decimal(16,4) NOT NULL DEFAULT '0.0000',
+  `return_6m` decimal(16,4) NOT NULL DEFAULT '0.0000',
+  `return_1y` decimal(16,4) NOT NULL DEFAULT '0.0000',
+  `return_5y` decimal(16,4) NOT NULL DEFAULT '0.0000',
+  `return_since_listing` decimal(16,4) NOT NULL DEFAULT '0.0000',
+  `return_ytd` decimal(16,4) NOT NULL DEFAULT '0.0000',
+  `max_drawdown_pct` decimal(16,4) NOT NULL DEFAULT '0.0000',
+  `max_drawdown_peak_date` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `max_drawdown_trough_date` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_price_stats_tenant_sym` (`tenant_id`,`is_deleted`,`symbol`,`adjustment_basis`),
+  KEY `idx_price_stats_tenant_class` (`tenant_id`,`is_deleted`,`asset_class`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Symbol price statistics (52W/ATH/returns/drawdown)';
+
+CREATE TABLE IF NOT EXISTS `trade_quote_sync_log` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `task_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `log_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `level` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'INFO | WARN | ERROR',
+  `tag` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `message` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `is_anomaly` tinyint NOT NULL DEFAULT '0',
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_quote_sync_log_task` (`tenant_id`,`is_deleted`,`task_id`,`log_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Quote sync execution logs';
+
+CREATE TABLE IF NOT EXISTS `trade_quote_sync_task` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `config_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `start_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `end_time` datetime DEFAULT NULL,
+  `status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'WAITING | SYNCING | SUCCESS | PARTIAL_SUCCESS | FAILED',
+  `server` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data_type` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'M1 | TICKS',
+  `mode` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'REPLACE | MERGE',
+  `from_time` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `to_time` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `only_quote_session` tinyint NOT NULL DEFAULT '0',
+  `symbol_summary` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `symbols_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'QuoteSyncSymbolRow[] JSON',
+  `total_symbols` int NOT NULL DEFAULT '0',
+  `success_symbols` int NOT NULL DEFAULT '0',
+  `failed_symbols` int NOT NULL DEFAULT '0',
+  `progress_percent` int NOT NULL DEFAULT '0',
+  `operator` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `error_summary` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_quote_sync_tenant_status` (`tenant_id`,`is_deleted`,`status`),
+  KEY `idx_quote_sync_tenant_time` (`tenant_id`,`is_deleted`,`start_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Quote sync history tasks (concurrency=1 per tenant)';
+
 CREATE TABLE IF NOT EXISTS `trade_records` (
   `id` bigint NOT NULL COMMENT '订单ID',
   `trade_account_id` bigint NOT NULL COMMENT '交易账户ID',
@@ -4062,6 +4721,57 @@ CREATE TABLE IF NOT EXISTS `trade_records` (
   `create_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='成交记录';
+
+CREATE TABLE IF NOT EXISTS `trade_routing_log` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `rule_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `rule_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `order_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `symbol` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `order_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `volume` decimal(20,8) NOT NULL DEFAULT '0.00000000',
+  `matched_action` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `target_gateway_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `dealer_priority` int DEFAULT NULL,
+  `delay_ms` int NOT NULL DEFAULT '0',
+  `status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ROUTED | FALLBACK | REJECTED',
+  `reason` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_routing_log_tenant_time` (`tenant_id`,`is_deleted`,`create_time`),
+  KEY `idx_routing_log_rule` (`tenant_id`,`is_deleted`,`rule_id`),
+  KEY `idx_routing_log_symbol` (`tenant_id`,`is_deleted`,`symbol`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Routing execution logs';
+
+CREATE TABLE IF NOT EXISTS `trade_routing_rule` (
+  `id` bigint NOT NULL COMMENT 'Primary key',
+  `tenant_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Tenant ID',
+  `name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Rule name',
+  `enabled` tinyint NOT NULL DEFAULT '1',
+  `priority` int NOT NULL DEFAULT '1' COMMENT 'Priority rank (1..32)',
+  `conditions_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'RoutingConditionItem[] JSON',
+  `action_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'GATEWAY | DEALER | INTERNAL_B_BOOK | REJECT',
+  `target_gateway_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `target_gateway_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `dealer_priority` int NOT NULL DEFAULT '0',
+  `delay_ms` int NOT NULL DEFAULT '0',
+  `price_mode` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'MARKET_PRICE',
+  `preprocessing_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'RoutingPreprocessingConfig JSON',
+  `remark` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `create_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_user` bigint DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted` tinyint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_routing_rule_tenant_prio` (`tenant_id`,`is_deleted`,`priority`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Order routing rules (max 32 per tenant)';
 
 CREATE TABLE IF NOT EXISTS `trade_symbol_conf` (
   `id` bigint NOT NULL COMMENT '主健ID',
@@ -4141,6 +4851,14 @@ CREATE TABLE IF NOT EXISTS `trade_websocket_client_info` (
   PRIMARY KEY (`id`) USING BTREE,
   KEY `tenant_id` (`tenant_id`,`is_deleted`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='客户端信息';
+
+CREATE TABLE IF NOT EXISTS `trade_weekly_schedule` (
+  `tenant_id` varchar(12) NOT NULL,
+  `time_zone` varchar(16) NOT NULL,
+  `sessions` json NOT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`tenant_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 SET NAMES 'utf8mb4' COLLATE 'utf8mb4_0900_ai_ci';
 
