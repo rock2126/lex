@@ -132,7 +132,7 @@ export default function FormItem({ formData, form }: IProps) {
         <div className="mt-10 w-[80%]">
           <div className="flex items-center">
             <span className="text-primary text-sm mr-4 font-extrabold">
-              <span className="text-[--ant-form-label-required-mark-color] text-sm pr-1 font-light">*</span>
+              <span className="text-red text-sm pr-1 font-light">*</span>
               <FormattedMessage id="mt.fudonggangganfengxiankongzhi" />
             </span>
             <ProFormSelect

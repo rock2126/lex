@@ -96,7 +96,6 @@ export const ThemeProvider = ({ children }: IProps): JSX.Element => {
       <ConfigProvider
         theme={{
           ...themeConfig.themeToken,
-          cssVar: true,
           algorithm: [themeMode === 'dark' ? darkAlgorithm : defaultAlgorithm, compactAlgorithm]
         }}
         warning={{ strict: false }}

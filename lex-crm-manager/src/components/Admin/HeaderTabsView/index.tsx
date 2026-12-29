@@ -68,6 +68,11 @@ function HeaderTabsView() {
           menu={{
             selectedKeys: [activeKey],
             items: moreItems,
+            style: {
+              maxHeight: 'calc(100dvh - var(--crm-header-height) - var(--crm-workspace-bar-height) - 12px)',
+              overflowY: 'auto',
+              overscrollBehavior: 'contain'
+            },
             onClick: ({ key }) => (key === 'all' || key === 'other' ? global.closeOpenMenuPath(key) : activate(key))
           }}
         >

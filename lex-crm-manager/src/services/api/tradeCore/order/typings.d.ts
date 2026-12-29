@@ -89,6 +89,7 @@ declare namespace Order {
      * V2.1.0 实体类型与字段差量审计
      */
     entityType?: 'position' | 'order' | 'deal'
+    dealDirection?: API.OrderInOut
     orderType?: string
     requestPrice?: string
     openPrice?: string

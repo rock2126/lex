@@ -171,6 +171,7 @@
 | `hedge_status` | `tinyint` | 是 |  | 对冲状态: 0=未对冲 1=已发送 2=成交 3=拒绝 4=部分成交 |
 | `lp_exec_price` | `decimal(20,6)` | 是 |  | LP 成交价格（FIX Tag 31） |
 | `lp_response` | `text` | 是 |  | LP 原始回报 JSON |
+| `request_price` | `decimal(26,10)` | 是 |  | 市价单提交时客户端报价，仅供展示 |
 
 ### trade_bag_order
 

@@ -103,6 +103,7 @@ test('deal edit maps to /api/trade-core/trade/tradeRecords/update with TradeReco
   const spec = buildOrderUpdateRequest({
     id: '30001',
     entityType: 'deal',
+    dealDirection: 'OUT',
     requestPrice: '2000.1',
     openPrice: '2000.2',
     volume: '0.5',
@@ -125,6 +126,23 @@ test('deal edit maps to /api/trade-core/trade/tradeRecords/update with TradeReco
       remark: 'deal fix'
     }
   })
+})
+
+test('execution edits follow the same entry and exit prices as the history table', () => {
+  const values = { id: '9', entityType: 'deal', openPrice: '48588.525' }
+  assert.deepEqual(buildOrderUpdateRequest({ ...values, dealDirection: 'IN' }).data, { id: '9', startPrice: '48588.525' })
+  for (const dealDirection of ['OUT', 'IN_OUT']) {
+    assert.deepEqual(buildOrderUpdateRequest({ ...values, dealDirection }).data, { id: '9', tradePrice: '48588.525' })
+  }
+  assert.equal(buildOrderUpdateRequest(values).supported, false)
+  assert.equal(buildOrderUpdateRequest({ ...values, dealDirection: 'IN', openPrice: '' }).supported, false)
+})
+
+test('a request price belongs to the order and cannot overwrite a deal cost basis', () => {
+  const input = { id: '9', entityType: 'deal', dealDirection: 'OUT', requestPrice: '234.00' }
+  assert.equal(buildOrderUpdateRequest(input).supported, false)
+  const note = buildOrderUpdateRequest({ ...input, remark: 'demo', auditDiffs: [{ field: 'remark', previousValue: '', newValue: 'demo' }] })
+  assert.deepEqual(note.data, { id: '9', remark: 'demo' })
 })
 
 test('unsupported fields return explicit unsupported response instead of calling non-existent endpoint', () => {

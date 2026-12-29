@@ -2,7 +2,9 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const test = require('node:test')
-const { theme } = require('antd')
+const { ConfigProvider, Pagination, Tabs, Tag, theme } = require('antd')
+const { createElement } = require('react')
+const { renderToStaticMarkup } = require('react-dom/server')
 const postcss = require('postcss')
 const ts = require('typescript')
 
@@ -60,6 +62,49 @@ for (const [mode, vars, config, algorithm] of [
     }
   })
 }
+
+test('light and dark tags, tabs and pagination stay isolated under the layout theme', () => {
+  const js = ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../src/context/themeProvider.tsx'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020, esModuleInterop: true }
+  }).outputText
+  const provider = {}
+  let mode = 'light'
+  const imports = {
+    '@/components/Base/BubbleSpinner': () => null,
+    '@/theme/theme.antd': require('../src/theme/theme.antd'),
+    '@/theme/theme.antd.dark': require('../src/theme/theme.antd.dark'),
+    '@/utils/antdWave': {},
+    '@/utils/storage': { STORAGE_GET_THEME: () => mode }
+  }
+  new Function('exports', 'require', js)(provider, (id) => imports[id] ?? require(id))
+  const render = (next) => {
+    mode = next
+    const view = createElement(
+      ConfigProvider,
+      { theme: { token: { colorPrimary: next === 'dark' ? '#93c5fd' : '#2563eb' } } },
+      createElement(Tag, { color: 'geekblue' }, 'Log'),
+      createElement(Tabs, {
+        items: [
+          { key: 'one', label: 'First' },
+          { key: 'two', label: 'Second' }
+        ]
+      }),
+      createElement(Pagination, { total: 40 })
+    )
+    const html = renderToStaticMarkup(createElement(provider.ThemeProvider, null, view))
+    return ['ant-tag', 'ant-tabs', 'ant-pagination'].map((name) => {
+      const classes = html.match(new RegExp('class="(' + name + ' [^"]*)"'))?.[1]
+      const styles = classes?.split(/\s+/)
+      const scope = styles?.find((item) => item.startsWith('css-var-')) ?? styles?.find((item) => item.startsWith('css-'))
+      assert.ok(scope, name)
+      return scope
+    })
+  }
+  const light = render('light')
+  const dark = render('dark')
+  assert.deepEqual(render('light'), light)
+  for (const scope of light) assert.ok(!dark.includes(scope), `shared scope ${scope}`)
+})
 
 test('CRM labels and help text omit the release marker', () => {
   const marker = /v2\.1\.0(?!\d)/i

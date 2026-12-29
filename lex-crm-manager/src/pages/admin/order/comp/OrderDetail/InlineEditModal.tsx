@@ -34,6 +34,7 @@ type InlineEditModalProps = {
   entityId: string
   entityKind: OrderEntityKind
   dealDirection?: 'IN' | 'OUT' | 'IN_OUT'
+  canEditLimitPrice?: boolean
   scale: number
   initialValues: OrderEditableValues & { tradingPnl?: string | number }
   onClose: () => void
@@ -45,6 +46,7 @@ export default function InlineEditModal({
   entityId,
   entityKind,
   dealDirection,
+  canEditLimitPrice,
   scale,
   initialValues,
   onClose,
@@ -129,8 +131,9 @@ export default function InlineEditModal({
       const payload: Order.UpdateOrder = {
         id: entityId,
         entityType: entityKind,
+        dealDirection,
         orderType: watchedValues.orderType ? String(watchedValues.orderType) : undefined,
-        requestPrice: watchedValues.requestPrice !== undefined ? String(watchedValues.requestPrice) : undefined,
+        requestPrice: canEditLimitPrice && watchedValues.requestPrice !== undefined ? String(watchedValues.requestPrice) : undefined,
         openPrice: watchedValues.openPrice !== undefined ? String(watchedValues.openPrice) : undefined,
         volume: watchedValues.volume !== undefined ? String(watchedValues.volume) : undefined,
         outVolume: watchedValues.outVolume !== undefined ? String(watchedValues.outVolume) : undefined,
@@ -272,7 +275,7 @@ export default function InlineEditModal({
           </Col>
           <Col span={8}>
             <Form.Item label={t('请求价', 'Request Price')} name="requestPrice">
-              <Input style={highlightStyle('requestPrice')} />
+              <Input readOnly={!canEditLimitPrice} style={highlightStyle('requestPrice')} />
             </Form.Item>
           </Col>
           <Col span={8}>

@@ -114,6 +114,7 @@ function Detail({ type }: IProps) {
     entityId: string
     entityKind: OrderEntityKind
     dealDirection?: 'IN' | 'OUT' | 'IN_OUT'
+    canEditLimitPrice?: boolean
     initialValues: OrderEditableValues & { tradingPnl?: string | number }
   } | null>(null)
   const [localOverrides, setLocalOverrides] = useState<Record<string, OrderEditableValues>>({})
@@ -306,6 +307,7 @@ function Detail({ type }: IProps) {
       setEditTarget({
         entityId,
         entityKind: 'order',
+        canEditLimitPrice: target.status === 'ENTRUST' && priceValue(target.limitPrice) !== undefined,
         initialValues: {
           orderType: String(override.orderType ?? target.buySell ?? 'buy').toLowerCase(),
           requestPrice: String(override.requestPrice ?? requestPrice(target) ?? ''),
@@ -712,6 +714,7 @@ function Detail({ type }: IProps) {
           entityId={editTarget.entityId}
           entityKind={editTarget.entityKind}
           dealDirection={editTarget.dealDirection}
+          canEditLimitPrice={editTarget.canEditLimitPrice}
           initialValues={editTarget.initialValues}
           scale={scale}
           onClose={() => setEditTarget(null)}

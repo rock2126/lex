@@ -20,7 +20,7 @@ const ORDER_EDIT_FIELDS = new Set(['requestPrice', 'volume', 'stopLoss', 'takePr
 
 const POSITION_ADMIN_FIELDS = new Set(['openPrice', 'volume', 'stopLoss', 'takeProfit', 'commission', 'swap', 'remark'])
 const ORDER_ADMIN_FIELDS = new Set(['requestPrice', 'openPrice', 'volume', 'stopLoss', 'takeProfit', 'commission', 'remark'])
-const DEAL_ADMIN_FIELDS = new Set(['requestPrice', 'openPrice', 'volume', 'commission', 'swap', 'remark'])
+const DEAL_ADMIN_FIELDS = new Set(['openPrice', 'volume', 'commission', 'swap', 'remark'])
 
 function hasValue(val: unknown): boolean {
   return val !== undefined && val !== null && String(val).trim() !== ''
@@ -155,8 +155,13 @@ export function buildOrderUpdateRequest(body: Order.UpdateOrder): OrderUpdateReq
   }
 
   const data: Record<string, unknown> = { id: body.id }
-  if (changedFields.includes('requestPrice') && hasValue(body.requestPrice)) data.startPrice = body.requestPrice
-  if (changedFields.includes('openPrice') && hasValue(body.openPrice)) data.tradePrice = body.openPrice
+  if (changedFields.includes('openPrice')) {
+    const direction = body.dealDirection
+    if (!hasValue(body.openPrice) || (direction !== 'IN' && direction !== 'OUT' && direction !== 'IN_OUT')) {
+      return { supported: false, unsupportedFields: ['openPrice'], msg: 'A deal price requires a price and an execution direction.' }
+    }
+    data[direction === 'IN' ? 'startPrice' : 'tradePrice'] = body.openPrice
+  }
   if (changedFields.includes('volume') && hasValue(body.volume)) data.tradingVolume = body.volume
   if (changedFields.includes('commission') && hasValue(body.commission)) data.handlingFees = body.commission
   if (changedFields.includes('swap') && hasValue(body.swap)) data.interestFees = body.swap
