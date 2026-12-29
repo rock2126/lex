@@ -16,13 +16,17 @@
  */
 package org.springblade.system.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -77,6 +81,12 @@ public class Role implements Serializable {
 	 */
 	@Schema(description = "角色别名")
 	private String roleAlias;
+
+	@Schema(description = "角色说明")
+	@Size(max = 255, message = "角色说明最多 255 个字符")
+	@TableField(select = false, updateStrategy = FieldStrategy.NOT_NULL)
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	private String remark;
 
 	/**
 	 * 是否已删除

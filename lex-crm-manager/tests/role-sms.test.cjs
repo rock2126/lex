@@ -8,6 +8,7 @@ function loadTsModule(filePath, mockRequire) {
   const transpiled = ts.transpileModule(source, {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
       target: ts.ScriptTarget.ES2020,
       esModuleInterop: true
     }
@@ -184,6 +185,18 @@ test('buildRoleSubmitPayload trims values and preserves string identifiers', () 
   assert.equal(updated.id, '9007199254740999')
   assert.equal(updated.roleAlias, 'risk_lead')
   assert.equal(updated.sort, 5)
+  assert.equal(Object.hasOwn(updated, 'remark'), false)
+  assert.equal(roleHelpers.buildRoleSubmitPayload({ roleName: '高级风控', remark: '  ' }, updated).remark, '')
+})
+
+test('role description shows the saved remark and never substitutes the parent name', () => {
+  const { getRoleColumns } = loadTsModule('src/pages/admin/role/tableConfig.tsx')
+  const column = getRoleColumns().find((item) => item.dataIndex === 'remark')
+  const rows = roleHelpers.flattenRoleTree([
+    { id: '100', parentName: '顶级', children: [{ id: '101', parentName: 'DEMO', remark: '' }] },
+    { id: '102', parentName: '顶级', remark: '风控审核' }
+  ])
+  assert.deepEqual(rows.map((row) => column.renderText(row.remark, row)), ['—', '—', '风控审核'])
 })
 
 test('role API service targets blade-system /role/* and /menu/* endpoints', async () => {

@@ -245,7 +245,7 @@ const EditableTable = <T extends Record<string, any>, U extends ParamsType>(
   const tableClassName = useEmotionCss(({ token }) => {
     return {
       '.ant-table-thead >tr>th': {
-        background: hiddenHeaderBg ? '#fff !important' : ''
+        background: hiddenHeaderBg ? 'var(--crm-surface) !important' : ''
       },
       // 去掉表格边框线，重新定义新的
       '.ant-table-container': {
@@ -261,8 +261,8 @@ const EditableTable = <T extends Record<string, any>, U extends ParamsType>(
   })
 
   const borderColorName = {
-    weak: '#D9DDE3',
-    light: '#f0f0f0'
+    weak: 'var(--crm-border)',
+    light: 'var(--divider-line-color)'
   }[borderColor]
 
   // 定义表格边框线，因没有圆角
@@ -271,7 +271,7 @@ const EditableTable = <T extends Record<string, any>, U extends ParamsType>(
       // 把表格最后一行的底部线条删除
       '.ant-table-tbody > .ant-table-row:last-child > td': {
         borderBottom: 'none !important',
-        borderColor: '#f0f0f0 !important'
+        borderColor: 'var(--divider-line-color) !important'
       },
       '.ant-table-tbody > .ant-table-row > td:last-child': {
         borderRight: 'none !important'

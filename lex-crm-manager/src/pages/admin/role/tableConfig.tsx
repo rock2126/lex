@@ -65,7 +65,7 @@ export function getRoleColumns(): ProColumns<RoleTableRow>[] {
       hideInSearch: true,
       ellipsis: true,
       width: 240,
-      renderText: (_: string | undefined, record: RoleTableRow) => record.remark || record.parentName || '—'
+      renderText: (value: string | undefined) => value || '—'
     }
   ]
 }

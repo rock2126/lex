@@ -118,6 +118,7 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
   return {
     ...initialState?.settings,
     navTheme: isDark ? 'realDark' : 'light',
+    colorPrimary: activePalette.textSelected,
     token: {
       header: {
         colorBgHeader: activePalette.header,

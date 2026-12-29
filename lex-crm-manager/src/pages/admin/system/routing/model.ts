@@ -53,7 +53,7 @@ export const ROUTING_BATCH1_FIELDS: readonly RoutingFieldDefinition[] = [
     field: 'depositCurrency',
     label: '存款货币',
     group: 'ACCOUNT',
-    tooltip: '包含 V2.1.0 分币（USC/EUC/GBC/CHC/AUC/CAC 等）与主币种',
+    tooltip: '包含分币（USC/EUC/GBC/CHC/AUC/CAC 等）与主币种',
     valueType: 'CURRENCY',
     operators: ['EQ', 'NEQ', 'IN', 'NOT_IN'],
     options: ALL_CURRENCIES.map((c) => ({ label: c, value: c }))

@@ -43,10 +43,11 @@ IM 表、客服工作台菜单、默认知识条目、`trade-agent` 表与同步
 
 ## 基线后的迁移
 
-`baseline/` 固定在 v15。初始化和既有库登记都不会自动执行以下脚本。部署对应版本前，先查目标库实际结构和变更记录。保留数据备份，按缺失项安排迁移。下表列出 2026 年 12 月 28 日的变化。
+`baseline/` 固定在 v15。初始化和既有库登记都不会自动执行以下脚本。部署对应版本前，先查目标库实际结构和变更记录。保留数据备份，按缺失项安排迁移。
 
 | 功能 | 迁移和验证点 |
 | --- | --- |
+| CRM 角色说明 | 新库和既有库均在启动新版 `blade-system` 前执行[角色说明迁移](migrations/20261229-role-remark.sql)。核对 `bladex.blade_role.remark` 为可空的 `VARCHAR(255)`。脚本可重复执行，回退应用时保留此列。 |
 | 交易规则和行情 | 在启动新版 trade-core 和 trade-market 前，对 bladex 执行 [交易与行情表](../sql/V20261228_02__trade_crm_parity.sql)。核对路由、账户自动化、持仓费、分层杠杆、网关与同步表。已有启用规则在下次匹配时直接执行，不补跑历史事件。 |
 | 每周工作时段 | 在启动新版 trade-core 之前，对新库与已升级库的 bladex 执行 [每周时段迁移](migrations/20261229-weekly-trade-schedule.sql)。脚本不写入默认时段。未迁移时保留原交易时段校验并拒绝保存新周计划，迁移后重启服务。 |
 | CRM 客户资料 | [crm-profile](migrations/20261228-crm-profile.sql) 给 `crm_client` 增加 `tags`、`registration_source`、`client_type`、`preferred_contact`、`wechat`。这是一次性 `ALTER TABLE`，执行前检查全部五列，避免重复执行 |

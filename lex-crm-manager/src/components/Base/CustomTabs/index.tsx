@@ -22,14 +22,14 @@ export default function Tabs({ onChange, items, activeKey }: IProps) {
   }, [activeKey, items])
 
   return (
-    <div className="flex rounded-[26px] border-[0.5px] border-[#dadada] p-[1px]">
+    <div className="flex rounded-[26px] border-[0.5px] border-primary p-[1px]">
       {items.map((item, idx) => {
         const isActive = item.key === current
         return (
           <div
             className={cn(
               'cursor-pointer py-[6px] hover:text-gray',
-              isActive ? 'rounded-[26px] bg-gray-120 text-gray' : 'text-[#9c9c9c]',
+              isActive ? 'rounded-[26px] bg-subtle text-gray' : 'text-weak',
               isZh ? 'px-[26px]' : 'px-[7px]'
             )}
             onClick={() => {

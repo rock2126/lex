@@ -102,7 +102,7 @@ public class ClientGroupApiController extends BladeController {
 		else
 			queryWrapper.ne("id", clientGroup.getId());
 		Assert.isTrue(clientGroupService.count(queryWrapper) == 0, I18nUtil.language("crm.client_code_repeat"));
-		return R.status(clientGroupService.saveOrUpdate(clientGroup));
+		return R.status(clientGroupService.saveConfiguredGroup(clientGroup));
 	}
 	/**
 	 * 客户用户组 删除

@@ -242,7 +242,7 @@ export default function GatewayManagerPage() {
       render: (_, row) => (
         <div>
           <div style={{ fontWeight: 500 }}>{row.name}</div>
-          <div style={{ fontSize: 12, color: '#8c8c8c' }}>{row.code}</div>
+          <div style={{ fontSize: 12, color: 'var(--color-text-weak)' }}>{row.code}</div>
         </div>
       )
     },
@@ -309,7 +309,14 @@ export default function GatewayManagerPage() {
             组: {row.accountGroupWildcard || '*'}
           </div>
           <div
-            style={{ fontSize: 12, maxWidth: 195, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#8c8c8c' }}
+            style={{
+              fontSize: 12,
+              maxWidth: 195,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              color: 'var(--color-text-weak)'
+            }}
           >
             品种: {row.symbolWildcard || '*'}
           </div>

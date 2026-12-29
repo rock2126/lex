@@ -14,6 +14,7 @@ import { message } from '@/utils/message'
 import Base from './form/Base'
 import FundConfig from './form/FundConfig'
 import TradeConfig from './form/TradeConfig'
+import { type GroupForm, groupPayload } from './groups'
 
 export default function AddAndEdit() {
   const [isPending, startTransition] = useTransition() // 切换内容，不阻塞渲染，提高整体响应性
@@ -58,7 +59,8 @@ export default function AddAndEdit() {
   })
 
   const { loading, data, run } = useRequest(getClientGroupDetail, { manual: true })
-  const info = data?.data || {}
+  const info = useMemo(() => data?.data || {}, [data])
+  const [hasReal, setHasReal] = useState(false)
 
   useEffect(() => {
     if (id) {
@@ -87,15 +89,8 @@ export default function AddAndEdit() {
 
               // 表单校验成功
               if (formData) {
-                const { realAccountGroupId, demoAccountGroupId, ...rest } = formData as any
-                const accountGroupId = [...(realAccountGroupId || []), ...(demoAccountGroupId || [])].join(',')
                 setSaveLoading(true)
-                // @ts-ignore
-                const res = await submitClientGroup({
-                  ...rest,
-                  id: info?.id,
-                  accountGroupId
-                })
+                const res = await submitClientGroup({ ...groupPayload(formData as GroupForm), id: info.id })
                 if (res.success) {
                   message.info(intl.formatMessage({ id: 'common.saveSuccess' }))
                   history.back()
@@ -124,12 +119,7 @@ export default function AddAndEdit() {
               const Component = item.component
               return (
                 <Hidden show={activeKey === item.key} key={idx}>
-                  {useMemo(
-                    () => (
-                      <Component ref={item.ref} initialValues={info} />
-                    ),
-                    [info]
-                  )}
+                  <Component ref={item.ref} initialValues={info} hasReal={hasReal} onRealChange={setHasReal} />
                 </Hidden>
               )
             })}

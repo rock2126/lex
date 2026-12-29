@@ -8,13 +8,14 @@ import ProFormSelect from '@/components/Admin/Form/ProFormSelect'
 import { getFundsMethodPageList } from '@/services/api/wallet'
 
 type IProps = {
+  hasReal: boolean
   style?: React.CSSProperties
   onFieldsChange?: (changedFields: any, allFields: any) => void
   onValuesChange?: (values: any) => void
   initialValues?: any
 }
 
-export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValues }: IProps, ref) => {
+export default forwardRef(({ hasReal, style, onFieldsChange, onValuesChange, initialValues }: IProps, ref) => {
   const intl = useIntl()
   const [formData, setFormData] = useState<any>({})
   const [form] = Form.useForm()
@@ -28,8 +29,6 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
   const payWayOptions = (depositWayRes?.data?.records || []).map((item) => ({ label: item.channelRevealName, value: item.id }))
   const withdrawalWayOptions = (withdrawalWayRes?.data?.records || []).map((item) => ({ label: item.channelRevealName, value: item.id }))
 
-  console.log('payWayOptions', payWayOptions)
-  console.log('withdrawalWayOptions', withdrawalWayOptions)
   useImperativeHandle(ref, () => {
     return form
   })
@@ -40,9 +39,10 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
   }, [initialValues])
 
   useEffect(() => {
+    if (!hasReal) return
     runDepositWay({ fundsType: 'DEPOSIT', current: 1, size: 1000, language })
     runWithdrawalWay({ fundsType: 'WITHDRAWAL', current: 1, size: 1000, language })
-  }, [language])
+  }, [hasReal, language])
 
   return (
     <Form
@@ -61,6 +61,7 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
       onFieldsChange={(changedFields, allFields) => {
         onFieldsChange?.(changedFields, allFields)
       }}
+      disabled={!hasReal}
       initialValues={initialValues}
       form={form}
       layout="vertical"
@@ -71,7 +72,7 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
           <div className="text-lg font-semibold mb-4">
             <FormattedMessage id="mt.rujinqudao" />
           </div>
-          <ProFormSelect name="payWay" options={payWayOptions} label={intl.formatMessage({ id: 'mt.rujinqudao' })} />
+          <ProFormSelect name="payWay" required={hasReal} options={payWayOptions} label={intl.formatMessage({ id: 'mt.rujinqudao' })} />
         </div>
         <div>
           <div className="text-lg font-semibold mb-4">

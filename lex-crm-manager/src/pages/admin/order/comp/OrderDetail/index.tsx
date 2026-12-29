@@ -405,7 +405,7 @@ function Detail({ type }: IProps) {
         <Space>
           {info && (
             <Button icon={<EditOutlined />} onClick={() => openInlineEdit('position')}>
-              {t('修改持仓 (V2.1.0)', 'Edit Position (V2.1.0)')}
+              {t('修改持仓', 'Edit Position')}
             </Button>
           )}
           {selectedDeal && (
@@ -648,7 +648,7 @@ function Detail({ type }: IProps) {
                   auditEntries.length > 0 ? (
                     <div className="flex flex-col gap-3">
                       {auditEntries.map((entry) => (
-                        <div key={entry.id} className="rounded-lg border border-gray-200 p-3 bg-gray-50/50">
+                        <div key={entry.id} className="rounded-lg border border-gray-200 p-3 bg-subtle">
                           <div className="flex items-center justify-between text-xs text-gray-500 mb-2">
                             <Space>
                               <Tag color="blue">

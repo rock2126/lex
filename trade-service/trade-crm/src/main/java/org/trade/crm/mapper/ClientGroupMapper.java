@@ -18,6 +18,8 @@ package org.trade.crm.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.trade.crm.entity.ClientGroupEntity;
 import org.trade.crm.vo.ClientGroupVO;
 
@@ -30,6 +32,13 @@ import java.util.List;
  * @since 2024-05-20
  */
 public interface ClientGroupMapper extends BaseMapper<ClientGroupEntity> {
+
+	@Select("""
+		select is_simulate from trade_account_group
+		where is_deleted = 0 and status = '1' and is_simulate in (0, 1)
+			and find_in_set(id, #{ids})
+		""")
+	List<Boolean> enabledGroupTypes(@Param("ids") String ids);
 
 	/**
 	 * 自定义分页

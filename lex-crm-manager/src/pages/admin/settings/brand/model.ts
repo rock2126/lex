@@ -57,6 +57,18 @@ export function isValidHexColor(value: string): boolean {
   return HEX_COLOR_REGEX.test(value.trim())
 }
 
+export function previewLabelColor(background: string): string {
+  if (!isValidHexColor(background)) return 'inherit'
+  const raw = background.trim().slice(1)
+  const hex = raw.length === 3 ? [...raw].map((digit) => digit + digit).join('') : raw
+  const [r, g, b] = [0, 2, 4].map((offset) => {
+    const value = parseInt(hex.slice(offset, offset + 2), 16) / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  })
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? '#000000' : '#ffffff'
+}
+
 export interface BrandValidationResult {
   valid: boolean
   message?: string

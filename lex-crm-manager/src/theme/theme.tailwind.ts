@@ -126,12 +126,27 @@ export default {
     // ======== 使用css变量，方便切换主题，使用方法：text-primary ==============
     // 主题文字变量
     textColor: {
+      gray: {
+        400: 'var(--color-text-weak)',
+        450: 'var(--color-text-weak)',
+        500: 'var(--color-text-weak)',
+        550: 'var(--color-text-weak)',
+        600: 'var(--color-text-secondary)',
+        700: 'var(--color-text-primary)',
+        900: 'var(--color-text-primary)'
+      },
+      green: { 600: 'var(--color-green)', 700: 'var(--color-green)' },
+      red: { 500: 'var(--color-red)', 600: 'var(--color-red)', 650: 'var(--color-red)', 700: 'var(--color-red)' },
+      blue: { 500: 'var(--color-blue)', 600: 'var(--color-blue)' },
+      yellow: { 550: 'var(--color-yellow)', 560: 'var(--color-yellow)', 600: 'var(--color-yellow)' },
+      amber: { 600: 'var(--color-yellow)' },
       primary: `var(--color-text-primary,${ThemeVarsConst['--color-text-primary']})`, // 多写一个默认值，为了让编辑器识别颜色变量
       secondary: `var(--color-text-secondary,${ThemeVarsConst['--color-text-secondary']})`,
       weak: `var(--color-text-weak,${ThemeVarsConst['--color-text-weak']})`
     },
     // 主题背景颜色变量
     backgroundColor: {
+      subtle: 'var(--crm-surface-subtle)',
       primary: `var(--bg-primary,${ThemeVarsConst['--bg-primary']})` // 页面背景颜色
     },
     boxShadow: {

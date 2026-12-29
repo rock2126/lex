@@ -29,6 +29,8 @@ import org.trade.crm.vo.detail.ClientGroupDetailVO;
  * @since 2024-05-20
  */
 public interface IClientGroupService extends BaseService<ClientGroupEntity> {
+	boolean saveConfiguredGroup(ClientGroupEntity group);
+
 	/**
 	 * 自定义分页
 	 *

@@ -137,7 +137,7 @@ export default function QuoteSourceSelectFormItem({ form, initialValues }: IProp
             }}
           >
             <div className="flex items-center">
-              <span className="rounded bg-brand text-white px-[6px] py-[3px] text-xs">
+              <span className="rounded bg-[var(--btn-primary)] text-white px-[6px] py-[3px] text-xs">
                 <FormattedMessage id="mt.tuijian" />
               </span>
               {/* {recommandItemImgUrl && (

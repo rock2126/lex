@@ -350,7 +350,7 @@ export default function TradeOverviewPage() {
                           title="总盈亏 (USD)"
                           value={formatDecimal(historyTotals.profit)}
                           valueStyle={{
-                            color: Number(historyTotals.profit) >= 0 ? '#3f8600' : '#cf1322'
+                            color: Number(historyTotals.profit) >= 0 ? 'var(--color-green)' : 'var(--color-red)'
                           }}
                         />
                       </Col>
@@ -368,7 +368,7 @@ export default function TradeOverviewPage() {
                           title="浮动盈亏 (USD)"
                           value={formatDecimal(liveFloatingPnl)}
                           valueStyle={{
-                            color: Number(liveFloatingPnl) >= 0 ? '#3f8600' : '#cf1322'
+                            color: Number(liveFloatingPnl) >= 0 ? 'var(--color-green)' : 'var(--color-red)'
                           }}
                         />
                       </Col>
@@ -391,7 +391,7 @@ export default function TradeOverviewPage() {
                         <Statistic
                           title="交易盈亏 (USD)"
                           value={historyTotals.profit}
-                          valueStyle={{ color: Number(historyTotals.profit) >= 0 ? '#3f8600' : '#cf1322' }}
+                          valueStyle={{ color: Number(historyTotals.profit) >= 0 ? 'var(--color-green)' : 'var(--color-red)' }}
                         />
                       </Col>
                       <Col xs={12} sm={6}>

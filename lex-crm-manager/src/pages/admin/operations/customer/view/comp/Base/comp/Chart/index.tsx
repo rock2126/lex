@@ -39,7 +39,7 @@ export default function Chart() {
             label={intl.formatMessage({ id: 'mt.jiaoyizhanghu' })}
             options={accountOptions}
             width={180}
-            fieldProps={{ size: 'middle', bordered: false, style: { background: '#fff' } }}
+            fieldProps={{ size: 'middle', bordered: false, style: { background: 'var(--crm-surface)' } }}
             className="!mb-4"
           />
         </div>

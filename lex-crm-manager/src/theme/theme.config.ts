@@ -107,8 +107,8 @@ export const colorBrandPrimary = blue['700']
 
 // 文字
 export const colorTextPrimary = gray['900']
-export const colorTextSecondary = gray['600']
-export const colorTextWeak = gray['500']
+export const colorTextSecondary = '#475569'
+export const colorTextWeak = '#56657a'
 
 // 其他
 export const bgColorBase = '#f8fafc'
@@ -192,12 +192,12 @@ export const ThemeVarsConst = {
   '--crm-tab-hover': '#f1f5f9',
   '--crm-tab-active-bg': '#eff6ff',
   '--crm-tab-active-border': '#bfdbfe',
-  '--crm-action-color': '#2563eb',
+  '--crm-action-color': '#1d4ed8',
   '--crm-action-bg': 'rgba(37, 99, 235, 0.07)',
   '--crm-action-border': 'rgba(37, 99, 235, 0.24)',
   '--crm-action-hover-color': '#1d4ed8',
   '--crm-action-hover-bg': 'rgba(37, 99, 235, 0.14)',
-  '--crm-danger-color': '#dc2626',
+  '--crm-danger-color': '#b91c1c',
   '--crm-danger-bg': 'rgba(220, 38, 38, 0.07)',
   '--crm-danger-border': 'rgba(220, 38, 38, 0.24)',
   '--crm-danger-hover-color': '#b91c1c',
@@ -230,10 +230,10 @@ export const ThemeVarsConst = {
 
   // 默认颜色
   '--color-gray': gray['900'], // 默认全局黑
-  '--color-green': green['700'], // 默认全局绿
-  '--color-red': red['600'], // 默认全局红
+  '--color-green': '#047857', // 默认全局绿
+  '--color-red': '#b91c1c', // 默认全局红
   '--color-blue': blue['700'], // 默认全局蓝
-  '--color-yellow': yellow['600'], // 默认全局黄
+  '--color-yellow': '#92400e', // 默认全局黄
   '--color-white': colorWhite, // 默认全局白
 
   // 灰色系
@@ -270,7 +270,7 @@ const ThemeDarkVarsConst = {
   // '--color-text-light': colorTextLight, // 文字-第二色-衍生色3
 
   // button
-  '--btn-primary': blue['500'], // 按钮主色
+  '--btn-primary': colorBrandPrimary, // 按钮主色
   '--btn-default-border': gray['656'], // 默认按钮边框
   '--btn-disabled-bg': gray['651'], // 禁用背景色
   '--btn-disabled-text-color': gray['500'], // 禁用按钮文字颜色
@@ -354,7 +354,9 @@ const ThemeDarkVarsConst = {
   // 默认颜色
   '--color-gray': gray['95'], // 默认全局黑
   '--color-green': green['600'], // 全局绿
-  '--color-red': red['650'] // 全局红
+  '--color-red': '#fca5a5', // 全局红
+  '--color-blue': blue['400'],
+  '--color-yellow': '#fbbf24'
 }
 
 const setRootVars = (themeVars: any) => {

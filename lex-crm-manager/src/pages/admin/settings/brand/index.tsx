@@ -14,6 +14,7 @@ import {
   DEFAULT_BRAND_SETTINGS,
   generateBrandThemeCss,
   isValidHexColor,
+  previewLabelColor,
   validateBrandLogoFile,
   validateBrandSettings
 } from './model'
@@ -156,7 +157,7 @@ export default function BrandSettingsPage() {
             type="warning"
             showIcon
             message="品牌设置后端接口待接入（Wave-3 `/api/blade-system/brand/*` 返回 404）"
-            description="支持 V2.1.0 品牌配置（浅/深色公司 LOGO 72×80、登录页 LOGO 96×96、后台名称、浅/深色主题变量及实时预览，并可联动 im-manager `/desk/brand`）。保存操作保持失败关闭。"
+            description="支持品牌配置（浅/深色公司 LOGO 72×80、登录页 LOGO 96×96、后台名称、浅/深色主题变量及实时预览，并可联动 im-manager `/desk/brand`）。保存操作保持失败关闭。"
           />
         ) : backendError ? (
           <Alert type="error" showIcon message={backendError} />
@@ -169,7 +170,7 @@ export default function BrandSettingsPage() {
               title={
                 <Space>
                   <BgColorsOutlined />
-                  <span>V2.1.0 品牌设置</span>
+                  <span>品牌设置</span>
                 </Space>
               }
               extra={
@@ -210,8 +211,12 @@ export default function BrandSettingsPage() {
                             style={{
                               height: 88,
                               borderRadius: 8,
-                              border: '1px dashed #d9d9d9',
-                              background: item.key === 'logoDarkUrl' ? '#141414' : '#fafafa',
+                              border: '1px dashed var(--crm-border)',
+                              background: config[item.key]
+                                ? item.key === 'logoDarkUrl'
+                                  ? '#141414'
+                                  : '#fafafa'
+                                : 'var(--crm-surface-subtle)',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -266,7 +271,13 @@ export default function BrandSettingsPage() {
                               type="color"
                               value={isValidHexColor(value) ? value : '#1677ff'}
                               onChange={(e) => updateThemeToken('lightTheme', field.key, e.target.value)}
-                              style={{ width: 36, height: 32, border: '1px solid #d9d9d9', borderRadius: '6px 0 0 6px', padding: 2 }}
+                              style={{
+                                width: 36,
+                                height: 32,
+                                border: '1px solid var(--crm-border)',
+                                borderRadius: '6px 0 0 6px',
+                                padding: 2
+                              }}
                             />
                             <Input value={value} onChange={(e) => updateThemeToken('lightTheme', field.key, e.target.value)} />
                           </Space.Compact>
@@ -288,7 +299,13 @@ export default function BrandSettingsPage() {
                               type="color"
                               value={isValidHexColor(value) ? value : '#1668dc'}
                               onChange={(e) => updateThemeToken('darkTheme', field.key, e.target.value)}
-                              style={{ width: 36, height: 32, border: '1px solid #d9d9d9', borderRadius: '6px 0 0 6px', padding: 2 }}
+                              style={{
+                                width: 36,
+                                height: 32,
+                                border: '1px solid var(--crm-border)',
+                                borderRadius: '6px 0 0 6px',
+                                padding: 2
+                              }}
                             />
                             <Input value={value} onChange={(e) => updateThemeToken('darkTheme', field.key, e.target.value)} />
                           </Space.Compact>
@@ -367,7 +384,7 @@ export default function BrandSettingsPage() {
                         height: 28,
                         borderRadius: 6,
                         background: activeTheme.brandPrimary,
-                        color: '#fff',
+                        color: previewLabelColor(activeTheme.brandPrimary),
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -393,7 +410,7 @@ export default function BrandSettingsPage() {
                         padding: '6px 14px',
                         borderRadius: 6,
                         background: activeTheme.brandPrimary,
-                        color: '#fff',
+                        color: previewLabelColor(activeTheme.brandPrimary),
                         fontSize: 13
                       }}
                     >
@@ -405,7 +422,7 @@ export default function BrandSettingsPage() {
                         padding: '6px 14px',
                         borderRadius: 6,
                         background: activeTheme.brandHover,
-                        color: '#fff',
+                        color: previewLabelColor(activeTheme.brandHover),
                         fontSize: 13
                       }}
                     >
@@ -417,7 +434,7 @@ export default function BrandSettingsPage() {
                         padding: '6px 14px',
                         borderRadius: 6,
                         background: activeTheme.brandPress,
-                        color: '#fff',
+                        color: previewLabelColor(activeTheme.brandPress),
                         fontSize: 13
                       }}
                     >
@@ -442,9 +459,7 @@ export default function BrandSettingsPage() {
                       {config.loginLogoUrl ? (
                         <img src={config.loginLogoUrl} alt="login-logo" style={{ maxWidth: 40, maxHeight: 40 }} />
                       ) : (
-                        <Text type="secondary" style={{ fontSize: 11 }}>
-                          96×96
-                        </Text>
+                        <span style={{ fontSize: 11 }}>96×96</span>
                       )}
                     </div>
                     <div>
@@ -465,8 +480,8 @@ export default function BrandSettingsPage() {
                   margin: 0,
                   padding: 12,
                   borderRadius: 6,
-                  background: '#fafafa',
-                  border: '1px solid #f0f0f0',
+                  background: 'var(--crm-surface-subtle)',
+                  border: '1px solid var(--crm-border)',
                   fontSize: 12,
                   overflowX: 'auto'
                 }}

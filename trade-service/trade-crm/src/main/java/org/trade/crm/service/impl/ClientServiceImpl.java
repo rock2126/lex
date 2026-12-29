@@ -218,67 +218,54 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 
 		// 保存客户
 		ClientEntity clientEntity = new ClientEntity();
-		BeanUtils.copyProperties(clientSaveVO, clientEntity);
-		boolean save = super.saveOrUpdate(clientEntity);
-
-		if (save) {
-			baseMapper.updateClientProfile(clientEntity.getId(), clientSaveVO.getProfile(), clientSaveVO.getRegistrationSource());
-			// 保存用户
-			User user = new User();
-			BeanUtils.copyProperties(clientSaveVO, user);
-			user.setPhoneAreaCode(clientSaveVO.getPhoneAreaCode());
-			user.setAccount(uid);
-			user.setTenantId(tenantId);
-			if (!StringUtils.hasText(user.getLanguage())) user.setLanguage(LocaleContextHolder.getLocale().toLanguageTag());
-			user.setId(clientEntity.getId());
-			user.setUserType(UserEnum.WEB.getCategory());
-			if (null != clientSaveVO.getUserType()) {
-				//代理商邀请用户类型不能创建交易账户，默认只有WEB可以创建
-				user.setUserType(clientSaveVO.getUserType());
-			}
-			user.setStatus(clientSaveVO.getStatus() == null ? Integer.valueOf(UsableStatus.ENABLE.getCode()) : Integer.valueOf(clientSaveVO.getStatus().getCode()));
-			// 使用客户默认部门、岗位和角色
-			user.setDeptId("1792377724824723458");
-			user.setPostId("1792378801921990658");
-			user.setRoleId("1792377441658871810");
-			user.setCreateTime(new Date());
-			R<Boolean> saveUserIdR = userClient.saveUser(user);
-			Assert.isTrue(saveUserIdR.getCode() == 200 && saveUserIdR.getData(), saveUserIdR.getMsg());
-			// Set the notification locale before registration notifications enter the queue.
-			CacheUtil.put(CacheKeys.USER_LANGUAGE_KEY, "", user.getId(), user.getLanguage());
-			redisTemplate.opsForValue().set(CacheKeys.USER_LANGUAGE_KEY + user.getId(), user.getLanguage());
+		BeanUtils.copyProperties(clientSaveVO, clientEntity, "id");
+		Assert.isTrue(super.save(clientEntity) && clientEntity.getId() != null, I18nUtil.language("return.save_fail"));
+		Long clientId = clientEntity.getId();
+		boolean invited = Objects.equals(clientSaveVO.getUserType(), UserEnum.AGENT_USER.getCategory());
+		List<AccountGroupVO> realGroups = invited ? List.of() : clientAccountGroup(clientId, false);
+		List<AccountGroupVO> demoGroups = clientAccountGroup(clientId, true);
+		Assert.isTrue(invited || !realGroups.isEmpty() || !demoGroups.isEmpty(), I18nUtil.language("core.account_group_disable"));
+		clientSaveVO.setId(clientId);
+		saveChannel(clientSaveVO);
+		baseMapper.updateClientProfile(clientEntity.getId(), clientSaveVO.getProfile(), clientSaveVO.getRegistrationSource());
+		// 保存用户
+		User user = new User();
+		BeanUtils.copyProperties(clientSaveVO, user);
+		user.setPhoneAreaCode(clientSaveVO.getPhoneAreaCode());
+		user.setAccount(uid);
+		user.setTenantId(tenantId);
+		if (!StringUtils.hasText(user.getLanguage())) user.setLanguage(LocaleContextHolder.getLocale().toLanguageTag());
+		user.setId(clientEntity.getId());
+		user.setUserType(UserEnum.WEB.getCategory());
+		if (null != clientSaveVO.getUserType()) {
+			//代理商邀请用户类型不能创建交易账户，默认只有WEB可以创建
+			user.setUserType(clientSaveVO.getUserType());
 		}
+		user.setStatus(clientSaveVO.getStatus() == null ? Integer.valueOf(UsableStatus.ENABLE.getCode()) : Integer.valueOf(clientSaveVO.getStatus().getCode()));
+		// 使用客户默认部门、岗位和角色
+		user.setDeptId("1792377724824723458");
+		user.setPostId("1792378801921990658");
+		user.setRoleId("1792377441658871810");
+		user.setCreateTime(new Date());
+		R<Boolean> saveUserIdR = userClient.saveUser(user);
+		Assert.isTrue(saveUserIdR.getCode() == 200 && saveUserIdR.getData(), saveUserIdR.getMsg());
+		// Set the notification locale before registration notifications enter the queue.
+		CacheUtil.put(CacheKeys.USER_LANGUAGE_KEY, "", user.getId(), user.getLanguage());
+		redisTemplate.opsForValue().set(CacheKeys.USER_LANGUAGE_KEY + user.getId(), user.getLanguage());
 
-		// 根据排序查询真实账户组和模拟账户组中的第一个，并创建交易账户，如果通过邀请码进来的，这里需要创建邀请参数的账户组
 		try {
-			//如果是代理商邀请用户类型,只有固定的交易账户组ID
-			if (null != clientSaveVO.getUserType() && clientSaveVO.getUserType().equals(UserEnum.AGENT_USER.getCategory())) {
-				R<String> stringR = accountGroupClient.getAccountGroup(clientSaveVO.getAccountGroupId());
-				AccountGroupEntity accountGroupEntity = com.alibaba.fastjson2.JSON.parseObject(stringR.getData(), AccountGroupEntity.class);
-				R<AccountEntity> accountR = accountClient.addAccount(new AccountCreateVO(clientEntity.getId(), accountGroupEntity.getId(), accountGroupEntity.getGroupName(), null));
-				if (accountR.isSuccess() && accountR.getData() != null) {
-					clientSaveVO.setId(accountR.getData().getClientId());
-				} else {
-					throw new IllegalArgumentException("注册失败,请稍候再试");
-				}
-			} else {
-				List<AccountGroupVO> realAgList = clientAccountGroup(clientEntity.getId(), false);// 真实
-				if (!realAgList.isEmpty()) {
-					AccountGroupVO realAg = realAgList.get(0);
-					R<AccountEntity> accountR = accountClient.addAccount(new AccountCreateVO(clientEntity.getId(), realAg.getId(), realAg.getGroupName(), null));
-					if (accountR.isSuccess() && accountR.getData() != null) {
-						clientSaveVO.setId(accountR.getData().getClientId());
-					} else {
-						throw new IllegalArgumentException("注册失败,请稍候再试");
-					}
-				}
+			if (invited) {
+				R<String> result = accountGroupClient.getAccountGroup(clientSaveVO.getAccountGroupId());
+				Assert.isTrue(result != null && result.isSuccess(), I18nUtil.language("core.account_group_disable"));
+				AccountGroupEntity group = com.alibaba.fastjson2.JSON.parseObject(result.getData(), AccountGroupEntity.class);
+				Assert.isTrue(group != null && group.getId() != null && group.getId().equals(clientSaveVO.getAccountGroupId()),
+					I18nUtil.language("core.account_group_disable"));
+				openRegistrationAccount(clientId, group, true);
+			} else if (!realGroups.isEmpty()) {
+				openRegistrationAccount(clientId, realGroups.get(0), true);
 			}
-			saveChannel(clientSaveVO);
-			List<AccountGroupVO> simulateAgList = clientAccountGroup(clientEntity.getId(), true);// 模拟
-			if (!simulateAgList.isEmpty()) {
-				AccountGroupVO simulateAg = simulateAgList.get(0);
-				R<AccountEntity> accountR = accountClient.addAccount(new AccountCreateVO(clientEntity.getId(), simulateAg.getId(), simulateAg.getGroupName(), null));
-				if (!accountR.isSuccess()) log.error("创建模拟账户失败，code={}", accountR.getCode());
+			if (!demoGroups.isEmpty()) {
+				openRegistrationAccount(clientId, demoGroups.get(0), !invited && realGroups.isEmpty());
 			}
 		} catch (Exception e) {
 			log.error("客户用户新增异常 {}", e.getClass().getSimpleName());
@@ -286,6 +273,16 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 		}
 
 		return uid;
+	}
+
+	private void openRegistrationAccount(Long clientId, AccountGroupEntity group, boolean required) {
+		R<AccountEntity> result = accountClient.addAccount(new AccountCreateVO(clientId, group.getId(), group.getGroupName(), null));
+		AccountEntity account = result == null || !result.isSuccess() ? null : result.getData();
+		if (account == null || account.getId() == null || !clientId.equals(account.getClientId())
+			|| !group.getId().equals(account.getAccountGroupId())) {
+			if (required) throw new IllegalArgumentException("注册失败,请稍候再试");
+			log.error("创建模拟账户失败，code={}", result == null ? null : result.getCode());
+		}
 	}
 
 	private void saveChannel(ClientSaveVO clientSaveVO) {
@@ -298,7 +295,7 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 		channelRelayion.setChannelName(clientSaveVO.getChannelName());
 		channelRelayion.setClientId(clientSaveVO.getId());
 		channelRelayion.setCreateTime(new Date());
-		operationChannelRelayionMapper.insert(channelRelayion);
+		Assert.isTrue(operationChannelRelayionMapper.insert(channelRelayion) == 1, I18nUtil.language("return.save_fail"));
 	}
 
 	@Override

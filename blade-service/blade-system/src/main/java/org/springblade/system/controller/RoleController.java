@@ -83,7 +83,8 @@ public class RoleController extends BladeController {
 	@ApiOperationSupport(order = 1)
 	@Operation(summary = "详情", description = "传入role")
 	public R<RoleVO> detail(Role role) {
-		Role detail = roleService.getOne(Condition.getQueryWrapper(role));
+		Role detail = roleService.getOne(managementQuery(Condition.getQueryWrapper(role), AuthUtil.getTenantId()));
+		if (detail == null) throw new ServiceException("角色不存在或无权访问");
 		return R.data(RoleWrapper.build().entityVO(detail));
 	}
 
@@ -99,8 +100,14 @@ public class RoleController extends BladeController {
 	@Operation(summary = "列表", description = "传入role")
 	public R<List<RoleVO>> list(@ApiIgnore @RequestParam Map<String, Object> role, BladeUser bladeUser) {
 		QueryWrapper<Role> queryWrapper = Condition.getQueryWrapper(role, Role.class);
-		List<Role> list = roleService.list((!bladeUser.getTenantId().equals(BladeConstant.ADMIN_TENANT_ID)) ? queryWrapper.lambda().eq(Role::getTenantId, bladeUser.getTenantId()) : queryWrapper);
+		List<Role> list = roleService.list(managementQuery(queryWrapper, bladeUser.getTenantId()));
 		return R.data(RoleWrapper.build().listNodeVO(list));
+	}
+
+	private QueryWrapper<Role> managementQuery(QueryWrapper<Role> query, String tenant) {
+		if (tenant == null || tenant.isBlank()) throw new ServiceException("缺少租户信息");
+		query.lambda().eq(!BladeConstant.ADMIN_TENANT_ID.equals(tenant), Role::getTenantId, tenant);
+		return query.select(Role.class, field -> field.isSelect() || "remark".equals(field.getProperty()));
 	}
 
 	/**
@@ -133,6 +140,7 @@ public class RoleController extends BladeController {
 	@ApiOperationSupport(order = 5)
 	@Operation(summary = "新增或修改", description = "传入role")
 	public R submit(@Valid @RequestBody Role role) {
+		if (!BladeConstant.ADMIN_TENANT_ID.equals(AuthUtil.getTenantId())) requireLocalUpdate(role);
 		CacheUtil.clear(SYS_CACHE);
 		CacheUtil.clear(SYS_CACHE, Boolean.FALSE);
 		return R.status(roleService.submit(role));
@@ -147,11 +155,7 @@ public class RoleController extends BladeController {
 	@Operation(summary = "保存角色及其菜单、数据和接口授权")
 	public R<String> submitWithGrants(@Valid @RequestBody RoleUpdate update) {
 		Role role = update.role();
-		String tenant = AuthUtil.getTenantId();
-		if (tenant == null || tenant.isBlank()) throw new ServiceException("缺少租户信息");
-		if (role.getId() != null) requireLocalRole(role.getId(), tenant);
-		if (role.getParentId() != null && role.getParentId() > 0) requireLocalRole(role.getParentId(), tenant);
-		role.setTenantId(tenant);
+		requireLocalUpdate(role);
 		if (!roleService.submit(role) || role.getId() == null ||
 			!roleService.grant(List.of(role.getId()), update.menuIds(), update.dataScopeIds(), update.apiScopeIds())) {
 			throw new ServiceException("角色及授权保存失败");
@@ -159,6 +163,14 @@ public class RoleController extends BladeController {
 		CacheUtil.clear(SYS_CACHE);
 		CacheUtil.clear(SYS_CACHE, Boolean.FALSE);
 		return R.data(role.getId().toString());
+	}
+
+	private void requireLocalUpdate(Role role) {
+		String tenant = AuthUtil.getTenantId();
+		if (tenant == null || tenant.isBlank()) throw new ServiceException("缺少租户信息");
+		if (role.getId() != null) requireLocalRole(role.getId(), tenant);
+		if (role.getParentId() != null && role.getParentId() > 0) requireLocalRole(role.getParentId(), tenant);
+		role.setTenantId(tenant);
 	}
 
 	private void requireLocalRole(Long id, String tenant) {

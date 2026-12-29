@@ -111,9 +111,9 @@ const LEGACY_TYPE_LABELS: Record<GatewayType, string> = {
   TRADE: 'Trade（仅交易）',
   QUOTE: 'Quote（仅报价）',
   TRADE_QUOTE: 'Trade + Quote（交易和报价）',
-  SPLIT: 'Split（拆合股 - V2.1.0已隐藏）',
-  DIVIDEND: 'Dividend（现金分红 - V2.1.0已隐藏）',
-  SWAP: 'Swap（隔夜利息 - V2.1.0已隐藏）'
+  SPLIT: 'Split（拆合股，已隐藏）',
+  DIVIDEND: 'Dividend（现金分红，已隐藏）',
+  SWAP: 'Swap（隔夜利息，已隐藏）'
 }
 
 export const TradeQuoteModal: React.FC<TradeQuoteModalProps> = ({
@@ -439,7 +439,7 @@ export const TradeQuoteModal: React.FC<TradeQuoteModalProps> = ({
                       name="gatewayType"
                       label="网关类型"
                       rules={[{ required: true, message: '请选择网关类型' }]}
-                      extra="V2.1.0 已隐藏 Split / Dividend / Swap 类型入口"
+                      extra="新增网关时不可选择 Split / Dividend / Swap 类型"
                     >
                       <Select options={typeOptions} />
                     </Form.Item>
@@ -735,7 +735,7 @@ export const TradeQuoteModal: React.FC<TradeQuoteModalProps> = ({
                       type="warning"
                       showIcon
                       style={{ marginBottom: 16 }}
-                      message="V2.1.0 规则：仅交易（Trade）类型网关默认不执行行情/品种自动同步。"
+                      message="仅交易（Trade）类型网关默认不执行行情/品种自动同步。"
                     />
                   ) : null}
                   <Row gutter={16}>

@@ -41,6 +41,7 @@ if [[ "$ready" != true ]]; then
   exit 1
 fi
 docker exec -i -e MYSQL_PWD "$db_id" mysql -uroot < "$repo_dir/deploy/database/baseline/10-schema.sql"
+docker exec -i -e MYSQL_PWD "$db_id" mysql -uroot bladex < "$repo_dir/deploy/database/migrations/20261229-role-remark.sql"
 docker exec -i -e MYSQL_PWD "$db_id" mysql -uroot bladex < "$repo_dir/deploy/database/migrations/20261229-weekly-trade-schedule.sql"
 docker exec -i -e MYSQL_PWD "$db_id" mysql -uroot bladex < "$repo_dir/deploy/sql/V20261228_02__trade_crm_parity.sql"
 

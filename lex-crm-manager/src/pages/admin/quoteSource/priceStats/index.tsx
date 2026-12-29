@@ -20,7 +20,7 @@ const BASIS_LABEL: Record<PriceAdjustmentBasis, { label: string; color: string }
 function renderSignedPct(val?: string) {
   if (!val) return '-'
   const num = Number(val)
-  const color = num > 0 ? '#3f8600' : num < 0 ? '#cf1322' : undefined
+  const color = num > 0 ? 'var(--color-green)' : num < 0 ? 'var(--color-red)' : undefined
   return <span style={{ color, fontWeight: 500 }}>{num > 0 ? `+${val}%` : `${val}%`}</span>
 }
 
@@ -135,7 +135,12 @@ export default function PriceStatsPage() {
     },
     { title: '日开 / 前收', key: 'openPrev', width: 150, render: (_, r) => `${r.todayOpen} / ${r.prevClose}` },
     { title: '日最高 / 最低', key: 'todayHL', width: 160, render: (_, r) => `${r.todayHigh} / ${r.todayLow}` },
-    { title: '今日量 / Tick', key: 'volTick', width: 150, render: (_, r) => (r.adjustmentBasis === 'UNADJUSTED' ? '-' : `${r.todayVolume} / ${r.todayTicks}`) },
+    {
+      title: '今日量 / Tick',
+      key: 'volTick',
+      width: 150,
+      render: (_, r) => (r.adjustmentBasis === 'UNADJUSTED' ? '-' : `${r.todayVolume} / ${r.todayTicks}`)
+    },
     {
       title: '日涨跌 / 涨幅',
       key: 'todayChg',
@@ -312,7 +317,7 @@ export default function PriceStatsPage() {
                 title="最大跌幅"
                 value={parsedCalcResult.stats.maxDrawdown.maxDrawdownPct}
                 suffix="%"
-                valueStyle={{ color: '#cf1322' }}
+                valueStyle={{ color: 'var(--color-red)' }}
               />
             </Col>
           </Row>

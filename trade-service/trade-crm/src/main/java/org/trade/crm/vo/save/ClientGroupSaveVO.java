@@ -28,6 +28,8 @@ import org.trade.crm.enums.RegisterWay;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.io.Serializable;
 import java.math.BigDecimal;
 
@@ -50,6 +52,9 @@ public class ClientGroupSaveVO implements Serializable {
 	/**
 	 * 账户组ID
 	 */
+	@NotBlank(message = "{param.not_null}")
+	@Size(max = 1024)
+	@Pattern(regexp = "[1-9][0-9]{0,18}(,[1-9][0-9]{0,18})*")
 	@Schema(description = "账户组ID", requiredMode = Schema.RequiredMode.REQUIRED)
 	private String accountGroupId;
 	/**
@@ -79,8 +84,7 @@ public class ClientGroupSaveVO implements Serializable {
 	/**
 	 * 支付方式
 	 */
-	@NotBlank(message = "{param.not_null}")
-	@Schema(description = "支付方式", requiredMode = Schema.RequiredMode.REQUIRED)
+	@Schema(description = "支付方式，包含真实账户组时必填")
 	private String payWay;
 	/**
 	 * 出金方式

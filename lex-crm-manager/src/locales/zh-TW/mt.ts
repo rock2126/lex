@@ -2063,6 +2063,7 @@ export default {
   'mt.panduanzhouqi': '判断周期(自然日)',
   'mt.addClientGroup': '新增客戶組',
   'mt.editClientGroup': '編輯客戶組',
+  'mt.selectTradingGroup': '請至少選擇一個真實或模擬交易帳戶組',
   'mt.qingxuanzezhenshijiaoyi': '选择真实交易账户组',
   'mt.qingxuanzemonijiaoyi': '选择模拟交易账户组',
   'mt.huodongxiangqing': '活动详情',

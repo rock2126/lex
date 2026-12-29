@@ -37,9 +37,11 @@ class RoleGrantUpdateTest {
         Role role = new Role();
         role.setId(456L);
         role.setTenantId("other");
+        role.setRemark("DEMO");
         when(service.getById(456L)).thenReturn(role);
         try (var auth = mockStatic(AuthUtil.class)) {
             auth.when(AuthUtil::getTenantId).thenReturn("tenant");
+            assertThrows(ServiceException.class, () -> controller.submit(role));
             assertThrows(ServiceException.class, () -> controller.submitWithGrants(
                     new RoleController.RoleUpdate(role, List.of(), List.of(), List.of())));
             verify(service, never()).submit(any());

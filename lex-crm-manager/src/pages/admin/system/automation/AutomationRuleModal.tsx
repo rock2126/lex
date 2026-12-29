@@ -202,7 +202,7 @@ export const AutomationRuleModal: React.FC<AutomationRuleModalProps> = ({
         style={{
           marginBottom: 8,
           borderLeft: `3px solid ${group.combinator === 'AND' ? '#1677ff' : '#fa8c16'}`,
-          background: depth % 2 === 0 ? '#fafafa' : '#fff'
+          background: depth % 2 === 0 ? 'var(--crm-surface-subtle)' : 'var(--crm-surface)'
         }}
         title={
           <Space size={8}>

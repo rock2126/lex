@@ -106,7 +106,7 @@ export default function Trade() {
         {!loading && (
           <div className="flex items-start gap-x-7 w-full justify-between">
             {dataSource.length > 0 && (
-              <div className="bg-gray-80 pt-5 px-5 w-[280px]">
+              <div className="bg-subtle pt-5 px-5 w-[280px]">
                 <div className="text-gray font-semibold text-xl pb-[150px]">
                   <FormattedMessage id="mt.chanpinqiansanming" />
                 </div>

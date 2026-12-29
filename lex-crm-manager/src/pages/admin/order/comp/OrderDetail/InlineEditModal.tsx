@@ -209,7 +209,9 @@ export default function InlineEditModal({
   }))
 
   const highlightStyle = (field: OrderFieldDiff['field']): React.CSSProperties | undefined =>
-    changedFieldSet.has(field) ? { borderColor: '#dc2626', backgroundColor: '#fef2f2', color: '#dc2626' } : undefined
+    changedFieldSet.has(field)
+      ? { borderColor: 'var(--crm-danger-color)', backgroundColor: 'var(--crm-danger-bg)', color: 'var(--crm-danger-color)' }
+      : undefined
 
   const dealMarginLocked = entityKind === 'deal'
   const dealProfitLocked = entityKind === 'deal' && dealDirection === 'IN'
@@ -218,7 +220,7 @@ export default function InlineEditModal({
     <Modal
       title={
         <div className="flex items-center gap-2">
-          <span>{t('V2.1.0 在线编辑与差量审计', 'V2.1.0 Inline Edit & Field-Diff Audit')}</span>
+          <span>{t('在线编辑与差量审计', 'Inline Edit & Field-Diff Audit')}</span>
           <Tag color="blue">
             {entityKind.toUpperCase()} #{entityId}
           </Tag>

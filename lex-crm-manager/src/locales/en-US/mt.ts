@@ -2074,6 +2074,7 @@ export default {
   'mt.panduanzhouqi': 'Judgment cycle (natural day)',
   'mt.addClientGroup': 'Add Client Group',
   'mt.editClientGroup': 'Edit Client Group',
+  'mt.selectTradingGroup': 'Select at least one real or demo trading account group',
   'mt.qingxuanzezhenshijiaoyi': 'Select Real Account Group',
   'mt.qingxuanzemonijiaoyi': 'Select Demo Account Group',
   'mt.huodongxiangqing': 'Activity Details',

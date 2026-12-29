@@ -399,7 +399,7 @@ export default function TradeAnalysisPage() {
                           <Statistic
                             title="净盈亏 (含费息)"
                             value={historyMetrics.netPnl}
-                            valueStyle={{ color: Number(historyMetrics.netPnl) >= 0 ? '#3f8600' : '#cf1322' }}
+                            valueStyle={{ color: Number(historyMetrics.netPnl) >= 0 ? 'var(--color-green)' : 'var(--color-red)' }}
                           />
                         </Col>
                       </Row>

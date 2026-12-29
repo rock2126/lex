@@ -598,24 +598,31 @@ html.dark {
       background: rgba(239, 68, 68, 0.16) !important;
       border-color: rgba(248, 113, 113, 0.36) !important;
     }
+  }
 
-    /* Graceful dark fallback for legacy Tailwind light utilities across admin pages */
+  :is(.crm-layout, .ant-modal, .ant-drawer, .ant-popover) {
     .bg-white {
       background-color: #111827 !important;
     }
     .bg-gray-50,
+    .bg-gray-70,
     .bg-gray-100,
+    .bg-gray-125,
     .bg-\[\#F8FBFD\] {
       background-color: #162032 !important;
     }
     .bg-gray-150,
     .bg-gray-130,
+    .bg-gray-180,
     .bg-gray-200 {
       background-color: #1e293b !important;
     }
+    .border-gray-100,
     .border-gray-150,
     .border-gray-130,
+    .border-gray-180,
     .border-gray-200,
+    .border-gray-250,
     .border-gray-200\/80 {
       border-color: #1e293b !important;
     }
@@ -625,7 +632,9 @@ html.dark {
     .divide-gray-130 > :not([hidden]) ~ :not([hidden]) {
       border-color: #1e293b !important;
     }
-    .hover\:bg-gray-50:hover {
+    .hover\:bg-gray-50:hover,
+    .hover\:bg-gray-150:hover,
+    .hover\:bg-gray-160:hover {
       background-color: #1a263b !important;
     }
   }

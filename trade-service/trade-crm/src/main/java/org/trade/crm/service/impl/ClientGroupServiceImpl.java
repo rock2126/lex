@@ -18,7 +18,9 @@ package org.trade.crm.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import org.springblade.common.utils.I18nUtil;
 import org.springblade.core.mp.base.BaseServiceImpl;
+import org.springframework.util.Assert;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.trade.crm.entity.ClientGroupEntity;
@@ -27,7 +29,7 @@ import org.trade.crm.service.IClientGroupService;
 import org.trade.crm.vo.ClientGroupVO;
 import org.trade.crm.vo.detail.ClientGroupDetailVO;
 
-import javax.management.Query;
+import java.util.List;
 
 /**
  * 客户用户组 服务实现类
@@ -37,6 +39,21 @@ import javax.management.Query;
  */
 @Service
 public class ClientGroupServiceImpl extends BaseServiceImpl<ClientGroupMapper, ClientGroupEntity> implements IClientGroupService {
+
+	@Override
+	public boolean saveConfiguredGroup(ClientGroupEntity group) {
+		String ids = group.getAccountGroupId();
+		List<Boolean> demoFlags = baseMapper.enabledGroupTypes(ids);
+		Assert.isTrue(!demoFlags.isEmpty() && demoFlags.size() == ids.split(",", -1).length,
+			I18nUtil.language("core.account_group_disable"));
+		if (demoFlags.stream().allMatch(Boolean.TRUE::equals)) {
+			group.setPayWay("");
+			group.setWithdrawalWay("");
+		} else {
+			Assert.hasText(group.getPayWay(), I18nUtil.language("validate.not_null", "payWay"));
+		}
+		return saveOrUpdate(group);
+	}
 
 	@Override
 	public IPage<ClientGroupVO> selectClientGroupPage(IPage<ClientGroupVO> page, ClientGroupVO clientGroup) {

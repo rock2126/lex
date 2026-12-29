@@ -367,7 +367,7 @@ export default function AdvancedFilterModal({ open, presets, activePresetId, act
                       cursor: 'pointer',
                       paddingInline: 8,
                       borderRadius: 6,
-                      backgroundColor: isSelected ? '#e6f4ff' : undefined
+                      backgroundColor: isSelected ? 'var(--crm-tab-active-bg)' : undefined
                     }}
                     onClick={() => handleSelectPreset(isDefault ? null : item)}
                     actions={
@@ -382,7 +382,7 @@ export default function AdvancedFilterModal({ open, presets, activePresetId, act
                                 handleDeletePreset(item.id)
                               }}
                             >
-                              <DeleteOutlined style={{ color: '#cf1322' }} onClick={(e) => e.stopPropagation()} />
+                              <DeleteOutlined style={{ color: 'var(--crm-danger-color)' }} onClick={(e) => e.stopPropagation()} />
                             </Popconfirm>
                           ]
                     }

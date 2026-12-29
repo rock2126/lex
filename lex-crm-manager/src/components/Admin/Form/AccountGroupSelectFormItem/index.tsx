@@ -86,8 +86,8 @@ export default function AccountGroupSelectFormItem({ form, size = 'large', requi
               onClick={() => {
                 setOpen(false)
               }}
-              className={cn('cursor-pointer rounded-lg border border-gray-250 pb-[6px] pl-[11px] pr-[11px] pt-[11px] hover:bg-[#fbfbfb]', {
-                'bg-[#fbfbfb]': item.id === accountGroupId
+              className={cn('cursor-pointer rounded-lg border border-gray-250 pb-[6px] pl-[11px] pr-[11px] pt-[11px] hover:bg-subtle', {
+                'bg-subtle': item.id === accountGroupId
               })}
             >
               <div className="flex justify-between w-full py-2">
