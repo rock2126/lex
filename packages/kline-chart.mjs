@@ -16,8 +16,8 @@ export function applyQuote(last, resolution, buckets, timestamp, price) {
   if (start !== last.klineTime) {
     return { klineTime: start, time, open: price, high: price, low: price, close: price, firstTick: timestamp, lastTick: timestamp }
   }
-  const earlier = last.firstTick != null && timestamp < last.firstTick
-  const newest = last.lastTick == null || timestamp >= last.lastTick
+  const earlier = last.firstTick !== null && last.firstTick !== undefined && timestamp < last.firstTick
+  const newest = last.lastTick === null || last.lastTick === undefined || timestamp >= last.lastTick
   return {
     klineTime: start, time, open: earlier ? price : last.open, high: Math.max(last.high, price), low: Math.min(last.low, price),
     firstTick: earlier ? timestamp : last.firstTick, close: newest ? price : last.close, lastTick: newest ? timestamp : last.lastTick

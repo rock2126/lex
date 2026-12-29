@@ -10,6 +10,10 @@ spring:
     use-code-as-default-message: true
 
 # mybatis
+blade:
+  mybatis-plus:
+    record-mode: false
+
 mybatis-plus:
   mapper-locations: classpath:org/trade/**/mapper/*Mapper.xml
   #实体扫描，多个package用逗号或者分号分隔

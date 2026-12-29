@@ -53,6 +53,7 @@ export default {
   'ui.closeSearch': 'Tutup carian',
   'ui.retry': 'Tiada respons. Sila cuba lagi.',
   'ui.timeout': 'Permintaan tamat masa',
+  'ui.timeoutCheckOrders': 'Permintaan tamat masa. Sila semak status posisi/pesanan tertunda sebelum mencuba lagi.',
   'ui.invalidRequest': 'Permintaan tidak sah',
   'ui.tooLarge': 'Permintaan terlalu besar',
   'ui.serverError': 'Ralat pelayan dalaman',

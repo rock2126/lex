@@ -42,8 +42,8 @@ export default function User() {
 
     // 重新获取用户信息
     fetchUserInfo(true).then((res) => {
-      const accountList = res?.accountList?.filter((item) => !item.isSimulate)
-      if (accountList && accountList.length >= 1) {
+      const accountList = res?.accountList || []
+      if (accountList.length >= 1) {
         // 关闭其他页面，跳转主页面
         // replace('Main')
         // replace('/app/account/select?back=false')

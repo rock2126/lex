@@ -20,6 +20,7 @@ import SetStopLossProfitModal from '@/pages/web/trade/comp/Modal/SetStopLossProf
 import { formatNum, toFixed } from '@/utils'
 import { getBuySellInfo } from '@/utils/business'
 import { cn } from '@/utils/cn'
+import { isValidStopPrice } from '@/utils/stopPrice'
 
 import { useTheme } from '@/context/themeProvider'
 import usePageVisibility from '@/hooks/usePageVisibility'
@@ -307,11 +308,11 @@ function Position({ style, parentPopup }: IProps) {
               }}
             >
               <span className="!text-[13px] text-primary border-b border-dashed dark:border-gray-570 border-gray-weak">
-                {Number(record?.takeProfit) ? formatNum(record?.takeProfit, { precision: record.symbolDecimal }) : AddDom}
+                {isValidStopPrice(record?.takeProfit) ? formatNum(record?.takeProfit, { precision: record.symbolDecimal }) : AddDom}
               </span>
               <span className="dark:text-gray-95"> / </span>
               <span className="!text-[13px] text-primary border-b border-dashed dark:border-gray-570 border-gray-weak">
-                {Number(record?.stopLoss) ? formatNum(record?.stopLoss, { precision: record.symbolDecimal }) : AddDom}
+                {isValidStopPrice(record?.stopLoss) ? formatNum(record?.stopLoss, { precision: record.symbolDecimal }) : AddDom}
               </span>
             </div>
           )

@@ -25,6 +25,7 @@ export default {
   'ui.closeSearch': '關閉搜尋',
   'ui.retry': '未收到回應，請重試。',
   'ui.timeout': '請求逾時',
+  'ui.timeoutCheckOrders': '請求逾時，請檢查持倉/掛單狀態後再操作',
   'ui.invalidRequest': '請求無效',
   'ui.tooLarge': '請求內容過大',
   'ui.serverError': '伺服器內部錯誤',

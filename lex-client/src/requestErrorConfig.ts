@@ -7,6 +7,7 @@ import type { RequestOptions } from '@@/plugin-request/request'
 import { getLocaleForBackend } from './constants/enum'
 import { getEnv } from './env'
 import { message } from './utils/message'
+import { classifyRequestError } from './utils/requestError'
 import { onLogout } from './utils/navigator'
 
 type IErrorInfo = {
@@ -109,13 +110,13 @@ export const errorConfig: RequestConfig = {
         if (status !== 401) {
           statusText && message.error(statusText)
         }
+      } else if (classifyRequestError(error).isTimeout) {
+        message.error(getIntl().formatMessage({ id: 'ui.timeoutCheckOrders' }))
       } else if (error.request) {
         // 请求已经成功发起，但没有收到响应
         // \`error.request\` 在浏览器中是 XMLHttpRequest 的实例，
         // 而在node.js中是 http.ClientRequest 的实例
         message.error(getIntl().formatMessage({ id: 'ui.retry' }))
-      } else if (error.message?.startsWith('timeout')) {
-        message.error(getIntl().formatMessage({ id: 'ui.timeout' }))
       } else {
         // 发送请求时出了点问题
         // message.info('Request error, please retry.')

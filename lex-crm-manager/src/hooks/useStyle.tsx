@@ -85,7 +85,7 @@ const useStyle = () => {
   })
 
   // 表格展开行自定义样式
-  const customTableExpandRowName = useEmotionCss(({ token }) => {
+  const customTableExpandRowName = useEmotionCss(() => {
     return {
       '.ant-table-content > table': {
         borderSpacing: '0px 10px'
@@ -112,7 +112,8 @@ const useStyle = () => {
           '& > td': {
             '&:after': {
               content: '""',
-              border: '1px solid #f0f0f0',
+              border: '1px solid var(--crm-border)',
+              pointerEvents: 'none',
               width: '100%',
               height: '100%',
               position: 'absolute',
@@ -200,7 +201,7 @@ const useStyle = () => {
       '.ant-table-cell-row-hover': {
         background: 'none !important',
         '&:after': {
-          background: '#fafafa !important'
+          background: 'var(--crm-surface-subtle) !important'
         }
       },
       // 针对columns最后一个使用fixed:'right'提高层级
@@ -208,7 +209,7 @@ const useStyle = () => {
         zIndex: '20 !important'
       },
       '.ant-table-tbody .option-column': {
-        background: '#fff !important'
+        background: 'var(--crm-surface) !important'
       }
     }
   })

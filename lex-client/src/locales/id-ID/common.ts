@@ -32,6 +32,7 @@ export default {
   'ui.closeSearch': 'Tutup pencarian',
   'ui.retry': 'Tidak ada respons. Coba lagi.',
   'ui.timeout': 'Waktu permintaan habis',
+  'ui.timeoutCheckOrders': 'Waktu permintaan habis. Periksa status posisi/pesanan tertunda sebelum mencoba lagi.',
   'ui.invalidRequest': 'Permintaan tidak valid',
   'ui.tooLarge': 'Permintaan terlalu besar',
   'ui.serverError': 'Kesalahan server internal',

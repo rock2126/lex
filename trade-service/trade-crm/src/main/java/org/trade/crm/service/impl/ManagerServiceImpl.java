@@ -591,7 +591,7 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 			Assert.isTrue(false, I18nUtil.language("crm.google_fail"));
 		}
 		if (matched.getId() != null && userGoogleAuthMapper != null) {
-			userGoogleAuthMapper.touchLastUsedTime(matched.getId());
+			userGoogleAuthMapper.touchLastUsedTime(matched.getId(), new Date());
 		}
 		clearTwoFactorFailure(currentUserId);
 		clearCurrentTokenPendingTwoFactor();

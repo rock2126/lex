@@ -4,39 +4,29 @@ export const checkVersion = (updateCb?: () => void) => {
   if (process.env.NODE_ENV === 'development') {
     return
   }
-  fetch('/version.json?t=' + Date.now())
-    .then((res) => res.json())
+  fetch('/version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(async (res) => {
+      if (!res.ok) return null
+      const contentType = res.headers.get('content-type') || ''
+      if (contentType && !contentType.includes('json')) return null
+      const text = await res.text()
+      if (!text || text.trim().startsWith('<')) return null
+      try {
+        return JSON.parse(text)
+      } catch {
+        return null
+      }
+    })
     .then((res: any) => {
+      if (!res || typeof res !== 'object') return
       const { version } = res
       const htmlVersion = (document.querySelector('meta[name="version"]') as any)?.content
-      if (htmlVersion && Number(version) && version !== Number(htmlVersion)) {
+      if (htmlVersion && Number(version) && Number(version) !== Number(htmlVersion)) {
         updateCb?.()
-        // notification.info({
-        //   duration: 0,
-        //   message: <span className="text-primary font-medium">{getIntl().formatMessage({ id: 'mt.banbengengxin' })}</span>,
-        //   description: (
-        //     <div>
-        //       <span className="text-secondary">{getIntl().formatMessage({ id: 'mt.banbengengxintips' })}</span>
-        //     </div>
-        //   ),
-        //   style: {
-        //     background: 'var(--dropdown-bg)'
-        //   },
-        //   btn: (
-        //     <Button
-        //       type="primary"
-        //       size="small"
-        //       onClick={() => {
-        //         window.location.reload()
-        //       }}
-        //       icon={<RedoOutlined />}
-        //     >
-        //       {getIntl().formatMessage({ id: 'common.shuaxin' })}
-        //     </Button>
-        //   ),
-        //   placement: 'bottomRight'
-        // })
         window.location.reload()
       }
+    })
+    .catch(() => {
+      // 忽略网络或非 JSON 响应异常，避免定时轮询上报未捕获拒绝
     })
 }

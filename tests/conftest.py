@@ -14,7 +14,16 @@ from tests.config import (
     ADMIN_USERNAME, ADMIN_PASSWORD_MD5, TENANT_ID, HTTP_TIMEOUT,
 )
 from tests.utils.captcha import read_captcha_from_redis
-from tests.utils.http_client import LEXSession
+from tests.utils.http_client import LEXSession, ensure_local_no_proxy, is_local_url
+
+ensure_local_no_proxy()
+
+
+def _new_session(base_url: str) -> requests.Session:
+    session = requests.Session()
+    if is_local_url(base_url):
+        session.trust_env = False
+    return session
 
 
 # ── 辅助 ─────────────────────────────────────────────────────────────────────
@@ -25,7 +34,8 @@ def _fetch_captcha(base_url: str) -> tuple[str, str]:
     2. 用 key 从 Redis 读取验证码明文
     返回 (captcha_key, captcha_code)
     """
-    resp = requests.get(f"{base_url}/blade-auth/oauth/captcha", timeout=HTTP_TIMEOUT)
+    with _new_session(base_url) as session:
+        resp = session.get(f"{base_url}/blade-auth/oauth/captcha", timeout=HTTP_TIMEOUT)
     resp.raise_for_status()
     data = resp.json()
     key = data.get("key") or data.get("data", {}).get("key")
@@ -36,22 +46,23 @@ def _fetch_captcha(base_url: str) -> tuple[str, str]:
 
 def _login(base_url: str, captcha_key: str, captcha_code: str) -> str:
     """POST /blade-auth/oauth/token，返回 access_token。"""
-    resp = requests.post(
-        f"{base_url}/blade-auth/oauth/token",
-        data={
-            "grant_type": "captcha",
-            "tenant_id": TENANT_ID,
-            "username": ADMIN_USERNAME,
-            "password": ADMIN_PASSWORD_MD5,
-        },
-        headers={
-            "Authorization": BASIC_AUTH,
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Captcha-Key": captcha_key,
-            "Captcha-Code": captcha_code,
-        },
-        timeout=HTTP_TIMEOUT,
-    )
+    with _new_session(base_url) as session:
+        resp = session.post(
+            f"{base_url}/blade-auth/oauth/token",
+            data={
+                "grant_type": "captcha",
+                "tenant_id": TENANT_ID,
+                "username": ADMIN_USERNAME,
+                "password": ADMIN_PASSWORD_MD5,
+            },
+            headers={
+                "Authorization": BASIC_AUTH,
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Captcha-Key": captcha_key,
+                "Captcha-Code": captcha_code,
+            },
+            timeout=HTTP_TIMEOUT,
+        )
     assert resp.status_code == 200, f"登录失败 HTTP {resp.status_code}"
     token = resp.json().get("access_token")
     assert token, "登录响应中无 access_token"

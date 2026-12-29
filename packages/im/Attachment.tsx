@@ -99,21 +99,21 @@ export function AttachmentView({
       <strong>{file.name}</strong> <small>{Math.ceil(file.size / 1024)} KB</small>
       <div>
         {file.mediaType.startsWith('audio/') && !preview && (
-          <button disabled={busy} onClick={() => open(false)}>
+          <button type="button" disabled={busy} onClick={() => open(false)}>
             {locale.startsWith('zh') ? '播放语音' : 'Play voice'}
           </button>
         )}
         {file.mediaType.startsWith('image/') && !preview && (
-          <button disabled={busy} onClick={() => open(false)}>
+          <button type="button" disabled={busy} onClick={() => open(false)}>
             {t.preview}
           </button>
         )}
         {file.mediaType.startsWith('audio/') && received && !transcript && (
-          <button disabled={transcribing} onClick={convert}>
+          <button type="button" disabled={transcribing} onClick={convert}>
             {transcribing ? (zh ? '转写中…' : 'Transcribing…') : zh ? '转文字' : 'Transcribe'}
           </button>
         )}
-        <button disabled={busy} onClick={() => open(true)}>
+        <button type="button" disabled={busy} onClick={() => open(true)}>
           {t.download}
         </button>
       </div>

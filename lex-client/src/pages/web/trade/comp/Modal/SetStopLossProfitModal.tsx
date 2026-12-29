@@ -13,6 +13,7 @@ import { RecordModalItem } from '@/mobx/trade'
 import { getBuySellInfo } from '@/utils/business'
 import { cn } from '@/utils/cn'
 import { message } from '@/utils/message'
+import { normalizeStopPriceInput } from '@/utils/stopPrice'
 
 import SetSpSl from '../BuyAndSell/comp/OrderItem/SetSpSl'
 import { IPositionItem } from '../TradeRecord/comp/PositionList'
@@ -29,12 +30,12 @@ const ConfirmButton = observer(({ item, close }: { item: IPositionItem; close: (
 
     if (slFlag) {
       message.warning(msg)
-      setSl(item.stopLoss)
+      setSl(normalizeStopPriceInput(item.stopLoss))
       return
     }
     if (spFlag) {
       message.warning(msg)
-      setSp(item.takeProfit)
+      setSp(normalizeStopPriceInput(item.takeProfit))
       return
     }
 

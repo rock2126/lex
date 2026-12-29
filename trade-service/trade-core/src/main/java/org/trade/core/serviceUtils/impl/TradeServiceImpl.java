@@ -22,6 +22,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springblade.common.constant.RabbitMqConstant;
 import org.springblade.common.constant.RedisKey;
 import org.trade.core.dto.BagOrderCreateDTO;
@@ -55,6 +57,10 @@ import java.util.*;
 public class TradeServiceImpl implements ITradeService {
 
 	private static final String DEFAULT_CURRENCY = "USD";
+
+	private record NewEntityFlags(boolean newOrder, boolean newBagOrder) {}
+
+	private static final ThreadLocal<NewEntityFlags> PENDING_NEW_FLAGS = new ThreadLocal<>();
 
 	private Boolean logInput = false;
 
@@ -827,32 +833,50 @@ public class TradeServiceImpl implements ITradeService {
 	 */
 	@Override
 	public BigDecimal saveTradeData(OrdersEntity order, BagOrderEntity bagOrder, List<TradeRecordsEntity> tradeRecordsUpdateList, String symbolMarginExchangeRate, AccountEntity account, AccountGroupEntity accountGroup) {
-		// 手动获取雪花获取 ID
-		Long orderId = IdWorker.getId();	// 委托单ID
-		if (order.getId() == null) order.setId(orderId);
-		else orderId = order.getId();
+		return saveTradeData(order, bagOrder, tradeRecordsUpdateList, symbolMarginExchangeRate, account, accountGroup, null);
+	}
 
-		Long bagOrderId = IdWorker.getId();	// 持仓单ID
-		if (bagOrder.getId() == null) bagOrder.setId(bagOrderId);
-		else bagOrderId = bagOrder.getId();
+	@Override
+	public BigDecimal saveTradeData(OrdersEntity order, BagOrderEntity bagOrder, List<TradeRecordsEntity> tradeRecordsUpdateList, String symbolMarginExchangeRate, AccountEntity account, AccountGroupEntity accountGroup, PrecomputedMargin precomputedMargin) {
+		// 手动获取雪花获取 ID
+		boolean isNewOrder = order.getId() == null;
+		Long orderId = isNewOrder ? IdWorker.getId() : order.getId();	// 委托单ID
+		if (isNewOrder) order.setId(orderId);
+
+		boolean isNewBagOrder = bagOrder.getId() == null;
+		Long bagOrderId = isNewBagOrder ? IdWorker.getId() : bagOrder.getId();	// 持仓单ID
+		if (isNewBagOrder) bagOrder.setId(bagOrderId);
 
 		// 1、账户变更持久化数据
 		// 【计算未实现的盈利/亏损】时，账户金额加入盈亏
 		BigDecimal accountMoney = account.getMoney();	// 账户盈亏
 		if (accountGroup.getUsableAdvanceCharge() == UsableAdvanceCharge.PROFIT_LOSS) {
-			R<BigDecimal> accountProfitR = orderListenerClient.accountProfit(bagOrder.getTradeAccountId());
-			if (accountProfitR.isSuccess())
-				accountMoney = accountMoney.add(accountProfitR.getData());
+			if (precomputedMargin != null && precomputedMargin.accountProfitLoaded()) {
+				if (precomputedMargin.accountProfit() != null) {
+					accountMoney = accountMoney.add(precomputedMargin.accountProfit());
+				}
+			} else {
+				R<BigDecimal> accountProfitR = orderListenerClient.accountProfit(bagOrder.getTradeAccountId());
+				if (accountProfitR.isSuccess())
+					accountMoney = accountMoney.add(accountProfitR.getData());
+			}
 		}
 		// 更新保证金
 		// 根据订单保证金类型更新，全仓只更新交易账户全仓保证金，逐仓只更新账户逐仓保证金
+		boolean canReuseMargin = precomputedMargin != null
+			&& precomputedMargin.settledMargin() != null
+			&& precomputedMargin.marginType() == bagOrder.getMarginType();
 		if (bagOrder.getMarginType() == MarginType.CROSS_MARGIN) {
-			BigDecimal crossMargin = marginService.accountCrossMargin(bagOrder.getTradeAccountId(), tradeRecordsUpdateList, symbolMarginExchangeRate);
+			BigDecimal crossMargin = canReuseMargin
+				? precomputedMargin.settledMargin()
+				: marginService.accountCrossMargin(bagOrder.getTradeAccountId(), tradeRecordsUpdateList, symbolMarginExchangeRate);
 			if (account.getMargin().compareTo(crossMargin) < 0)
 				Assert.isTrue(accountMoney.compareTo(crossMargin.add(account.getIsolatedMargin())) >= 0, I18nUtil.language("core.margin_insufficient"));
 			account.setMargin(crossMargin);
 		} else {
-			BigDecimal isolatedMargin = marginService.accountIsolatedMargin(bagOrder.getTradeAccountId(), tradeRecordsUpdateList, symbolMarginExchangeRate);
+			BigDecimal isolatedMargin = canReuseMargin
+				? precomputedMargin.settledMargin()
+				: marginService.accountIsolatedMargin(bagOrder.getTradeAccountId(), tradeRecordsUpdateList, symbolMarginExchangeRate);
 			if (account.getIsolatedMargin().compareTo(isolatedMargin) < 0)
 				Assert.isTrue(accountMoney.compareTo(account.getMargin().add(isolatedMargin)) >= 0, I18nUtil.language("core.margin_insufficient"));
 			account.setIsolatedMargin(isolatedMargin);
@@ -979,8 +1003,11 @@ public class TradeServiceImpl implements ITradeService {
 
 		// 统一存储并加事务
 		ITradeService tradeService = SpringUtil.getBean(ITradeService.class);
+		PENDING_NEW_FLAGS.set(new NewEntityFlags(isNewOrder, isNewBagOrder));
 		try (var timer = new SlowTradeStep("trade.saveTradeDataTr", order.getSymbol())) {
 			tradeService.saveTradeDataTr(order, bagOrder, tradeRecordsUpdateList, account, moneyRecordsList);
+		} finally {
+			PENDING_NEW_FLAGS.remove();
 		}
 
 		// 7、其他操作
@@ -1016,12 +1043,17 @@ public class TradeServiceImpl implements ITradeService {
 		if (moneyRecordsList.size() > 0) moneyRecordsService.saveBatch(moneyRecordsList);
 		// 批量新增成交记录
 		boolean tradeRecordSave = tradeRecordsService.saveBatch(tradeRecordsUpdateList);
-		// 保存委托订单
+		// 保存委托订单（新建雪花 ID 直接 INSERT，避免 saveOrUpdate 额外 SELECT）
+		NewEntityFlags newFlags = PENDING_NEW_FLAGS.get();
 		IOrdersService ordersService = SpringUtil.getBean(IOrdersService.class);
-		boolean orderSave = ordersService.saveOrUpdate(order);
+		boolean orderSave = (newFlags != null && newFlags.newOrder())
+			? ordersService.save(order)
+			: ordersService.saveOrUpdate(order);
 		// 保存持仓订单
 		bagOrder.setUserId(account.getClientId());
-		boolean bagOrderSave = bagOrderService.saveOrUpdate(bagOrder);
+		boolean bagOrderSave = (newFlags != null && newFlags.newBagOrder())
+			? bagOrderService.save(bagOrder)
+			: bagOrderService.saveOrUpdate(bagOrder);
 		Assert.isTrue(accountSave && moneyRecordSave && tradeRecordSave && orderSave && bagOrderSave, I18nUtil.language("return.save_fail"));
 
 		AccountGroupEntity group = hedgeGroupService.getAccountGroup(account.getAccountGroupId());
@@ -1043,15 +1075,30 @@ public class TradeServiceImpl implements ITradeService {
 			}
 		}
 
-		// 6、更新 redis 缓存
-		// websocket 清除缓存, 交易账号同步
-		cacheService.updateAccount(account);
-		// 持仓订单完成，移除redis，没有完成则更新
-		if (bagOrder.getStatus() == BagOrderStatus.BAG) redisService.updateBagOrder(bagOrder);
-		else redisService.deleteBagOrder(bagOrder);
-		// 限价订单未全部成交，更新reids，重新监控
-		if (order.getStatus() == OrderStatus.ENTRUST && order.getType() != OrderType.MARKET_ORDER) {
-			redisService.addLimitOrder(order, account.getAccountGroupId());
+		// 6、事务提交后再更新 redis / 外部缓存，避免持行锁等 IO 及回滚脏写
+		runAfterCommit(() -> {
+			// websocket 清除缓存, 交易账号同步
+			cacheService.updateAccount(account);
+			// 持仓订单完成，移除redis，没有完成则更新
+			if (bagOrder.getStatus() == BagOrderStatus.BAG) redisService.updateBagOrder(bagOrder);
+			else redisService.deleteBagOrder(bagOrder);
+			// 限价订单未全部成交，更新reids，重新监控
+			if (order.getStatus() == OrderStatus.ENTRUST && order.getType() != OrderType.MARKET_ORDER) {
+				redisService.addLimitOrder(order, account.getAccountGroupId());
+			}
+		});
+	}
+
+	private static void runAfterCommit(Runnable action) {
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					action.run();
+				}
+			});
+		} else {
+			action.run();
 		}
 	}
 

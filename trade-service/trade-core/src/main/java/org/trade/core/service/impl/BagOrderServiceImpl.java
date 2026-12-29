@@ -35,6 +35,8 @@ import org.springblade.core.tool.utils.SpringUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.trade.core.conf.StaticCache;
 import org.trade.core.entity.*;
 import org.trade.core.enums.BagOrderStatus;
@@ -135,6 +137,7 @@ public class BagOrderServiceImpl extends ServiceImpl<BagOrderMapper, BagOrderEnt
 	 * @param addMargin
 	 * @return
 	 */
+	@Transactional
 	@Override
 	@RedisLock(value = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT, type = LockType.FAIR, param = "#tradeAccountId")
 	public Boolean addMarginLock(Long bagOrderId, Long tradeAccountId, BigDecimal addMargin) {
@@ -180,19 +183,33 @@ public class BagOrderServiceImpl extends ServiceImpl<BagOrderMapper, BagOrderEnt
 		Assert.isTrue(account.getMoney().subtract(account.getMargin()).subtract(account.getIsolatedMargin()).compareTo(editMargin) >= 0, I18nUtil.language("core.margin_insufficient"));
 		log.warn("【前】修改逐仓保证金：id：{}, margin: {}, isolatedMargin: {}", account.getId(), account.getMargin(), account.getIsolatedMargin());
 		account.setIsolatedMargin(account.getIsolatedMargin().add(editMargin));
-		boolean saveOrUpdate = accountService.saveOrUpdate(account);
+		Assert.isTrue(accountService.updateById(account), I18nUtil.language("return.save_fail"));
 		log.warn("【后】修改逐仓保证金：id：{}, margin: {}, isolatedMargin: {}", account.getId(), account.getMargin(), account.getIsolatedMargin());
-		// websocket 交易账号同步, 清除缓存
-		cacheService.clearAccount(bagOrder.getTradeAccountId());
-		accountService.accountWsSync(account);
 
 		// 修改订单保证金
 		bagOrder.setOrderMargin(bagOrder.getOrderMargin().add(editMargin));
 		log.info("扣除账户保证金: {}, {}; 修改后订单保证金: {}", bagOrder.getTradeAccountId(), editMargin, bagOrder.getOrderMargin());
-		Assert.isTrue(super.saveOrUpdate(bagOrder), I18nUtil.language("return.save_fail"));
+		Assert.isTrue(super.updateById(bagOrder), I18nUtil.language("return.save_fail"));
 
-		// 更新redis
-		redisService.updateBagOrder(bagOrder);
+		// 事务提交后再清理缓存、同步 WS 并更新 Redis，避免持行锁等待外部调用及回滚脏写
+		runAfterCommit(() -> {
+			cacheService.clearAccount(bagOrder.getTradeAccountId());
+			accountService.accountWsSync(account);
+			redisService.updateBagOrder(bagOrder);
+		});
+	}
+
+	private static void runAfterCommit(Runnable action) {
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					action.run();
+				}
+			});
+		} else {
+			action.run();
+		}
 	}
 
 	/**

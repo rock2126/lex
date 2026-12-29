@@ -187,7 +187,7 @@ export default defineConfig({
   ],
 
   // pwa配置
-  // links: [{ rel: 'manifest', href: ENV?.manifest }],
+  links: [{ rel: 'shortcut icon', href: `/platform/favicon.ico?v=${gitRevisionPlugin.commithash()}` }],
 
   // metas: [
   //   { name: 'application-name', content: ENV?.name },

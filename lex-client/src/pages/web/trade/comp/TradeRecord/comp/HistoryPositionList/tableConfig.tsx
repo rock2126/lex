@@ -8,6 +8,7 @@ import { useStores } from '@/context/mobxProvider'
 import { formatNum } from '@/utils'
 import { getBuySellInfo } from '@/utils/business'
 import { cn } from '@/utils/cn'
+import { isValidStopPrice } from '@/utils/stopPrice'
 
 export const getColumns = (currencyDecimal: any): ProColumns<Order.BgaOrderPageListItem>[] => {
   const { trade } = useStores()
@@ -135,11 +136,11 @@ export const getColumns = (currencyDecimal: any): ProColumns<Order.BgaOrderPageL
         return (
           <div>
             <span className="!text-[13px] text-primary">
-              {record?.takeProfit ? formatNum(record?.takeProfit, { precision: record.symbolDecimal }) : '--'}
+              {isValidStopPrice(record?.takeProfit) ? formatNum(record?.takeProfit, { precision: record.symbolDecimal }) : '--'}
             </span>
             <span className="dark:text-gray-95"> / </span>
             <span className="!text-[13px] text-primary">
-              {record?.stopLoss ? formatNum(record?.stopLoss, { precision: record.symbolDecimal }) : '--'}
+              {isValidStopPrice(record?.stopLoss) ? formatNum(record?.stopLoss, { precision: record.symbolDecimal }) : '--'}
             </span>
           </div>
         )

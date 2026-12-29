@@ -12,8 +12,10 @@ LEX HTTP 会话客户端。
         resp = client.get("/blade-system/user/info")
         assert resp.status_code == 200
 """
+import os
 import time
 from typing import Optional
+from urllib.parse import urlparse
 
 import requests
 
@@ -22,6 +24,29 @@ from tests.config import GATEWAY_URL, HTTP_TIMEOUT
 _MAX_READ_ATTEMPTS = 3
 _RETRY_DELAY = 1.0  # seconds between retries
 _RETRIABLE_EXC = (requests.ConnectionError, requests.Timeout)
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def is_local_url(url: str) -> bool:
+    """判断 URL 主机名是否为本地回环地址（localhost / 127.0.0.1 / ::1）。"""
+    hostname = urlparse(url).hostname
+    return bool(hostname and hostname.lower() in _LOCAL_HOSTS)
+
+
+def ensure_local_no_proxy() -> None:
+    """确保 NO_PROXY 包含本地回环地址，防止 macOS/环境系统代理劫持 localhost/127.0.0.1。"""
+    existing_raw = os.environ.get("NO_PROXY") or os.environ.get("no_proxy") or ""
+    entries = [item.strip() for item in existing_raw.split(",") if item.strip()]
+    if "*" in entries:
+        return
+    lower_set = {item.lower() for item in entries}
+    for host in ("127.0.0.1", "localhost", "::1"):
+        if host not in lower_set:
+            entries.append(host)
+            lower_set.add(host)
+    merged = ",".join(entries)
+    os.environ["NO_PROXY"] = merged
+    os.environ["no_proxy"] = merged
 
 
 class LEXSession:
@@ -42,6 +67,8 @@ class LEXSession:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self._session = requests.Session()
+        if is_local_url(self.base_url):
+            self._session.trust_env = False
         if auth_headers:
             self._session.headers.update(auth_headers)
 

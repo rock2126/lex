@@ -198,7 +198,7 @@ export function ThreadPane({
   if (denied)
     return (
       <div role="alert" className="im-error">
-        {error} <button onClick={() => setRefresh((n) => n + 1)}>{t.retry}</button>
+        {error} <button type="button" onClick={() => setRefresh((n) => n + 1)}>{t.retry}</button>
       </div>
     )
   const chinese = locale.startsWith('zh')
@@ -227,7 +227,7 @@ export function ThreadPane({
           <strong>{statusLabel(session.state, t)}</strong>
           {session.agent && session.state === 'HUMAN' && <small>{session.agent.slice(2)}</small>}
           {canClaim && (
-            <button disabled={busy} onClick={() => action('claim')}>
+            <button type="button" disabled={busy} onClick={() => action('claim')}>
               {chinese ? '接单' : 'Claim'}
             </button>
           )}
@@ -235,14 +235,14 @@ export function ThreadPane({
       ) : null}
       {isDesk && session.state === 'HUMAN' && (ownDesk || supervisor) && (
         <div className="im-tools">
-          <button disabled={busy} onClick={() => action('queue')}>
+          <button type="button" disabled={busy} onClick={() => action('queue')}>
             {chinese ? '重新排队' : 'Requeue'}
           </button>
-          <button disabled={busy} onClick={() => action('ai')}>
+          <button type="button" disabled={busy} onClick={() => action('ai')}>
             {chinese ? '转回 AI' : 'Resume AI'}
           </button>
           {renderTransfer?.(session, busy, (target) => perform(() => change('transfer', target)))}
-          <button disabled={busy} onClick={() => action('close')}>
+          <button type="button" disabled={busy} onClick={() => action('close')}>
             {t.end}
           </button>
         </div>
@@ -352,6 +352,7 @@ export function ThreadPane({
         <div role="alert" className="im-error">
           {t.error} {error}{' '}
           <button
+            type="button"
             onClick={() => {
               setError('')
               setRefresh((n) => n + 1)
@@ -464,6 +465,7 @@ export function ThreadPane({
         <div className="im-tools">
           {[true, false].map((blocked) => (
             <button
+              type="button"
               key={String(blocked)}
               disabled={busy}
               onClick={() =>

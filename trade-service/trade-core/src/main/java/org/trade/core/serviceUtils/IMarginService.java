@@ -167,4 +167,16 @@ public interface IMarginService {
 	 */
 	BigDecimal accountCrossMargin(Long accountId, List<TradeRecordsEntity> tradeRecordList, String symbolMarginExchangeRate);
 
+	record CrossMarginPair(BigDecimal precheckMargin, BigDecimal settledMargin) {}
+
+	/**
+	 * 单次加载持仓与动态杠杆规则，同时返回预校验保证金与落库保证金
+	 */
+	default CrossMarginPair accountCrossMarginPair(Long accountId, List<TradeRecordsEntity> tradeRecordList, String symbolMarginExchangeRate) {
+		return new CrossMarginPair(
+			accountCrossMargin(accountId, tradeRecordList),
+			accountCrossMargin(accountId, tradeRecordList, symbolMarginExchangeRate)
+		);
+	}
+
 }

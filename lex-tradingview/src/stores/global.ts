@@ -50,16 +50,26 @@ export class GlobalStore {
 
   // 获取平台配置
   getPlatformConfig = async () => {
-    const config = await fetch(location.origin + '/platform/config.json')
-      .then((res) => res.json())
-      .then((data) => data)
-
-    // 缓存配置到本地
-    STORAGE_SET_PLATFORM_CONFIG(config)
-
-    this.setPlatformConfig(config)
-
-    return config
+    try {
+      const res = await fetch(location.origin + `/platform/config.json?t=${Date.now()}`, { cache: 'no-store' })
+      if (!res.ok) {
+        this.setPlatformConfig(PLATFORM_DEFAULT_CONFIG)
+        return PLATFORM_DEFAULT_CONFIG
+      }
+      const contentType = res.headers.get('content-type') || ''
+      if (contentType && !contentType.includes('json')) {
+        this.setPlatformConfig(PLATFORM_DEFAULT_CONFIG)
+        return PLATFORM_DEFAULT_CONFIG
+      }
+      const config = await res.json()
+      // 缓存配置到本地
+      STORAGE_SET_PLATFORM_CONFIG(config)
+      this.setPlatformConfig(config)
+      return config
+    } catch {
+      this.setPlatformConfig(PLATFORM_DEFAULT_CONFIG)
+      return PLATFORM_DEFAULT_CONFIG
+    }
   }
 
   // 设置平台配置

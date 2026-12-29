@@ -24,11 +24,13 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MultiValueMap;
@@ -39,6 +41,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import javax.crypto.SecretKey;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -46,6 +49,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -72,6 +76,16 @@ public class ApiKeyGatewayFilter implements GlobalFilter, Ordered {
 	private static final Duration REDIS_TIMEOUT = Duration.ofSeconds(2);
 	private static final Duration RESOLVE_TIMEOUT = Duration.ofSeconds(3);
 	private static final Duration CACHE_TTL = Duration.ofMinutes(10);
+	private static final int MAX_INSPECTED_BODY_BYTES = 256 * 1024;
+	private static final List<String> TRUSTED_PROXY_CIDRS = List.of(
+		"127.0.0.0/8",
+		"10.0.0.0/8",
+		"172.16.0.0/12",
+		"172.36.0.0/16",
+		"192.168.0.0/16",
+		"100.64.0.0/10",
+		"169.254.0.0/16"
+	);
 	private static final String INVALID_API_KEY_MSG = "无效的 API Key";
 	private static final String DEFAULT_TENANT_ID = "000000";
 
@@ -157,12 +171,43 @@ public class ApiKeyGatewayFilter implements GlobalFilter, Ordered {
 	) {
 		ServerHttpRequest request = exchange.getRequest();
 		String method = request.getMethod() != null ? request.getMethod().name() : "";
+		if (!isWhoami && ApiKeyRoutePolicy.requiresBodyInspection(method, evalPath)) {
+			return readBodyForInspection(request)
+				.flatMap(cachedBody -> {
+					if (cachedBody.tooLarge()) {
+						return writeError(exchange.getResponse(), HttpStatus.PAYLOAD_TOO_LARGE, "请求体超过安全校验大小限制");
+					}
+					Map<String, String> bodyParams = null;
+					if (cachedBody.bytes().length > 0) {
+						bodyParams = parseInspectableBodyParams(cachedBody.bytes());
+						if (bodyParams == null) {
+							return writeError(exchange.getResponse(), HttpStatus.BAD_REQUEST, "请求体 JSON 格式非法");
+						}
+					}
+					return evaluateAndForward(exchange, chain, spec, fromAuthorizationHeader, evalPath, false, bodyParams, cachedBody.bytes());
+				});
+		}
+		return evaluateAndForward(exchange, chain, spec, fromAuthorizationHeader, evalPath, isWhoami, null, null);
+	}
+
+	private Mono<Void> evaluateAndForward(
+		ServerWebExchange exchange,
+		GatewayFilterChain chain,
+		ApiKeyAuthSpec spec,
+		boolean fromAuthorizationHeader,
+		String evalPath,
+		boolean isWhoami,
+		Map<String, String> bodyParams,
+		byte[] cachedBodyBytes
+	) {
+		ServerHttpRequest request = exchange.getRequest();
+		String method = request.getMethod() != null ? request.getMethod().name() : "";
 		String clientIp = extractClientIp(request);
 		Map<String, String> queryParams = flattenQueryParams(request.getQueryParams());
 		Map<String, String> headers = flattenHeaders(request.getHeaders());
 
 		// Step 3: Evaluate status, CIDR IP whitelist, self-escalation block, 18-action matrix / Trading rules & account scope.
-		ApiKeyRoutePolicy.Decision decision = ApiKeyRoutePolicy.evaluate(spec, method, evalPath, queryParams, headers, clientIp);
+		ApiKeyRoutePolicy.Decision decision = ApiKeyRoutePolicy.evaluate(spec, method, evalPath, queryParams, headers, bodyParams, clientIp);
 		if (!decision.allowed()) {
 			HttpStatus status = HttpStatus.resolve(decision.httpStatus());
 			if (status == null) {
@@ -180,7 +225,7 @@ public class ApiKeyGatewayFilter implements GlobalFilter, Ordered {
 		String tenantId = StringUtils.hasText(spec.getTenantId()) ? spec.getTenantId().trim() : DEFAULT_TENANT_ID;
 		String ephemeralJwt = mintEphemeralJwt(spec, tenantId);
 
-		ServerHttpRequest downstreamRequest = request.mutate()
+		ServerHttpRequest mutatedRequest = request.mutate()
 			.headers(httpHeaders -> {
 				stripSpoofedInternalHeaders(httpHeaders);
 				// Never forward raw external API Key downstream (including dual X-API-Key + Authorization: Bearer lex_*).
@@ -202,12 +247,99 @@ public class ApiKeyGatewayFilter implements GlobalFilter, Ordered {
 				if (spec.getExcludedAccountIds() != null && !spec.getExcludedAccountIds().isEmpty()) {
 					httpHeaders.set(ApiKeyRedisKeys.HEADER_KEY_EXCLUDED_ACCOUNTS, safeHeaderValue(String.join(",", spec.getExcludedAccountIds())));
 				}
+				if (cachedBodyBytes != null) {
+					httpHeaders.remove(HttpHeaders.TRANSFER_ENCODING);
+					httpHeaders.setContentLength(cachedBodyBytes.length);
+				}
 			})
 			.build();
+
+		ServerHttpRequest downstreamRequest = cachedBodyBytes != null
+			? wrapCachedBody(mutatedRequest, exchange.getResponse(), cachedBodyBytes)
+			: mutatedRequest;
 
 		ServerWebExchange authenticatedExchange = exchange.mutate().request(downstreamRequest).build();
 		authenticatedExchange.getAttributes().put(AuthFilter.API_KEY_AUTHENTICATED_ATTR, Boolean.TRUE);
 		return chain.filter(authenticatedExchange);
+	}
+
+	private Mono<CachedBody> readBodyForInspection(ServerHttpRequest request) {
+		long contentLength = request.getHeaders().getContentLength();
+		if (contentLength > MAX_INSPECTED_BODY_BYTES) {
+			return Mono.just(new CachedBody(new byte[0], true));
+		}
+		return DataBufferUtils.join(request.getBody(), MAX_INSPECTED_BODY_BYTES)
+			.map(dataBuffer -> {
+				try {
+					int readable = dataBuffer.readableByteCount();
+					byte[] bytes = new byte[readable];
+					dataBuffer.read(bytes);
+					return new CachedBody(bytes, false);
+				} finally {
+					DataBufferUtils.release(dataBuffer);
+				}
+			})
+			.defaultIfEmpty(new CachedBody(new byte[0], false))
+			.onErrorResume(org.springframework.core.io.buffer.DataBufferLimitException.class,
+				ex -> Mono.just(new CachedBody(new byte[0], true)));
+	}
+
+	private Map<String, String> parseInspectableBodyParams(byte[] bodyBytes) {
+		try {
+			JsonNode root = objectMapper.readTree(bodyBytes);
+			if (root == null || !root.isObject()) {
+				return null;
+			}
+			Map<String, String> params = new LinkedHashMap<>();
+			Iterator<Map.Entry<String, JsonNode>> fields = root.fields();
+			while (fields.hasNext()) {
+				Map.Entry<String, JsonNode> entry = fields.next();
+				JsonNode value = entry.getValue();
+				if (value == null || value.isNull()) {
+					continue;
+				}
+				if (value.isValueNode()) {
+					String text = value.asText();
+					if (StringUtils.hasText(text)) {
+						params.put(entry.getKey(), text.trim());
+					}
+				} else if (value.isArray()) {
+					List<String> items = new java.util.ArrayList<>();
+					for (JsonNode elem : value) {
+						if (elem != null && elem.isValueNode()) {
+							String text = elem.asText();
+							if (StringUtils.hasText(text)) {
+								items.add(text.trim());
+							}
+						}
+					}
+					if (!items.isEmpty()) {
+						params.put(entry.getKey(), String.join(",", items));
+					}
+				}
+			}
+			return params;
+		} catch (Exception ex) {
+			return null;
+		}
+	}
+
+	private static ServerHttpRequest wrapCachedBody(
+		ServerHttpRequest request,
+		ServerHttpResponse response,
+		byte[] cachedBytes
+	) {
+		return new ServerHttpRequestDecorator(request) {
+			@Override
+			public Flux<DataBuffer> getBody() {
+				return Flux.defer(() -> {
+					if (cachedBytes.length == 0) {
+						return Flux.empty();
+					}
+					return Flux.just(response.bufferFactory().wrap(cachedBytes));
+				});
+			}
+		};
 	}
 
 	private Mono<ApiKeyAuthSpec> resolveSpec(String secretHash) {
@@ -483,28 +615,64 @@ public class ApiKeyGatewayFilter implements GlobalFilter, Ordered {
 	}
 
 	static String extractClientIp(ServerHttpRequest request) {
-		HttpHeaders headers = request.getHeaders();
-		String xff = headers.getFirst("X-Forwarded-For");
-		if (StringUtils.hasText(xff)) {
-			String firstHop = xff.split(",", 2)[0].trim();
-			if (StringUtils.hasText(firstHop)) {
-				return ApiKeyCidrMatcher.normalizeClientIp(firstHop);
-			}
+		InetSocketAddress remoteAddress = request.getRemoteAddress();
+		String remoteIp = resolveRemoteIp(remoteAddress);
+
+		// If the peer connected directly from a non-proxy public address, never trust client-supplied proxy headers.
+		if (remoteIp != null && !isTrustedProxyAddress(remoteAddress, remoteIp)) {
+			return remoteIp;
 		}
+
+		HttpHeaders headers = request.getHeaders();
+		// Prefer Nginx-overwritten X-Real-IP ($remote_addr) over spoofable leftmost X-Forwarded-For hops.
 		String xRealIp = headers.getFirst("X-Real-IP");
 		if (StringUtils.hasText(xRealIp)) {
 			return ApiKeyCidrMatcher.normalizeClientIp(xRealIp.trim());
 		}
-		InetSocketAddress remoteAddress = request.getRemoteAddress();
-		if (remoteAddress != null) {
-			if (remoteAddress.getAddress() != null) {
-				return ApiKeyCidrMatcher.normalizeClientIp(remoteAddress.getAddress().getHostAddress());
-			}
-			if (StringUtils.hasText(remoteAddress.getHostString())) {
-				return ApiKeyCidrMatcher.normalizeClientIp(remoteAddress.getHostString());
+
+		if (remoteIp != null) {
+			return remoteIp;
+		}
+
+		// Fallback only when both X-Real-IP and remoteAddress are absent: use rightmost hop appended by trusted proxy.
+		String xff = headers.getFirst("X-Forwarded-For");
+		if (StringUtils.hasText(xff)) {
+			String[] hops = xff.split(",");
+			for (int i = hops.length - 1; i >= 0; i--) {
+				String candidate = hops[i].trim();
+				if (StringUtils.hasText(candidate)) {
+					return ApiKeyCidrMatcher.normalizeClientIp(candidate);
+				}
 			}
 		}
 		return null;
+	}
+
+	private static String resolveRemoteIp(InetSocketAddress remoteAddress) {
+		if (remoteAddress == null) {
+			return null;
+		}
+		if (remoteAddress.getAddress() != null) {
+			return ApiKeyCidrMatcher.normalizeClientIp(remoteAddress.getAddress().getHostAddress());
+		}
+		if (StringUtils.hasText(remoteAddress.getHostString())) {
+			return ApiKeyCidrMatcher.normalizeClientIp(remoteAddress.getHostString());
+		}
+		return null;
+	}
+
+	private static boolean isTrustedProxyAddress(InetSocketAddress remoteAddress, String normalizedIp) {
+		if (StringUtils.hasText(normalizedIp) && ApiKeyCidrMatcher.isAllowed(normalizedIp, TRUSTED_PROXY_CIDRS)) {
+			return true;
+		}
+		try {
+			InetAddress addr = (remoteAddress != null && remoteAddress.getAddress() != null)
+				? remoteAddress.getAddress()
+				: InetAddress.getByName(normalizedIp);
+			return addr.isLoopbackAddress() || addr.isSiteLocalAddress() || addr.isLinkLocalAddress();
+		} catch (Exception ex) {
+			return false;
+		}
 	}
 
 	private static String resolveEvalPath(ServerWebExchange exchange) {
@@ -573,5 +741,8 @@ public class ApiKeyGatewayFilter implements GlobalFilter, Ordered {
 	}
 
 	record DetectedApiKey(String rawKey, boolean fromAuthorizationHeader) {
+	}
+
+	record CachedBody(byte[] bytes, boolean tooLarge) {
 	}
 }

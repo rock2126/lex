@@ -266,7 +266,7 @@ function Login() {
         // 重新获取用户信息
         const currentUser = await fetchUserInfo()
         // @ts-ignore
-        const hasAccount = currentUser?.accountList?.filter((item) => !item.isSimulate)?.length > 0
+        const hasAccount = Number(currentUser?.accountList?.length) > 0
         const jumpPath = hasAccount ? WEB_HOME_PAGE : ADMIN_HOME_PAGE
         // const jumpPath = ADMIN_HOME_PAGE // 直接跳转到个人中心
         setTimeout(() => {
@@ -366,7 +366,7 @@ function Login() {
         // 重新获取用户信息
         const currentUser = await fetchUserInfo()
         // @ts-ignore
-        const hasAccount = currentUser?.accountList?.filter((item) => !item.isSimulate)?.length > 0
+        const hasAccount = Number(currentUser?.accountList?.length) > 0
         const jumpPath = hasAccount ? WEB_HOME_PAGE : ADMIN_HOME_PAGE
         push(jumpPath)
         // 直接跳转到账户选择页面

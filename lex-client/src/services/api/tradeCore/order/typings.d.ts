@@ -1,6 +1,7 @@
 declare namespace Order {
   // 下单
   type CreateOrder = {
+    requestPrice?: string
     /**
      * 携带持仓订单号则为平仓单，只需要传递持仓单号、交易账户ID、订单数量、订单类型和反向订单方向，其他参数无效
      */
@@ -179,6 +180,7 @@ declare namespace Order {
   }
   // 订单分页-列表
   type OrderPageListItem = {
+    requestPrice?: string
     /**
      * 持仓ID 深度成交有多个 逗号分隔
      */
@@ -340,6 +342,7 @@ declare namespace Order {
   }
   // 订单详情：持仓单、委托单、成交单
   type OrderDetailListItem = BgaOrderPageListItem & {
+    requestPrice?: string
     /**账户详情信息 */
     accountDetail?: OrderAccountDetail
     /**

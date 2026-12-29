@@ -25,6 +25,8 @@ declare namespace API {
     message: string
     success?: boolean
     data?: T
+    isTimeout?: boolean
+    isNetworkError?: boolean
   }
   // 分页
   type PageResult<T = any> = {

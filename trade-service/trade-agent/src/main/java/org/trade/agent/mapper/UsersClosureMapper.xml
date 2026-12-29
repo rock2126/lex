@@ -58,7 +58,9 @@
             ORDER BY depth
         </if>
         <if test="agentIds == null or agentIds.size() == 0">
-            SELECT NULL AS ancestor, NULL AS descendant, NULL AS depth
+            SELECT ancestor, descendant, depth
+            FROM agent_users_closure
+            WHERE 1 = 0
         </if>
     </select>
 

@@ -287,7 +287,7 @@ function Content() {
           >
             <Logo />
             <div className="text-[38px] leading-[44px] font-extrabold text-[#051c2c] mt-6">
-              <FormattedMessage id="a.welcomeback" values={{ value: getEnv().name }} />
+              <FormattedMessage id="a.welcomeback" values={{ value: global.env?.name || ENV.name || 'LEX' }} />
             </div>
 
             <div className="text-lg leading-[26px] text-[#5c5c5c] mt-2">
@@ -431,7 +431,9 @@ function Content() {
 function Login() {
   const { pathname } = useLocation()
   const { setMode } = useTheme()
+  const { global } = useStores()
   const ENV = getEnv()
+  const brandName = global.env?.name || ENV.name || 'LEX'
 
   // @TODO 临时设置切换主题，后面删除
   useEffect(() => {
@@ -474,9 +476,12 @@ function Login() {
           </div> */}
           <div className="text-center text-xs mb-2 text-gray-380">
             <FormattedMessage id="mt.fengxianjinggao" />
-            :Digital asset trading is an emerging industry with bright prospects, but it also co
+            <span> · </span>
+            <FormattedMessage id="ui.risk" />
             <br />
-            <span>{ENV.name} © 2023Cookie Preferences</span>
+            <span>
+              {brandName} © {new Date().getFullYear()} <FormattedMessage id="ui.cookies" />
+            </span>
           </div>
         </div>
       </div>

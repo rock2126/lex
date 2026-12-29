@@ -5,6 +5,7 @@ import { View } from '@/pages/webapp/components/Base/View'
 import SymbolIcon from '@/pages/webapp/components/Quote/SymbolIcon'
 import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import { formatNum } from '@/utils'
+import { isValidStopPrice } from '@/utils/stopPrice'
 import { observer } from 'mobx-react'
 import { forwardRef } from 'react'
 import CancelPendingOrderModal from './comp/CancelPendingOrderModal'
@@ -56,7 +57,7 @@ function PendingItem({ item }: IProps, ref: any) {
                     : t('pages.trade.OrderType StopLimitOrder')}
                 </Text>
               </View>
-              {(item?.takeProfit || item?.stopLoss) && (
+              {(isValidStopPrice(item?.takeProfit) || isValidStopPrice(item?.stopLoss)) && (
                 <View style={cn('flex-row items-center')}>
                   <View
                     style={cn('rounded-tl rounded-bl w-[17px] h-[14px] items-center justify-center', {

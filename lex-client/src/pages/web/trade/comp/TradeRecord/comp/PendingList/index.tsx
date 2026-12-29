@@ -14,6 +14,7 @@ import useStyle from '@/hooks/useStyle'
 import { formatNum } from '@/utils'
 import { getBuySellInfo } from '@/utils/business'
 import { cn } from '@/utils/cn'
+import { isValidStopPrice } from '@/utils/stopPrice'
 
 import PendingOrderCancelModal from '../../../Modal/PendingOrderCancelModal'
 import ModifyPendingOrderModal from '../../../Modal/PendingOrderModifyModal'
@@ -170,11 +171,11 @@ function PendingList({ style, parentPopup }: IProps) {
             }}
           >
             <span className="!text-[13px] text-primary border-b border-dashed border-gray-weak">
-              {Number(record?.takeProfit) ? formatNum(record?.takeProfit, { precision: record.symbolDecimal }) : AddDom}
+              {isValidStopPrice(record?.takeProfit) ? formatNum(record?.takeProfit, { precision: record.symbolDecimal }) : AddDom}
             </span>
             <span> / </span>
             <span className="!text-[13px] text-primary border-b border-dashed border-gray-weak">
-              {Number(record?.stopLoss) ? formatNum(record?.stopLoss, { precision: record.symbolDecimal }) : AddDom}
+              {isValidStopPrice(record?.stopLoss) ? formatNum(record?.stopLoss, { precision: record.symbolDecimal }) : AddDom}
             </span>
           </div>
         )

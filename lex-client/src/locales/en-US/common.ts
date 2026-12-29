@@ -27,6 +27,7 @@ export default {
   'ui.closeSearch': 'Close search',
   'ui.retry': 'No response. Please try again.',
   'ui.timeout': 'Request timed out',
+  'ui.timeoutCheckOrders': 'Request timed out. Please check your positions and pending orders before retrying.',
   'ui.invalidRequest': 'Invalid request',
   'ui.tooLarge': 'Request too large',
   'ui.serverError': 'Internal server error',

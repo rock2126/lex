@@ -8,7 +8,6 @@ import 'animate.css'
 import React, { useEffect, useState } from 'react'
 import { Helmet } from 'react-helmet'
 
-import { CONFIG_URL } from '@/constants/config'
 import { beforeCaptureSetUserInfo, initSentry, renderSentryFallback, Sentry } from '@/utils/sentry'
 import defaultSettings from '../config/defaultSettings'
 import Logo from './components/Admin/Header/Logo'
@@ -333,7 +332,6 @@ export const rootContainer = (container: JSX.Element) => {
           <style>{mobileCssVars}</style>
           {/* 需要设置一次地址，否则不使用Layout的情况下，iconfont图标使用不显示 */}
           <script async={true} src={ICONFONT_URL}></script>
-          <script async={true} src={CONFIG_URL}></script>
 
           {/* DNS预取回 */}
           <link rel="dns-prefetch" href={ENV?.imgDomain?.replace('/trade/', '')} />

@@ -383,6 +383,7 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersMapper, OrdersEntity> i
 		// 创建委托单
 		OrdersEntity order = new OrdersEntity();
 		BeanUtils.copyProperties(orderCreate, order);
+		if (order.getType() != OrderType.MARKET_ORDER) order.setRequestPrice(null);
 		order.setMode(accountGroup.getOrderMode());
 		order.setOrderMargin(orderMargin);
 		if (order.getCreateReason() == null) {	// 创建原因
@@ -472,10 +473,14 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersMapper, OrdersEntity> i
 			tradeRecordsCreateDTO.setOrderId(order.getId());
 			bagOrder = tradeService.tradeBagOrder(tradeRecordsCreateDTO);
 			List<TradeRecordsEntity> tradeRecordsUpdateList = tradeService.tradeRecordsCreate(bagOrder, tradeRecordsCreateDTO, priceData, true);
+			ITradeService.PrecomputedMargin precomputedMargin = null;
 			// 判断保证金是否充足, 平仓除外
 			if (order.getExecuteOrderId() == null) {
-				Boolean sufficientMargin = accountService.isSufficientMargin(account, accountGroup, order.getMarginType(), tradeRecordsUpdateList);
-				Assert.isTrue(sufficientMargin, I18nUtil.language("core.margin_insufficient"));
+				IAccountService.MarginPrecheckResult check = accountService.checkSufficientMargin(
+					account, accountGroup, order.getMarginType(), tradeRecordsUpdateList, symbolMarginExchangeRate);
+				Assert.isTrue(check.sufficient(), I18nUtil.language("core.margin_insufficient"));
+				precomputedMargin = new ITradeService.PrecomputedMargin(
+					check.accountProfit(), check.accountProfitLoaded(), order.getMarginType(), check.settledMargin());
 			}
 
 			if ((tradeRecordsUpdateList == null || tradeRecordsUpdateList.size() == 0) && order.getType() != OrderType.MARKET_ORDER) {
@@ -499,7 +504,8 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersMapper, OrdersEntity> i
 				);
 
 				// 保存持久化交易数据
-				BigDecimal tradeVolume = tradeService.saveTradeData(order, bagOrder, tradeRecordsUpdateList, symbolMarginExchangeRate, account, accountGroup);
+				BigDecimal tradeVolume = tradeService.saveTradeData(
+					order, bagOrder, tradeRecordsUpdateList, symbolMarginExchangeRate, account, accountGroup, precomputedMargin);
 
 				// 其他操作
 				takeProfit = order.getTakeProfit();
@@ -778,6 +784,7 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersMapper, OrdersEntity> i
 		// 查询订单
 		OrdersEntity ordersEntity = super.getById(orderEdit.getOrderId());
 		Assert.notNull(ordersEntity, I18nUtil.language("validate.not_null", "order"));
+		Assert.isTrue(tradeAccountId.equals(ordersEntity.getTradeAccountId()), I18nUtil.language("validate.no_data_permission"));
 		Assert.isTrue(ordersEntity.getStatus() == OrderStatus.ENTRUST, I18nUtil.language("core.order_finish_not_update"));
 		// 查询交易品种
 		SymbolsEntity symbol = symbolsService.getSymbol(ordersEntity.getSymbol());
@@ -846,6 +853,7 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersMapper, OrdersEntity> i
 		// 查询持仓单
 		BagOrderEntity bagOrder = bagOrderService.getById(stopProfitLossVO.getBagOrderId());
 		Assert.notNull(bagOrder, I18nUtil.language("validate.not_null", "bagOrder"));
+		Assert.isTrue(tradeAccountId.equals(bagOrder.getTradeAccountId()), I18nUtil.language("validate.no_data_permission"));
 		Assert.isTrue(bagOrder.getStatus() == BagOrderStatus.BAG, I18nUtil.language("core.order_finish_not_update"));
 		// 查询交易品种
 		SymbolsEntity symbol = symbolsService.getSymbol(bagOrder.getSymbol());

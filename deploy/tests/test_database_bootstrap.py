@@ -294,6 +294,7 @@ class DatabaseBootstrapTest(unittest.TestCase):
                         "-e", "LEX_SEED_SECRETS_JSON=" + self.secrets,
                         "-v", str(ROOT / "deploy/database") + ":/opt/lex-database:ro",
                         "-v", str(ROOT / "deploy/database/docker-init.sh") + ":/docker-entrypoint-initdb.d/10-lex-database.sh:ro",
+                        "-v", str(ROOT / "deploy/docker-compose/mysql-init/diagnostic-client.cnf") + ":/etc/mysql/conf.d/diagnostic-client.cnf:ro",
                         "mysql:8.0",
                         "--innodb-buffer-pool-size=64M", "--performance-schema=OFF", "--max-connections=30",
                         "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"], check=True, capture_output=True)
@@ -309,8 +310,30 @@ class DatabaseBootstrapTest(unittest.TestCase):
         try:
             self.container = cold
             self.assert_snapshot()
+            self.assertEqual([[30000, 0]], DB.query(cold,
+                "SELECT JSON_ARRAY(@@session.max_execution_time, @@global.max_execution_time)"))
         finally:
             self.container = previous
+
+    def test_close_diagnostic_only_compares_the_selected_window(self):
+        DB.initialize(self.container)
+        sql = (ROOT / "deploy/kline-tools/diagnose-close.sql").read_text()
+        DB.mysql(self.container, """
+            INSERT INTO bladex.market_symbol_kline(symbol,kline_type,kline_time,`close`,history_source_identity)
+            VALUES ('TEST','1min',100,2,NULL), ('TEST','1min',110,5,NULL),
+                   ('TEST','1min',120,10,'src'), ('TEST','1min',130,20,'src'),
+                   ('TEST','1hour',125,3,NULL), ('OTHER','1min',125,4,'src');
+        """)
+        def compare(start, end):
+            return DB.mysql(self.container, "USE bladex; SET @symbol='TEST', @kline_type='1min', "
+                            f"@from_ms={start}, @to_ms={end};\n" + sql).strip().split("\t")
+
+        row = compare(100, 130)
+        self.assertEqual(["TEST", "1min", "110", "5.00000000", "120", "10.00000000"], row[:6])
+        self.assertEqual(2, float(row[6]))
+        self.assertEqual(["NULL", "NULL", "NULL"], compare(100, 120)[4:])
+        for bounds in [(130, 100), (0, 604800001), ("NULL", 130)]:
+            self.assertEqual([""], compare(*bounds))
 
     def test_production_tcp_client_initializes_checks_and_adopts_without_overwriting(self):
         password = "fixture-" + uuid.uuid4().hex

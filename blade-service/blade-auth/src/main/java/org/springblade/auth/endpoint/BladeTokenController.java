@@ -214,7 +214,12 @@ public class BladeTokenController {
 		if (auth == null || !auth.startsWith("Basic ")) {
 			throw new BadCredentialsException("Missing client credentials in Authorization header");
 		}
-		String decoded = new String(Base64.getDecoder().decode(auth.substring(6)), StandardCharsets.UTF_8);
+		String decoded;
+		try {
+			decoded = new String(Base64.getDecoder().decode(auth.substring(6)), StandardCharsets.UTF_8);
+		} catch (IllegalArgumentException ex) {
+			throw new BadCredentialsException("Invalid Basic Auth header");
+		}
 		int colon = decoded.indexOf(':');
 		if (colon < 0) throw new BadCredentialsException("Invalid Basic Auth header");
 		String clientId = decoded.substring(0, colon);

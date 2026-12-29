@@ -170,7 +170,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
           const currentUser = await fetchUserInfo()
           // 跳转到账户选择页面
           // push('/app/account/select')
-          const hasAccount = Number(currentUser?.accountList?.filter((item) => !item.isSimulate)?.length) > 0
+          const hasAccount = Number(currentUser?.accountList?.length) > 0
           const jumpPath = hasAccount ? WEB_HOME_PAGE : ADMIN_HOME_PAGE
           setTimeout(() => {
             push(jumpPath)

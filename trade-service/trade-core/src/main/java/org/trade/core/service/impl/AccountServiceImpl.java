@@ -167,6 +167,39 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 		return accountMoney.compareTo(margin.add(isolatedMargin)) >= 0;
 	}
 
+	@Override
+	public MarginPrecheckResult checkSufficientMargin(AccountEntity account, AccountGroupEntity accountGroup, MarginType marginType,
+													  List<TradeRecordsEntity> tradeRecordList, String symbolMarginExchangeRate) {
+		Long accountId = account.getId();
+		//【计算未实现的盈利/亏损】
+		BigDecimal accountMoney = account.getMoney();
+		BigDecimal accountProfit = null;
+		boolean accountProfitLoaded = false;
+		if (accountGroup.getUsableAdvanceCharge() == UsableAdvanceCharge.PROFIT_LOSS) {
+			R<BigDecimal> accountProfitR = orderListenerClient.accountProfit(accountId);
+			if (accountProfitR != null && accountProfitR.isSuccess() && accountProfitR.getData() != null) {
+				accountProfit = accountProfitR.getData();
+				accountMoney = accountMoney.add(accountProfit);
+			}
+			accountProfitLoaded = true;
+		}
+
+		BigDecimal margin = account.getMargin();
+		BigDecimal isolatedMargin = account.getIsolatedMargin();
+		BigDecimal settledMargin;
+		if (marginType == MarginType.CROSS_MARGIN) {
+			IMarginService.CrossMarginPair pair = marginService.accountCrossMarginPair(accountId, tradeRecordList, symbolMarginExchangeRate);
+			margin = pair.precheckMargin();
+			settledMargin = pair.settledMargin();
+		} else {
+			isolatedMargin = marginService.accountIsolatedMargin(accountId, tradeRecordList, symbolMarginExchangeRate);
+			settledMargin = isolatedMargin;
+		}
+
+		boolean sufficient = accountMoney.compareTo(margin.add(isolatedMargin)) >= 0;
+		return new MarginPrecheckResult(sufficient, accountProfit, accountProfitLoaded, settledMargin);
+	}
+
 	/**
 	 * 更新保证金
 	 *

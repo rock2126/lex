@@ -43,6 +43,7 @@ function PositionList() {
   const { trade, ws } = useStores()
   const { fetchUserInfo } = useModel('user')
   const { currentAccountInfo } = trade
+  const submitting = useRef(false)
   const [visibleItems, setVisibleItems] = useState<string[]>([])
   const [prevPositionIds, setPrevPositionIds] = useState<string[]>([])
   const networkState = useNetwork()
@@ -139,27 +140,31 @@ function PositionList() {
 
   // 保证金确认
   const submitPosition = useCallback(async () => {
-    if (!item) return
+    if (!item || submitting.current) return
+    submitting.current = true
+    try {
+      const count = item.orderVolume
+      // 平仓下一个反方向的单
+      const params = {
+        symbol: item?.symbol,
+        buySell: item?.buySell === TRADE_BUY_SELL.BUY ? TRADE_BUY_SELL.SELL : TRADE_BUY_SELL.BUY, // 订单方向
+        orderVolume: count,
+        tradeAccountId: item?.tradeAccountId,
+        executeOrderId: item?.id, // 持仓单号
+        type: ORDER_TYPE.MARKET_ORDER // 订单类型
+      } as Order.CreateOrder
 
-    const count = item.orderVolume
-    // 平仓下一个反方向的单
-    const params = {
-      symbol: item?.symbol,
-      buySell: item?.buySell === TRADE_BUY_SELL.BUY ? TRADE_BUY_SELL.SELL : TRADE_BUY_SELL.BUY, // 订单方向
-      orderVolume: count,
-      tradeAccountId: item?.tradeAccountId,
-      executeOrderId: item?.id, // 持仓单号
-      type: ORDER_TYPE.MARKET_ORDER // 订单类型
-    } as Order.CreateOrder
+      const res = await trade.createOrder(params)
 
-    const res = await trade.createOrder(params)
+      if (res.success) {
+        // 关闭弹窗
+        close()
 
-    if (res.success) {
-      // 关闭弹窗
-      close()
-
-      // 更新账户余额信息
-      fetchUserInfo(true)
+        // 更新账户余额信息
+        fetchUserInfo(true)
+      }
+    } finally {
+      submitting.current = false
     }
   }, [item, t, trade.createOrder, close, fetchUserInfo])
 

@@ -3,6 +3,7 @@ package org.trade.crm.mapper;
 import org.apache.ibatis.annotations.Param;
 import org.trade.crm.dto.UserGoogleAuthRecord;
 
+import java.util.Date;
 import java.util.List;
 
 public interface UserGoogleAuthMapper {
@@ -15,5 +16,5 @@ public interface UserGoogleAuthMapper {
 
 	int softDeleteAllByUserId(@Param("userId") Long userId);
 
-	int touchLastUsedTime(@Param("id") Long id);
+	int touchLastUsedTime(@Param("id") Long id, @Param("lastUsedTime") Date lastUsedTime);
 }

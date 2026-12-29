@@ -106,9 +106,16 @@ class TestFuzzTokenEndpoint:
             f"服务器 500：grant_type={grant_type!r}: {resp.text[:200]}"
         )
 
+    _HEADER_VALUE_ALPHABET = st.characters(
+        whitelist_categories=("L", "N", "P", "S", "Zs"),
+        min_codepoint=0x20,
+        max_codepoint=0xFF,
+        blacklist_characters="\r\n\x7f\x85\xa0",
+    )
+
     @given(
-        captcha_key=st.text(min_size=0, max_size=128),
-        captcha_code=st.text(min_size=0, max_size=16),
+        captcha_key=st.text(alphabet=_HEADER_VALUE_ALPHABET, min_size=0, max_size=128).map(str.strip),
+        captcha_code=st.text(alphabet=_HEADER_VALUE_ALPHABET, min_size=0, max_size=16).map(str.strip),
     )
     @settings(max_examples=20, deadline=5000)
     def test_random_captcha_key_code_no_500(self, captcha_key, captcha_code):

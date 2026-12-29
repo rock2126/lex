@@ -7,6 +7,7 @@ import { View } from '@/pages/webapp/components/Base/View'
 import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import { navigateTo } from '@/pages/webapp/utils/navigator'
 import { formatNum } from '@/utils'
+import { formatRequestPrice } from '@/utils/orderRequestPrice'
 import CoinHeader, { ISymbolItem } from '../../../comp/CoinHeader'
 import { getEnum } from '@/constants/enum'
 
@@ -20,15 +21,7 @@ function HistoryPending({ item }: { item: Order.OrderPageListItem }) {
   const getItemDetails = (item: Order.OrderPageListItem) => [
     {
       label: i18n.t('pages.position.Entrusted Price'),
-      value: item.limitPrice,
-      format: (val: string | number | undefined) => (
-        <Text color="primary" size="sm" weight="medium">
-          {formatNum(val, {
-            precision: stores.trade.currentAccountInfo.currencyDecimal
-          })}
-          {/* &nbsp;{SOURCE_CURRENCY} */}
-        </Text>
-      )
+      value: formatRequestPrice(item, formatNum)
     },
     {
       label: i18n.t('pages.position.Entrusted Count'),

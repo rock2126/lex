@@ -18,6 +18,7 @@
         <result column="trade_amount" property="tradeAmount"/>
         <result column="trade_price" property="tradePrice"/>
         <result column="limit_price" property="limitPrice"/>
+        <result column="request_price" property="requestPrice"/>
         <result column="handling_fees" property="handlingFees"/>
         <result column="profit" property="profit"/>
         <result column="take_profit" property="takeProfit"/>

@@ -68,31 +68,41 @@ public class UserServiceHelper {
 	}
 
 	public void setUserValue(List<UsersVO> usersVOList, UsersDTO usersDTO) {
+		if (CollectionUtils.isEmpty(usersVOList) || usersDTO == null) {
+			return;
+		}
 		try {
 			if (null == usersDTO.getUserType()) {
 				//代理商处理
 				List<String> userIdList = usersVOList.stream()
 					.map(UsersVO::getUserUid)
+					.filter(Objects::nonNull)
 					.collect(Collectors.toList());
 				//列表所有用户ID
 				List<Long> originalAgentIds = usersVOList.stream()
 					.map(UsersVO::getId)
+					.filter(Objects::nonNull)
 					.collect(Collectors.toList());
+				if (originalAgentIds.isEmpty()) {
+					return;
+				}
 
 				//批量获取所有后代ID关系（包含自己）
 				List<AgentClosureRelation> closureRelations = agentClosureMapper.getDescendantsByAncestors(originalAgentIds);
 				//构建代理商->后代ID的映射关系
 				Map<Long, List<Long>> agentDescendantsMap = closureRelations.stream()
+					.filter(rel -> rel != null && rel.getAncestor() != null && rel.getDescendant() != null)
 					.collect(Collectors.groupingBy(
 						AgentClosureRelation::getAncestor,
 						Collectors.mapping(AgentClosureRelation::getDescendant, Collectors.toList())
 					));
 				//列表用户所有后代
 				Set<Long> allUserIds = closureRelations.stream()
+					.filter(rel -> rel != null && rel.getDescendant() != null)
 					.map(AgentClosureRelation::getDescendant)
 					.collect(Collectors.toSet());
 				Map<String, CommissionRecordsEntity> moneyDetailMap = new HashMap<>();
-				if (usersDTO.getPlatformType().equals(UserTypeEnum.AGENT)) {
+				if (UserTypeEnum.AGENT.equals(usersDTO.getPlatformType())) {
 					List<AgentClosureRelation> agentIdList = agentClosureMapper.getDescendantsByAncestors(Collections.singletonList(AuthUtil.getUserId()));
 					List<Long> agentIds = agentIdList.stream()
 						.map(AgentClosureRelation::getDescendant)
@@ -223,11 +233,14 @@ public class UserServiceHelper {
 				});
 			}
 		} catch (Exception e) {
-			log.error(e.getMessage());
+			log.error("Failed to populate agent user values", e);
 		}
 	}
 
 	public void setUserPageValue(List<UsersVO> usersVOList, UserPageDTO userPageDTO) {
+		if (CollectionUtils.isEmpty(usersVOList)) {
+			return;
+		}
 		UsersDTO usersDTO = new UsersDTO();
 		BeanUtils.copyProperties(userPageDTO, usersDTO);
 		//列表所有用户ID

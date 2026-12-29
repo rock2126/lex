@@ -6,6 +6,7 @@ import org.trade.core.dto.SymbolConfDTO;
 import org.trade.core.dto.TradeRecordsCreateDTO;
 import org.trade.core.entity.*;
 import org.trade.core.enums.BagOrderStatus;
+import org.trade.core.enums.MarginType;
 import org.trade.core.enums.OrderStatus;
 import org.trade.core.enums.WsOrderSyncType;
 
@@ -142,6 +143,17 @@ public interface ITradeService {
 	 * @return
 	 */
 	BigDecimal saveTradeData(OrdersEntity order, BagOrderEntity bagOrder, List<TradeRecordsEntity> tradeRecordsUpdateList, String symbolMarginExchangeRate, AccountEntity account, AccountGroupEntity accountGroup);
+
+	record PrecomputedMargin(BigDecimal accountProfit, boolean accountProfitLoaded, MarginType marginType, BigDecimal settledMargin) {}
+
+	/**
+	 * 保存持久化交易数据（支持复用同账户锁内已查询的盈亏与保证金）
+	 */
+	default BigDecimal saveTradeData(OrdersEntity order, BagOrderEntity bagOrder, List<TradeRecordsEntity> tradeRecordsUpdateList,
+									 String symbolMarginExchangeRate, AccountEntity account, AccountGroupEntity accountGroup,
+									 PrecomputedMargin precomputedMargin) {
+		return saveTradeData(order, bagOrder, tradeRecordsUpdateList, symbolMarginExchangeRate, account, accountGroup);
+	}
 
 	/**
 	 * 保存持久化交易数据 【事务】

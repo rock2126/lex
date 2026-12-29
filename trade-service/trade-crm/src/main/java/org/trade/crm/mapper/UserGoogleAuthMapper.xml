@@ -43,7 +43,7 @@
 
     <update id="touchLastUsedTime">
         UPDATE blade_user_google_auth
-        SET last_used_time = NOW()
+        SET last_used_time = #{lastUsedTime}
         WHERE id = #{id} AND is_deleted = 0
     </update>
 

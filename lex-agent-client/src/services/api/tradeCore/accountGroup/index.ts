@@ -19,9 +19,11 @@ export async function getAccountGroupList() {
         const synopsis = item.synopsis
         if (synopsis && typeof synopsis === 'string') {
           // 解析账户介绍内容回显
-          item.synopsis = JSON.parse(synopsis)
-          // 兼容旧数据
-          if (!Array.isArray(item.synopsis)) {
+          try {
+            const parsed = JSON.parse(synopsis)
+            // 兼容旧数据
+            item.synopsis = Array.isArray(parsed) ? parsed : []
+          } catch {
             item.synopsis = []
           }
         }

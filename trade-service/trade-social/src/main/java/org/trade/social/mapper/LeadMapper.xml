@@ -52,7 +52,7 @@
     </select>
 
     <select id="getTradeAccount" resultType="org.trade.social.vo.detail.TradeAccountVO">
-        select a.`name`,a.money,a.margin,a.currency_unit,a.is_simulate,ag.group_name,ag.group_code,ag.order_mode from trade_account a
+        select a.`name`,a.money,a.margin,a.currency_unit,ag.is_simulate,ag.group_name,ag.group_code,ag.order_mode from trade_account a
         left join trade_account_group ag on ag.id = a.account_group_id
          where a.id = #{tradeAccountId,jdbcType=BIGINT} and
         a.client_id= #{clientId,jdbcType=BIGINT} and a.account_group_id = #{accountGroupId,jdbcType=BIGINT}

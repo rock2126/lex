@@ -9,17 +9,26 @@ import stores from '@/stores'
 
 export default function App({ Component, pageProps }: AppProps) {
   useEffect(() => {
-    stores.ws.connect()
-    // 全局请求环境配置
-    if (process.env.APP_MODE !== '1') {
-      stores.global.getPlatformConfig()
+    let active = true
+    const init = async () => {
+      // 全局请求环境配置后再建立 WS 连接，避免首屏回退到旧域名
+      if (process.env.APP_MODE !== '1') {
+        await stores.global.getPlatformConfig()
+      }
+      if (active) {
+        stores.ws.connect()
+      }
+    }
+    void init()
+    return () => {
+      active = false
     }
   }, [])
 
   return (
     <>
       <Head>
-        <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0;" name="viewport" />
+        <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" name="viewport" />
         {process.env.APP_MODE !== '1' && (!process.env.PLATFORM || process.env.PLATFORM === 'lex') && (
           <link rel="icon" href="/platform/favicon.ico?v=775a0fc2" />
         )}

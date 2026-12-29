@@ -137,6 +137,12 @@ public class OrdersEntity implements Serializable {
 	@Schema(description = "限价价格")
 	@JsonSerialize(using = BigDecimalSerialize.class)
 	private BigDecimal limitPrice;
+
+	@Schema(description = "市价单提交时客户端报价，仅供展示")
+	@TableField(updateStrategy = FieldStrategy.NEVER)
+	@JsonSerialize(using = BigDecimalSerialize.class)
+	private BigDecimal requestPrice;
+
 	/**
 	 * 手续费
 	 */

@@ -38,6 +38,7 @@ function Account() {
   const intl = useIntl()
   const { trade } = useStores()
   const [accountTabActiveKey, setAccountTabActiveKey] = useState<'REAL' | 'DEMO'>('REAL')
+  const tabInitializedRef = useRef(false)
   const [leftTime, setLeftTime] = useState<any>(0)
   const modalRef = useRef<any>()
   const [modalInfo, setModalInfo] = useState({} as User.AccountItem)
@@ -98,9 +99,19 @@ function Account() {
 
   useEffect(() => {
     if (searchKey) {
+      tabInitializedRef.current = true
       setAccountTabActiveKey(searchKey.toUpperCase())
+      return
     }
-  }, [searchKey])
+    if (!tabInitializedRef.current && accountList.length > 0) {
+      tabInitializedRef.current = true
+      const hasReal = accountList.some((item) => !item.isSimulate)
+      const hasDemo = accountList.some((item) => item.isSimulate)
+      if (!hasReal && hasDemo) {
+        setAccountTabActiveKey('DEMO')
+      }
+    }
+  }, [searchKey, accountList])
 
   return (
     <PageContainer pageBgColorMode="white" renderHeader={() => <Header />}>

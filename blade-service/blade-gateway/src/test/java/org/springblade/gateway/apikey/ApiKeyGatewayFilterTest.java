@@ -15,6 +15,7 @@ import org.springblade.gateway.props.AuthProperties;
 import org.springblade.gateway.provider.AuthProvider;
 import org.springblade.gateway.provider.RequestProvider;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
+import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.ReactiveValueOperations;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -32,6 +33,7 @@ import reactor.core.publisher.Mono;
 
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -199,22 +201,54 @@ class ApiKeyGatewayFilterTest {
 	}
 
 	@Test
-	void enforcesCidrWhitelistAllowAndDeny() throws Exception {
+	void enforcesCidrWhitelistAllowAndDenyAndPreventsXffSpoofing() throws Exception {
 		ApiKeyAuthSpec spec = managerSpec();
 		spec.setIpWhitelist(List.of("203.0.113.0/24", "198.51.100.7"));
 		ApiKeyGatewayFilter filter = filterWithSpecs(Map.of(MANAGER_RAW_KEY, spec), null);
 
-		// Allowed via X-Forwarded-For first hop
-		MockServerWebExchange allowed = gatewayExchange(
+		// Allowed via Nginx-overwritten X-Real-IP from trusted private proxy (even if client prepended spoofed XFF)
+		MockServerWebExchange allowedViaRealIp = gatewayExchange(
 			MockServerHttpRequest.get("http://localhost/crmApi/client/list")
 				.header("X-API-Key", MANAGER_RAW_KEY)
-				.header("X-Forwarded-For", "203.0.113.42, 10.0.0.1")
+				.header("X-Real-IP", "203.0.113.42")
+				.header("X-Forwarded-For", "192.0.2.99, 203.0.113.42")
+				.remoteAddress(new InetSocketAddress("172.36.0.10", 51234))
 				.build(),
 			"/trade-crm/crmApi/client/list"
 		);
 		AtomicBoolean passed = new AtomicBoolean();
-		filter.filter(allowed, e -> { passed.set(true); return Mono.empty(); }).block();
+		filter.filter(allowedViaRealIp, e -> { passed.set(true); return Mono.empty(); }).block();
 		assertTrue(passed.get());
+
+		// Spoofed leftmost X-Forwarded-For behind Nginx (real attacker IP 192.0.2.99) MUST be denied
+		MockServerWebExchange spoofedXffBehindNginx = gatewayExchange(
+			MockServerHttpRequest.get("http://localhost/crmApi/client/list")
+				.header("X-API-Key", MANAGER_RAW_KEY)
+				.header("X-Real-IP", "192.0.2.99")
+				.header("X-Forwarded-For", "203.0.113.42, 192.0.2.99")
+				.remoteAddress(new InetSocketAddress("172.36.0.10", 51235))
+				.build(),
+			"/trade-crm/crmApi/client/list"
+		);
+		passed.set(false);
+		filter.filter(spoofedXffBehindNginx, e -> { passed.set(true); return Mono.empty(); }).block();
+		assertFalse(passed.get(), "Spoofed leftmost X-Forwarded-For must not bypass CIDR whitelist");
+		assertEquals(HttpStatus.FORBIDDEN, spoofedXffBehindNginx.getResponse().getStatusCode());
+
+		// Direct public peer spoofing BOTH X-Real-IP and X-Forwarded-For MUST be denied
+		MockServerWebExchange directSpoofedHeaders = gatewayExchange(
+			MockServerHttpRequest.get("http://localhost/crmApi/client/list")
+				.header("X-API-Key", MANAGER_RAW_KEY)
+				.header("X-Real-IP", "203.0.113.42")
+				.header("X-Forwarded-For", "203.0.113.42")
+				.remoteAddress(new InetSocketAddress("192.0.2.99", 54320))
+				.build(),
+			"/trade-crm/crmApi/client/list"
+		);
+		passed.set(false);
+		filter.filter(directSpoofedHeaders, e -> { passed.set(true); return Mono.empty(); }).block();
+		assertFalse(passed.get(), "Direct public connection must ignore spoofed proxy headers");
+		assertEquals(HttpStatus.FORBIDDEN, directSpoofedHeaders.getResponse().getStatusCode());
 
 		// Denied via X-Real-IP outside CIDR
 		MockServerWebExchange denied = gatewayExchange(
@@ -505,6 +539,95 @@ class ApiKeyGatewayFilterTest {
 		assertNull(outHeaders.getFirst("X-API-Key"), "X-API-Key must be stripped");
 		assertNull(outHeaders.getFirst(HttpHeaders.AUTHORIZATION), "Dual-header Authorization: Bearer lex_* must also be stripped");
 		assertNotNull(outHeaders.getFirst(AuthProvider.AUTH_KEY), "Ephemeral Blade-Auth JWT must be injected");
+	}
+
+	@Test
+	void enforcesJsonBodyAccountScopeOrderTypesAndPreservesBodyStreamForDownstream() throws Exception {
+		ApiKeyAuthSpec trading = ApiKeyAuthSpec.builder()
+			.keyId("200003")
+			.tenantId("000000")
+			.name("ScopedQuant")
+			.keyType("TRADING")
+			.status("ENABLED")
+			.allowTradeRequest(true)
+			.allowCreateAccount(true)
+			.defaultAccountGroup("Demo/Standard")
+			.allowedAccountIds(List.of("10001"))
+			.excludedAccountIds(List.of("99999"))
+			.tradeInstructions(List.of("OPEN"))
+			.orderTypes(List.of("BUY"))
+			.build();
+		ApiKeyGatewayFilter filter = filterWithSpecs(Map.of(TRADING_RAW_KEY, trading), null);
+
+		// Raw admin CRUD endpoints must be denied for Trading key even with allowTradeRequest=true & allowCreateAccount=true
+		assertForbidden(filter, HttpMethod.POST, "/trade-core/trade/orders/save", TRADING_RAW_KEY, null);
+		assertForbidden(filter, HttpMethod.POST, "/trade-core/trade/orders/remove?ids=1", TRADING_RAW_KEY, null);
+		assertForbidden(filter, HttpMethod.POST, "/trade-core/trade/bagOrder/update", TRADING_RAW_KEY, null);
+		assertForbidden(filter, HttpMethod.POST, "/trade-core/trade/account/submit", TRADING_RAW_KEY, null);
+
+		// Allowed JSON body order passes AND downstream chain reads the exact original JSON bytes intact
+		String allowedPayload = "{\"tradeAccountId\":10001,\"symbol\":\"EURUSD\",\"buySell\":\"BUY\",\"type\":\"MARKET_ORDER\",\"orderVolume\":0.1}";
+		MockServerWebExchange allowedEx = buildJsonPostExchange("/trade-core/coreApi/orders/createOrder", TRADING_RAW_KEY, allowedPayload);
+		AtomicReference<String> downstreamBody = new AtomicReference<>();
+		filter.filter(allowedEx, ex -> DataBufferUtils.join(ex.getRequest().getBody())
+			.doOnNext(buf -> {
+				try {
+					byte[] bytes = new byte[buf.readableByteCount()];
+					buf.read(bytes);
+					downstreamBody.set(new String(bytes, StandardCharsets.UTF_8));
+				} finally {
+					DataBufferUtils.release(buf);
+				}
+			})
+			.then()
+		).block();
+		assertEquals(allowedPayload, downstreamBody.get(), "Downstream service must receive exact cached JSON body");
+
+		// Disallowed tradeAccountId in JSON body (even if query param supplies allowed accountId) -> 403
+		String wrongAccountPayload = "{\"tradeAccountId\":99999,\"symbol\":\"EURUSD\",\"buySell\":\"BUY\",\"type\":\"MARKET_ORDER\"}";
+		MockServerWebExchange wrongAccountEx = buildJsonPostExchange("/trade-core/coreApi/orders/createOrder?tradeAccountId=10001", TRADING_RAW_KEY, wrongAccountPayload);
+		AtomicBoolean called = new AtomicBoolean();
+		filter.filter(wrongAccountEx, ex -> { called.set(true); return Mono.empty(); }).block();
+		assertFalse(called.get());
+		assertEquals(HttpStatus.FORBIDDEN, wrongAccountEx.getResponse().getStatusCode());
+
+		// Disallowed order type LIMIT_BUY_ORDER in JSON body -> 403
+		String wrongOrderTypePayload = "{\"tradeAccountId\":10001,\"symbol\":\"EURUSD\",\"buySell\":\"BUY\",\"type\":\"LIMIT_BUY_ORDER\"}";
+		MockServerWebExchange wrongTypeEx = buildJsonPostExchange("/trade-core/coreApi/orders/createOrder", TRADING_RAW_KEY, wrongOrderTypePayload);
+		filter.filter(wrongTypeEx, ex -> { called.set(true); return Mono.empty(); }).block();
+		assertFalse(called.get());
+		assertEquals(HttpStatus.FORBIDDEN, wrongTypeEx.getResponse().getStatusCode());
+
+		// Malformed JSON body on inspected write endpoint fails closed with 400
+		MockServerWebExchange malformedEx = buildJsonPostExchange("/trade-core/coreApi/orders/createOrder", TRADING_RAW_KEY, "{not-valid-json");
+		filter.filter(malformedEx, ex -> { called.set(true); return Mono.empty(); }).block();
+		assertFalse(called.get());
+		assertEquals(HttpStatus.BAD_REQUEST, malformedEx.getResponse().getStatusCode());
+
+		// Manager key excluded account in JSON body of /coreApi/account/recharge -> 403
+		ApiKeyAuthSpec manager = managerSpec();
+		manager.setActionPermissions(Map.of("account", List.of("VIEW", "EDIT")));
+		manager.setExcludedAccountIds(List.of("777"));
+		ApiKeyGatewayFilter managerFilter = filterWithSpecs(Map.of(MANAGER_RAW_KEY, manager), null);
+		MockServerWebExchange rechargeEx = buildJsonPostExchange("/trade-core/coreApi/account/recharge", MANAGER_RAW_KEY, "{\"accountId\":777,\"money\":100}");
+		managerFilter.filter(rechargeEx, ex -> { called.set(true); return Mono.empty(); }).block();
+		assertFalse(called.get());
+		assertEquals(HttpStatus.FORBIDDEN, rechargeEx.getResponse().getStatusCode());
+	}
+
+	private static MockServerWebExchange buildJsonPostExchange(String originalPathWithQuery, String rawKey, String jsonBody) {
+		String[] split = originalPathWithQuery.split("\\?", 2);
+		String originalPath = split[0];
+		String query = split.length > 1 ? "?" + split[1] : "";
+		String strippedPath = originalPath.replaceFirst("^/[^/]+", "");
+		if (strippedPath.isEmpty()) {
+			strippedPath = "/";
+		}
+		MockServerHttpRequest req = MockServerHttpRequest.post("http://localhost" + strippedPath + query)
+			.header("X-API-Key", rawKey)
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(jsonBody);
+		return gatewayExchange(req, originalPath);
 	}
 
 	private ApiKeyGatewayFilter filterWithSpecs(Map<String, ApiKeyAuthSpec> rawKeyToSpec, WebClient webClient) throws Exception {

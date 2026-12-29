@@ -8,7 +8,9 @@
 import pytest
 import requests
 
-from tests.config import GATEWAY_URL, BASIC_AUTH, ADMIN_USERNAME, TENANT_ID, HTTP_TIMEOUT
+from tests.config import (
+    GATEWAY_URL, BASIC_AUTH, ADMIN_USERNAME, ADMIN_PASSWORD_MD5, TENANT_ID, HTTP_TIMEOUT,
+)
 
 pytestmark = [pytest.mark.auth, pytest.mark.integration]
 from tests.utils.captcha import read_captcha_from_redis
@@ -60,7 +62,7 @@ class TestLogin:
         key, code = captcha_pair
         resp = _post_token(
             username=ADMIN_USERNAME,
-            password="4e71002969fcd46813b869e931aedf4b",  # md5("Aa123456.")
+            password=ADMIN_PASSWORD_MD5,
             captchaKey=key,
             captchaCode=code,
         )
@@ -70,10 +72,10 @@ class TestLogin:
         assert data["token_type"].lower() == "bearer"
 
     def test_login_wrong_password(self, captcha_pair):
-        """错误密码登录 → 不返回 access_token。"""
+        """错误凭据登录 → 不返回 access_token（使用隔离的不存在用户名，避免触发 admin 锁定）。"""
         key, code = captcha_pair
         resp = _post_token(
-            username=ADMIN_USERNAME,
+            username="__lex_nonexistent_test_user__",
             password="00000000000000000000000000000000",  # 错误 md5
             captchaKey=key,
             captchaCode=code,
@@ -90,7 +92,7 @@ class TestLogin:
         key, _ = captcha_pair
         resp = _post_token(
             username=ADMIN_USERNAME,
-            password="4e71002969fcd46813b869e931aedf4b",
+            password=ADMIN_PASSWORD_MD5,
             captchaKey=key,
             captchaCode="XXXXX",  # 故意错误
         )
@@ -101,7 +103,7 @@ class TestLogin:
         """缺少 captchaKey → 请求被拒绝。"""
         resp = _post_token(
             username=ADMIN_USERNAME,
-            password="4e71002969fcd46813b869e931aedf4b",
+            password=ADMIN_PASSWORD_MD5,
             captchaCode="abcde",
         )
         assert resp.status_code in (400, 401, 500), \

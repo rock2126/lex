@@ -148,14 +148,16 @@ public class UserClient implements IUserClient {
 	@Override
 	@PostMapping(UPDATE_USER_LOGIN)
 	public R<Boolean> updateUserLogin(@RequestParam("id") Long id, @RequestParam("ip") String ip) {
-		IpInfo ipInfo = ip2regionSearcher.memorySearch(ip);
+		IpInfo ipInfo = (ip2regionSearcher != null && ip != null && !ip.isBlank())
+			? ip2regionSearcher.memorySearch(ip)
+			: null;
 
 		User user = new User();
 		user.setId(id);
 		user.setLastLoginTime(LocalDateTime.now());
 		user.setLastLoginIp(ip);
-		user.setLastLoginAddress(ipInfo.getAddressAndIsp());
-		return R.status(service.updateById(user));
+		user.setLastLoginAddress(ipInfo != null ? ipInfo.getAddressAndIsp() : null);
+		return R.data(service.updateById(user));
 	}
 
 	@Override

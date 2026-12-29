@@ -10,7 +10,9 @@ import org.trade.core.enums.OrderType;
 import org.trade.core.enums.TradeDirection;
 import org.trade.core.serialize.BigDecimalSerialize;
 
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -64,6 +66,12 @@ public class OrderCreateVO implements Serializable {
 	@Schema(description = "限价价格")
 	@JsonSerialize(using = BigDecimalSerialize.class)
 	private BigDecimal limitPrice;
+
+	@Schema(description = "客户端提交市价单时所见报价，仅供展示，不参与成交")
+	@Positive
+	@Digits(integer = 16, fraction = 10)
+	private BigDecimal requestPrice;
+
 	/**
 	 * 订单数量
 	 */

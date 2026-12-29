@@ -69,6 +69,16 @@ export function orderQuoteIssue(open: boolean, live: TimedSides | undefined, now
   return null
 }
 
+export function marketRequestPrice(
+  quote: { orderPriceData?: TimedSides; ask: string; bid: string; symbolConf?: { quotationDelay?: number } },
+  side: API.TradeBuySell | undefined,
+  now = Date.now()
+) {
+  if (orderQuoteIssue(true, quote.orderPriceData, now, quote.symbolConf?.quotationDelay)) return undefined
+  const price = side === 'BUY' ? quote.ask : side === 'SELL' ? quote.bid : undefined
+  return positive(price) ? price : undefined
+}
+
 // 休市只展示末笔有效双边价。日线可由历史 K 线独立回补，不能用它的起点
 // 淘汰更早的真实报价。回补报价仍须属于自身标记的交易日（含夏令时切换）。
 export function closingQuote(

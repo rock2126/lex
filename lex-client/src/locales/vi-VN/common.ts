@@ -32,6 +32,7 @@ export default {
   'ui.closeSearch': 'Đóng tìm kiếm',
   'ui.retry': 'Không có phản hồi. Vui lòng thử lại.',
   'ui.timeout': 'Yêu cầu hết thời gian chờ',
+  'ui.timeoutCheckOrders': 'Yêu cầu hết thời gian chờ. Vui lòng kiểm tra trạng thái vị thế/lệnh chờ trước khi thao tác lại.',
   'ui.invalidRequest': 'Yêu cầu không hợp lệ',
   'ui.tooLarge': 'Yêu cầu quá lớn',
   'ui.serverError': 'Lỗi máy chủ nội bộ',

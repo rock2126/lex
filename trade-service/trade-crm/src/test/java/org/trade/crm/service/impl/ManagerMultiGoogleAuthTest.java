@@ -1,7 +1,12 @@
 package org.trade.crm.service.impl;
 
 import cn.hutool.core.codec.Base32;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.ibatis.builder.xml.XMLMapperBuilder;
+import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.MappedStatement;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.junit.jupiter.api.Test;
 import org.springblade.common.utils.I18nUtil;
 import org.springblade.core.jwt.JwtUtil;
@@ -129,10 +134,10 @@ class ManagerMultiGoogleAuthTest {
 		}
 
 		@Override
-		public int touchLastUsedTime(Long id) {
+		public int touchLastUsedTime(Long id, Date lastUsedTime) {
 			for (UserGoogleAuthRecord row : rows) {
 				if (row.getId().equals(id) && Integer.valueOf(0).equals(row.getIsDeleted())) {
-					row.setLastUsedTime(new Date());
+					row.setLastUsedTime(lastUsedTime);
 					touchedIds.add(id);
 					return 1;
 				}
@@ -311,11 +316,13 @@ class ManagerMultiGoogleAuthTest {
 			code1.setGoogleCode(currentTotp(firstSecret.getSecret()));
 			assertTrue(env.service().checkGoogleCode(code1));
 			assertTrue(env.mapper().touchedIds.contains(device1Id));
+			assertNotNull(env.mapper().selectActiveByUserId(userId).get(0).getLastUsedTime());
 
 			VerifyGoogleCodeDTO code2 = new VerifyGoogleCodeDTO();
 			code2.setGoogleCode(currentTotp(secondSecret.getSecret()));
 			assertTrue(env.service().checkGoogleCode(code2));
 			assertTrue(env.mapper().touchedIds.contains(device2Id));
+			assertNotNull(env.mapper().selectActiveByUserId(userId).get(1).getLastUsedTime());
 
 			VerifyGoogleCodeDTO invalid = new VerifyGoogleCodeDTO();
 			invalid.setGoogleCode(differentTotp(firstSecret.getSecret(), secondSecret.getSecret()));
@@ -479,5 +486,35 @@ class ManagerMultiGoogleAuthTest {
 			assertThrows(IllegalArgumentException.class, () -> env.service().verifyGoogleScret(bind));
 			assertEquals(secretVo.getSecret(), env.redisStore().get("blade:token:2fa:bind-secret:" + userId));
 		}
+	}
+
+	@Test
+	void touchLastUsedTimeSqlUsesExplicitParameterInsteadOfNow() throws Exception {
+		MybatisConfiguration configuration = new MybatisConfiguration();
+		String resource = "org/trade/crm/mapper/UserGoogleAuthMapper.xml";
+		try (var is = Thread.currentThread().getContextClassLoader().getResourceAsStream(resource)) {
+			assertNotNull(is, "UserGoogleAuthMapper.xml must be present on classpath");
+			XMLMapperBuilder builder = new XMLMapperBuilder(is, configuration, resource, configuration.getSqlFragments());
+			builder.parse();
+		}
+
+		MappedStatement ms = configuration.getMappedStatement("org.trade.crm.mapper.UserGoogleAuthMapper.touchLastUsedTime");
+		assertNotNull(ms);
+
+		Map<String, Object> params = new HashMap<>();
+		params.put("id", 42L);
+		params.put("lastUsedTime", new Date());
+		BoundSql boundSql = ms.getBoundSql(params);
+		String normalizedSql = boundSql.getSql().replaceAll("\\s+", " ").trim();
+
+		assertTrue(normalizedSql.contains("SET last_used_time = ?"),
+			"Expected parameterized last_used_time update, got: " + normalizedSql);
+		assertFalse(normalizedSql.toUpperCase().contains("NOW("),
+			"touchLastUsedTime must not use SQL NOW() which breaks DataChangeRecorderInnerInterceptor: " + normalizedSql);
+
+		List<String> paramProps = boundSql.getParameterMappings().stream()
+			.map(ParameterMapping::getProperty)
+			.toList();
+		assertEquals(List.of("lastUsedTime", "id"), paramProps);
 	}
 }

@@ -7,6 +7,7 @@ import { Text } from '@/pages/webapp/components/Base/Text'
 import { View } from '@/pages/webapp/components/Base/View'
 import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import { formatNum } from '@/utils'
+import { formatStopPrice } from '@/utils/stopPrice'
 import CoinHeader, { ISymbolItem } from '../../../comp/CoinHeader'
 
 /**
@@ -94,9 +95,11 @@ function HistoryPosition({ item }: { item: Order.BgaOrderPageListItem }) {
       value: item.takeProfit,
       format: (val: string | number | undefined) => (
         <Text color="primary" size="sm" weight="medium">
-          {formatNum(val, {
-            precision: stores.trade.currentAccountInfo.currencyDecimal
-          })}
+          {formatStopPrice(val, (v) =>
+            formatNum(v, {
+              precision: stores.trade.currentAccountInfo.currencyDecimal
+            })
+          )}
         </Text>
       )
     },
@@ -105,9 +108,11 @@ function HistoryPosition({ item }: { item: Order.BgaOrderPageListItem }) {
       value: item.stopLoss,
       format: (val: string | number | undefined) => (
         <Text color="primary" size="sm" weight="medium">
-          {formatNum(val, {
-            precision: stores.trade.currentAccountInfo.currencyDecimal
-          })}
+          {formatStopPrice(val, (v) =>
+            formatNum(v, {
+              precision: stores.trade.currentAccountInfo.currencyDecimal
+            })
+          )}
         </Text>
       )
     },

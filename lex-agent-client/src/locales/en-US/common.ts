@@ -113,6 +113,9 @@ export default {
   'common.shoujihao': 'Phone Number',
   'common.bangding': 'Bind',
   'common.zhanbu': 'Not Now',
-  'common.huanjinpeizhiyichang': 'Environment configuration exception, please contact the administrator'
+  'common.huanjinpeizhiyichang': 'Environment configuration exception, please contact the administrator',
+  'ui.cookies': 'Cookie preferences',
+  'ui.risk':
+    'Digital asset trading involves risk. Leverage can increase losses. Understand the trading rules and assess your risk tolerance before opening a position.'
   // "======= 公共结束 ==========": "",
 }

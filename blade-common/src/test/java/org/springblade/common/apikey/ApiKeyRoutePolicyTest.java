@@ -220,6 +220,157 @@ class ApiKeyRoutePolicyTest {
 		assertTrue(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/coreApi/orders/orderPage", Map.of("accountId", "100")).allowed());
 	}
 
+	@Test
+	void blocksTradingKeysFromRawAdminCrudRoutes() {
+		ApiKeyAuthSpec trading = ApiKeyAuthSpec.builder()
+			.keyId("3002")
+			.tenantId("000000")
+			.name("FullTrading")
+			.keyType("TRADING")
+			.status("ENABLED")
+			.allowTradeRequest(true)
+			.allowCreateAccount(true)
+			.defaultAccountGroup("Demo/Standard")
+			.allowedAccountIds(List.of("10001"))
+			.tradeInstructions(List.of("OPEN", "CLOSE", "CLOSE_BY", "CLOSE_PARTIAL", "PENDING", "CANCEL_PENDING", "MODIFY"))
+			.orderTypes(List.of("BUY", "SELL", "BUYLIMIT", "SELLLIMIT", "BUYSTOP", "SELLSTOP"))
+			.build();
+
+		for (String adminCrudPath : List.of(
+			"/trade-core/trade/orders/save",
+			"/trade-core/trade/orders/update",
+			"/trade-core/trade/orders/submit",
+			"/trade-core/trade/orders/remove",
+			"/trade-core/trade/bagOrder/save",
+			"/trade-core/trade/bagOrder/update",
+			"/trade-core/trade/bagOrder/submit",
+			"/trade-core/trade/bagOrder/remove",
+			"/trade-core/trade/account/save",
+			"/trade-core/trade/account/submit",
+			"/trade-core/trade/account/update",
+			"/trade-core/trade/account/remove",
+			"/trade-core/coreApi/orders/unknownAction"
+		)) {
+			var decision = ApiKeyRoutePolicy.evaluate(trading, "POST", adminCrudPath, Map.of("accountId", "10001"), null, null, null);
+			assertFalse(decision.allowed(), "Trading key must be denied POST " + adminCrudPath);
+			assertEquals(403, decision.httpStatus());
+		}
+
+		for (String adminReadPath : List.of(
+			"/trade-core/trade/orders/list",
+			"/trade-core/trade/bagOrder/list",
+			"/trade-core/trade/account/list",
+			"/trade-core/trade/moneyRecords/list",
+			"/trade-core/trade/tradeRecords/list",
+			"/trade-core/trade/symbols/list",
+			"/trade-core/trade/symbolGroup/list"
+		)) {
+			var decision = ApiKeyRoutePolicy.evaluate(trading, "GET", adminReadPath, Map.of("accountId", "10001"), null, null, null);
+			assertFalse(decision.allowed(), "Trading key must be denied GET " + adminReadPath);
+			assertEquals(403, decision.httpStatus());
+		}
+
+		// Business-validated /coreApi/account/save remains allowed when allowCreateAccount=true
+		assertTrue(ApiKeyRoutePolicy.evaluate(trading, "POST", "/trade-core/coreApi/account/save", Map.of(), null, Map.of("clientId", "1"), null).allowed());
+	}
+
+	@Test
+	void enforcesBodyAccountScopeAndOrderTypesAndInstructions() {
+		ApiKeyAuthSpec trading = ApiKeyAuthSpec.builder()
+			.keyId("3003")
+			.tenantId("000000")
+			.name("ScopedTrading")
+			.keyType("TRADING")
+			.status("ENABLED")
+			.allowTradeRequest(true)
+			.allowCreateAccount(false)
+			.defaultAccountGroup("Demo/Standard")
+			.allowedAccountIds(List.of("10001"))
+			.excludedAccountIds(List.of("99999"))
+			.tradeInstructions(List.of("OPEN"))
+			.orderTypes(List.of("BUY"))
+			.build();
+
+		assertTrue(ApiKeyRoutePolicy.requiresBodyInspection("POST", "/trade-core/coreApi/orders/createOrder"));
+		assertTrue(ApiKeyRoutePolicy.requiresBodyInspection("POST", "/trade-core/coreApi/account/recharge"));
+		assertFalse(ApiKeyRoutePolicy.requiresBodyInspection("GET", "/trade-core/coreApi/orders/orderPage"));
+
+		// Allowed market BUY order in JSON body
+		assertTrue(ApiKeyRoutePolicy.evaluate(
+			trading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of(), Map.of(),
+			Map.of("tradeAccountId", "10001", "type", "MARKET_ORDER", "buySell", "BUY"),
+			null
+		).allowed());
+
+		// Disallowed accountId in JSON body (even when query param carries allowed accountId)
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			trading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of("accountId", "10001"), Map.of(),
+			Map.of("tradeAccountId", "99999", "type", "MARKET_ORDER", "buySell", "BUY"),
+			null
+		).allowed());
+
+		// Missing accountId on restricted createOrder must fail closed
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			trading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of(), Map.of(),
+			Map.of("type", "MARKET_ORDER", "buySell", "BUY"),
+			null
+		).allowed());
+
+		// Disallowed direction SELL -> orderType SELL rejected
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			trading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of(), Map.of(),
+			Map.of("tradeAccountId", "10001", "type", "MARKET_ORDER", "buySell", "SELL"),
+			null
+		).allowed());
+
+		// Disallowed pending order type LIMIT_BUY_ORDER rejected (both PENDING instruction and BUYLIMIT type)
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			trading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of(), Map.of(),
+			Map.of("tradeAccountId", "10001", "type", "LIMIT_BUY_ORDER", "buySell", "BUY"),
+			null
+		).allowed());
+
+		// Close order via executeOrderId requires CLOSE/CLOSE_PARTIAL instruction
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			trading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of(), Map.of(),
+			Map.of("tradeAccountId", "10001", "executeOrderId", "55555", "type", "MARKET_ORDER", "buySell", "BUY"),
+			null
+		).allowed());
+
+		// Unknown OrderType fails closed
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			trading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of(), Map.of(),
+			Map.of("tradeAccountId", "10001", "type", "MYSTERY_ORDER", "buySell", "BUY"),
+			null
+		).allowed());
+
+		// Manager account recharge/transfer body scope enforcement
+		ApiKeyAuthSpec manager = fullManagerSpec();
+		manager.setRestrictSpecificAccounts(true);
+		manager.setAllowedAccountIds(List.of("100"));
+		manager.setExcludedAccountIds(List.of("777"));
+
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			manager, "POST", "/trade-core/coreApi/account/recharge",
+			Map.of(), Map.of(), Map.of("accountId", "777"), null
+		).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			manager, "POST", "/trade-core/coreApi/account/transfer",
+			Map.of(), Map.of(), Map.of("fromAccountId", "100", "toAccountId", "888"), null
+		).allowed());
+		assertTrue(ApiKeyRoutePolicy.evaluate(
+			manager, "POST", "/trade-core/coreApi/account/recharge",
+			Map.of(), Map.of(), Map.of("accountId", "100"), null
+		).allowed());
+	}
+
 	private static ApiKeyAuthSpec fullManagerSpec() {
 		Map<String, List<String>> perms = new LinkedHashMap<>();
 		for (String mod : ApiKeyRoutePolicy.READ_WRITE_MODULES) {

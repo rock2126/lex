@@ -6,6 +6,7 @@ import { getEnum } from '@/constants/enum'
 import { useLang } from '@/context/languageProvider'
 import { useStores } from '@/context/mobxProvider'
 import { formatNum } from '@/utils'
+import { formatRequestPrice } from '@/utils/orderRequestPrice'
 import { getBuySellInfo } from '@/utils/business'
 import { cn } from '@/utils/cn'
 
@@ -79,27 +80,8 @@ export const getColumns = (): ProColumns<Order.OrderPageListItem>[] => {
         label: '' // 去掉form label
       },
       width: 140,
-      renderText(text, record, index, action) {
-        let price: any = ''
-        if (record.type === 'MARKET_ORDER') {
-          price = ''
-        } else {
-          price = record.limitPrice
-        }
-        // if (
-        //   record.type === 'LIMIT_BUY_ORDER' ||
-        //   record.type === 'LIMIT_SELL_ORDER' ||
-        //   record.type === 'STOP_LOSS_LIMIT_BUY_ORDER' ||
-        //   record.type === 'STOP_LOSS_LIMIT_SELL_ORDER'
-        // ) {
-        //   // 停损单/限价单  显示挂单输入价格
-        //   price = record.limitPrice
-        // }
-        // else {
-        //   // 止盈止损  显示输入的价格
-        //   price = record.limitPrice
-        // }
-        return <span className="!text-[13px] text-primary">{formatNum(price)}</span>
+      renderText(_, record) {
+        return <span className="!text-[13px] text-primary">{formatRequestPrice(record, formatNum)}</span>
       }
     },
     {

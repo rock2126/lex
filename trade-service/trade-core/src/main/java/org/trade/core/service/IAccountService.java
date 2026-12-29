@@ -63,6 +63,21 @@ public interface IAccountService extends IService<AccountEntity> {
 	 */
 	Boolean isSufficientMargin(AccountEntity account, AccountGroupEntity accountGroup, MarginType marginType, List<TradeRecordsEntity> tradeRecordList);
 
+	record MarginPrecheckResult(boolean sufficient, BigDecimal accountProfit, boolean accountProfitLoaded, BigDecimal settledMargin) {}
+
+	/**
+	 * 保证金预校验，并返回单次查询得到的账户盈亏与落库保证金供后续保存复用
+	 */
+	default MarginPrecheckResult checkSufficientMargin(AccountEntity account, AccountGroupEntity accountGroup, MarginType marginType,
+													   List<TradeRecordsEntity> tradeRecordList, String symbolMarginExchangeRate) {
+		return new MarginPrecheckResult(
+			Boolean.TRUE.equals(isSufficientMargin(account, accountGroup, marginType, tradeRecordList)),
+			null,
+			false,
+			null
+		);
+	}
+
 	/**
 	 * 更新保证金
 	 * @param accountId

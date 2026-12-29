@@ -21,6 +21,7 @@ function FloatTradeBox() {
   const [widgetTop, setWidgetTop] = useState(200)
   const startPosition = useRef({ x: 0, y: 0 })
   const isDragging = useRef(false)
+  const submitting = useRef(false)
   const token = STORAGE_GET_TOKEN()
   const { trade } = useStores()
   const quoteInfo = useCurrentQuote()
@@ -122,27 +123,33 @@ function FloatTradeBox() {
     if (!token) {
       return goLogin()
     }
-    const isBuy = type === TRADE_BUY_SELL.BUY
-    // 下单
-    let params = {
-      symbol: quoteInfo?.symbol,
-      buySell: isBuy ? TRADE_BUY_SELL.BUY : TRADE_BUY_SELL.SELL, // 订单方向
-      orderVolume: count,
-      tradeAccountId: trade.currentAccountInfo?.id,
-      marginType: trade.marginType, // 保证金类型
-      type: ORDER_TYPE.MARKET_ORDER // 订单类型
-    } as Order.CreateOrder
+    if (submitting.current) return
+    submitting.current = true
+    try {
+      const isBuy = type === TRADE_BUY_SELL.BUY
+      // 下单
+      let params = {
+        symbol: quoteInfo?.symbol,
+        buySell: isBuy ? TRADE_BUY_SELL.BUY : TRADE_BUY_SELL.SELL, // 订单方向
+        orderVolume: count,
+        tradeAccountId: trade.currentAccountInfo?.id,
+        marginType: trade.marginType, // 保证金类型
+        type: ORDER_TYPE.MARKET_ORDER // 订单类型
+      } as Order.CreateOrder
 
-    console.log('参数', params)
-    // ws.socket.send(JSON.stringify(res))
-    // ws.setNewOrderFn(res)
+      console.log('参数', params)
+      // ws.socket.send(JSON.stringify(res))
+      // ws.setNewOrderFn(res)
 
-    const res = await trade.createOrder(params)
+      const res = await trade.createOrder(params)
 
-    if (!res.success) {
-      return
+      if (!res.success) {
+        return
+      }
+      setCount('0.01')
+    } finally {
+      submitting.current = false
     }
-    setCount('0.01')
   }
 
   return (

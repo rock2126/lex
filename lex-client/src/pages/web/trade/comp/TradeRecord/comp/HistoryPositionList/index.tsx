@@ -1,6 +1,5 @@
 import type { HistoryQuery } from '@/components/TradeHistory'
 import { useEmotionCss } from '@ant-design/use-emotion-css'
-import { FormattedMessage } from '@umijs/max'
 import { observer } from 'mobx-react'
 
 import StandardTable from '@/components/Admin/StandardTable'
@@ -10,6 +9,7 @@ import useStyle from '@/hooks/useStyle'
 import { getBgaOrderPage, getOrderAllDetail } from '@/services/api/tradeCore/order'
 import { formatNum } from '@/utils'
 import { cn } from '@/utils/cn'
+import { formatRequestPrice } from '@/utils/orderRequestPrice'
 import { removeEmptyChildren } from '@/utils/tree'
 
 import { getColumns } from './tableConfig'
@@ -111,11 +111,7 @@ function HistoryPositionList({ query }: { query: HistoryQuery }) {
                           row_key: item.id,
                           row_type: 'order', // 弹窗类型标识
                           direction: getEnum().Enum.TradeBuySell[item.buySell as string]?.text, // 交易方向
-                          price: item.limitPrice ? (
-                            formatNum(item.limitPrice, { precision: item.symbolDecimal ?? 2, isTruncateDecimal: false })
-                          ) : (
-                            <FormattedMessage id="mt.shijia" />
-                          ), // 委托单：请求价
+                          price: formatRequestPrice({ ...item, symbolDecimal: item.symbolDecimal ?? info?.symbolDecimal }, formatNum),
                           // 第三层：成交单
                           children: (item.tradeRecordsInfo || []).map((v) => {
                             return {

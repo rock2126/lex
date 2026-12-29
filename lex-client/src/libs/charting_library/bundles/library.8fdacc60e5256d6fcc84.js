@@ -103000,7 +103000,7 @@
             null
           )
       }
-      window.addEventListener('unload', () => {
+      window.addEventListener('pagehide', () => {
         Vi.abort(),
           Mi.widgetbar && (Mi.widgetbar.destroy(), (Mi.widgetbar = null)),
           Mi.chartWidgetCollection && (Mi.chartWidgetCollection.destroy(), (Mi.chartWidgetCollection = null)),

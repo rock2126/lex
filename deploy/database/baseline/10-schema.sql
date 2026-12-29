@@ -4605,6 +4605,7 @@ CREATE TABLE IF NOT EXISTS `trade_orders` (
   `hedge_status` tinyint DEFAULT '0' COMMENT '对冲状态: 0=未对冲 1=已发送 2=成交 3=拒绝 4=部分成交',
   `lp_exec_price` decimal(20,6) DEFAULT NULL COMMENT 'LP 成交价格（FIX Tag 31）',
   `lp_response` text COMMENT 'LP 原始回报 JSON',
+  `request_price` decimal(26,10) DEFAULT NULL COMMENT '市价单提交时客户端报价，仅供展示',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='订单';
 

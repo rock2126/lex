@@ -1,4 +1,4 @@
 {
-  "platform": "sux",
-  "ws": "wss://websocket.vtstrade.com/websocketServer"
+  "platform": "lex",
+  "ws": "/websocketServer"
 }

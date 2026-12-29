@@ -28,6 +28,7 @@ export default {
   'ui.closeSearch': '検索を閉じる',
   'ui.retry': '応答がありません。再度お試しください。',
   'ui.timeout': 'リクエストがタイムアウトしました',
+  'ui.timeoutCheckOrders': 'リクエストがタイムアウトしました。ポジション・注文状況を確認してから再操作してください。',
   'ui.invalidRequest': '無効なリクエストです',
   'ui.tooLarge': 'リクエストが大きすぎます',
   'ui.serverError': 'サーバー内部エラー',

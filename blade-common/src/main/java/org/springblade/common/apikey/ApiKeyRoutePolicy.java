@@ -67,117 +67,133 @@ public final class ApiKeyRoutePolicy {
 
 	private static final Pattern PATH_ACCOUNT_ID_PATTERN = Pattern.compile("^/(?:coreApi|trade)/account/([1-9][0-9]{0,18})(?:/.*)?$");
 
+	private static final Set<String> TRADING_ORDER_WRITE_ENDPOINTS = Set.of(
+		"/coreApi/orders/createOrder",
+		"/coreApi/orders/orderEdit",
+		"/coreApi/orders/orderCancel",
+		"/coreApi/orders/addMargin",
+		"/coreApi/orders/extractMargin",
+		"/coreApi/orders/stopProfitLoss",
+		"/coreApi/orders/newOrderMargin",
+		"/coreApi/orders/close",
+		"/coreApi/orders/closeBy",
+		"/coreApi/orders/close-by",
+		"/coreApi/orders/closePartial",
+		"/coreApi/orders/close-partial"
+	);
+
 	private static final List<RouteRule> ROUTE_RULES = List.of(
 		// 1. customer (RW)
-		new RouteRule("/crmApi/client", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crm/client", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crmApi/clientGroup", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crm/clientGroup", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crmApi/kycAuth", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crm/kycAuth", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crmApi/bankCard", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crm/bankCard", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crmApi/feedback", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crmApi/manager", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crm/manager", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/crmApi/user", MODULE_CUSTOMER, false, false, false),
-		new RouteRule("/operationApi/client", MODULE_CUSTOMER, false, false, false),
+		new RouteRule("/crmApi/client", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crm/client", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crmApi/clientGroup", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crm/clientGroup", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crmApi/kycAuth", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crm/kycAuth", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crmApi/bankCard", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crm/bankCard", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crmApi/feedback", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crmApi/manager", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crm/manager", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/crmApi/user", MODULE_CUSTOMER, false, false, false, false),
+		new RouteRule("/operationApi/client", MODULE_CUSTOMER, false, false, false, false),
 
 		// 2. accountGroup (RW) — declared before /account to keep prefix matching unambiguous
-		new RouteRule("/coreApi/accountGroup", MODULE_ACCOUNT_GROUP, false, false, false),
-		new RouteRule("/trade/accountGroup", MODULE_ACCOUNT_GROUP, false, false, false),
-		new RouteRule("/trade/accountGroupSymbols", MODULE_ACCOUNT_GROUP, false, false, false),
+		new RouteRule("/coreApi/accountGroup", MODULE_ACCOUNT_GROUP, false, false, false, false),
+		new RouteRule("/trade/accountGroup", MODULE_ACCOUNT_GROUP, false, false, false, false),
+		new RouteRule("/trade/accountGroupSymbols", MODULE_ACCOUNT_GROUP, false, false, false, false),
 
-		// 3. account (RW) — account creation endpoints flagged for Trading allowCreateAccount
-		new RouteRule("/coreApi/account/save", MODULE_ACCOUNT, false, true, false),
-		new RouteRule("/trade/account/save", MODULE_ACCOUNT, false, true, false),
-		new RouteRule("/trade/account/submit", MODULE_ACCOUNT, false, true, false),
-		new RouteRule("/coreApi/account", MODULE_ACCOUNT, false, false, true),
-		new RouteRule("/trade/account", MODULE_ACCOUNT, false, false, true),
-		new RouteRule("/coreApi/delayUser", MODULE_ACCOUNT, false, false, false),
-		new RouteRule("/trade/delayUser", MODULE_ACCOUNT, false, false, false),
-		new RouteRule("/trade/moneyRecords", MODULE_ACCOUNT, false, false, true),
+		// 3. account (RW) — only business-validated /coreApi/account/save is allowed for Trading allowCreateAccount;
+		// raw admin CRUD /trade/account/* is never exposed to Trading keys.
+		new RouteRule("/coreApi/account/save", MODULE_ACCOUNT, false, true, false, false),
+		new RouteRule("/trade/account/save", MODULE_ACCOUNT, false, false, false, false),
+		new RouteRule("/trade/account/submit", MODULE_ACCOUNT, false, false, false, false),
+		new RouteRule("/coreApi/account", MODULE_ACCOUNT, false, false, true, false),
+		new RouteRule("/trade/account", MODULE_ACCOUNT, false, false, false, false),
+		new RouteRule("/coreApi/delayUser", MODULE_ACCOUNT, false, false, false, false),
+		new RouteRule("/trade/delayUser", MODULE_ACCOUNT, false, false, false, false),
+		new RouteRule("/trade/moneyRecords", MODULE_ACCOUNT, false, false, false, false),
 
 		// 4. symbolGroup (RW) — declared before /symbol
-		new RouteRule("/coreApi/symbolGroup", MODULE_SYMBOL_GROUP, false, false, true),
-		new RouteRule("/trade/symbolGroup", MODULE_SYMBOL_GROUP, false, false, true),
+		new RouteRule("/coreApi/symbolGroup", MODULE_SYMBOL_GROUP, false, false, true, false),
+		new RouteRule("/trade/symbolGroup", MODULE_SYMBOL_GROUP, false, false, false, false),
 
 		// 5. symbol (RW)
-		new RouteRule("/coreApi/symbols", MODULE_SYMBOL, false, false, true),
-		new RouteRule("/trade/symbols", MODULE_SYMBOL, false, false, true),
-		new RouteRule("/trade/symbolConf", MODULE_SYMBOL, false, false, true),
-		new RouteRule("/coreApi/hotSymbol", MODULE_SYMBOL, false, false, true),
+		new RouteRule("/coreApi/symbols", MODULE_SYMBOL, false, false, true, false),
+		new RouteRule("/trade/symbols", MODULE_SYMBOL, false, false, false, false),
+		new RouteRule("/trade/symbolConf", MODULE_SYMBOL, false, false, false, false),
+		new RouteRule("/coreApi/hotSymbol", MODULE_SYMBOL, false, false, true, false),
 
 		// 6. openAccountSetting (RW)
-		new RouteRule("/coreApi/openAccountSetting", MODULE_OPEN_ACCOUNT_SETTING, false, false, false),
+		new RouteRule("/coreApi/openAccountSetting", MODULE_OPEN_ACCOUNT_SETTING, false, false, false, false),
 
-		// 7. order (RW) — writes require allowTradeRequest == true
-		new RouteRule("/coreApi/orders", MODULE_ORDER, true, false, true),
-		new RouteRule("/trade/orders", MODULE_ORDER, true, false, true),
-		new RouteRule("/trade/bagOrder", MODULE_ORDER, true, false, true),
-		new RouteRule("/trade/tradeRecords", MODULE_ORDER, false, false, true),
-		new RouteRule("/operationApi/trading", MODULE_ORDER, false, false, false),
-		new RouteRule("/operationApi/profit", MODULE_ORDER, false, false, false),
-		new RouteRule("/operationApi/hedge", MODULE_ORDER, false, false, false),
+		// 7. order (RW) — writes require allowTradeRequest == true; Trading keys may only use business-validated /coreApi/orders
+		new RouteRule("/coreApi/orders", MODULE_ORDER, true, false, true, true),
+		new RouteRule("/trade/orders", MODULE_ORDER, true, false, false, false),
+		new RouteRule("/trade/bagOrder", MODULE_ORDER, true, false, false, false),
+		new RouteRule("/trade/tradeRecords", MODULE_ORDER, false, false, false, false),
+		new RouteRule("/operationApi/trading", MODULE_ORDER, false, false, false, false),
+		new RouteRule("/operationApi/profit", MODULE_ORDER, false, false, false, false),
+		new RouteRule("/operationApi/hedge", MODULE_ORDER, false, false, false, false),
 
 		// 8. realtimeQuote (RW) — place specific quote paths ahead of broader /price and /kline prefixes
-		new RouteRule("/marketApi/kline/symbol/newTicker", MODULE_REALTIME_QUOTE, false, false, true),
-		new RouteRule("/marketApi/priceStats", MODULE_REALTIME_QUOTE, false, false, true),
-		new RouteRule("/marketApi/price/symbol", MODULE_HISTORY_QUOTE, false, false, true),
-		new RouteRule("/marketApi/price", MODULE_REALTIME_QUOTE, false, false, true),
-		new RouteRule("/marketApi/quoteSource", MODULE_REALTIME_QUOTE, false, false, false),
-		new RouteRule("/market/quoteSource", MODULE_REALTIME_QUOTE, false, false, false),
-		new RouteRule("/market/quoteSourceSubAlias", MODULE_REALTIME_QUOTE, false, false, false),
-		new RouteRule("/marketApi/public", MODULE_REALTIME_QUOTE, false, false, true),
+		new RouteRule("/marketApi/kline/symbol/newTicker", MODULE_REALTIME_QUOTE, false, false, true, false),
+		new RouteRule("/marketApi/priceStats", MODULE_REALTIME_QUOTE, false, false, true, false),
+		new RouteRule("/marketApi/price/symbol", MODULE_HISTORY_QUOTE, false, false, true, false),
+		new RouteRule("/marketApi/price", MODULE_REALTIME_QUOTE, false, false, true, false),
+		new RouteRule("/marketApi/quoteSource", MODULE_REALTIME_QUOTE, false, false, false, false),
+		new RouteRule("/market/quoteSource", MODULE_REALTIME_QUOTE, false, false, false, false),
+		new RouteRule("/market/quoteSourceSubAlias", MODULE_REALTIME_QUOTE, false, false, false, false),
+		new RouteRule("/marketApi/public", MODULE_REALTIME_QUOTE, false, false, true, false),
 
 		// 9. historyQuote (RW)
-		new RouteRule("/marketApi/kline", MODULE_HISTORY_QUOTE, false, false, true),
-		new RouteRule("/market/symbolKline", MODULE_HISTORY_QUOTE, false, false, true),
-		new RouteRule("/marketApi/syncHistory", MODULE_HISTORY_QUOTE, false, false, false),
+		new RouteRule("/marketApi/kline", MODULE_HISTORY_QUOTE, false, false, true, false),
+		new RouteRule("/market/symbolKline", MODULE_HISTORY_QUOTE, false, false, false, false),
+		new RouteRule("/marketApi/syncHistory", MODULE_HISTORY_QUOTE, false, false, false, false),
 
 		// 10. corporateAction (RW)
-		new RouteRule("/coreApi/corporate-action", MODULE_CORPORATE_ACTION, false, false, false),
+		new RouteRule("/coreApi/corporate-action", MODULE_CORPORATE_ACTION, false, false, false, false),
 
 		// 11. funding (RO)
-		new RouteRule("/paymentApi", MODULE_FUNDING, false, false, false),
+		new RouteRule("/paymentApi", MODULE_FUNDING, false, false, false, false),
 
 		// 12. timeSetting (RO)
-		new RouteRule("/coreApi/systemSet", MODULE_TIME_SETTING, false, false, false),
-		new RouteRule("/coreApi/public", MODULE_TIME_SETTING, false, false, false),
+		new RouteRule("/coreApi/systemSet", MODULE_TIME_SETTING, false, false, false, false),
+		new RouteRule("/coreApi/public", MODULE_TIME_SETTING, false, false, false, false),
 
 		// 13. holiday (RO)
-		new RouteRule("/coreApi/holiday", MODULE_HOLIDAY, false, false, false),
-		new RouteRule("/trade/holiday", MODULE_HOLIDAY, false, false, false),
+		new RouteRule("/coreApi/holiday", MODULE_HOLIDAY, false, false, false, false),
+		new RouteRule("/trade/holiday", MODULE_HOLIDAY, false, false, false, false),
 
 		// 14. leverage (RO)
-		new RouteRule("/coreApi/leverageRule", MODULE_LEVERAGE, false, false, false),
-		new RouteRule("/coreApi/holdingFeeRule", MODULE_LEVERAGE, false, false, false),
+		new RouteRule("/coreApi/leverageRule", MODULE_LEVERAGE, false, false, false, false),
+		new RouteRule("/coreApi/holdingFeeRule", MODULE_LEVERAGE, false, false, false, false),
 
 		// 15. gateway (RO)
-		new RouteRule("/marketApi/gateway", MODULE_GATEWAY, false, false, false),
-		new RouteRule("/tradeMarket/hedge", MODULE_GATEWAY, false, false, false),
+		new RouteRule("/marketApi/gateway", MODULE_GATEWAY, false, false, false, false),
+		new RouteRule("/tradeMarket/hedge", MODULE_GATEWAY, false, false, false, false),
 
 		// 16. routing (RO)
-		new RouteRule("/coreApi/routing", MODULE_ROUTING, false, false, false),
+		new RouteRule("/coreApi/routing", MODULE_ROUTING, false, false, false, false),
 
 		// 17. automation (RO)
-		new RouteRule("/coreApi/automation", MODULE_AUTOMATION, false, false, false),
+		new RouteRule("/coreApi/automation", MODULE_AUTOMATION, false, false, false, false),
 
 		// 18. security (RO)
-		new RouteRule("/firewall", MODULE_SECURITY, false, false, false),
-		new RouteRule("/role", MODULE_SECURITY, false, false, false),
-		new RouteRule("/user", MODULE_SECURITY, false, false, false),
-		new RouteRule("/menu", MODULE_SECURITY, false, false, false),
-		new RouteRule("/dept", MODULE_SECURITY, false, false, false),
-		new RouteRule("/post", MODULE_SECURITY, false, false, false),
-		new RouteRule("/tenant", MODULE_SECURITY, false, false, false),
-		new RouteRule("/param", MODULE_SECURITY, false, false, false),
-		new RouteRule("/dict", MODULE_SECURITY, false, false, false),
-		new RouteRule("/dict-biz", MODULE_SECURITY, false, false, false),
-		new RouteRule("/api/version", MODULE_SECURITY, false, false, false),
-		new RouteRule("/attach", MODULE_SECURITY, false, false, false),
-		new RouteRule("/oss", MODULE_SECURITY, false, false, false),
-		new RouteRule("/sms", MODULE_SECURITY, false, false, false)
+		new RouteRule("/firewall", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/role", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/user", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/menu", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/dept", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/post", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/tenant", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/param", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/dict", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/dict-biz", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/api/version", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/attach", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/oss", MODULE_SECURITY, false, false, false, false),
+		new RouteRule("/sms", MODULE_SECURITY, false, false, false, false)
 	);
 
 	private ApiKeyRoutePolicy() {
@@ -203,16 +219,17 @@ public final class ApiKeyRoutePolicy {
 		String module,
 		boolean tradeWriteCandidate,
 		boolean accountCreateCandidate,
-		boolean tradingReadAllowed
+		boolean tradingReadAllowed,
+		boolean tradingWriteAllowed
 	) {
 	}
 
 	public static Decision evaluate(ApiKeyAuthSpec spec, String method, String path, Map<String, String> queryParams) {
-		return evaluateInternal(spec, method, path, queryParams, null, null, false);
+		return evaluateInternal(spec, method, path, queryParams, null, null, null, false);
 	}
 
 	public static Decision evaluate(ApiKeyAuthSpec spec, String method, String path, Map<String, String> queryParams, String clientIp) {
-		return evaluateInternal(spec, method, path, queryParams, null, clientIp, true);
+		return evaluateInternal(spec, method, path, queryParams, null, null, clientIp, true);
 	}
 
 	public static Decision evaluate(
@@ -223,7 +240,39 @@ public final class ApiKeyRoutePolicy {
 		Map<String, String> headers,
 		String clientIp
 	) {
-		return evaluateInternal(spec, method, path, queryParams, headers, clientIp, true);
+		return evaluateInternal(spec, method, path, queryParams, headers, null, clientIp, true);
+	}
+
+	public static Decision evaluate(
+		ApiKeyAuthSpec spec,
+		String method,
+		String path,
+		Map<String, String> queryParams,
+		Map<String, String> headers,
+		Map<String, String> bodyParams,
+		String clientIp
+	) {
+		return evaluateInternal(spec, method, path, queryParams, headers, bodyParams, clientIp, true);
+	}
+
+	public static boolean requiresBodyInspection(String method, String rawPath) {
+		if (method == null || method.isBlank()) {
+			return false;
+		}
+		String upper = method.trim().toUpperCase(Locale.ROOT);
+		if (!("POST".equals(upper) || "PUT".equals(upper) || "PATCH".equals(upper) || "DELETE".equals(upper))) {
+			return false;
+		}
+		String normalized = normalizePath(rawPath);
+		if (normalized == null) {
+			return false;
+		}
+		String stripped = stripServicePrefix(normalized);
+		return matchesPrefix(stripped, "/coreApi/orders")
+			|| matchesPrefix(stripped, "/trade/orders")
+			|| matchesPrefix(stripped, "/trade/bagOrder")
+			|| matchesPrefix(stripped, "/coreApi/account")
+			|| matchesPrefix(stripped, "/trade/account");
 	}
 
 	public static String resolveModule(String rawPath) {
@@ -245,6 +294,7 @@ public final class ApiKeyRoutePolicy {
 		String rawPath,
 		Map<String, String> queryParams,
 		Map<String, String> headers,
+		Map<String, String> bodyParams,
 		String clientIp,
 		boolean checkClientIp
 	) {
@@ -284,8 +334,8 @@ public final class ApiKeyRoutePolicy {
 			return isRead ? Decision.allow("whoami") : Decision.forbidden("whoami 仅支持 GET 请求");
 		}
 
-		// Account ID scope check (applies whenever accountId is present in query or path)
-		Decision accountDecision = evaluateAccountScope(spec, strippedPath, queryParams);
+		// Account ID scope check (applies across path, query parameters, and JSON request body)
+		Decision accountDecision = evaluateAccountScope(spec, strippedPath, queryParams, bodyParams);
 		if (accountDecision != null) {
 			return accountDecision;
 		}
@@ -296,7 +346,7 @@ public final class ApiKeyRoutePolicy {
 		}
 
 		if (spec.isTrading()) {
-			return evaluateTrading(spec, rule, strippedPath, isRead, isWrite, queryParams, headers);
+			return evaluateTrading(spec, rule, strippedPath, isRead, isWrite, queryParams, headers, bodyParams);
 		}
 		if (spec.isManager()) {
 			return evaluateManager(spec, rule, isRead, isWrite);
@@ -338,7 +388,8 @@ public final class ApiKeyRoutePolicy {
 		boolean isRead,
 		boolean isWrite,
 		Map<String, String> queryParams,
-		Map<String, String> headers
+		Map<String, String> headers,
+		Map<String, String> bodyParams
 	) {
 		if (isRead) {
 			if (rule.tradingReadAllowed()) {
@@ -353,11 +404,23 @@ public final class ApiKeyRoutePolicy {
 				}
 				return Decision.forbidden("未开启允许创建交易账户");
 			}
-			if (rule.tradeWriteCandidate()) {
+			if (rule.tradingWriteAllowed()) {
+				if (!isAllowedTradingOrderWritePath(strippedPath)) {
+					return Decision.forbidden("Trading API Key 无权访问该订单写接口");
+				}
 				if (!spec.isAllowTradeRequest()) {
 					return Decision.forbidden("未开启交易请求权限");
 				}
-				Decision instructionCheck = evaluateTradingInstructionAndOrderType(spec, strippedPath, queryParams, headers);
+				if (strippedPath.toLowerCase(Locale.ROOT).endsWith("/createorder")) {
+					List<String> allowed = spec.getAllowedAccountIds();
+					if (allowed != null && !allowed.isEmpty()) {
+						List<String> accountIds = extractAccountIds(strippedPath, queryParams, bodyParams);
+						if (accountIds.isEmpty()) {
+							return Decision.forbidden("下单请求缺少允许范围内的交易账户 ID");
+						}
+					}
+				}
+				Decision instructionCheck = evaluateTradingInstructionAndOrderType(spec, strippedPath, queryParams, headers, bodyParams);
 				if (instructionCheck != null) {
 					return instructionCheck;
 				}
@@ -368,11 +431,24 @@ public final class ApiKeyRoutePolicy {
 		return Decision.forbidden("权限不足");
 	}
 
+	private static boolean isAllowedTradingOrderWritePath(String strippedPath) {
+		if (strippedPath == null) {
+			return false;
+		}
+		for (String allowed : TRADING_ORDER_WRITE_ENDPOINTS) {
+			if (strippedPath.equalsIgnoreCase(allowed)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static Decision evaluateTradingInstructionAndOrderType(
 		ApiKeyAuthSpec spec,
 		String strippedPath,
 		Map<String, String> queryParams,
-		Map<String, String> headers
+		Map<String, String> headers,
+		Map<String, String> bodyParams
 	) {
 		List<String> allowedInstructions = spec.getTradeInstructions();
 		if (allowedInstructions == null || allowedInstructions.isEmpty()) {
@@ -383,63 +459,172 @@ public final class ApiKeyRoutePolicy {
 			return Decision.forbidden("未配置允许的订单类型");
 		}
 
-		String rawInstruction = firstNonBlank(
+		String explicitInstruction = firstNonBlank(
 			lookupCaseInsensitive(headers, "X-Trade-Instruction"),
 			lookupCaseInsensitive(queryParams, "tradeInstruction"),
-			lookupCaseInsensitive(queryParams, "instruction")
+			lookupCaseInsensitive(queryParams, "instruction"),
+			lookupCaseInsensitive(bodyParams, "tradeInstruction"),
+			lookupCaseInsensitive(bodyParams, "instruction")
 		);
-		if (rawInstruction != null) {
-			String normalizedInstruction = rawInstruction.trim().toUpperCase(Locale.ROOT).replaceAll("[\\s-]+", "_");
+		if (explicitInstruction != null) {
+			String normalizedInstruction = explicitInstruction.trim().toUpperCase(Locale.ROOT).replaceAll("[\\s-]+", "_");
 			if (!allowedInstructions.contains(normalizedInstruction)) {
 				return Decision.forbidden("交易指令未授权: " + normalizedInstruction);
 			}
-		} else {
-			String lowerPath = strippedPath.toLowerCase(Locale.ROOT);
-			if (lowerPath.endsWith("/closeby") || lowerPath.endsWith("/close-by")) {
-				if (!allowedInstructions.contains("CLOSE_BY")) {
-					return Decision.forbidden("交易指令未授权: CLOSE_BY");
+		}
+
+		String lowerPath = strippedPath.toLowerCase(Locale.ROOT);
+		if (lowerPath.endsWith("/closeby") || lowerPath.endsWith("/close-by")) {
+			if (!allowedInstructions.contains("CLOSE_BY")) {
+				return Decision.forbidden("交易指令未授权: CLOSE_BY");
+			}
+		} else if (lowerPath.endsWith("/closepartial") || lowerPath.endsWith("/close-partial")) {
+			if (!allowedInstructions.contains("CLOSE_PARTIAL")) {
+				return Decision.forbidden("交易指令未授权: CLOSE_PARTIAL");
+			}
+		} else if (lowerPath.endsWith("/close")) {
+			if (!allowedInstructions.contains("CLOSE")) {
+				return Decision.forbidden("交易指令未授权: CLOSE");
+			}
+		} else if (lowerPath.endsWith("/ordercancel") || lowerPath.endsWith("/cancel")) {
+			if (!allowedInstructions.contains("CANCEL_PENDING") && !allowedInstructions.contains("CLOSE")) {
+				return Decision.forbidden("交易指令未授权: CANCEL_PENDING/CLOSE");
+			}
+		} else if (lowerPath.endsWith("/orderedit") || lowerPath.endsWith("/modify")
+			|| lowerPath.endsWith("/addmargin") || lowerPath.endsWith("/extractmargin")
+			|| lowerPath.endsWith("/stopprofitloss")) {
+			if (!allowedInstructions.contains("MODIFY")) {
+				return Decision.forbidden("交易指令未授权: MODIFY");
+			}
+		} else if (lowerPath.endsWith("/createorder")) {
+			String executeOrderId = firstNonBlank(
+				lookupCaseInsensitive(bodyParams, "executeOrderId"),
+				lookupCaseInsensitive(queryParams, "executeOrderId")
+			);
+			String bodyType = firstNonBlank(
+				lookupCaseInsensitive(bodyParams, "type"),
+				lookupCaseInsensitive(bodyParams, "orderType"),
+				lookupCaseInsensitive(bodyParams, "order_type")
+			);
+			if (executeOrderId != null) {
+				if (!allowedInstructions.contains("CLOSE") && !allowedInstructions.contains("CLOSE_PARTIAL")) {
+					return Decision.forbidden("交易指令未授权: CLOSE/CLOSE_PARTIAL");
 				}
-			} else if (lowerPath.endsWith("/closepartial") || lowerPath.endsWith("/close-partial")) {
-				if (!allowedInstructions.contains("CLOSE_PARTIAL")) {
-					return Decision.forbidden("交易指令未授权: CLOSE_PARTIAL");
+			} else if (isPendingOrderType(bodyType)) {
+				if (!allowedInstructions.contains("PENDING")) {
+					return Decision.forbidden("交易指令未授权: PENDING");
 				}
-			} else if (lowerPath.endsWith("/close")) {
-				if (!allowedInstructions.contains("CLOSE")) {
-					return Decision.forbidden("交易指令未授权: CLOSE");
+			} else if (bodyType != null && isMarketOrderType(bodyType)) {
+				if (!allowedInstructions.contains("OPEN")) {
+					return Decision.forbidden("交易指令未授权: OPEN");
 				}
-			} else if (lowerPath.endsWith("/ordercancel") || lowerPath.endsWith("/cancel")) {
-				if (!allowedInstructions.contains("CANCEL_PENDING") && !allowedInstructions.contains("CLOSE")) {
-					return Decision.forbidden("交易指令未授权: CANCEL_PENDING/CLOSE");
-				}
-			} else if (lowerPath.endsWith("/orderedit") || lowerPath.endsWith("/modify")
-				|| lowerPath.endsWith("/addmargin") || lowerPath.endsWith("/extractmargin")
-				|| lowerPath.endsWith("/stopprofitloss")) {
-				if (!allowedInstructions.contains("MODIFY")) {
-					return Decision.forbidden("交易指令未授权: MODIFY");
-				}
-			} else if (lowerPath.endsWith("/createorder")) {
+			} else if (explicitInstruction == null) {
 				if (!allowedInstructions.contains("OPEN") && !allowedInstructions.contains("PENDING")) {
 					return Decision.forbidden("交易指令未授权: OPEN/PENDING");
 				}
 			}
 		}
 
-		String rawOrderType = firstNonBlank(
+		// Check both explicit header/query orderType and JSON body type/orderType (never allow query/header to mask body)
+		String headerOrQueryOrderType = firstNonBlank(
 			lookupCaseInsensitive(headers, "X-Order-Type"),
 			lookupCaseInsensitive(queryParams, "orderType"),
 			lookupCaseInsensitive(queryParams, "order_type")
 		);
-		if (rawOrderType != null) {
-			String normalizedOrderType = rawOrderType.trim().toUpperCase(Locale.ROOT).replaceAll("[\\s_-]+", "");
-			if (!allowedOrderTypes.contains(normalizedOrderType)) {
-				return Decision.forbidden("订单类型未授权: " + normalizedOrderType);
+		String buySell = firstNonBlank(
+			lookupCaseInsensitive(bodyParams, "buySell"),
+			lookupCaseInsensitive(queryParams, "buySell")
+		);
+		if (headerOrQueryOrderType != null) {
+			Decision orderTypeDecision = validateOrderTypeToken(headerOrQueryOrderType, buySell, allowedOrderTypes);
+			if (orderTypeDecision != null) {
+				return orderTypeDecision;
+			}
+		}
+		String bodyOrderType = firstNonBlank(
+			lookupCaseInsensitive(bodyParams, "type"),
+			lookupCaseInsensitive(bodyParams, "orderType"),
+			lookupCaseInsensitive(bodyParams, "order_type")
+		);
+		if (bodyOrderType != null) {
+			Decision orderTypeDecision = validateOrderTypeToken(bodyOrderType, buySell, allowedOrderTypes);
+			if (orderTypeDecision != null) {
+				return orderTypeDecision;
 			}
 		}
 		return null;
 	}
 
-	private static Decision evaluateAccountScope(ApiKeyAuthSpec spec, String strippedPath, Map<String, String> queryParams) {
-		List<String> accountIds = extractAccountIds(strippedPath, queryParams);
+	private static Decision validateOrderTypeToken(String rawOrderType, String buySell, List<String> allowedOrderTypes) {
+		String canonical = normalizeOrderType(rawOrderType, buySell);
+		if (canonical == null) {
+			return Decision.forbidden("订单类型未授权或无法识别: " + rawOrderType.trim());
+		}
+		if (!allowedOrderTypes.contains(canonical)) {
+			return Decision.forbidden("订单类型未授权: " + canonical);
+		}
+		return null;
+	}
+
+	static String normalizeOrderType(String rawOrderType, String buySell) {
+		if (rawOrderType == null || rawOrderType.isBlank()) {
+			return null;
+		}
+		String normalized = rawOrderType.trim().toUpperCase(Locale.ROOT).replaceAll("[\\s_-]+", "");
+		return switch (normalized) {
+			case "BUY", "SELL", "BUYLIMIT", "BUYSTOP", "SELLLIMIT", "SELLSTOP" -> normalized;
+			case "LIMITBUYORDER", "40" -> "BUYLIMIT";
+			case "LIMITSELLORDER", "50" -> "SELLLIMIT";
+			case "STOPLOSSLIMITBUYORDER", "STOPLOSSMARKETBUYORDER", "60", "80" -> "BUYSTOP";
+			case "STOPLOSSLIMITSELLORDER", "STOPLOSSMARKETSELLORDER", "70", "90" -> "SELLSTOP";
+			case "MARKETORDER", "10" -> {
+				if (buySell == null || buySell.isBlank()) {
+					yield null;
+				}
+				String dir = buySell.trim().toUpperCase(Locale.ROOT);
+				if ("BUY".equals(dir) || "0".equals(dir) || "1".equals(dir)) {
+					yield "BUY";
+				}
+				if ("SELL".equals(dir) || "2".equals(dir)) {
+					yield "SELL";
+				}
+				yield null;
+			}
+			default -> null;
+		};
+	}
+
+	private static boolean isPendingOrderType(String rawOrderType) {
+		if (rawOrderType == null || rawOrderType.isBlank()) {
+			return false;
+		}
+		String normalized = rawOrderType.trim().toUpperCase(Locale.ROOT).replaceAll("[\\s_-]+", "");
+		return switch (normalized) {
+			case "BUYLIMIT", "SELLLIMIT", "BUYSTOP", "SELLSTOP",
+				"LIMITBUYORDER", "LIMITSELLORDER",
+				"STOPLOSSLIMITBUYORDER", "STOPLOSSLIMITSELLORDER",
+				"STOPLOSSMARKETBUYORDER", "STOPLOSSMARKETSELLORDER",
+				"40", "50", "60", "70", "80", "90" -> true;
+			default -> false;
+		};
+	}
+
+	private static boolean isMarketOrderType(String rawOrderType) {
+		if (rawOrderType == null || rawOrderType.isBlank()) {
+			return false;
+		}
+		String normalized = rawOrderType.trim().toUpperCase(Locale.ROOT).replaceAll("[\\s_-]+", "");
+		return "MARKETORDER".equals(normalized) || "10".equals(normalized)
+			|| "BUY".equals(normalized) || "SELL".equals(normalized);
+	}
+
+	private static Decision evaluateAccountScope(
+		ApiKeyAuthSpec spec,
+		String strippedPath,
+		Map<String, String> queryParams,
+		Map<String, String> bodyParams
+	) {
+		List<String> accountIds = extractAccountIds(strippedPath, queryParams, bodyParams);
 		if (accountIds.isEmpty()) {
 			return null;
 		}
@@ -459,17 +644,17 @@ public final class ApiKeyRoutePolicy {
 	}
 
 	public static List<String> extractAccountIds(String strippedPath, Map<String, String> queryParams) {
+		return extractAccountIds(strippedPath, queryParams, null);
+	}
+
+	public static List<String> extractAccountIds(
+		String strippedPath,
+		Map<String, String> queryParams,
+		Map<String, String> bodyParams
+	) {
 		Set<String> found = new LinkedHashSet<>();
-		if (queryParams != null && !queryParams.isEmpty()) {
-			for (String key : ACCOUNT_ID_QUERY_KEYS) {
-				addCommaSeparatedIds(found, lookupCaseInsensitive(queryParams, key));
-			}
-			if (strippedPath != null
-				&& (matchesPrefix(strippedPath, "/coreApi/account") || matchesPrefix(strippedPath, "/trade/account"))) {
-				addCommaSeparatedIds(found, lookupCaseInsensitive(queryParams, "id"));
-				addCommaSeparatedIds(found, lookupCaseInsensitive(queryParams, "ids"));
-			}
-		}
+		extractAccountIdsFromMap(found, strippedPath, queryParams);
+		extractAccountIdsFromMap(found, strippedPath, bodyParams);
 		if (strippedPath != null) {
 			Matcher matcher = PATH_ACCOUNT_ID_PATTERN.matcher(strippedPath);
 			if (matcher.matches()) {
@@ -477,6 +662,20 @@ public final class ApiKeyRoutePolicy {
 			}
 		}
 		return new ArrayList<>(found);
+	}
+
+	private static void extractAccountIdsFromMap(Set<String> found, String strippedPath, Map<String, String> params) {
+		if (params == null || params.isEmpty()) {
+			return;
+		}
+		for (String key : ACCOUNT_ID_QUERY_KEYS) {
+			addCommaSeparatedIds(found, lookupCaseInsensitive(params, key));
+		}
+		if (strippedPath != null
+			&& (matchesPrefix(strippedPath, "/coreApi/account") || matchesPrefix(strippedPath, "/trade/account"))) {
+			addCommaSeparatedIds(found, lookupCaseInsensitive(params, "id"));
+			addCommaSeparatedIds(found, lookupCaseInsensitive(params, "ids"));
+		}
 	}
 
 	private static void addCommaSeparatedIds(Set<String> target, String rawValue) {

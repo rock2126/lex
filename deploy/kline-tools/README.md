@@ -239,6 +239,22 @@ pip install boto3 pyarrow
 | 1W / W1 | `1week` |
 | 1MN / MN1 | `1mon` |
 
+#### 只读核对实时与历史收盘价
+
+在仓库根目录运行以下命令。将 `vts-local` 换成本机已配置的 MySQL 8 只读登录路径。示例查询最近 24 小时的 EURUSD 分钟线。
+
+```bash
+{
+  echo "SET @symbol='EURUSD', @kline_type='1min', @to_ms=UNIX_TIMESTAMP()*1000;"
+  echo "SET @from_ms=@to_ms-86400000;"
+  cat deploy/kline-tools/diagnose-close.sql
+} | mysql --login-path=vts-local --comments bladex
+```
+
+每次指定一个品种和一个周期。时间范围为 UTC 毫秒 `[@from_ms, @to_ms)`，最长 7 天。缺少参数、时间倒置或窗口超限时不返回行。查询设置了 30 秒执行超时。
+
+脚本按 `history_source_identity` 是否为 `NULL` 分别取最新的实时和历史记录。未标记来源的导入数据也归入实时一侧。先核对两条记录的时间，再看 `history_to_live_ratio`（历史收盘价除以实时收盘价）。任一价格缺失或实时收盘价为零时，比值为 `NULL`。
+
 #### 安全设计
 
 - 文件名解析失败 → 直接退出，不操作数据库

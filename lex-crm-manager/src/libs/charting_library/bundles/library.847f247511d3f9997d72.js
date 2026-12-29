@@ -94539,7 +94539,7 @@
             null
           )
       }
-      window.addEventListener('unload', () => {
+      window.addEventListener('pagehide', () => {
         gi.abort(),
           hi.widgetbar && (hi.widgetbar.destroy(), (hi.widgetbar = null)),
           hi.chartWidgetCollection && (hi.chartWidgetCollection.destroy(), (hi.chartWidgetCollection = null)),

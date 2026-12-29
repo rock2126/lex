@@ -39,6 +39,8 @@ import { getEnv } from '@/env'
 import { getSymbolTicker } from '@/services/api/market/symbol'
 import { getSymbolIsHoliday } from '@/services/api/tradeCore/holiday'
 import { matchesAccountRows, sameAccount } from '@/utils/quoteFeed'
+import { marketRequestPrice } from '@/utils/quotePrices'
+import { getCurrentQuoteV2 } from '@/utils/wsUtil'
 import klineStore from './kline'
 import ws, { SymbolWSItem } from './ws'
 import { IPositionListSymbolCalcInfo, MarginReteInfo } from './ws.types'
@@ -1130,7 +1132,11 @@ class TradeStore {
   // 携带持仓订单号则为平仓单，只需要传递持仓单号、交易账户ID、订单数量、订单类型和反向订单方向，其他参数无效
   createOrder = async (params: Order.CreateOrder) => {
     const orderType = params.type
-    const res = await createOrder(params)
+    const requestPrice =
+      orderType === 'MARKET_ORDER' && sameAccount(this.currentAccountInfo?.id, params.tradeAccountId)
+        ? marketRequestPrice(getCurrentQuoteV2(ws.quotes, params.symbol, this.symbolMapAll), params.buySell)
+        : undefined
+    const res = await createOrder({ ...params, requestPrice })
     if (res.success) {
       const symbolName = res.data?.symbol || params.symbol
       const symbolDecimal = this.symbolMapAll?.[symbolName]?.symbolDecimal
@@ -1159,6 +1165,8 @@ class TradeStore {
         }
         // 激活Tab
         trade.setTabKey('POSITION')
+        // 主动拉取持仓列表，避免仅依赖 WS 推送漏刷
+        this.getPositionList(false)
       }
       // 限价买入卖出单、停损买入卖出单
       else if (
@@ -1185,7 +1193,13 @@ class TradeStore {
         })
         // 激活Tab
         trade.setTabKey('PENDING')
+        // 主动拉取挂单列表
+        this.getPendingList()
       }
+    } else if (res.isTimeout || res.isNetworkError) {
+      // 超时或网络中断时服务端可能已成交/挂单，主动对账持仓与挂单
+      this.getPositionList(false)
+      this.getPendingList()
     }
     return res
   }
@@ -1206,6 +1220,8 @@ class TradeStore {
         symbolDecimal: target?.symbolDecimal,
         markDeduped: true
       })
+    } else if (res.isTimeout || res.isNetworkError) {
+      this.getPositionList(false)
     }
     return res
   }
@@ -1228,6 +1244,8 @@ class TradeStore {
         symbolDecimal: target?.symbolDecimal,
         markDeduped: true
       })
+    } else if (res.isTimeout || res.isNetworkError) {
+      this.getPendingList()
     }
     return res
   }
@@ -1248,6 +1266,8 @@ class TradeStore {
         symbolDecimal: target?.symbolDecimal,
         markDeduped: true
       })
+    } else if (res.isTimeout || res.isNetworkError) {
+      this.getPendingList()
     }
     return res
   }

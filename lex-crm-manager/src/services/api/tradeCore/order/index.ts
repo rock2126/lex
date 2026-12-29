@@ -5,6 +5,7 @@ import { formatSymbolConf } from '@/utils/business'
 import { request } from '@/utils/request'
 
 import { getBgaOrderPriceProfit } from '../../crmManage/client'
+import { buildOrderUpdateRequest } from './updateOrderRequest'
 
 export const formaOrderList = (list = []) => {
   if (!list?.length) return []
@@ -110,11 +111,21 @@ export async function modifyStopProfitLoss(body: Order.ModifyStopProfitLossParam
   })
 }
 
-// 订单修改
-export async function updateOrder(body: Order.UpdateOrder) {
-  return request<API.Response>('/api/trade-core/coreApi/orders/updateOrder', {
+// 订单修改（根据实体类型与变更字段映射到真实后端契约）
+export async function updateOrder(body: Order.UpdateOrder): Promise<API.Response> {
+  const spec = buildOrderUpdateRequest(body)
+  if (!spec.supported) {
+    return {
+      code: 400,
+      success: false,
+      msg: spec.msg,
+      message: spec.msg,
+      data: undefined
+    }
+  }
+  return request<API.Response>(spec.url, {
     method: 'POST',
-    data: body
+    data: spec.data
   })
 }
 

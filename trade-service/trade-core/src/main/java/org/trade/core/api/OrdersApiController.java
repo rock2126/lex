@@ -187,9 +187,12 @@ public class OrdersApiController extends BladeController {
 
 		OrdersEntity ordersEntity = ordersService.getById(orderEdit.getOrderId());
 		Assert.notNull(ordersEntity, I18nUtil.language("validate.not_null", "orders"));
-		Assert.isTrue(ordersEntity.getStatus() == OrderStatus.ENTRUST &&
-				(ordersEntity.getType() != OrderType.MARKET_ORDER || ordersEntity.getType() != OrderType.STOP_LOSS_ORDER
-					|| ordersEntity.getType() != OrderType.TAKE_PROFIT_ORDER ),
+		Assert.isTrue(Boolean.TRUE.equals(commonService.operateAccountAuth(ordersEntity.getTradeAccountId())),
+			I18nUtil.language("validate.no_data_permission"));
+		Assert.isTrue(ordersEntity.getStatus() == OrderStatus.ENTRUST
+				&& ordersEntity.getType() != OrderType.MARKET_ORDER
+				&& ordersEntity.getType() != OrderType.STOP_LOSS_ORDER
+				&& ordersEntity.getType() != OrderType.TAKE_PROFIT_ORDER,
 			I18nUtil.language("core.only_update_entrust_limit_order"));
 		return R.status(ordersService.orderEditLock(orderEdit, ordersEntity.getTradeAccountId()));
 	}
@@ -336,6 +339,8 @@ public class OrdersApiController extends BladeController {
 
 		BagOrderEntity bagOrder = bagOrderService.getById(stopProfitLossVO.getBagOrderId());
 		Assert.notNull(bagOrder, I18nUtil.language("validate.not_null", "bagOrder"));
+		Assert.isTrue(Boolean.TRUE.equals(commonService.operateAccountAuth(bagOrder.getTradeAccountId())),
+			I18nUtil.language("validate.no_data_permission"));
 		return R.status(ordersService.editStopProfitLossLock(stopProfitLossVO, bagOrder.getTradeAccountId()));
 	}
 

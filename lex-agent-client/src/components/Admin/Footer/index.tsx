@@ -1,15 +1,19 @@
 import './style.less'
 
 import { FormattedMessage, useIntl } from '@umijs/max'
+import { observer } from 'mobx-react'
 import React from 'react'
 
 import { CURRENT_YEAR } from '@/constants'
+import { useStores } from '@/context/mobxProvider'
 
 import { getEnv } from '@/env'
 import Logo from '../Header/Logo'
 
 const Footer: React.FC = () => {
+  const { global } = useStores()
   const ENV = getEnv()
+  const brandName = global.env?.name || ENV?.name || 'LEX'
   const intl = useIntl()
   const list = [
     {
@@ -129,16 +133,14 @@ const Footer: React.FC = () => {
 
       <div className=" text-gray-360 text-xs text-center">
         <div className=" text-gray-360 text-[10px] w-[960px] ">
-          風險警告:Digital asset trading is an emerging industry with bright prospects, but it also comes with huge risks as it is a new
-          market. The risk is especially high in leveraged trading since amplifies risks at the same time.Please make sure you have a
-          thorough understanding of the industry, the leveraged trading models, and the rules oftrading before opening a
-          position.Additionally, westrongly before opening a position. Additionally, we strongly recommend that you identify your risk
-          tolerance and only accept the risks you are willing to take. Trading involves risks, so you must be
+          <FormattedMessage id="mt.fengxianjinggao" /> · <FormattedMessage id="ui.risk" />
         </div>
-        <div className="mt-4">CDEX © {CURRENT_YEAR} Cookie Preferences</div>
+        <div className="mt-4">
+          {brandName} © {CURRENT_YEAR} <FormattedMessage id="ui.cookies" />
+        </div>
       </div>
     </div>
   )
 }
 
-export default Footer
+export default observer(Footer)

@@ -81,6 +81,7 @@ function MarketCloseConfirmModal({ trigger, item: rawItem, onClose }: IProps, re
   const symbolInfo = trade.getActiveSymbolInfo(trade.activeSymbolName, trade.symbolListAll)
 
   const bottomSheetModalRef = useRef<SheetRef>(null)
+  const submitting = useRef(false)
 
   const close = () => bottomSheetModalRef.current?.sheet?.dismiss(onClose)
 
@@ -100,32 +101,38 @@ function MarketCloseConfirmModal({ trigger, item: rawItem, onClose }: IProps, re
 
   // 保证金确认
   const submitPosition = useCallback(async () => {
+    if (submitting.current) return
     const count = item?.orderVolume || 0
 
     if (count < 0.01) {
       message.warning(t('pages.trade.Input Volume Min Error', { min: 0.01 }))
       return
     }
-    // 平仓下一个反方向的单
-    const params = {
-      symbol,
-      buySell: item?.buySell === TRADE_BUY_SELL.BUY ? TRADE_BUY_SELL.SELL : TRADE_BUY_SELL.BUY, // 订单方向
-      orderVolume: count,
-      tradeAccountId: item?.tradeAccountId,
-      executeOrderId: item?.id, // 持仓单号
-      type: ORDER_TYPE.MARKET_ORDER // 订单类型
-    } as Order.CreateOrder
+    submitting.current = true
+    try {
+      // 平仓下一个反方向的单
+      const params = {
+        symbol,
+        buySell: item?.buySell === TRADE_BUY_SELL.BUY ? TRADE_BUY_SELL.SELL : TRADE_BUY_SELL.BUY, // 订单方向
+        orderVolume: count,
+        tradeAccountId: item?.tradeAccountId,
+        executeOrderId: item?.id, // 持仓单号
+        type: ORDER_TYPE.MARKET_ORDER // 订单类型
+      } as Order.CreateOrder
 
-    console.log('平仓参数', params)
+      console.log('平仓参数', params)
 
-    const res = await trade.createOrder(params)
+      const res = await trade.createOrder(params)
 
-    if (res.success) {
-      // 关闭弹窗
-      close()
+      if (res.success) {
+        // 关闭弹窗
+        close()
 
-      // 更新账户余额信息
-      fetchUserInfo()
+        // 更新账户余额信息
+        fetchUserInfo()
+      }
+    } finally {
+      submitting.current = false
     }
   }, [symbol, item, t, trade.createOrder, close, fetchUserInfo])
 

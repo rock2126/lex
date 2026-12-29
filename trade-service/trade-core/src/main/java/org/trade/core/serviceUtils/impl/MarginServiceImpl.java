@@ -332,15 +332,37 @@ public class MarginServiceImpl implements IMarginService {
 		return crossMargin(accountId, tradeRecordList, symbolMarginExchangeRate, false);
 	}
 
+	@Override
+	public CrossMarginPair accountCrossMarginPair(Long accountId, List<TradeRecordsEntity> tradeRecordList, String symbolMarginExchangeRate) {
+		String accountCurrency = resolveAccountCurrency(accountId);
+		List<Object> bagOrders = redisService.getBagOrderCross(accountId);
+		var assignments = leverageRules.forAccount(accountId);
+		var schedule = assignments.isEmpty() ? null : weeklySchedules.load(assignments.get(0).tenantId());
+		var now = LocalDateTime.now(schedule == null ? ZoneId.systemDefault() : ZoneId.of(schedule.timeZone()));
+		var settledFloating = new FloatingLeverage(assignments, now, symbolsService, exchangeSettlementService, accountCurrency);
+		BigDecimal settledMargin = crossMarginWithLoaded(accountId, tradeRecordList, symbolMarginExchangeRate, false, accountCurrency, bagOrders, settledFloating);
+		if (!settledFloating.configured()) {
+			return new CrossMarginPair(settledMargin, settledMargin);
+		}
+		var precheckFloating = new FloatingLeverage(assignments, now, symbolsService, exchangeSettlementService, accountCurrency);
+		BigDecimal precheckMargin = crossMarginWithLoaded(accountId, tradeRecordList, symbolMarginExchangeRate, true, accountCurrency, bagOrders, precheckFloating);
+		return new CrossMarginPair(precheckMargin, settledMargin);
+	}
+
 	private BigDecimal crossMargin(Long accountId, List<TradeRecordsEntity> tradeRecordList, String symbolMarginExchangeRate, boolean precheck) {
 		String accountCurrency = resolveAccountCurrency(accountId);
-		List<TradeRecordsEntity> marginTradeRecordList = new ArrayList<>(tradeRecordList);
 		// 查询账户所有全仓持仓订单
 		List<Object> bagOrders = redisService.getBagOrderCross(accountId);
 		var assignments = leverageRules.forAccount(accountId);
 		var schedule = assignments.isEmpty() ? null : weeklySchedules.load(assignments.get(0).tenantId());
 		var now = LocalDateTime.now(schedule == null ? ZoneId.systemDefault() : ZoneId.of(schedule.timeZone()));
 		var floating = new FloatingLeverage(assignments, now, symbolsService, exchangeSettlementService, accountCurrency);
+		return crossMarginWithLoaded(accountId, tradeRecordList, symbolMarginExchangeRate, precheck, accountCurrency, bagOrders, floating);
+	}
+
+	private BigDecimal crossMarginWithLoaded(Long accountId, List<TradeRecordsEntity> tradeRecordList, String symbolMarginExchangeRate,
+											 boolean precheck, String accountCurrency, List<Object> bagOrders, FloatingLeverage floating) {
+		List<TradeRecordsEntity> marginTradeRecordList = new ArrayList<>(tradeRecordList);
 		if (floating.configured() && precheck) {
 			includePending(accountId, tradeRecordList, accountCurrency, floating);
 		}
@@ -375,6 +397,11 @@ public class MarginServiceImpl implements IMarginService {
 			BigDecimal bagOrderVolumeOld = bagOrder.getOrderVolume();
 			Integer leverageMultipleOld = bagOrder.getLeverageMultiple();
 			TradeDirection tradeDirectionOld = bagOrder.getBuySell();
+			BigDecimal currentVolume = bagOrderVolumeOld;
+			Integer currentLeverage = leverageMultipleOld;
+			TradeDirection currentBuySell = tradeDirectionOld;
+			BigDecimal currentStartPrice = bagOrder.getStartPrice();
+			BigDecimal currentBaseMargin = bagOrder.getOrderBaseMargin();
 			BigDecimal inVolume = BigDecimal.ZERO;
 			BigDecimal outVolume = BigDecimal.ZERO;
 
@@ -382,19 +409,18 @@ public class MarginServiceImpl implements IMarginService {
 			while (tradeRecordIterator.hasNext()) {
 				TradeRecordsEntity tradeRecord = tradeRecordIterator.next();
 				if (tradeRecord.getBagOrderId() != null && tradeRecord.getBagOrderId().equals(bagOrder.getId())) {
-					bagOrder.setLeverageMultiple(tradeRecord.getLeverageMultiple()); // 以新的杠杆为主
+					currentLeverage = tradeRecord.getLeverageMultiple(); // 以新的杠杆为主
 					// 加入或减少订单手数
 					if (tradeRecord.getInOut() == TradeType.IN) {
 						// IN 新增手数
-						bagOrder.setOrderVolume(bagOrder.getOrderVolume().add(tradeRecord.getTradingVolume()));
+						currentVolume = currentVolume.add(tradeRecord.getTradingVolume());
 						// 开仓均价（持仓单开仓价格 * 持仓单手数 + 委托单开仓价格 * 委托单手数）/（持仓单手数 + 委托单手数）
-						BigDecimal startPrice = bagOrder.getStartPrice().multiply(bagOrder.getOrderVolume()).add(tradeRecord.getStartPrice().multiply(tradeRecord.getTradingVolume()))
-							.divide(bagOrder.getOrderVolume().add(tradeRecord.getTradingVolume()), 8, BigDecimal.ROUND_DOWN);
-						bagOrder.setStartPrice(startPrice);
+						currentStartPrice = currentStartPrice.multiply(currentVolume).add(tradeRecord.getStartPrice().multiply(tradeRecord.getTradingVolume()))
+							.divide(currentVolume.add(tradeRecord.getTradingVolume()), 8, BigDecimal.ROUND_DOWN);
 						inVolume = inVolume.add(tradeRecord.getTradingVolume());
 					} else if (tradeRecord.getInOut() == TradeType.OUT) {
 						// OUT 减少手数
-						bagOrder.setOrderVolume(bagOrder.getOrderVolume().subtract(tradeRecord.getTradingVolume()));
+						currentVolume = currentVolume.subtract(tradeRecord.getTradingVolume());
 						outVolume = outVolume.add(tradeRecord.getTradingVolume());
 					}
 					tradeRecordIterator.remove();
@@ -402,23 +428,22 @@ public class MarginServiceImpl implements IMarginService {
 			}
 			// 订单手数=out成交手数，并且in成交手数大于0时（in成交手数和out成交手数均不等于0）。交易方向方式改变
 			if (inVolume.compareTo(BigDecimal.ZERO) > 0 && outVolume.compareTo(BigDecimal.ZERO) > 0 && bagOrderVolumeOld.compareTo(outVolume) == 0)
-				bagOrder.setBuySell(bagOrder.getBuySell()==TradeDirection.BUY ? TradeDirection.SELL : TradeDirection.BUY);
+				currentBuySell = currentBuySell == TradeDirection.BUY ? TradeDirection.SELL : TradeDirection.BUY;
 
 			// 是否加入或减少订单手数, 订单手数变化、交易方向变化、杠杆倍数变化重新计算保证金
-			if (bagOrderVolumeOld.compareTo(bagOrder.getOrderVolume()) != 0 || leverageMultipleOld != bagOrder.getLeverageMultiple()
-			 || tradeDirectionOld != bagOrder.getBuySell()) {
-				BigDecimal baseMargin = computeOrderBaseMargin(bagOrder.getOrderVolume(),
-					bagOrder.getLeverageMultiple(), bagOrder.getConf(), bagOrder.getStartPrice(), symbolMarginExchangeRate, accountCurrency);
-				bagOrder.setOrderBaseMargin(baseMargin);
+			if (bagOrderVolumeOld.compareTo(currentVolume) != 0 || !Objects.equals(leverageMultipleOld, currentLeverage)
+			 || tradeDirectionOld != currentBuySell) {
+				currentBaseMargin = computeOrderBaseMargin(currentVolume,
+					currentLeverage, bagOrder.getConf(), currentStartPrice, symbolMarginExchangeRate, accountCurrency);
 			}
 			// 获取订单预付款类型
 			if (bagOrder.getMode() == OrderMode.NETTING) {    // 净额模式，统计基础保证金
 				// 浮动杠杆单独计算保证金
-				margin = margin.add(bagOrder.getOrderBaseMargin());
+				margin = margin.add(currentBaseMargin);
 			} else {
 				// 统计账户每个产品信息
-				countVolume(jsonSymbols, bagOrder.getSymbol(), bagOrder.getBuySell(), bagOrder.getOrderVolume(), bagOrder.getOrderBaseMargin(), bagOrder.getLeverageMultiple(),
-					bagOrder.getConf(), bagOrderVolumeOld.compareTo(bagOrder.getOrderVolume()) != 0 ? symbolMarginExchangeRate : null);
+				countVolume(jsonSymbols, bagOrder.getSymbol(), currentBuySell, currentVolume, currentBaseMargin, currentLeverage,
+					bagOrder.getConf(), bagOrderVolumeOld.compareTo(currentVolume) != 0 ? symbolMarginExchangeRate : null);
 			}
 		}
 

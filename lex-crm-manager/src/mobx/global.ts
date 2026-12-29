@@ -6,6 +6,7 @@ import { getMyMessageList, getUnReadMessageCount } from '@/services/api/message'
 import { getMenuButtons, getMenuRoutes, getUserInfo } from '@/services/api/user'
 import { getIpInfo } from '@/utils/ip'
 import { getPathname, replace } from '@/utils/navigator'
+import { dedupeOpenMenuList, normalizeOpenMenuPath } from '@/utils/openMenuTabs'
 import {
   STORAGE_GET_ACTIVE_MENU_PATH,
   STORAGE_GET_HOME_PAGE,
@@ -82,8 +83,17 @@ export class GlobalStore {
   // 获取平台配置
   getPlatformConfig = async () => {
     const config = await fetch(location.origin + `/platform/config.json?t=${Date.now()}`)
-      .then((res) => res.json())
-      .then((data) => data)
+      .then((res) => {
+        if (!res.ok) return null
+        const contentType = res.headers.get('content-type') || ''
+        if (!contentType.includes('application/json')) return null
+        return res.json()
+      })
+      .catch(() => null)
+
+    if (!config || typeof config !== 'object') {
+      return null
+    }
 
     // 缓存配置到本地
     STORAGE_SET_PLATFORM_CONFIG(config)
@@ -149,18 +159,31 @@ export class GlobalStore {
   // 初始化本地打开的path
   @action
   initOpenMenuList() {
-    this.openMenuList = STORAGE_GET_OPEN_MENU_LIST() || []
-    this.currentOpenMenuPath = STORAGE_GET_ACTIVE_MENU_PATH()
+    const rawList = STORAGE_GET_OPEN_MENU_LIST()
+    const normalizedList = dedupeOpenMenuList(rawList)
+    this.openMenuList = normalizedList
+    if (Array.isArray(rawList) && JSON.stringify(rawList) !== JSON.stringify(normalizedList)) {
+      STORAGE_SET_OPEN_MENU_LIST(normalizedList)
+    }
+
+    const rawActive = STORAGE_GET_ACTIVE_MENU_PATH()
+    const normalizedActive = normalizeOpenMenuPath(rawActive) || normalizedList[0] || ''
+    this.currentOpenMenuPath = normalizedActive
+    if (normalizedActive && rawActive !== normalizedActive) {
+      STORAGE_SET_ACTIVE_MENU_PATH(normalizedActive)
+    }
   }
 
   // 记录打开的path
   @action
   setOpenMenuList(path: string) {
+    const normalized = normalizeOpenMenuPath(path)
+    if (!normalized) return
     if (!this.currentOpenMenuPath) {
-      this.currentOpenMenuPath = path
+      this.currentOpenMenuPath = normalized
     }
-    if (this.openMenuList.some((item) => item === path)) return
-    this.openMenuList.push(path)
+    if (this.openMenuList.some((item) => item === normalized)) return
+    this.openMenuList.push(normalized)
     this.updateLocalOpenMenuList()
   }
 
@@ -176,10 +199,12 @@ export class GlobalStore {
     if (this.currentOpenMenuPath === path) {
       // 更新激活的索引
       const nextActiveItem = originList[removeIndex - 1] || originList[removeIndex + 1]
-      this.setActiveMenuPath(nextActiveItem)
+      if (nextActiveItem) {
+        this.setActiveMenuPath(nextActiveItem)
 
-      // 激活菜单路由
-      replace(getPathname(nextActiveItem))
+        // 激活菜单路由
+        replace(getPathname(nextActiveItem))
+      }
     }
   }
 
@@ -187,7 +212,8 @@ export class GlobalStore {
   @action
   closeOpenMenuPath = (key: string) => {
     const isRemoveAll = key === 'all'
-    const path = isRemoveAll ? this.homePagePath : this.currentOpenMenuPath
+    const rawPath = isRemoveAll ? this.homePagePath : this.currentOpenMenuPath
+    const path = normalizeOpenMenuPath(rawPath) || normalizeOpenMenuPath(this.homePagePath) || DEFAULT_HOME_PAGE
     // 清空缓存
     STORAGE_SET_OPEN_MENU_LIST([])
     // 当前激活的菜单
@@ -203,7 +229,8 @@ export class GlobalStore {
   // 切换当前打开的path
   @action
   setActiveMenuPath(path: string) {
-    const formatPath = getPathname(path)
+    const formatPath = normalizeOpenMenuPath(getPathname(path))
+    if (!formatPath) return
     this.currentOpenMenuPath = formatPath
     STORAGE_SET_ACTIVE_MENU_PATH(formatPath)
 

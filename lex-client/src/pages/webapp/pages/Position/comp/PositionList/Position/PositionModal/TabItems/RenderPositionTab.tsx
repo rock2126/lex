@@ -12,7 +12,7 @@ import { toFixed } from '@/utils'
 import { message } from '@/utils/message'
 import { useModel } from '@umijs/max'
 import { observer } from 'mobx-react'
-import { ForwardedRef, forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react'
+import { ForwardedRef, forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { RenderTabRef } from '.'
 import { Params } from '../TopTabbar/types'
 
@@ -114,8 +114,11 @@ const RenderPositionTab = forwardRef((props: IProps, ref: ForwardedRef<RenderTab
     }, [])
   )
 
+  const submitting = useRef(false)
+
   // 平仓确认
   const submitPosition = useCallback(async () => {
+    if (submitting.current) return
     const reg = /^\d+(\.\d{0,2})?$/
     const countErrorMsg = t('pages.trade.Input Volume Error')
     if (!count) return message.warning(t('pages.trade.Input Volume'))
@@ -131,26 +134,31 @@ const RenderPositionTab = forwardRef((props: IProps, ref: ForwardedRef<RenderTab
       message.warning(t('pages.trade.Input Volume Min Error', { min: 0.01 }))
       return
     }
-    // 平仓下一个反方向的单
-    const params = {
-      symbol,
-      buySell: item?.buySell === TRADE_BUY_SELL.BUY ? TRADE_BUY_SELL.SELL : TRADE_BUY_SELL.BUY, // 订单方向
-      orderVolume: count,
-      tradeAccountId: item?.tradeAccountId,
-      executeOrderId: item?.id, // 持仓单号
-      type: ORDER_TYPE.MARKET_ORDER // 订单类型
-    } as Order.CreateOrder
+    submitting.current = true
+    try {
+      // 平仓下一个反方向的单
+      const params = {
+        symbol,
+        buySell: item?.buySell === TRADE_BUY_SELL.BUY ? TRADE_BUY_SELL.SELL : TRADE_BUY_SELL.BUY, // 订单方向
+        orderVolume: count,
+        tradeAccountId: item?.tradeAccountId,
+        executeOrderId: item?.id, // 持仓单号
+        type: ORDER_TYPE.MARKET_ORDER // 订单类型
+      } as Order.CreateOrder
 
-    console.log('平仓参数', params)
+      console.log('平仓参数', params)
 
-    const res = await trade.createOrder(params)
+      const res = await trade.createOrder(params)
 
-    if (res.success) {
-      // 关闭弹窗
-      close?.()
+      if (res.success) {
+        // 关闭弹窗
+        close?.()
 
-      // 更新账户余额信息
-      fetchUserInfo(true)
+        // 更新账户余额信息
+        fetchUserInfo(true)
+      }
+    } finally {
+      submitting.current = false
     }
   }, [count, orderVolume, symbol, item, t, trade.createOrder, close, fetchUserInfo])
 

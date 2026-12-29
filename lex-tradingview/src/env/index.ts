@@ -4,6 +4,37 @@ import { STORAGE_GET_PLATFORM_CONFIG } from '@/utils/storage'
 
 import serverConf from './server'
 
+function isLocalHostname(hostname: string) {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
+}
+
+export function resolveWsUrl(rawWs?: string, explicitWs?: string) {
+  if (typeof window === 'undefined') {
+    return explicitWs || rawWs || ''
+  }
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const sameOriginWs = `${protocol}//${window.location.host}/websocketServer`
+
+  const candidate = (explicitWs || rawWs || '').trim()
+  if (!candidate) {
+    return sameOriginWs
+  }
+  if (candidate.startsWith('/')) {
+    return `${protocol}//${window.location.host}${candidate}`
+  }
+  if (!explicitWs && isLocalHostname(window.location.hostname)) {
+    try {
+      const parsed = new URL(candidate)
+      if (!isLocalHostname(parsed.hostname)) {
+        return sameOriginWs
+      }
+    } catch {
+      return sameOriginWs
+    }
+  }
+  return candidate
+}
+
 export const getEnv = () => {
   const injectParams = getInjectParams()
   // 客户端环境变量-通过请求public/platform/config.json动态获取的配置
@@ -11,13 +42,14 @@ export const getEnv = () => {
 
   // 获取浏览器地址栏参数
   const searchParams = new URLSearchParams(window.location.search)
+  const explicitWs = injectParams.wsUrl || searchParams.get('wsUrl') || undefined
 
   const env = {
     ...clientConf,
     // 优先使用构建时传入的变量覆盖
     ...serverConf,
     // @ts-ignore
-    ws: injectParams.wsUrl || clientConf.ws,
+    ws: resolveWsUrl(clientConf.ws || serverConf.ws, explicitWs),
     // @ts-ignore
     baseUrl: injectParams.baseUrl,
     // @ts-ignore

@@ -25,6 +25,7 @@ export default {
   'ui.closeSearch': '关闭搜索',
   'ui.retry': '未收到响应，请重试。',
   'ui.timeout': '请求超时',
+  'ui.timeoutCheckOrders': '请求超时，请检查持仓/挂单状态后再操作',
   'ui.invalidRequest': '请求无效',
   'ui.tooLarge': '请求内容过大',
   'ui.serverError': '服务器内部错误',

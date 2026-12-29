@@ -4,6 +4,7 @@ import { RecordModalItem } from '@/mobx/trade'
 import Tabs from '@/pages/webapp/components/Base/Tabs'
 import { View } from '@/pages/webapp/components/Base/View'
 import { useI18n } from '@/pages/webapp/hooks/useI18n'
+import { normalizeStopPriceInput } from '@/utils/stopPrice'
 import { ForwardedRef, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { RenderTabRef } from '../TabItems'
 import RenderMarginTab from '../TabItems/RenderMarginTab'
@@ -83,8 +84,8 @@ export default forwardRef(({ rawItem, close, tabKey: initTabKey }: IProps, ref: 
       console.log('====== 取【当前查看】持仓单数据与行情，计算止盈止损 ======')
       trade.setActiveSymbolName(item.symbol)
       trade.setRecordModalItem(item)
-      trade.setSp(item?.takeProfit)
-      trade.setSl(item?.stopLoss)
+      trade.setSp(normalizeStopPriceInput(item?.takeProfit))
+      trade.setSl(normalizeStopPriceInput(item?.stopLoss))
     }
 
     return () => {

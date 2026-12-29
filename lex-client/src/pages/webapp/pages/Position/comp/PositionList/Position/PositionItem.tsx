@@ -9,6 +9,7 @@ import SymbolIcon from '@/pages/webapp/components/Quote/SymbolIcon'
 import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import { formatNum, toFixed } from '@/utils'
 import { cn } from '@/utils/cn'
+import { isValidStopPrice } from '@/utils/stopPrice'
 import { useInViewport } from 'ahooks'
 import { observer } from 'mobx-react'
 import { useRef, useState } from 'react'
@@ -183,7 +184,7 @@ function PositionItem({ item, modalVisible = false, onPress }: IProps) {
                   {item?.leverageMultiple ? `${item?.leverageMultiple}X ` : ''}
                 </Text>
               </View>
-              {(item?.takeProfit || item?.stopLoss) && (
+              {(isValidStopPrice(item?.takeProfit) || isValidStopPrice(item?.stopLoss)) && (
                 <View style={cn('flex-row items-center')}>
                   <View
                     className={cn('rounded-tl rounded-bl w-[17px] h-[14px] items-center justify-center')}

@@ -111,6 +111,9 @@ export default {
   'common.Complete': 'Hoàn thành',
   'common.unset': 'Không được đặt',
   'common.zhanbu': 'Không ngay lập tức',
-  'common.huanjinpeizhiyichang': 'Cấu hình môi trường bị lỗi, vui lòng liên hệ quản trị viên'
+  'common.huanjinpeizhiyichang': 'Cấu hình môi trường bị lỗi, vui lòng liên hệ quản trị viên',
+  'ui.cookies': 'Tùy chọn cookie',
+  'ui.risk':
+    'Giao dịch tài sản số có rủi ro. Đòn bẩy có thể làm tăng thua lỗ. Hãy hiểu rõ quy tắc giao dịch và đánh giá mức chịu rủi ro trước khi mở vị thế.'
   // "======= 公共结束 ==========": "",
 }

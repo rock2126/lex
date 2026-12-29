@@ -10,6 +10,7 @@ import { formatNum, getPrecisionByNumber, toFixed, toNegativeOrEmpty } from '@/u
 import { add } from '@/utils/float'
 import { message } from '@/utils/message'
 import { orderQuoteIssue } from '@/utils/quotePrices'
+import { normalizeStopPriceInput } from '@/utils/stopPrice'
 import { calcExchangeRate, getCurrentQuote } from '@/utils/wsUtil'
 
 type IProps = {
@@ -102,8 +103,8 @@ export default function useTrade(props?: IProps) {
         trade.setOrderVolume(item.orderVolume || 0)
       }
 
-      setSl(item.stopLoss)
-      setSp(item.takeProfit)
+      setSl(normalizeStopPriceInput(item.stopLoss))
+      setSp(normalizeStopPriceInput(item.takeProfit))
 
       // 设置弹窗数据到全局
       setRecordModalItem(item)

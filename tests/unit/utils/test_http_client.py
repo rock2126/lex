@@ -5,7 +5,7 @@
 import pytest
 from unittest.mock import MagicMock, patch, call
 
-from tests.utils.http_client import LEXSession
+from tests.utils.http_client import LEXSession, ensure_local_no_proxy, is_local_url
 from tests.config import GATEWAY_URL
 
 pytestmark = pytest.mark.unit
@@ -30,6 +30,43 @@ class TestLEXSessionInit:
     def test_no_auth_headers_ok(self):
         sess = LEXSession(auth_headers=None)
         assert "Blade-Auth" not in sess._session.headers
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://localhost:8000",
+            "http://127.0.0.1:18080",
+            "http://[::1]:8000",
+            "http://LOCALHOST:8080/api",
+        ],
+    )
+    def test_local_base_url_disables_env_proxy(self, url):
+        sess = LEXSession(base_url=url)
+        assert is_local_url(url) is True
+        assert sess._session.trust_env is False
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://example.com",
+            "https://api.example.com:8443",
+            "http://127.0.0.1.example.com",
+        ],
+    )
+    def test_remote_base_url_keeps_env_proxy(self, url):
+        sess = LEXSession(base_url=url)
+        assert is_local_url(url) is False
+        assert sess._session.trust_env is True
+
+    def test_ensure_local_no_proxy_merges_loopback_hosts(self, monkeypatch):
+        import os
+
+        monkeypatch.setenv("NO_PROXY", "internal.local")
+        monkeypatch.delenv("no_proxy", raising=False)
+        ensure_local_no_proxy()
+        entries = set(os.environ["NO_PROXY"].split(","))
+        assert {"internal.local", "127.0.0.1", "localhost", "::1"}.issubset(entries)
+        assert os.environ["no_proxy"] == os.environ["NO_PROXY"]
 
 
 class TestLEXSessionRequests:

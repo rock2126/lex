@@ -521,7 +521,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = ({ startAnimation
       >
         <View className={cn('w-full items-center mb-1 text-center flex justify-center')}>
           <Text color="weak" size="sm">
-            {capitalizeFirstLetter(getEnv().name)} Ⓒ 2024Cookie Preferences
+            {capitalizeFirstLetter(getEnv().name || 'LEX')} © {new Date().getFullYear()} {t('ui.cookies')}
           </Text>
         </View>
       </div>

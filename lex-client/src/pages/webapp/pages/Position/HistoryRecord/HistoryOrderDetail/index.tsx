@@ -13,7 +13,9 @@ import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import Basiclayout from '@/pages/webapp/layouts/BasicLayout'
 import { getOrderDetail, getTradeRecordsPage } from '@/services/api/tradeCore/order'
 import { formatNum } from '@/utils'
+import { formatRequestPrice } from '@/utils/orderRequestPrice'
 import { message } from '@/utils/message'
+import { formatStopPrice } from '@/utils/stopPrice'
 import { useLocation } from '@umijs/max'
 
 /**
@@ -100,15 +102,7 @@ function HistoryOrderDetail() {
     },
     {
       label: i18n.t('pages.position.Entrusted Price'),
-      // @ts-ignore
-      value: item?.limitPrice,
-      format: (val: string | number | undefined) => (
-        <Text color="primary" size="sm" weight="medium">
-          {formatNum(val, {
-            precision: stores.trade.currentAccountInfo.currencyDecimal
-          })}
-        </Text>
-      )
+      value: formatRequestPrice(item, formatNum)
     },
     {
       label: i18n.t('pages.position.Entrusted Count'),
@@ -152,9 +146,11 @@ function HistoryOrderDetail() {
       value: item?.takeProfit,
       format: (val: string | number | undefined) => (
         <Text color="primary" size="sm" weight="medium">
-          {formatNum(val, {
-            precision: stores.trade.currentAccountInfo.currencyDecimal
-          })}
+          {formatStopPrice(val, (v) =>
+            formatNum(v, {
+              precision: stores.trade.currentAccountInfo.currencyDecimal
+            })
+          )}
         </Text>
       )
     },
@@ -163,9 +159,11 @@ function HistoryOrderDetail() {
       value: item?.stopLoss,
       format: (val: string | number | undefined) => (
         <Text color="primary" size="sm" weight="medium">
-          {formatNum(val, {
-            precision: stores.trade.currentAccountInfo.currencyDecimal
-          })}
+          {formatStopPrice(val, (v) =>
+            formatNum(v, {
+              precision: stores.trade.currentAccountInfo.currencyDecimal
+            })
+          )}
         </Text>
       )
     },

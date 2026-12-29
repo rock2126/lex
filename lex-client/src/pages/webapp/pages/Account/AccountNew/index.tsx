@@ -57,9 +57,11 @@ function AccountNew() {
   const location = useLocation()
   const params = new URLSearchParams(location.search)
   const back = params?.get('back') ?? true
-  const key = params?.get('key') ?? 'REAL'
+  const keyParam = params?.get('key')
+  const key = keyParam ? keyParam.toUpperCase() : 'REAL'
 
-  const [accountTabActiveKey, setAccountTabActiveKey] = useState<'REAL' | 'DEMO'>(key as 'REAL' | 'DEMO') //  真实账户、模拟账户
+  const [accountTabActiveKey, setAccountTabActiveKey] = useState<'REAL' | 'DEMO'>(key === 'DEMO' ? 'DEMO' : 'REAL') //  真实账户、模拟账户
+  const tabInitializedRef = useRef(Boolean(keyParam))
 
   const accountOptions = [
     {
@@ -180,6 +182,12 @@ function AccountNew() {
             selectNewAccount(res?.accountList ?? [], { name: values.name })
           })
         })
+      } else {
+        loadingRef.current?.close()
+        setDisabled(false)
+        if (result?.msg) {
+          message.info(result.msg)
+        }
       }
     } catch (error: any) {
       message.info(error.message)
@@ -196,6 +204,17 @@ function AccountNew() {
       setInit(true)
     }
   }, [accountList, init])
+
+  useEffect(() => {
+    if (!tabInitializedRef.current && accountList.length > 0) {
+      tabInitializedRef.current = true
+      const hasReal = accountList.some((item) => !item.isSimulate)
+      const hasDemo = accountList.some((item) => item.isSimulate)
+      if (!hasReal && hasDemo) {
+        setAccountTabActiveKey('DEMO')
+      }
+    }
+  }, [accountList])
 
   const synopsis = getAccountSynopsisByLng(selectedItem?.synopsis)
 

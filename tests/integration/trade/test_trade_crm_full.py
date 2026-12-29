@@ -293,10 +293,14 @@ class TestCrmUser:
     """客户端用户接口。"""
 
     def test_send_custom_email_no_token(self):
-        """无 token 发验证码 → 401。"""
-        _no_token_401(
-            f"{CRM_CLIENT}/validateCode/customEmail", method="post",
+        """customEmail 为公开注册/找回密码验证码接口，缺必填 @RequestParam email → 400。"""
+        resp = requests.post(
+            f"{CRM_CLIENT}/validateCode/customEmail",
             json={"email": "test@example.com"},
+            timeout=HTTP_TIMEOUT,
+        )
+        assert resp.status_code == 400, (
+            f"customEmail 缺必填 query param email 应返回 400，得到 {resp.status_code}: {resp.text[:300]}"
         )
 
     def test_send_user_phone_no_token(self):
