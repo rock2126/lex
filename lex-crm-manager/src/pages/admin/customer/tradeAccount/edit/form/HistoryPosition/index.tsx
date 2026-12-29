@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useRef, useState } from 'react'
 
 import StandardTable, { Instance } from '@/components/Admin/StandardTable'
 import { parseOptionalPrice } from '@/pages/admin/customer/parityUtils'
+import { currencyScale, priceValue } from '@/pages/admin/order/tradeDisplay'
 import { getBgaOrderPage, modifyStopProfitLoss } from '@/services/api/tradeCore/order'
 import { message } from '@/utils/message'
 import { push } from '@/utils/navigator'
@@ -25,7 +26,7 @@ type ModifyPosValues = {
   remark?: string
 }
 
-export default forwardRef(({ active }: IProps, _ref) => {
+export default forwardRef(({ active, initialValues }: IProps, _ref) => {
   const query = useParams()
   const intl = useIntl()
   const text = useAccountLabels()
@@ -45,8 +46,8 @@ export default forwardRef(({ active }: IProps, _ref) => {
   const openModifyModal = (record: Order.BgaOrderPageListItem) => {
     setEditingRow(record)
     form.setFieldsValue({
-      stopLoss: record.stopLoss !== undefined && record.stopLoss !== null ? String(record.stopLoss) : '',
-      takeProfit: record.takeProfit !== undefined && record.takeProfit !== null ? String(record.takeProfit) : '',
+      stopLoss: String(priceValue(record.stopLoss) ?? ''),
+      takeProfit: String(priceValue(record.takeProfit) ?? ''),
       remark: ''
     })
   }
@@ -96,7 +97,7 @@ export default forwardRef(({ active }: IProps, _ref) => {
   return (
     <div onClick={() => setContextMenu(null)}>
       <StandardTable
-        columns={getColumns()}
+        columns={getColumns(currencyScale(initialValues))}
         ghost
         searchFormBgColor="#fff"
         onRow={(record) => ({

@@ -13,7 +13,6 @@ import StandardTable from '@/components/Admin/StandardTable'
 import { getEnum } from '@/constants/enum'
 import { useStores } from '@/context/mobxProvider'
 import { getOrderAllDetail } from '@/services/api/tradeCore/order'
-import { formatNum } from '@/utils'
 import { removeEmptyChildren } from '@/utils/tree'
 
 import {
@@ -26,6 +25,16 @@ import {
   resolveSourceLabel,
   resolveTradeReasonLabel
 } from '../../model'
+import {
+  currencyScale,
+  dealProfit,
+  displayPrice,
+  formatTradeAmount,
+  positionProfit,
+  priceValue,
+  renderRequestPrice,
+  requestPrice
+} from '../../tradeDisplay'
 import OrderDrawer, { type OrderInfo } from '../OrderDrawer'
 import InlineEditModal, { type InlineEditAuditEntry } from './InlineEditModal'
 import { getColumns, type OrderDetailTreeRow } from './tableConfig'
@@ -44,7 +53,7 @@ export const transferTableData = (info: Order.OrderDetailListItem | undefined): 
     tradingVolume: info?.orderVolume,
     row_type: 'position',
     direction: getEnum().Enum.TradeBuySell[info?.buySell as string]?.text,
-    price: formatNum(info?.startPrice),
+    price: displayPrice(info?.startPrice),
     accountDetail: {
       ...(info?.accountDetail || ({} as Order.OrderAccountDetail))
     },
@@ -55,7 +64,7 @@ export const transferTableData = (info: Order.OrderDetailListItem | undefined): 
         row_key: `ord_${item.id ?? ''}`,
         row_type: 'order',
         direction: getEnum().Enum.TradeBuySell[item.buySell as string]?.text,
-        price: item.limitPrice ? formatNum(item.limitPrice, { isTruncateDecimal: false }) : <FormattedMessage id="mt.shijia" />,
+        price: renderRequestPrice(item),
         tradingVolume: item.orderVolume,
         layers: 2,
         children: (item.tradeRecordsInfo || []).map((v) => {
@@ -63,7 +72,7 @@ export const transferTableData = (info: Order.OrderDetailListItem | undefined): 
             ...v,
             accountDetail: info?.accountDetail,
             direction: getEnum().Enum.OrderInOut[v.inOut as string]?.text,
-            price: formatNum(v.inOut === 'IN' ? v.startPrice : v.tradePrice, { isTruncateDecimal: false }),
+            price: displayPrice(v.inOut === 'IN' ? priceValue(v.startPrice) ?? v.tradePrice : v.tradePrice),
             row_type: 'close',
             row_key: `deal_${v.id ?? ''}`,
             layers: 3
@@ -108,6 +117,7 @@ function Detail({ type }: IProps) {
   const allDetail = data?.data
   const info: Order.OrderDetailListItem | undefined = isOrderDetail ? orderRawDetails[0] : allDetail
 
+  const scale = currencyScale(info?.accountDetail ?? info)
   const dataSource: OrderDetailTreeRow[] = useMemo(() => {
     if (isOrderDetail) return orderQuoteSource
     return info ? [transferTableData(info)] : []
@@ -185,37 +195,43 @@ function Detail({ type }: IProps) {
     let openWeightedSum = new Big(0)
     let closeVolSum = new Big(0)
     let closeWeightedSum = new Big(0)
+    let pricedCloseVol = new Big(0)
     let realizedPnlSum = new Big(0)
     let totalComm = new Big(0)
     let totalSwap = new Big(0)
 
     for (const d of deals) {
       const vol = new Big(String(d.tradingVolume ?? 0))
-      const price = new Big(String(d.inOut === 'IN' ? d.startPrice ?? d.tradePrice ?? 0 : d.tradePrice ?? 0))
+      const price = d.inOut === 'IN' ? priceValue(d.startPrice) ?? priceValue(d.tradePrice) : priceValue(d.tradePrice)
       if (d.inOut === 'IN') {
-        openVolSum = openVolSum.plus(vol)
-        openWeightedSum = openWeightedSum.plus(vol.times(price))
+        if (price !== undefined) {
+          openVolSum = openVolSum.plus(vol)
+          openWeightedSum = openWeightedSum.plus(vol.times(price))
+        }
       } else {
         closeVolSum = closeVolSum.plus(vol)
-        closeWeightedSum = closeWeightedSum.plus(vol.times(price))
-        realizedPnlSum = realizedPnlSum.plus(new Big(String(d.profit ?? 0)))
+        if (price !== undefined) {
+          pricedCloseVol = pricedCloseVol.plus(vol)
+          closeWeightedSum = closeWeightedSum.plus(vol.times(price))
+        }
+        realizedPnlSum = realizedPnlSum.plus(dealProfit(d) ?? 0)
       }
       totalComm = totalComm.plus(new Big(String(d.handlingFees ?? 0)))
       totalSwap = totalSwap.plus(new Big(String(d.interestFees ?? 0)))
     }
 
     const digits = info?.symbolDecimal ?? 2
-    const openAvg = openVolSum.gt(0) ? openWeightedSum.div(openVolSum).toFixed(digits) : info?.startPrice ? String(info.startPrice) : '--'
-    const closeAvg = closeVolSum.gt(0)
-      ? closeWeightedSum.div(closeVolSum).toFixed(digits)
-      : info?.closePrice
-      ? String(info.closePrice)
-      : '--'
-    const floatingPnl = isPositionFullyClosed ? '0.00' : new Big(String(info?.profit ?? 0)).toFixed(2)
-    const realizedPnl = realizedPnlSum.toFixed(2)
-    const commVal = deals.length > 0 ? totalComm.toFixed(2) : new Big(String(info?.handlingFees ?? 0)).toFixed(2)
-    const swapVal = deals.length > 0 ? totalSwap.toFixed(2) : new Big(String(info?.interestFees ?? 0)).toFixed(2)
-    const totalPnl = calculateTotalPnl(new Big(floatingPnl).plus(realizedPnl).toString(), commVal, swapVal, 2)
+    const openAvg = openVolSum.gt(0) ? openWeightedSum.div(openVolSum).toFixed(digits) : displayPrice(info?.startPrice)
+    const closeAvg = pricedCloseVol.gt(0) ? closeWeightedSum.div(pricedCloseVol).toFixed(digits) : displayPrice(info?.closePrice)
+    const floating = isPositionFullyClosed ? 0 : info && positionProfit(info)
+    const floatingPnl = formatTradeAmount(floating, scale)
+    const realizedPnl = realizedPnlSum.toFixed(scale)
+    const commVal = deals.length > 0 ? totalComm.toFixed(scale) : formatTradeAmount(info?.handlingFees ?? 0, scale)
+    const swapVal = deals.length > 0 ? totalSwap.toFixed(scale) : formatTradeAmount(info?.interestFees ?? 0, scale)
+    const totalPnl =
+      floating === undefined || floating === null
+        ? undefined
+        : calculateTotalPnl(realizedPnlSum.plus(floating).toString(), commVal, swapVal, scale)
 
     return {
       openAvg,
@@ -228,7 +244,7 @@ function Detail({ type }: IProps) {
       closedVol: closeVolSum.toFixed(2),
       totalVol: String(info?.orderVolume ?? '0.00')
     }
-  }, [deals, info, isPositionFullyClosed])
+  }, [deals, info, isPositionFullyClosed, scale])
 
   const openInlineEdit = (entityKind: OrderEntityKind, row?: OrderDetailTreeRow | FlatDealRow | Order.OrderPageListItem) => {
     if (entityKind === 'position' && info) {
@@ -239,16 +255,16 @@ function Detail({ type }: IProps) {
         entityKind: 'position',
         initialValues: {
           orderType: String(override.orderType ?? (info.buySell || 'BUY')).toLowerCase(),
-          openPrice: String(override.openPrice ?? info.startPrice ?? ''),
+          openPrice: String(override.openPrice ?? priceValue(info.startPrice) ?? ''),
           volume: String(override.volume ?? info.orderVolume ?? ''),
-          stopLoss: String(override.stopLoss ?? info.stopLoss ?? ''),
-          takeProfit: String(override.takeProfit ?? info.takeProfit ?? ''),
+          stopLoss: String(override.stopLoss ?? priceValue(info.stopLoss) ?? ''),
+          takeProfit: String(override.takeProfit ?? priceValue(info.takeProfit) ?? ''),
           remark: String(override.remark ?? info.remark ?? ''),
           commission: String(override.commission ?? info.handlingFees ?? '0'),
           swap: String(override.swap ?? info.interestFees ?? '0'),
           marginRate: String(override.marginRate ?? info.marginExchangeRate ?? '1.00000000'),
           profitRate: String(override.profitRate ?? info.profitExchangeRate ?? '1.00000000'),
-          tradingPnl: info.profit ?? 0
+          tradingPnl: positionProfit(info) ?? 0
         }
       })
       return
@@ -266,20 +282,20 @@ function Detail({ type }: IProps) {
         dealDirection: direction,
         initialValues: {
           orderType: String(override.orderType ?? target.buySell ?? info?.buySell ?? 'buy').toLowerCase(),
-          requestPrice: String(override.requestPrice ?? target.requestPrice ?? target.startPrice ?? ''),
-          openPrice: String(override.openPrice ?? target.tradePrice ?? target.startPrice ?? ''),
+          requestPrice: String(override.requestPrice ?? priceValue(target.requestPrice) ?? priceValue(target.startPrice) ?? ''),
+          openPrice: String(override.openPrice ?? priceValue(target.tradePrice) ?? priceValue(target.startPrice) ?? ''),
           volume: String(override.volume ?? target.tradingVolume ?? ''),
           outVolume: String(override.outVolume ?? target.outVolume ?? (direction === 'OUT' ? target.tradingVolume ?? '' : '0')),
-          stopLoss: String(override.stopLoss ?? target.stopLoss ?? ''),
-          takeProfit: String(override.takeProfit ?? target.takeProfit ?? ''),
+          stopLoss: String(override.stopLoss ?? priceValue(target.stopLoss) ?? ''),
+          takeProfit: String(override.takeProfit ?? priceValue(target.takeProfit) ?? ''),
           remark: String(override.remark ?? target.remark ?? ''),
           commission: String(override.commission ?? target.handlingFees ?? '0'),
           swap: String(override.swap ?? target.interestFees ?? '0'),
           cancelTime: String(override.cancelTime ?? target.cancelTime ?? ''),
-          cancelPrice: String(override.cancelPrice ?? target.cancelPrice ?? ''),
+          cancelPrice: String(override.cancelPrice ?? priceValue(target.cancelPrice) ?? ''),
           marginRate: String(target.marginExchangeRate ?? '1.00000000'),
           profitRate: direction === 'IN' ? '0.00000000' : String(override.profitRate ?? target.profitExchangeRate ?? '1.00000000'),
-          tradingPnl: target.profit ?? 0
+          tradingPnl: dealProfit(target) ?? 0
         }
       })
       return
@@ -295,10 +311,10 @@ function Detail({ type }: IProps) {
         entityKind: 'order',
         initialValues: {
           orderType: String(override.orderType ?? target.buySell ?? 'buy').toLowerCase(),
-          requestPrice: String(override.requestPrice ?? target.limitPrice ?? target.requestPrice ?? ''),
+          requestPrice: String(override.requestPrice ?? requestPrice(target) ?? ''),
           volume: String(override.volume ?? target.orderVolume ?? ''),
-          stopLoss: String(override.stopLoss ?? target.stopLoss ?? ''),
-          takeProfit: String(override.takeProfit ?? target.takeProfit ?? ''),
+          stopLoss: String(override.stopLoss ?? priceValue(target.stopLoss) ?? ''),
+          takeProfit: String(override.takeProfit ?? priceValue(target.takeProfit) ?? ''),
           remark: String(override.remark ?? target.remark ?? ''),
           marginRate: String(override.marginRate ?? target.marginExchangeRate ?? '1.00000000'),
           profitRate: String(override.profitRate ?? target.profitExchangeRate ?? '1.00000000')
@@ -320,8 +336,8 @@ function Detail({ type }: IProps) {
     if (!selectedDeal) return null
     return calculateSlippagePoints(
       selectedDeal.buySell || info?.buySell,
-      selectedDeal.requestPrice || selectedOrder?.limitPrice || selectedDeal.startPrice,
-      selectedDeal.tradePrice,
+      priceValue(selectedDeal.requestPrice) ?? priceValue(selectedOrder?.limitPrice) ?? priceValue(selectedDeal.startPrice),
+      priceValue(selectedDeal.tradePrice),
       info?.symbolDecimal ?? selectedDeal.symbolDecimal ?? 2
     )
   }, [selectedDeal, selectedOrder, info])
@@ -359,22 +375,26 @@ function Detail({ type }: IProps) {
     {
       title: t('成交价', 'Deal Price'),
       dataIndex: 'tradePrice',
-      width: 120
+      width: 120,
+      render: displayPrice
     },
     {
       title: t('手续费', 'Comm'),
       dataIndex: 'handlingFees',
-      width: 100
+      width: 100,
+      render: (value) => formatTradeAmount(value, scale)
     },
     {
       title: t('隔夜利息', 'Swap'),
       dataIndex: 'interestFees',
-      width: 100
+      width: 100,
+      render: (value) => formatTradeAmount(value, scale)
     },
     {
       title: t('交易盈亏', 'PnL'),
       dataIndex: 'profit',
-      width: 110
+      width: 110,
+      render: (_value, row) => formatTradeAmount(dealProfit(row), scale)
     },
     {
       title: t('备注', 'Remark'),
@@ -432,9 +452,13 @@ function Detail({ type }: IProps) {
             <Descriptions.Item label={t('开仓均价', 'Open Avg Price')}>{positionMetrics.openAvg}</Descriptions.Item>
             <Descriptions.Item label={t('平仓均价', 'Close Avg Price')}>{positionMetrics.closeAvg}</Descriptions.Item>
             <Descriptions.Item label={t('订单总盈亏', 'Total PnL')}>
-              <strong className={new Big(positionMetrics.totalPnl).gte(0) ? 'text-green-600' : 'text-red-600'}>
-                {new Big(positionMetrics.totalPnl).gt(0) ? `+${positionMetrics.totalPnl}` : positionMetrics.totalPnl}
-              </strong>
+              {positionMetrics.totalPnl !== undefined ? (
+                <strong className={new Big(positionMetrics.totalPnl).gte(0) ? 'text-green-600' : 'text-red-600'}>
+                  {new Big(positionMetrics.totalPnl).gt(0) ? `+${positionMetrics.totalPnl}` : positionMetrics.totalPnl}
+                </strong>
+              ) : (
+                '--'
+              )}
             </Descriptions.Item>
             <Descriptions.Item label={t('持仓浮动盈亏', 'Floating PnL')}>{positionMetrics.floatingPnl}</Descriptions.Item>
             <Descriptions.Item label={t('已平仓盈亏', 'Realized PnL')}>{positionMetrics.realizedPnl}</Descriptions.Item>
@@ -533,9 +557,12 @@ function Detail({ type }: IProps) {
                     </Descriptions.Item>
                     <Descriptions.Item label="Order ID">#{selectedDeal.orderId || '--'}</Descriptions.Item>
                     <Descriptions.Item label={t('请求价', 'Request Price')}>
-                      {selectedDeal.requestPrice || selectedOrder?.limitPrice || selectedDeal.startPrice || '--'}
+                      {priceValue(selectedDeal.requestPrice) ??
+                        priceValue(selectedOrder?.limitPrice) ??
+                        priceValue(selectedDeal.startPrice) ??
+                        '--'}
                     </Descriptions.Item>
-                    <Descriptions.Item label={t('成交价', 'Deal Price')}>{selectedDeal.tradePrice ?? '--'}</Descriptions.Item>
+                    <Descriptions.Item label={t('成交价', 'Deal Price')}>{displayPrice(selectedDeal.tradePrice)}</Descriptions.Item>
                     <Descriptions.Item label={t('滑点 (Points)', 'Slippage (Points)')}>
                       {slippagePoints !== null ? `${slippagePoints} points` : '--'}
                     </Descriptions.Item>
@@ -556,8 +583,10 @@ function Detail({ type }: IProps) {
                     </Descriptions.Item>
                     <Descriptions.Item label={t('隔夜利息', 'Swap')}>{selectedDeal.interestFees ?? '0'}</Descriptions.Item>
                     <Descriptions.Item label={t('交易盈亏 / 总盈亏', 'Trading / Total PnL')}>
-                      {selectedDeal.profit ?? '0'} /{' '}
-                      <strong>{calculateTotalPnl(selectedDeal.profit, selectedDeal.handlingFees, selectedDeal.interestFees, 2)}</strong>
+                      {formatTradeAmount(dealProfit(selectedDeal), scale)} /{' '}
+                      <strong>
+                        {calculateTotalPnl(dealProfit(selectedDeal), selectedDeal.handlingFees, selectedDeal.interestFees, scale)}
+                      </strong>
                     </Descriptions.Item>
                     <Descriptions.Item label={t('保证金汇率', 'Margin FX Rate')}>
                       {selectedDeal.marginExchangeRate || info?.marginExchangeRate || '1.00000000'}
@@ -569,7 +598,7 @@ function Detail({ type }: IProps) {
                     </Descriptions.Item>
                     <Descriptions.Item label={t('取消时间 / 取消价格', 'Cancel Time / Price')}>
                       {selectedDeal.cancelTime
-                        ? `${formatMsTimestamp(selectedDeal.cancelTime)} / ${selectedDeal.cancelPrice ?? '--'}`
+                        ? `${formatMsTimestamp(selectedDeal.cancelTime)} / ${displayPrice(selectedDeal.cancelPrice)}`
                         : '--'}
                     </Descriptions.Item>
                     <Descriptions.Item label="Router / Dealer">
@@ -603,14 +632,12 @@ function Detail({ type }: IProps) {
                     <Descriptions.Item label={t('订单类型', 'Order Type')}>
                       {getEnum().Enum.OrderType[selectedOrder.type as string]?.text || selectedOrder.type || '--'}
                     </Descriptions.Item>
-                    <Descriptions.Item label={t('请求价', 'Request Price')}>
-                      {selectedOrder.limitPrice || selectedOrder.requestPrice || t('市价', 'Market')}
-                    </Descriptions.Item>
+                    <Descriptions.Item label={t('请求价', 'Request Price')}>{renderRequestPrice(selectedOrder)}</Descriptions.Item>
                     <Descriptions.Item label={t('请求/已成交手数', 'Req / Filled Vol')}>
                       {selectedOrder.orderVolume ?? '--'} / {selectedOrder.tradingVolume ?? '0'}
                     </Descriptions.Item>
                     <Descriptions.Item label={t('止损 / 止盈', 'SL / TP')}>
-                      {selectedOrder.stopLoss ?? '--'} / {selectedOrder.takeProfit ?? '--'}
+                      {displayPrice(selectedOrder.stopLoss)} / {displayPrice(selectedOrder.takeProfit)}
                     </Descriptions.Item>
                     <Descriptions.Item label={t('交易原因 (17类)', 'Trade Reason (17)')}>
                       <Tag color="cyan">{resolveTradeReasonLabel(selectedOrder.tradeReason || selectedOrder.createReason, zh)}</Tag>
@@ -688,6 +715,7 @@ function Detail({ type }: IProps) {
           entityKind={editTarget.entityKind}
           dealDirection={editTarget.dealDirection}
           initialValues={editTarget.initialValues}
+          scale={scale}
           onClose={() => setEditTarget(null)}
           onSaved={handleSavedEdit}
         />

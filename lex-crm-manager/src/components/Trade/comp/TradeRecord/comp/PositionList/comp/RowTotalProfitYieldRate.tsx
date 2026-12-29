@@ -1,9 +1,8 @@
 import Big from 'big.js'
-import currency from 'currency.js'
 import { observer } from 'mobx-react'
 
 import { useStores } from '@/context/mobxProvider'
-import { formatNum, toFixed } from '@/utils'
+import { currencyScale, renderTradeAmount } from '@/pages/admin/order/tradeDisplay'
 import { cn } from '@/utils/cn'
 
 import { IPositionItem } from '..'
@@ -15,53 +14,27 @@ type IProps = {
 // 浮动盈亏、收益率
 function RowTotalProfitYieldRate({ childrenList = [] }: IProps) {
   const { trade } = useStores()
-  const positionListSymbolCalcInfo = trade.positionListSymbolCalcInfo
-  const precision = trade.currentAccountInfo.currencyDecimal
-
+  const precision = currencyScale(trade.currentAccountInfo)
   if (!childrenList.length) return '--'
+  let totalProfit = new Big(0)
+  let totalOrderMargin = new Big(0)
+  for (const item of childrenList) {
+    const profit = trade.getPositionNetProfit(item)
+    if (profit === null || profit === undefined) return '--'
+    totalProfit = totalProfit.plus(profit)
+    totalOrderMargin = totalOrderMargin.plus(item.orderMargin || 0)
+  }
 
-  // 使用worker计算结果
-  let totalProfit = 0
-  let totalYieldRate = 0
-  let totalOrderMargin: any = new Big(0)
-  childrenList.forEach((item) => {
-    const calcInfo = positionListSymbolCalcInfo.get(item.id)
-    totalProfit += calcInfo?.profit || 0
-    totalYieldRate += Number(currency(calcInfo?.yieldRate, { precision }).value || 0)
-    totalOrderMargin = totalOrderMargin.plus(toFixed(item.orderMargin || 0, precision)) // 先截取在结算，否则跟页面上截取后的结果不一致
-  })
-
-  totalOrderMargin = totalOrderMargin.toNumber()
-
-  // 总盈利百分比=(总投资金额/总盈亏金额)×100]
-  const totalYieldRateValue = totalProfit && totalOrderMargin ? formatNum((totalProfit / totalOrderMargin) * 100, { precision }) : 0
-
-  const flag = Number(totalProfit) > 0
-  const color = flag ? 'text-green' : 'text-red'
-
-  const profitFormat = Number(totalProfit) ? formatNum(totalProfit, { precision }) : totalProfit || '--' // 格式化的
-  const profitDom = totalProfit ? (
-    <span className={cn('font-pf-bold', color)}>
-      {flag ? '+' : ''}
-      {profitFormat} USD
-    </span>
-  ) : (
-    <span className="!text-[13px]">--</span>
-  )
-
-  const formatTotalYieldRate = !isNaN(totalYieldRate) ? formatNum(totalYieldRate, { precision }) : '--'
-
+  const yieldRate = totalOrderMargin.gt(0) ? totalProfit.div(totalOrderMargin).times(100) : undefined
   return (
     <div className="flex flex-col">
-      <div>{profitDom}</div>
-      {/* {!!totalYieldRate && (
-        <div className={cn('!text-xs font-pf-bold', color)}>
-          ({Number(totalYieldRate) > 0 ? '+' + formatTotalYieldRate : formatTotalYieldRate}%)
-        </div>
-      )} */}
-      {!!totalYieldRateValue && (
-        <div className={cn('!text-xs font-pf-bold', color)}>
-          ({Number(totalYieldRateValue) > 0 ? '+' + totalYieldRateValue : totalYieldRateValue}%)
+      <div>
+        {renderTradeAmount(totalProfit.toString(), precision)} {trade.currentAccountInfo.currencyUnit}
+      </div>
+      {yieldRate && !yieldRate.eq(0) && (
+        <div className={cn('!text-xs font-pf-bold', yieldRate.gt(0) ? 'text-green' : 'text-red')}>
+          ({yieldRate.gt(0) ? '+' : ''}
+          {yieldRate.toFixed(precision)}%)
         </div>
       )}
     </div>

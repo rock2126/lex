@@ -519,7 +519,6 @@ export interface BalanceAdjustmentMeta {
   labelEn: string
   nonNegativeOnly: boolean
   defaultDirection: 'IN' | 'OUT' | 'SIGNED'
-  backendType: 'DEPOSIT' | 'WITHDRAWAL'
   defaultRemark: string
 }
 
@@ -530,7 +529,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Deposit',
     nonNegativeOnly: true,
     defaultDirection: 'IN',
-    backendType: 'DEPOSIT',
     defaultRemark: 'Deposit'
   },
   {
@@ -539,7 +537,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Withdraw',
     nonNegativeOnly: true,
     defaultDirection: 'OUT',
-    backendType: 'WITHDRAWAL',
     defaultRemark: 'Withdrawal'
   },
   {
@@ -548,7 +545,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Credit In',
     nonNegativeOnly: true,
     defaultDirection: 'IN',
-    backendType: 'DEPOSIT',
     defaultRemark: 'Credit In'
   },
   {
@@ -557,7 +553,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Credit Out',
     nonNegativeOnly: true,
     defaultDirection: 'OUT',
-    backendType: 'WITHDRAWAL',
     defaultRemark: 'Credit Out'
   },
   {
@@ -566,7 +561,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Commission',
     nonNegativeOnly: false,
     defaultDirection: 'SIGNED',
-    backendType: 'DEPOSIT',
     defaultRemark: 'Commission'
   },
   {
@@ -575,7 +569,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Interest',
     nonNegativeOnly: false,
     defaultDirection: 'SIGNED',
-    backendType: 'DEPOSIT',
     defaultRemark: 'Interest'
   },
   {
@@ -584,7 +577,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Tax',
     nonNegativeOnly: false,
     defaultDirection: 'SIGNED',
-    backendType: 'WITHDRAWAL',
     defaultRemark: 'Tax'
   },
   {
@@ -593,7 +585,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Dividend',
     nonNegativeOnly: false,
     defaultDirection: 'SIGNED',
-    backendType: 'DEPOSIT',
     defaultRemark: 'Dividend'
   },
   {
@@ -602,7 +593,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Bonus',
     nonNegativeOnly: false,
     defaultDirection: 'SIGNED',
-    backendType: 'DEPOSIT',
     defaultRemark: 'Bonus'
   },
   {
@@ -611,7 +601,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Charge',
     nonNegativeOnly: false,
     defaultDirection: 'SIGNED',
-    backendType: 'WITHDRAWAL',
     defaultRemark: 'Charge'
   },
   {
@@ -620,7 +609,6 @@ export const BALANCE_ADJUSTMENT_TYPES: readonly BalanceAdjustmentMeta[] = [
     labelEn: 'Correction',
     nonNegativeOnly: false,
     defaultDirection: 'SIGNED',
-    backendType: 'DEPOSIT',
     defaultRemark: 'Correction'
   }
 ] as const
@@ -650,6 +638,28 @@ export function calculateWithdrawalCap(balance: string, freeMargin: string, deci
   return cap.round(decimals, Big.roundDown).toFixed(decimals)
 }
 
+type AdjustmentPreview =
+  | { valid: true; signedAmount: string; backendType: 'DEPOSIT' | 'WITHDRAWAL'; maxAllowed?: string }
+  | { valid: false; message: string; maxAllowed?: string }
+
+export function previewBalanceAdjustment(type: BalanceAdjustmentType, amount: string, scale = 2): AdjustmentPreview {
+  const meta = BALANCE_ADJUSTMENT_TYPES.find((item) => item.code === type)
+  if (!meta) return { valid: false, message: '不支持的余额调整类型' }
+  const raw = (amount || '').trim()
+  if (!/^-?\d{1,16}(?:\.\d{1,8})?$/.test(raw)) {
+    return { valid: false, message: '请输入有效金额（最多 8 位小数）' }
+  }
+  const parsed = new Big(raw)
+  if (meta.nonNegativeOnly && parsed.lt(0)) {
+    return { valid: false, message: `${meta.labelEn} 不允许输入负数` }
+  }
+  const rounded = parsed.round(scale, Big.roundHalfUp)
+  if (rounded.eq(0)) return { valid: false, message: '按账户币种精度四舍五入后，调整金额不能为 0' }
+  if (rounded.abs().gte('10000000000000000')) return { valid: false, message: '调整金额的整数部分不能超过 16 位' }
+  const signed = meta.defaultDirection === 'OUT' ? rounded.times(-1) : rounded
+  return { valid: true, signedAmount: signed.toFixed(scale), backendType: signed.lt(0) ? 'WITHDRAWAL' : 'DEPOSIT' }
+}
+
 export function validateBalanceAdjustment(params: {
   type: BalanceAdjustmentType
   amount: string
@@ -658,59 +668,31 @@ export function validateBalanceAdjustment(params: {
   credit?: string
   scale?: number
   skipMarginCheck?: boolean
-}): { valid: boolean; signedAmount?: string; maxAllowed?: string; message?: string } {
+}): AdjustmentPreview {
   const scale = params.scale ?? 2
-  const meta = BALANCE_ADJUSTMENT_TYPES.find((item) => item.code === params.type)
-  if (!meta) return { valid: false, message: '不支持的余额调整类型' }
-
-  const raw = (params.amount || '').trim()
-  if (!/^-?\d{1,16}(?:\.\d{1,8})?$/.test(raw)) {
-    return { valid: false, message: '请输入有效金额（最多 8 位小数）' }
-  }
-
-  const parsed = safeBig(raw)
-  if (parsed.eq(0)) {
-    return { valid: false, message: '调整金额不能为 0' }
-  }
-  if (meta.nonNegativeOnly && parsed.lt(0)) {
-    return { valid: false, message: `${meta.labelEn} 不允许输入负数` }
-  }
-
-  const rounded = parsed.round(scale, Big.roundHalfUp)
+  const preview = previewBalanceAdjustment(params.type, params.amount, scale)
+  if (!preview.valid) return preview
+  const magnitude = new Big(preview.signedAmount).abs()
   if (params.type === 'WITHDRAWAL') {
     const cap = calculateWithdrawalCap(params.balance, params.freeMargin, scale)
-    if (!params.skipMarginCheck && rounded.gt(safeBig(cap))) {
+    if (!params.skipMarginCheck && magnitude.gt(cap)) {
       return {
         valid: false,
         maxAllowed: cap,
         message: `出金金额不能超过最大可取金额 ${cap}（min(余额, 可用保证金)）`
       }
     }
-    return { valid: true, signedAmount: rounded.times(-1).toFixed(scale), maxAllowed: cap }
+    return { ...preview, maxAllowed: cap }
   }
-
   if (params.type === 'CREDIT_OUT') {
     const creditVal = safeBig(params.credit ?? '0')
     const maxCredit = creditVal.gt(0) ? creditVal.round(scale, Big.roundDown).toFixed(scale) : new Big(0).toFixed(scale)
-    if (!params.skipMarginCheck && rounded.gt(safeBig(maxCredit))) {
-      return {
-        valid: false,
-        maxAllowed: maxCredit,
-        message: `Credit Out 金额不能超过当前信用金 ${maxCredit}`
-      }
+    if (!params.skipMarginCheck && magnitude.gt(maxCredit)) {
+      return { valid: false, maxAllowed: maxCredit, message: `Credit Out 金额不能超过当前信用金 ${maxCredit}` }
     }
-    return { valid: true, signedAmount: rounded.times(-1).toFixed(scale), maxAllowed: maxCredit }
+    return { ...preview, maxAllowed: maxCredit }
   }
-
-  if (meta.defaultDirection === 'IN') {
-    return { valid: true, signedAmount: rounded.toFixed(scale) }
-  }
-
-  return { valid: true, signedAmount: rounded.toFixed(scale) }
-}
-
-export function roundPreDepositAmount(amount: string, scale = 2): string {
-  return safeBig(amount).round(scale, Big.roundHalfUp).toFixed(scale)
+  return preview
 }
 
 /**

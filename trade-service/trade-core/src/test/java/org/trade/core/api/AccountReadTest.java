@@ -1,6 +1,7 @@
 package org.trade.core.api;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.junit.jupiter.api.Test;
 import org.springblade.common.utils.I18nUtil;
@@ -10,6 +11,7 @@ import org.trade.core.service.IAccountService;
 import org.trade.core.serviceUtils.ICommonService;
 import org.trade.core.vo.page.AccountPageVO;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,6 +24,7 @@ class AccountReadTest {
     private final AccountApiController api = new AccountApiController(null, null, accounts, groups, null, scope, null, null);
 
     @Test void missingAccountStopsBeforeGroupLookup() {
+        when(accounts.selectAccountPage(any(), any())).thenReturn(new Page<>());
         try (var ignored = mockStatic(I18nUtil.class)) {
             assertThrows(IllegalArgumentException.class, () -> api.detail(99L));
             verifyNoInteractions(groups, scope);
@@ -41,7 +44,8 @@ class AccountReadTest {
         var row = new AccountPageVO();
         row.setClientId(5L);
         row.setAccountGroupId(8L);
-        when(accounts.getAccountDetail(1L)).thenReturn(row);
+        when(accounts.selectAccountPage(any(), argThat(q -> Long.valueOf(1L).equals(q.getAccountId()))))
+            .thenReturn(new Page<AccountPageVO>().setRecords(List.of(row)));
         try (var ignored = mockStatic(I18nUtil.class)) {
             assertThrows(IllegalArgumentException.class, () -> api.detail(1L));
             verifyNoInteractions(groups);

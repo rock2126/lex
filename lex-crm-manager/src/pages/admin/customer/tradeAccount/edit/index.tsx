@@ -1,5 +1,6 @@
 import { FormattedMessage, useIntl, useParams, useRequest, useSearchParams } from '@umijs/max'
 import { Button, Space, Spin } from 'antd'
+import { observer } from 'mobx-react'
 import qs from 'qs'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
@@ -24,7 +25,7 @@ import Permission from './form/Permission'
 import Security from './form/Security'
 import Trade from './form/Trade'
 
-export default function Add() {
+function Add() {
   const [, startTransition] = useTransition() // 切换内容，不阻塞渲染，提高整体响应性
   const { trade, ws } = useStores()
   const intl = useIntl()
@@ -109,43 +110,55 @@ export default function Add() {
   const currentTabKey = searchParams.get('key')
 
   const { loading, data, run } = useRequest(getAccountDetail, { manual: true })
-  const info = data?.data
+  const initial = data?.data
 
   const [clientInfo, setClientInfo] = useState<Customer.ListItem>()
   const requestVersion = useRef(0)
 
-  const updateAccount = async () => {
+  const updateAccount = async (info?: Account.AccountPageListItem) => {
     if (!info?.clientId || info.clientId === SYSTEM_USER_ID || info.id !== id) return
     const version = ++requestVersion.current
     const res = await getClientDetail({ id: info.clientId })
     if (requestVersion.current !== version) return
     const account = res.data?.accountList?.find((item) => String(item.id) === id)
     if (!res.success || !account) {
+      trade.clearAccountDetail()
       setClientInfo(undefined)
       return
     }
-    trade.setCurrentAccountInfo(account)
+    trade.setCurrentAccountInfo(account, info)
     setClientInfo(res.data)
   }
 
   useEffect(() => {
-    if (id) {
-      run({ id })
+    if (id) run({ id })
+    return () => {
+      ++requestVersion.current
+      trade.clearAccountDetail()
+      ws.close()
     }
   }, [id])
 
   useEffect(() => {
-    updateAccount()
-    return () => {
-      ++requestVersion.current
-      // 退出页面，取消交易页面的行情和深度订阅
-      ws.close()
+    updateAccount(initial)
+  }, [initial, id])
+
+  const boundId = trade.accountDetail?.id
+  const info = boundId === id && trade.accountDetail ? trade.accountDetail : initial
+
+  useEffect(() => {
+    if (id && id === boundId && (activeKey === 'Trade' || activeKey === 'Balance')) {
+      trade.fetchAccountInfo(id)
+      if (activeKey === 'Balance') trade.getPositionList(true)
     }
-  }, [info, id])
+  }, [activeKey, boundId, id])
 
   usePageVisibility(
     () => {
-      updateAccount()
+      if (!id) return
+      if (id !== boundId) return run({ id })
+      trade.fetchAccountInfo(id)
+      if (activeKey === 'Balance' || activeKey === 'Trade') trade.getPositionList(activeKey === 'Balance')
     },
     () => {}
   )
@@ -209,7 +222,7 @@ export default function Add() {
             {!isFullScreen && <div className="mr-[60px]">{IconDom}</div>}
             <div style={{ width: isFullScreen ? '100%' : '75%' }}>
               {tabList.map((item) => {
-                if (item.key === 'Trade' && !clientInfo?.accountList?.some((row) => String(row.id) === id)) return null
+                if (item.key === 'Trade' && (id !== boundId || !clientInfo?.accountList?.some((row) => String(row.id) === id))) return null
                 const Component = item.component
                 return (
                   <Hidden show={activeKey === item.key} key={item.key + id}>
@@ -232,3 +245,5 @@ export default function Add() {
     </PageContainer>
   )
 }
+
+export default observer(Add)

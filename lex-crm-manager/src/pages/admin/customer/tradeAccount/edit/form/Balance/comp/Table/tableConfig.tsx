@@ -1,9 +1,8 @@
 import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, useIntl } from '@umijs/max'
-import Big from 'big.js'
-import classNames from 'classnames'
 
 import { getEnum } from '@/constants/enum'
+import { formatTradeAmount, renderTradeAmount } from '@/pages/admin/order/tradeDisplay'
 
 export const getColumns = (scale: number): ProColumns<Account.MoneyRecordsPageListItem>[] => {
   return [
@@ -60,14 +59,7 @@ export const getColumns = (scale: number): ProColumns<Account.MoneyRecordsPageLi
         label: '' // 去掉form label
       },
       width: 150,
-      renderText(text, record, index, action) {
-        const num = text === null || text === undefined ? '-' : Big(text).toFixed(scale)
-        return text ? (
-          <span className={classNames('!font-dingpro-medium', text > 0 ? 'text-green' : 'text-red')}>{text > 0 ? '+' + num : num}</span>
-        ) : (
-          '‑‑'
-        )
-      }
+      renderText: (text) => renderTradeAmount(text, scale)
     },
     {
       title: <FormattedMessage id="mt.yue" />,
@@ -75,13 +67,13 @@ export const getColumns = (scale: number): ProColumns<Account.MoneyRecordsPageLi
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: scale,
         placeholder: ''
       },
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 150
+      width: 150,
+      renderText: (text) => formatTradeAmount(text, scale)
     },
     {
       title: <FormattedMessage id="mt.biandongqian" />,
@@ -89,13 +81,13 @@ export const getColumns = (scale: number): ProColumns<Account.MoneyRecordsPageLi
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: scale,
         placeholder: ''
       },
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 150
+      width: 150,
+      renderText: (text) => formatTradeAmount(text, scale)
     },
     {
       title: <FormattedMessage id="mt.beizhu" />,

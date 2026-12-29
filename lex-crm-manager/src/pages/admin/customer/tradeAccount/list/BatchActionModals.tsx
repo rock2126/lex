@@ -25,9 +25,9 @@ import {
   type BalanceAdjustmentType,
   DEFAULT_BALANCE_REMARKS,
   generateConfirmCode,
+  previewBalanceAdjustment,
   REAL_CLOSE_REASONS,
   type RealCloseReasonCode,
-  roundPreDepositAmount,
   validateBalanceAdjustment,
   validateBatchAccountAction,
   validateTransferGroup,
@@ -246,11 +246,14 @@ export function BatchBalanceModal({ open, accounts, onClose, onDone }: BatchBala
 
   const selectedType = Form.useWatch('adjustmentType', form) || 'DEPOSIT'
   const rawAmount = Form.useWatch('amount', form) || ''
-  const previewRounded = useMemo(() => {
-    if (!rawAmount || !/^-?\d{1,16}(?:\.\d{1,8})?$/.test(rawAmount.trim())) return '—'
-    const scale = accounts[0]?.currencyDecimal ?? 2
-    return roundPreDepositAmount(rawAmount, scale)
-  }, [rawAmount, accounts])
+  const previews = [
+    ...new Set(
+      accounts.map((account) => {
+        const result = previewBalanceAdjustment(selectedType, rawAmount, account.currencyDecimal ?? 2)
+        return result.valid ? `${result.signedAmount} ${account.currencyUnit}` : '—'
+      })
+    )
+  ]
 
   const handleSubmit = async () => {
     const values = await form.validateFields()
@@ -270,15 +273,14 @@ export function BatchBalanceModal({ open, accounts, onClose, onDone }: BatchBala
         scale: acc.currencyDecimal ?? 2,
         skipMarginCheck: values.skipMarginCheck
       })
-      if (!check.valid || !check.signedAmount) {
+      if (!check.valid) {
         antdMessage.error(`账户 #${acc.id}: ${check.message || '参数无效'}`)
         return
       }
-      const meta = BALANCE_ADJUSTMENT_TYPES.find((m) => m.code === values.adjustmentType)
       payloads.push({
         accountId: acc.id,
         money: check.signedAmount,
-        type: meta?.backendType || 'DEPOSIT',
+        type: check.backendType,
         adjustmentType: values.adjustmentType,
         remark: values.remark.trim(),
         skipMarginCheck: values.skipMarginCheck
@@ -324,7 +326,7 @@ export function BatchBalanceModal({ open, accounts, onClose, onDone }: BatchBala
         <Form.Item
           name="amount"
           label="调整金额"
-          extra={`预存入金额（按账户组小数位四舍五入）：${previewRounded}`}
+          extra={`预计每户变动（按币种精度）：${previews.join(' / ')}`}
           rules={[{ required: true, message: '请输入调整金额' }]}
         >
           <Input

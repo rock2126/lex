@@ -20,6 +20,7 @@ import com.alibaba.fastjson.JSONObject;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.xiaoymin.knife4j.annotations.ApiOperationSupport;
 import io.jsonwebtoken.lang.Assert;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -100,8 +101,12 @@ public class AccountApiController extends BladeController {
 	@PreAuth("hasPermission('core:account:detail')")
 	@Operation(summary = "交易账户-详情", description = "传入id")
 	public R<AccountPageVO> detail(@Parameter(description = "主键id", required = true) @NotNull(message = "{param.not_null}") @RequestParam Long id) {
-		AccountPageVO accountDetail = accountService.getAccountDetail(id);
-		Assert.notNull(accountDetail, I18nUtil.language("validate.not_null", "accountDetail"));
+		var query = new AccountSearchVO();
+		query.setAccountId(id);
+		query.setNewestFirst(true);
+		var rows = accountService.selectAccountPage(new Page<>(1, 1, false), query).getRecords();
+		Assert.isTrue(!rows.isEmpty(), I18nUtil.language("validate.not_null", "accountDetail"));
+		AccountPageVO accountDetail = rows.get(0);
 		Assert.isTrue(commonService.operateClientAuth(accountDetail.getClientId()), I18nUtil.language("validate.no_data_permission"));
 		AccountGroupEntity accountGroup = accountGroupService.getAccountGroup(accountDetail.getAccountGroupId());
 		Assert.notNull(accountGroup, I18nUtil.language("validate.not_null", "accountGroup"));

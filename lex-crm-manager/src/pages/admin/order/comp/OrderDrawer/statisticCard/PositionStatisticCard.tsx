@@ -4,9 +4,9 @@ import { observer } from 'mobx-react'
 
 import StatisticCard from '@/components/Admin/StatisticCard'
 import { getEnum } from '@/constants/enum'
-import { green, red } from '@/theme/theme.config'
 import { getCurrentQuote } from '@/utils/wsUtil'
 
+import { currencyScale, displayPrice, formatTradeAmount, positionProfit, renderTradeAmount } from '../../../tradeDisplay'
 import { OrderInfo } from '..'
 
 type IProps = {
@@ -15,6 +15,7 @@ type IProps = {
 
 function SymbolCard({ info, ...res }: IProps) {
   const quote = getCurrentQuote(info.symbol)
+  const scale = currencyScale(info.accountDetail ?? info)
   return (
     <ProCard direction="column" bordered={true} ghost layout="center" {...res}>
       <StatisticCard
@@ -24,7 +25,7 @@ function SymbolCard({ info, ...res }: IProps) {
         items={[
           {
             label: <FormattedMessage id="mt.kaicangjiage" />,
-            value: info.startPrice,
+            value: displayPrice(info.startPrice),
             noFormatValue: true
           },
           {
@@ -33,11 +34,13 @@ function SymbolCard({ info, ...res }: IProps) {
           },
           {
             label: <FormattedMessage id="mt.zhiying" />,
-            value: info.takeProfit
+            value: displayPrice(info.takeProfit),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.zhisun" />,
-            value: info.stopLoss
+            value: displayPrice(info.stopLoss),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="common.status" />,
@@ -53,20 +56,23 @@ function SymbolCard({ info, ...res }: IProps) {
         items={[
           {
             label: <FormattedMessage id="mt.shouxufei" />,
-            value: info.handlingFees
+            value: formatTradeAmount(info.handlingFees, scale),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.kucunfei" />,
-            value: info.interestFees
+            value: formatTradeAmount(info.interestFees, scale),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.baozhengjin" />,
-            value: Number(info.orderMargin || 0)
+            value: formatTradeAmount(info.orderMargin, scale),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.yingkui" />,
-            value: info.profit,
-            valueColor: Number(info.profit) > 0 ? green['700'] : red['600']
+            value: renderTradeAmount(positionProfit(info), scale),
+            noFormatValue: true
           },
           {}
         ]}

@@ -1,24 +1,10 @@
 import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, getIntl, useIntl } from '@umijs/max'
-import Big from 'big.js'
-import classNames from 'classnames'
 
 import { getEnum } from '@/constants/enum'
-import { formatNum, toFixed } from '@/utils'
 
-import { calculateTotalPnl, compareWithNullPosition, formatMsTimestamp, resolveSourceLabel } from '../model'
-
-function getMoneySign(value: string | number | null | undefined): -1 | 0 | 1 {
-  if (value === null || value === undefined || String(value).trim() === '') return 0
-  try {
-    const b = new Big(String(value).trim())
-    if (b.gt(0)) return 1
-    if (b.lt(0)) return -1
-    return 0
-  } catch {
-    return 0
-  }
-}
+import { compareWithNullPosition, formatMsTimestamp, resolveSourceLabel } from '../model'
+import { currencyScale, displayPrice, formatTradeAmount, positionProfit, priceValue, renderTradeAmount, totalPnl } from '../tradeDisplay'
 
 export const getColumns = (zh = true): ProColumns<Order.BgaOrderPageListItem>[] => {
   const intl = useIntl()
@@ -88,7 +74,8 @@ export const getColumns = (zh = true): ProColumns<Order.BgaOrderPageListItem>[] 
       dataIndex: 'startPrice',
       hideInSearch: true,
       width: 140,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.startPrice, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.startPrice), 'ascend', true),
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.symbol" />,
@@ -125,21 +112,23 @@ export const getColumns = (zh = true): ProColumns<Order.BgaOrderPageListItem>[] 
       hideInSearch: true,
       width: 130,
       sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.orderMargin, 'ascend', true),
-      renderText: (_text, record) => formatNum(record.orderMargin ?? '0', { precision: 2 })
+      renderText: (_text, record) => formatTradeAmount(record.orderMargin, currencyScale(record))
     },
     {
       title: <FormattedMessage id="mt.tp" />,
       dataIndex: 'takeProfit',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.takeProfit, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.takeProfit), 'ascend', true),
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.sl" />,
       dataIndex: 'stopLoss',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.stopLoss, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.stopLoss), 'ascend', true),
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="common.status" />,
@@ -161,48 +150,32 @@ export const getColumns = (zh = true): ProColumns<Order.BgaOrderPageListItem>[] 
       dataIndex: 'profit',
       hideInSearch: true,
       width: 140,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.profit, 'ascend', true),
-      renderText: (_text, record) => {
-        const profit = toFixed(record.profit)
-        if (!profit) return '‑‑'
-        const sign = getMoneySign(profit)
-        return (
-          <span className={classNames('!font-dingpro-medium', sign > 0 ? 'text-green' : sign < 0 ? 'text-red' : '')}>
-            {sign > 0 ? `+${profit}` : profit}
-          </span>
-        )
-      }
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => positionProfit(r), 'ascend', true),
+      renderText: (_text, record) => renderTradeAmount(positionProfit(record), currencyScale(record))
     },
     {
       title: <FormattedMessage id="mt.shouxufei" />,
       dataIndex: 'handlingFees',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.handlingFees, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.handlingFees, 'ascend', true),
+      renderText: (text, record) => formatTradeAmount(text, currencyScale(record))
     },
     {
       title: <FormattedMessage id="mt.kucunfei" />,
       dataIndex: 'interestFees',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.interestFees, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.interestFees, 'ascend', true),
+      renderText: (text, record) => formatTradeAmount(text, currencyScale(record))
     },
     {
       title: t('总盈亏', 'Total PnL'),
       dataIndex: 'totalPnl',
       hideInSearch: true,
       width: 145,
-      sorter: (a, b) =>
-        compareWithNullPosition(a, b, (r) => calculateTotalPnl(r.profit, r.handlingFees, r.interestFees, 2), 'ascend', true),
-      render: (_dom, record) => {
-        const totalPnl = calculateTotalPnl(record.profit, record.handlingFees, record.interestFees, 2)
-        const sign = getMoneySign(totalPnl)
-        return (
-          <span className={classNames('!font-dingpro-medium font-semibold', sign > 0 ? 'text-green' : sign < 0 ? 'text-red' : '')}>
-            {sign > 0 ? `+${totalPnl}` : totalPnl}
-          </span>
-        )
-      }
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => totalPnl(r, positionProfit(r)), 'ascend', true),
+      render: (_text, record) => renderTradeAmount(totalPnl(record, positionProfit(record)), currencyScale(record))
     },
     {
       title: t('订单备注', 'Remark'),

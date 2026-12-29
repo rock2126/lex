@@ -2,6 +2,7 @@ import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, getIntl, useIntl } from '@umijs/max'
 
 import { getEnum } from '@/constants/enum'
+import { displayPrice, renderRequestPrice } from '@/pages/admin/order/tradeDisplay'
 
 export const getColumns = (): ProColumns<Order.OrderPageListItem>[] => {
   return [
@@ -48,9 +49,7 @@ export const getColumns = (): ProColumns<Order.OrderPageListItem>[] => {
         label: '' // 去掉form label
       },
       width: 120,
-      renderText(text, record, index, action) {
-        return record.limitPrice || <FormattedMessage id="mt.shijia" />
-      }
+      renderText: (_text, record) => renderRequestPrice(record)
     },
     {
       title: <FormattedMessage id="mt.symbol" />, // 与 antd 中基本相同，但是支持通过传入一个方法
@@ -178,7 +177,8 @@ export const getColumns = (): ProColumns<Order.OrderPageListItem>[] => {
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 140
+      width: 140,
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.tp" />,
@@ -191,7 +191,8 @@ export const getColumns = (): ProColumns<Order.OrderPageListItem>[] => {
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 140
+      width: 140,
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.xiugaijiage" />,
@@ -204,7 +205,8 @@ export const getColumns = (): ProColumns<Order.OrderPageListItem>[] => {
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 140
+      width: 140,
+      renderText: displayPrice
     },
     // 订单变更时间
     {

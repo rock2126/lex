@@ -34,6 +34,7 @@ type InlineEditModalProps = {
   entityId: string
   entityKind: OrderEntityKind
   dealDirection?: 'IN' | 'OUT' | 'IN_OUT'
+  scale: number
   initialValues: OrderEditableValues & { tradingPnl?: string | number }
   onClose: () => void
   onSaved: (auditEntry: InlineEditAuditEntry, nextValues: OrderEditableValues) => void
@@ -44,6 +45,7 @@ export default function InlineEditModal({
   entityId,
   entityKind,
   dealDirection,
+  scale,
   initialValues,
   onClose,
   onSaved
@@ -92,9 +94,9 @@ export default function InlineEditModal({
       initialValues.tradingPnl ?? '0',
       watchedValues.commission ?? initialValues.commission ?? '0',
       watchedValues.swap ?? initialValues.swap ?? '0',
-      2
+      scale
     )
-  }, [initialValues.tradingPnl, initialValues.commission, initialValues.swap, watchedValues.commission, watchedValues.swap])
+  }, [scale, initialValues.tradingPnl, initialValues.commission, initialValues.swap, watchedValues.commission, watchedValues.swap])
 
   const changedFieldSet = useMemo(() => new Set(diffResult.diffs.map((d) => d.field)), [diffResult.diffs])
 

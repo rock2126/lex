@@ -28,6 +28,7 @@ import {
   normalizePendingStatus,
   triggerCsvDownload
 } from '../model'
+import { priceValue, requestPrice } from '../tradeDisplay'
 import { useOrderGroupFilter } from '../useOrderGroupFilter'
 import { getPendingColumns } from './tableConfig'
 
@@ -73,9 +74,9 @@ export default function TradingPendingOrderList() {
     }
     setEditingOrder(record)
     modifyForm.setFieldsValue({
-      limitPrice: record.limitPrice || '',
-      stopLoss: record.stopLoss !== undefined && record.stopLoss !== null ? String(record.stopLoss) : '',
-      takeProfit: record.takeProfit !== undefined && record.takeProfit !== null ? String(record.takeProfit) : '',
+      limitPrice: priceValue(record.limitPrice) ?? '',
+      stopLoss: String(priceValue(record.stopLoss) ?? ''),
+      takeProfit: String(priceValue(record.takeProfit) ?? ''),
       expirationTime: record.expirationTime ? dayjs(record.expirationTime) : null,
       remark: record.remark || ''
     })
@@ -183,9 +184,9 @@ export default function TradingPendingOrderList() {
       { key: 'symbol', title: t('交易品种', 'Symbol'), accessor: (r) => r.symbol },
       { key: 'type', title: t('订单类型', 'Type'), accessor: (r) => r.type },
       { key: 'volume', title: t('交易量', 'Volume'), accessor: (r) => formatPendingVolume(r.tradingVolume, r.orderVolume, 2) },
-      { key: 'limitPrice', title: t('挂单价格', 'Pending Price'), accessor: (r) => r.limitPrice || r.requestPrice || '' },
-      { key: 'stopLoss', title: t('止损', 'SL'), accessor: (r) => r.stopLoss ?? '' },
-      { key: 'takeProfit', title: t('止盈', 'TP'), accessor: (r) => r.takeProfit ?? '' },
+      { key: 'limitPrice', title: t('挂单价格', 'Pending Price'), accessor: (r) => requestPrice(r) ?? '' },
+      { key: 'stopLoss', title: t('止损', 'SL'), accessor: (r) => priceValue(r.stopLoss) ?? '' },
+      { key: 'takeProfit', title: t('止盈', 'TP'), accessor: (r) => priceValue(r.takeProfit) ?? '' },
       {
         key: 'expirationTime',
         title: t('过期时间', 'Expiration'),

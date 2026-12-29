@@ -221,7 +221,7 @@ test('withdrawal cap min(balance, freeMargin), credit out cap, pre-deposit round
     parity.validateBalanceAdjustment({ type: 'CREDIT_OUT', amount: '150', balance: '500', freeMargin: '500', credit: '100' }).valid,
     false
   )
-  assert.equal(parity.roundPreDepositAmount('123.456', 2), '123.46')
+  assert.equal(parity.previewBalanceAdjustment('DEPOSIT', '123.456', 2).signedAmount, '123.46')
 
   // big.js string price validation (no Number() float precision loss or NaN)
   assert.deepEqual(parity.parseOptionalPrice(''), { valid: true, value: undefined })
@@ -229,6 +229,25 @@ test('withdrawal cap min(balance, freeMargin), credit out cap, pre-deposit round
   assert.equal(parity.parseOptionalPrice('0').valid, false)
   assert.equal(parity.parseOptionalPrice('-1.5').valid, false)
   assert.equal(parity.parseOptionalPrice('abc').valid, false)
+})
+
+test('balance previews and requests have the same sign after currency rounding', () => {
+  const check = (type, amount, scale = 2) => parity.validateBalanceAdjustment({ type, amount, scale, balance: '90', freeMargin: '70' })
+  assert.equal(check('DEPOSIT', '0.001').valid, false)
+  assert.equal(check('WITHDRAWAL', '0.004').valid, false)
+  assert.equal(check('CORRECTION', '-0.1', 0).valid, false)
+  assert.equal(check('DEPOSIT', '9999999999999999.999').valid, false)
+  for (const [type, amount, signedAmount, backendType] of [
+    ['WITHDRAWAL', '1.255', '-1.26', 'WITHDRAWAL'],
+    ['DEPOSIT', '0.005', '0.01', 'DEPOSIT'],
+    ['CORRECTION', '-2.345', '-2.35', 'WITHDRAWAL'],
+    ['TAX', '0.55', '0.55', 'DEPOSIT']
+  ]) {
+    const preview = parity.previewBalanceAdjustment(type, amount, 2)
+    assert.deepEqual(preview, { valid: true, signedAmount, backendType })
+    assert.equal(check(type, amount).signedAmount, signedAmount)
+    assert.equal(check(type, amount).backendType, backendType)
+  }
 })
 
 test('8-char case-sensitive confirm code, 8-char password generator, system user 000000 and account sorting', () => {

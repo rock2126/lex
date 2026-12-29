@@ -15,6 +15,7 @@ import { useStores } from '@/context/mobxProvider'
 import { useTheme } from '@/context/themeProvider'
 import usePageVisibility from '@/hooks/usePageVisibility'
 import useStyle from '@/hooks/useStyle'
+import { currencyScale, formatTradeAmount, priceValue } from '@/pages/admin/order/tradeDisplay'
 import { formatNum, toFixed } from '@/utils'
 import { getBuySellInfo } from '@/utils/business'
 import { cn } from '@/utils/cn'
@@ -65,7 +66,7 @@ function Position({ style, parentPopup }: IProps) {
   const activeSymbolName = trade.activeSymbolName
   let list = showActiveSymbol ? positionList.filter((v) => v.symbol === activeSymbolName) : positionList
 
-  const precision = trade.currentAccountInfo.currencyDecimal
+  const precision = currencyScale(trade.currentAccountInfo)
 
   useEffect(() => {
     setTimeout(() => {
@@ -255,7 +256,7 @@ function Position({ style, parentPopup }: IProps) {
           return (
             <div className="flex items-center pl-[1px]">
               <div className="flex flex-col">
-                <span className="text-primary text-[13px]">{orderMargin ? formatNum(orderMargin, { precision }) : '--'} </span>
+                <span className="text-primary text-[13px]">{formatTradeAmount(orderMargin, precision)} </span>
                 <span className={cn('text-xs font-medium dark:!text-yellow-600')}>{buySellInfo.marginTypeText}</span>
               </div>
               {/* 逐仓才可以追加保证金 */}
@@ -370,7 +371,7 @@ function Position({ style, parentPopup }: IProps) {
         width: isZh ? 110 : 150,
         renderText(text, record, index, action) {
           const handlingFees = isOneLevel && Number(record?.childrenList?.length) ? record.totalHandlingFees : text
-          return <span className="!text-[13px] text-primary">{handlingFees ? formatNum(handlingFees, { precision }) : '0.00'}</span>
+          return <span className="!text-[13px] text-primary">{formatTradeAmount(handlingFees, precision)}</span>
         }
       },
       {
@@ -392,7 +393,7 @@ function Position({ style, parentPopup }: IProps) {
         width: 110,
         renderText(text, record, index, action) {
           const interestFees = isOneLevel && Number(record?.childrenList?.length) ? record.totalInterestFees : text
-          return <span className="!text-[13px] text-primary">{interestFees ? formatNum(interestFees, { precision }) : '0.00'}</span>
+          return <span className="!text-[13px] text-primary">{formatTradeAmount(interestFees, precision)}</span>
         }
       },
       {
@@ -484,7 +485,13 @@ function Position({ style, parentPopup }: IProps) {
   }
 
   const pageSize = 6
-  const dataSource = getSymbolGroup(toJS(list)).map((v) => {
+  const dataSource = getSymbolGroup(
+    toJS(list).map((item) => ({
+      ...item,
+      takeProfit: priceValue(item.takeProfit),
+      stopLoss: priceValue(item.stopLoss)
+    }))
+  ).map((v) => {
     const conf = v.conf as Symbol.SymbolConf
     const symbol = v.symbol as string
     const contractSize = conf.contractSize || 0

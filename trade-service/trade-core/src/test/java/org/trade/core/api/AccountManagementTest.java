@@ -16,6 +16,7 @@ import org.trade.core.vo.search.AccountSearchVO;
 import java.util.List;
 import org.springblade.common.utils.I18nUtil;
 import org.trade.core.entity.AccountEntity;
+import org.trade.core.entity.AccountGroupEntity;
 import org.trade.core.enums.AccountStatus;
 import org.trade.core.enums.MoneyRecordsType;
 import org.trade.core.service.IAccountGroupService;
@@ -165,6 +166,26 @@ public class AccountManagementTest {
             var detail = service.getAccountDetail(101L);
             assertNull(detail.getLastLoginCountry());
             assertNull(detail.getCountry());
+
+            auth.when(AuthUtil::getUserRole).thenReturn("administrator");
+            auth.when(AuthUtil::getUserId).thenReturn(901L);
+            var controller = new AccountApiController(null, null, service, groups, null, scope, null, null);
+            when(scope.operateClientAuth(7L)).thenReturn(true);
+            when(groups.getAccountGroup(2L)).thenReturn(new AccountGroupEntity());
+            stmt.execute("update trade_account_group set is_simulate=1 where id=2");
+            stmt.execute("update trade_account set create_time='2025-01-01 01:00:00' where id=101");
+            stmt.execute("insert into trade_orders values "
+                + "(101,'2025-01-01 02:00:00','2025-01-01 03:00:00',null,'10','30'),"
+                + "(101,'2025-01-01 04:00:00',null,'2025-01-01 05:00:00','10','10'),"
+                + "(101,'2025-01-01 06:00:00',null,null,'10','40'),"
+                + "(102,'2025-01-01 07:00:00',null,null,'10','10')");
+            session.clearCache();
+            var overview = controller.detail(101L).getData();
+            assertTrue(overview.getIsSimulate());
+            assertEquals(java.sql.Timestamp.valueOf("2025-01-01 05:00:00").getTime(), overview.getLastTradeTime().getTime());
+            assertEquals(overview.getLastTradeTime(), mapper.selectAccountPage(null, query, null, "test").get(0).getLastTradeTime());
+            assertNull(overview.getUserEmail());
+            assertNull(overview.getUserPhone());
             stmt.execute("update blade_user set last_login_address = '127.0.0.1' where id = 7");
             session.clearCache();
             var withoutLocation = mapper.selectAccountPage(null, query, null, "test").get(0);

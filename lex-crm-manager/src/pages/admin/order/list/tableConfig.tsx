@@ -12,6 +12,7 @@ import {
   resolveSourceLabel,
   resolveTradeReasonLabel
 } from '../model'
+import { displayPrice, priceValue, renderRequestPrice, requestPrice } from '../tradeDisplay'
 
 export const getColumns = (zh = true): ProColumns<Order.OrderPageListItem>[] => {
   const intl = useIntl()
@@ -71,8 +72,8 @@ export const getColumns = (zh = true): ProColumns<Order.OrderPageListItem>[] => 
       dataIndex: 'limitPrice',
       hideInSearch: true,
       width: 130,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.limitPrice || r.requestPrice, 'ascend', true),
-      renderText: (_text, record) => record.limitPrice || record.requestPrice || <FormattedMessage id="mt.shijia" />
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => requestPrice(r), 'ascend', true),
+      renderText: (_text, record) => renderRequestPrice(record)
     },
     {
       title: <FormattedMessage id="mt.symbol" />,
@@ -129,21 +130,24 @@ export const getColumns = (zh = true): ProColumns<Order.OrderPageListItem>[] => 
       dataIndex: 'stopLoss',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.stopLoss, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.stopLoss), 'ascend', true),
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.tp" />,
       dataIndex: 'takeProfit',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.takeProfit, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.takeProfit), 'ascend', true),
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.xiugaijiage" />,
       dataIndex: 'tradePrice',
       hideInSearch: true,
       width: 130,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.tradePrice, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.tradePrice), 'ascend', true),
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.xiugaishijian" />,

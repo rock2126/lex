@@ -20,13 +20,8 @@ import { push } from '@/utils/navigator'
 
 import AccountGroupSidebar from '../comp/AccountGroupSidebar'
 import OrderContextMenu, { type ContextMenuPosition } from '../comp/OrderContextMenu'
-import {
-  buildDisplayedColumnsCsv,
-  calculateTotalPnl,
-  type DisplayedColumnDescriptor,
-  formatMsTimestamp,
-  triggerCsvDownload
-} from '../model'
+import { buildDisplayedColumnsCsv, type DisplayedColumnDescriptor, formatMsTimestamp, triggerCsvDownload } from '../model'
+import { positionProfit, priceValue, totalPnl } from '../tradeDisplay'
 import { useOrderGroupFilter } from '../useOrderGroupFilter'
 import { getColumns } from './tableConfig'
 
@@ -109,8 +104,8 @@ function PositionList() {
     setModifyTargets(targets)
     const first = targets[0]
     modifyForm.setFieldsValue({
-      stopLoss: targets.length === 1 && first.stopLoss !== undefined ? String(first.stopLoss) : '',
-      takeProfit: targets.length === 1 && first.takeProfit !== undefined ? String(first.takeProfit) : ''
+      stopLoss: targets.length === 1 ? String(priceValue(first.stopLoss) ?? '') : '',
+      takeProfit: targets.length === 1 ? String(priceValue(first.takeProfit) ?? '') : ''
     })
   }
 
@@ -170,16 +165,16 @@ function PositionList() {
       { key: 'symbol', title: t('交易品种', 'Symbol'), accessor: (r) => r.symbol },
       { key: 'buySell', title: t('方向', 'Side'), accessor: (r) => r.buySell },
       { key: 'orderVolume', title: t('手数', 'Volume'), accessor: (r) => r.orderVolume },
-      { key: 'startPrice', title: t('开仓价', 'Open Price'), accessor: (r) => r.startPrice },
-      { key: 'stopLoss', title: t('止损', 'SL'), accessor: (r) => r.stopLoss ?? '' },
-      { key: 'takeProfit', title: t('止盈', 'TP'), accessor: (r) => r.takeProfit ?? '' },
-      { key: 'profit', title: t('交易盈亏', 'Trading PnL'), accessor: (r) => r.profit ?? '0' },
+      { key: 'startPrice', title: t('开仓价', 'Open Price'), accessor: (r) => priceValue(r.startPrice) },
+      { key: 'stopLoss', title: t('止损', 'SL'), accessor: (r) => priceValue(r.stopLoss) ?? '' },
+      { key: 'takeProfit', title: t('止盈', 'TP'), accessor: (r) => priceValue(r.takeProfit) ?? '' },
+      { key: 'profit', title: t('交易盈亏', 'Trading PnL'), accessor: (r) => positionProfit(r) ?? '' },
       { key: 'handlingFees', title: t('手续费', 'Commission'), accessor: (r) => r.handlingFees ?? '0' },
       { key: 'interestFees', title: t('隔夜利息', 'Swap'), accessor: (r) => r.interestFees ?? '0' },
       {
         key: 'totalPnl',
         title: t('总盈亏', 'Total PnL'),
-        accessor: (r) => calculateTotalPnl(r.profit, r.handlingFees, r.interestFees, 2)
+        accessor: (r) => totalPnl(r, positionProfit(r))
       },
       { key: 'remark', title: t('备注', 'Remark'), accessor: (r) => r.remark || '' }
     ]

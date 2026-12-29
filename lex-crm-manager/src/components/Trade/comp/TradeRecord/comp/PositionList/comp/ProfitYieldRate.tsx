@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react'
 
 import { useStores } from '@/context/mobxProvider'
-import { formatNum } from '@/utils'
+import { currencyScale, renderTradeAmount } from '@/pages/admin/order/tradeDisplay'
 import { cn } from '@/utils/cn'
 
 type IProps = {
@@ -14,40 +14,24 @@ type IProps = {
 function ProfitYieldRate({ item, showYieldRate = true }: IProps) {
   const { trade } = useStores()
   if (!item.symbol) return null
-  const positionListSymbolCalcInfo = trade.positionListSymbolCalcInfo
-  // const quoteInfo = getCurrentQuote(item.symbol)
-  const precision = trade.currentAccountInfo.currencyDecimal
-  // const profit = covertProfit(item) as number // 浮动盈亏
-  // const flag = Number(profit) > 0
-  // const color = flag ? 'text-green' : 'text-red'
-
-  // const profitFormat = Number(profit) ? formatNum(profit, { precision }) : profit || '-' // 格式化的
-  // const profitDom = profit ? <span className={cn('font-pf-bold', color)}>{profitFormat} USD</span> : <span className="!text-[13px]">-</span>
-  // const yieldRate = showYieldRate ? calcYieldRate(item, precision, profit) : undefined // 收益率
-
-  // 使用worker计算结果
-  const calcInfo = positionListSymbolCalcInfo.get(item.id)
-  const profit = calcInfo?.profit
-  let yieldRate = calcInfo?.yieldRate
-
-  const flag = Number(profit) > 0
-  const color = flag ? 'text-green' : 'text-red'
-
-  const profitFormat = Number(profit) ? formatNum(profit, { precision }) : profit || '--' // 格式化的
-  const profitDom = profit ? (
-    <span className={cn('font-pf-bold', color)}>
-      {flag ? '+' : ''}
-      {profitFormat} USD
-    </span>
-  ) : (
-    <span className="!text-[13px]">--</span>
-  )
-  yieldRate = showYieldRate ? yieldRate : undefined // 收益率
+  const profit = trade.getPositionNetProfit(item)
+  if (!profit) return <span className="!text-[13px]">--</span>
+  const scale = currencyScale(trade.currentAccountInfo)
+  const color = profit.gt(0) ? 'text-green' : profit.lt(0) ? 'text-red' : ''
+  const margin = item.orderMargin
+  const yieldRate = margin && Number(margin) > 0 ? profit.div(margin).times(100) : undefined
 
   return (
     <div className="flex flex-col">
-      <div>{profitDom}</div>
-      {showYieldRate && !!yieldRate && <div className={cn('!text-xs font-pf-bold', color)}>({yieldRate})</div>}
+      <div>
+        {renderTradeAmount(profit.toFixed(), scale)} {trade.currentAccountInfo.currencyUnit}
+      </div>
+      {showYieldRate && yieldRate && !yieldRate.eq(0) && (
+        <div className={cn('!text-xs font-pf-bold', color)}>
+          ({yieldRate.gt(0) ? '+' : ''}
+          {yieldRate.toFixed(scale)}%)
+        </div>
+      )}
     </div>
   )
 }

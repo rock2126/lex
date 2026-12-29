@@ -1,11 +1,10 @@
 import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, useIntl } from '@umijs/max'
-import classNames from 'classnames'
 
 import { getEnum } from '@/constants/enum'
-import { formatNum } from '@/utils'
+import { dealProfit, displayPrice, formatTradeAmount, renderTradeAmount } from '@/pages/admin/order/tradeDisplay'
 
-export const getColumns = (): ProColumns<Order.TradeRecordsPageListItem>[] => {
+export const getColumns = (scale = 2): ProColumns<Order.TradeRecordsPageListItem>[] => {
   return [
     // 成交号码（单号）
     {
@@ -73,13 +72,13 @@ export const getColumns = (): ProColumns<Order.TradeRecordsPageListItem>[] => {
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: 2,
         placeholder: ''
       },
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 120
+      width: 120,
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.chengjiaojia" />,
@@ -87,13 +86,13 @@ export const getColumns = (): ProColumns<Order.TradeRecordsPageListItem>[] => {
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: 2,
         placeholder: ''
       },
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 120
+      width: 120,
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.chengjiaoshijian" />,
@@ -189,13 +188,13 @@ export const getColumns = (): ProColumns<Order.TradeRecordsPageListItem>[] => {
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: 2,
         placeholder: ''
       },
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 140
+      width: 140,
+      renderText: (text) => formatTradeAmount(text, scale)
     },
 
     {
@@ -210,15 +209,7 @@ export const getColumns = (): ProColumns<Order.TradeRecordsPageListItem>[] => {
         label: '' // 去掉form label
       },
       width: 150,
-      renderText(text, record, index, action) {
-        const profit = Number(record.profit)
-        const formatProfit = formatNum(profit, { precision: 2 })
-        return (
-          <span className={classNames('font-semibold', profit > 0 ? 'text-green' : 'text-red')}>
-            {profit > 0 ? '+' + formatProfit : formatProfit}
-          </span>
-        )
-      }
+      renderText: (_text, record) => renderTradeAmount(dealProfit(record), scale)
     },
     {
       title: <FormattedMessage id="mt.kucunfei" />,
@@ -226,13 +217,13 @@ export const getColumns = (): ProColumns<Order.TradeRecordsPageListItem>[] => {
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: 2,
         placeholder: ''
       },
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 140
+      width: 140,
+      renderText: (text) => formatTradeAmount(text, scale)
     },
 
     // 表单搜索项

@@ -313,13 +313,17 @@ function handleMessageCallback(d: any) {
           type: 'TRADE_RES',
           data
         })
-        if (type === 'ACCOUNT') {
-          const accountInfo = data.account || {}
+        if (
+          type === 'ACCOUNT' &&
+          currentAccountInfo.id &&
+          String(data.accountId) === String(currentAccountInfo.id) &&
+          String(data.account?.id) === String(currentAccountInfo.id)
+        ) {
+          const accountInfo = data.account
           currentAccountInfo = {
             ...currentAccountInfo,
             ...accountInfo
           }
-          console.log('worker 当前账户余额变动 TRADE_RES', currentAccountInfo)
           // 在同步账户余额变动时，需要同步计算数据
           syncCalcData()
         }
@@ -1100,6 +1104,7 @@ function syncCalcData() {
   sendMessage({
     type: 'SYNC_CALCA_RES',
     data: {
+      accountId: currentAccountInfo.id,
       accountBalanceInfo,
       positionListSymbolCalcInfo,
       positionListTotalProfit,

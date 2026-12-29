@@ -1,24 +1,9 @@
 import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage } from '@umijs/max'
 import { Tag } from 'antd'
-import Big from 'big.js'
-import classNames from 'classnames'
 
-import { formatNum } from '@/utils'
-
-import { calculateTotalPnl, formatMsTimestamp, resolveTradeReasonLabel } from '../../model'
-
-function getMoneySign(value: string | number | null | undefined): -1 | 0 | 1 {
-  if (value === null || value === undefined || String(value).trim() === '') return 0
-  try {
-    const b = new Big(String(value).trim())
-    if (b.gt(0)) return 1
-    if (b.lt(0)) return -1
-    return 0
-  } catch {
-    return 0
-  }
-}
+import { formatMsTimestamp, resolveTradeReasonLabel } from '../../model'
+import { currencyScale, dealProfit, positionProfit, renderTradeAmount, totalPnl } from '../../tradeDisplay'
 
 export type OrderDetailTreeRow = {
   id?: string | number
@@ -59,6 +44,10 @@ export type OrderDetailTreeRow = {
   accountDetail?: Order.OrderAccountDetail
   layers?: number
   children?: OrderDetailTreeRow[]
+}
+
+function rowProfit(row: OrderDetailTreeRow) {
+  return row.row_type === 'position' ? positionProfit(row) : dealProfit(row)
 }
 
 export const getColumns = (zh = true): ProColumns<OrderDetailTreeRow>[] => {
@@ -129,37 +118,20 @@ export const getColumns = (zh = true): ProColumns<OrderDetailTreeRow>[] => {
       dataIndex: 'profit',
       hideInSearch: true,
       width: 120,
-      render: (_dom, record) => {
-        const profit = record.profit
-        if (profit === undefined || profit === null) {
-          return <span className="relative z-[18]">--</span>
-        }
-        const formatProfit = formatNum(profit, { precision: 2 })
-        const sign = getMoneySign(profit)
-        return (
-          <span className={classNames('relative z-[18] font-semibold', sign > 0 ? 'text-green' : sign < 0 ? 'text-red' : '')}>
-            {sign > 0 ? `+${formatProfit}` : formatProfit}
-          </span>
-        )
-      }
+      render: (_text, record) => (
+        <span className="relative z-[18]">{renderTradeAmount(rowProfit(record), currencyScale(record.accountDetail ?? record))}</span>
+      )
     },
     {
       title: t('总盈亏', 'Total PnL'),
       dataIndex: 'totalPnl',
       hideInSearch: true,
       width: 130,
-      render: (_dom, record) => {
-        if (record.profit === undefined && record.handlingFees === undefined && record.interestFees === undefined) {
-          return <span className="relative z-[18]">--</span>
-        }
-        const total = calculateTotalPnl(record.profit, record.handlingFees, record.interestFees, 2)
-        const sign = getMoneySign(total)
-        return (
-          <span className={classNames('relative z-[18] font-semibold', sign > 0 ? 'text-green' : sign < 0 ? 'text-red' : '')}>
-            {sign > 0 ? `+${total}` : total}
-          </span>
-        )
-      }
+      render: (_text, record) => (
+        <span className="relative z-[18]">
+          {renderTradeAmount(totalPnl(record, rowProfit(record)), currencyScale(record.accountDetail ?? record))}
+        </span>
+      )
     }
   ]
 }

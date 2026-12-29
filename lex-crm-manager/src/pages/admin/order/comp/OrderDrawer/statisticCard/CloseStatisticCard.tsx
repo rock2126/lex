@@ -2,8 +2,8 @@ import { ProCard } from '@ant-design/pro-components'
 import { FormattedMessage } from '@umijs/max'
 
 import StatisticCard from '@/components/Admin/StatisticCard'
-import { green, red } from '@/theme/theme.config'
 
+import { currencyScale, dealProfit, displayPrice, formatTradeAmount, renderTradeAmount } from '../../../tradeDisplay'
 import { OrderInfo } from '..'
 
 type IProps = {
@@ -11,6 +11,7 @@ type IProps = {
 }
 
 export default function SymbolCard({ info, ...res }: IProps) {
+  const scale = currencyScale(info.accountDetail ?? info)
   return (
     <ProCard direction="column" bordered={true} ghost layout="center" {...res}>
       <StatisticCard
@@ -20,11 +21,13 @@ export default function SymbolCard({ info, ...res }: IProps) {
         items={[
           {
             label: <FormattedMessage id="mt.qingqiujiage" />,
-            value: info.startPrice
+            value: displayPrice(info.startPrice),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.chengjiaojia" />,
-            value: info.tradePrice
+            value: displayPrice(info.tradePrice),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.jiaoyiliang" />,
@@ -39,16 +42,18 @@ export default function SymbolCard({ info, ...res }: IProps) {
         items={[
           {
             label: <FormattedMessage id="mt.shouxufei" />,
-            value: info.handlingFees
+            value: formatTradeAmount(info.handlingFees, scale),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.kucunfei" />,
-            value: info.interestFees
+            value: formatTradeAmount(info.interestFees, scale),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.yingkui" />,
-            value: info.profit,
-            valueColor: Number(info.profit) > 0 ? green['700'] : red['600']
+            value: renderTradeAmount(dealProfit(info), scale),
+            noFormatValue: true
           }
         ]}
       />

@@ -24,6 +24,7 @@ import {
   resolveTradeReasonLabel,
   triggerCsvDownload
 } from '../model'
+import { requestPrice } from '../tradeDisplay'
 import { useOrderGroupFilter } from '../useOrderGroupFilter'
 import { getColumns } from './tableConfig'
 
@@ -106,7 +107,7 @@ export default function OrderList() {
       { key: 'symbol', title: t('交易品种', 'Symbol'), accessor: (r) => r.symbol },
       { key: 'type', title: t('订单类型', 'Type'), accessor: (r) => r.type },
       { key: 'volume', title: t('交易量', 'Volume'), accessor: (r) => formatPendingVolume(r.tradingVolume, r.orderVolume, 2) },
-      { key: 'limitPrice', title: t('请求价格', 'Request Price'), accessor: (r) => r.limitPrice || r.requestPrice || '' },
+      { key: 'limitPrice', title: t('请求价格', 'Request Price'), accessor: (r) => requestPrice(r) ?? '' },
       { key: 'status', title: t('状态', 'Status'), accessor: (r) => normalizePendingStatus(r.status) },
       { key: 'reason', title: t('交易原因', 'Reason'), accessor: (r) => resolveTradeReasonLabel(r.tradeReason || r.createReason, zh) },
       { key: 'remark', title: t('备注', 'Remark'), accessor: (r) => r.remark || '' }

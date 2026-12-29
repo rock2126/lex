@@ -111,3 +111,29 @@ test('sort waits for acknowledgment and reloads after rejection', async () => {
   await success
   assert.deepEqual(messages, ['failed', 'success'])
 })
+
+test('Demo ticker keeps the server low when the current bid rebounds and ignores missing prices', () => {
+  const symbol = 'BTC'
+  const snapshot = { low: '48601.70', high: '49292.05', open: '48629.45' }
+  const prices = new Map()
+  const trade = { symbolMapAll: { BTC: { accountGroupId: '2', symbolDecimal: 2 } }, tradeSymbolTickerMap: { BTC: snapshot } }
+  const { getCurrentQuote } = load('utils/wsUtil.ts', {
+    '@/constants/enum': {},
+    '@/context/mobxProvider': { stores: { trade, ws: { quotes: prices } } },
+    '.': { toFixed: (n, digits) => Number(n.toFixed(digits)) },
+    './float': { multiply: (a, b) => a * b, subtract: (a, b) => a - b },
+    './number': { getPrecisionByNumber: () => 2 }
+  })
+  const tick = (buy) => {
+    prices.set('2/BTC', { priceData: { buy, sell: buy + 2 } })
+    const { low, high } = getCurrentQuote(symbol)
+    return [low, high]
+  }
+  assert.deepEqual(tick(48810.53), [48601.7, 49292.05])
+  assert.deepEqual(tick(48500), [48500, 49292.05])
+  assert.deepEqual(tick(49300), [48601.7, 49300])
+  prices.clear()
+  assert.equal(getCurrentQuote(symbol).low, 48601.7)
+  delete trade.tradeSymbolTickerMap.BTC
+  assert.deepEqual(tick(48771.46), [48771.46, 48771.46])
+})

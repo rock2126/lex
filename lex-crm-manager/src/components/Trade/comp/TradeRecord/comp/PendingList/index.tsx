@@ -11,6 +11,7 @@ import { useEnv } from '@/context/envProvider'
 import { useLang } from '@/context/languageProvider'
 import { useStores } from '@/context/mobxProvider'
 import useStyle from '@/hooks/useStyle'
+import { priceValue } from '@/pages/admin/order/tradeDisplay'
 import { formatNum } from '@/utils'
 import { getBuySellInfo } from '@/utils/business'
 import { cn } from '@/utils/cn'
@@ -235,12 +236,13 @@ function PendingList({ style, parentPopup }: IProps) {
     }
   ]
 
-  const dataSource = toJS(list).map((v) => {
-    const isLimitOrder = v.type === ORDER_TYPE.LIMIT_BUY_ORDER || v.type === ORDER_TYPE.LIMIT_SELL_ORDER // 限价单
-    v.isLimitOrder = isLimitOrder
-
-    return v
-  })
+  const dataSource = toJS(list).map((item) => ({
+    ...item,
+    limitPrice: priceValue(item.limitPrice),
+    takeProfit: priceValue(item.takeProfit),
+    stopLoss: priceValue(item.stopLoss),
+    isLimitOrder: item.type === ORDER_TYPE.LIMIT_BUY_ORDER || item.type === ORDER_TYPE.LIMIT_SELL_ORDER
+  }))
 
   return (
     <>

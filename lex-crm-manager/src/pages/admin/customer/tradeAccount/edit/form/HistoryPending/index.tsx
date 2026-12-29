@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useRef, useState } from 'react'
 
 import StandardTable, { Instance } from '@/components/Admin/StandardTable'
 import { parseOptionalPrice } from '@/pages/admin/customer/parityUtils'
+import { priceValue } from '@/pages/admin/order/tradeDisplay'
 import { cancelOrder, getOrderPage, modifyPendingOrder } from '@/services/api/tradeCore/order'
 import { cn } from '@/utils/cn'
 import { message } from '@/utils/message'
@@ -47,9 +48,9 @@ export default forwardRef(({ active }: IProps, _ref) => {
   const openModifyModal = (record: Order.OrderPageListItem) => {
     setEditingOrder(record)
     form.setFieldsValue({
-      limitPrice: record.limitPrice !== undefined && record.limitPrice !== null ? String(record.limitPrice) : '',
-      stopLoss: record.stopLoss !== undefined && record.stopLoss !== null ? String(record.stopLoss) : '',
-      takeProfit: record.takeProfit !== undefined && record.takeProfit !== null ? String(record.takeProfit) : '',
+      limitPrice: String(priceValue(record.limitPrice) ?? ''),
+      stopLoss: String(priceValue(record.stopLoss) ?? ''),
+      takeProfit: String(priceValue(record.takeProfit) ?? ''),
       remark: ''
     })
   }

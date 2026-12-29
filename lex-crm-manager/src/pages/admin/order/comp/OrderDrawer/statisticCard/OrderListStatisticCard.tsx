@@ -4,9 +4,9 @@ import { observer } from 'mobx-react'
 
 import StatisticCard from '@/components/Admin/StatisticCard'
 import { getEnum } from '@/constants/enum'
-import { formatNum } from '@/utils'
 import { getCurrentQuote } from '@/utils/wsUtil'
 
+import { displayPrice, renderRequestPrice } from '../../../tradeDisplay'
 import { OrderInfo } from '..'
 
 type IProps = {
@@ -24,20 +24,23 @@ function SymbolCard({ info, ...res }: IProps) {
         items={[
           {
             label: <FormattedMessage id="mt.qingqiujiage" />,
-            value: info?.limitPrice ? formatNum(info.limitPrice) : <FormattedMessage id="mt.shijia" />,
+            value: renderRequestPrice(info),
             noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.xiugaijiage" />,
-            value: info.tradePrice
+            value: displayPrice(info.tradePrice),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.zhiying" />,
-            value: info.takeProfit
+            value: displayPrice(info.takeProfit),
+            noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.zhisun" />,
-            value: info.stopLoss
+            value: displayPrice(info.stopLoss),
+            noFormatValue: true
           }
         ]}
       />

@@ -2,17 +2,18 @@ import { ReloadOutlined } from '@ant-design/icons'
 import { ActionType } from '@ant-design/pro-components'
 import { FormattedMessage, useAccess, useIntl, useParams } from '@umijs/max'
 import { Alert, Button, Checkbox, Form, Input, message as antdMessage, Modal, Select, Space, Tag, Typography } from 'antd'
+import { observer } from 'mobx-react'
 import { useMemo, useRef, useState } from 'react'
 
 import StatisticCard from '@/components/Trade/comp/StatisticCard'
+import { useStores } from '@/context/mobxProvider'
 import {
   BALANCE_ADJUSTMENT_TYPES,
   type BalanceAdjustmentType,
   calculateWithdrawalCap,
   DEFAULT_BALANCE_REMARKS,
   generateConfirmCode,
-  roundPreDepositAmount,
-  safeBig,
+  previewBalanceAdjustment,
   validateBalanceAdjustment,
   verifyConfirmCode
 } from '@/pages/admin/customer/parityUtils'
@@ -64,7 +65,7 @@ type Values = {
   skipMarginCheck: boolean
 }
 
-export default function Balance({ initialValues: account, reload, active }: Props) {
+function Balance({ initialValues: account, reload, active }: Props) {
   const intl = useIntl()
   const text = useAccountLabels()
   const [form] = Form.useForm<Values>()
@@ -86,27 +87,13 @@ export default function Balance({ initialValues: account, reload, active }: Prop
   const rawAmount = Form.useWatch('amount', form) || ''
   const skipMarginCheck = Form.useWatch('skipMarginCheck', form) || false
 
-  const freeMarginStr = useMemo(() => {
-    if (account.freeMargin !== undefined && account.freeMargin !== null) {
-      return safeBig(account.freeMargin).toFixed(scale)
-    }
-    const equity =
-      account.equity !== undefined && account.equity !== null
-        ? safeBig(account.equity)
-        : safeBig(account.money).plus(safeBig(account.totalProfitLoss))
-    const used = safeBig(account.margin).plus(safeBig(account.isolatedMargin))
-    return equity.minus(used).toFixed(scale)
-  }, [account, scale])
+  const { trade } = useStores()
+  const { money, withdrawalFunds } = trade.getAccountSummary(account)
+  const balance = money.toFixed()
+  const freeMarginStr = withdrawalFunds?.toFixed() ?? '0'
+  const maxWithdrawable = withdrawalFunds ? calculateWithdrawalCap(balance, freeMarginStr, scale) : '—'
 
-  const maxWithdrawable = useMemo(
-    () => calculateWithdrawalCap(String(account.money ?? '0'), freeMarginStr, scale),
-    [account.money, freeMarginStr, scale]
-  )
-
-  const preDepositPreview = useMemo(() => {
-    if (!rawAmount || !/^-?\d{1,16}(?:\.\d{1,8})?$/.test(rawAmount.trim())) return null
-    return roundPreDepositAmount(rawAmount, scale)
-  }, [rawAmount, scale])
+  const preview = previewBalanceAdjustment(selectedType, rawAmount, scale)
 
   const remarkOptions = useMemo(
     () => [...customRemarks, ...DEFAULT_BALANCE_REMARKS].map((item) => ({ label: item, value: item })),
@@ -120,25 +107,21 @@ export default function Balance({ initialValues: account, reload, active }: Prop
     const check = validateBalanceAdjustment({
       type: values.adjustmentType,
       amount: values.amount,
-      balance: String(account.money ?? '0'),
+      balance,
       freeMargin: freeMarginStr,
       credit: String(account.credit ?? '0'),
       scale,
       skipMarginCheck: values.skipMarginCheck
     })
-    if (!check.valid || !check.signedAmount) {
+    if (!check.valid) {
       antdMessage.error(check.message || text('invalid'))
       return
     }
-    const meta = BALANCE_ADJUSTMENT_TYPES.find((item) => item.code === values.adjustmentType)
-    const backendType: 'DEPOSIT' | 'WITHDRAWAL' =
-      meta?.defaultDirection === 'SIGNED' ? (safeBig(check.signedAmount).lt(0) ? 'WITHDRAWAL' : 'DEPOSIT') : meta?.backendType || 'DEPOSIT'
-
     setTypedCode('')
     setPendingSubmission({
       values,
       signedAmount: check.signedAmount,
-      backendType,
+      backendType: check.backendType,
       confirmCode: generateConfirmCode(8)
     })
   }
@@ -182,7 +165,7 @@ export default function Balance({ initialValues: account, reload, active }: Prop
           <StatisticCard initialValues={account} />
         ) : (
           <div>
-            <FormattedMessage id="mt.yue" /> {account.money} {account.currencyUnit}
+            <FormattedMessage id="mt.yue" /> {money.toFixed(scale)} {account.currencyUnit}
           </div>
         )}
       </div>
@@ -214,14 +197,14 @@ export default function Balance({ initialValues: account, reload, active }: Prop
               label={<FormattedMessage id="mt.jine" />}
               extra={
                 <Space size={8} wrap>
-                  {preDepositPreview && (
+                  {preview.valid && (
                     <span>
-                      预存入：{preDepositPreview} {account.currencyUnit}
+                      预计变动：{preview.signedAmount} {account.currencyUnit}
                     </span>
                   )}
                   {selectedType === 'WITHDRAWAL' && (
                     <span>
-                      最大可取（min(余额, 可用)）：<strong>{maxWithdrawable}</strong>
+                      最大可取：<strong>{maxWithdrawable}</strong>
                     </span>
                   )}
                 </Space>
@@ -233,7 +216,7 @@ export default function Balance({ initialValues: account, reload, active }: Prop
                     const check = validateBalanceAdjustment({
                       type: selectedType,
                       amount: value || '',
-                      balance: String(account.money ?? '0'),
+                      balance,
                       freeMargin: freeMarginStr,
                       credit: String(account.credit ?? '0'),
                       scale,
@@ -321,3 +304,5 @@ export default function Balance({ initialValues: account, reload, active }: Prop
     </>
   )
 }
+
+export default observer(Balance)

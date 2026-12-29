@@ -2,6 +2,7 @@ import { FormattedMessage, useParams } from '@umijs/max'
 import { forwardRef, useEffect, useRef } from 'react'
 
 import StandardTable, { Instance } from '@/components/Admin/StandardTable'
+import { currencyScale } from '@/pages/admin/order/tradeDisplay'
 import { getTradeRecordsPage } from '@/services/api/tradeCore/order'
 import { push } from '@/utils/navigator'
 
@@ -13,7 +14,7 @@ type IProps = {
   style?: React.CSSProperties
   onFieldsChange?: (changedFields: any, allFields: any) => void
   onValuesChange?: (values: any) => void
-  initialValues?: any
+  initialValues?: Account.AccountPageListItem
   active?: boolean
 }
 
@@ -29,7 +30,7 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
 
   return (
     <StandardTable
-      columns={getColumns()}
+      columns={getColumns(currencyScale(initialValues))}
       ghost
       searchFormBgColor="#fff"
       action={{

@@ -1,9 +1,9 @@
 import { getIntl } from '@umijs/max'
+import Big from 'big.js'
 import { cloneDeep, keyBy } from 'lodash'
 import { action, computed, configure, makeObservable, observable, runInAction } from 'mobx'
 
 import { getSymbolCategory } from '@/services/api/common'
-import { getClientDetail } from '@/services/api/crm/customer'
 import { getSymbolTicker } from '@/services/api/quoteSource'
 import { getAccountDetail, getTradeSymbolList } from '@/services/api/tradeCore/account'
 import { getSymbolIsHoliday } from '@/services/api/tradeCore/holiday'
@@ -15,7 +15,8 @@ import {
   getOrderPage,
   getTradeRecordsPage,
   modifyPendingOrder,
-  modifyStopProfitLoss
+  modifyStopProfitLoss,
+  updateBgaOrderQuoteSource
 } from '@/services/api/tradeCore/order'
 import { getAllSymbols, getSymbolPageList } from '@/services/api/tradeCore/symbol'
 import { toFixed } from '@/utils'
@@ -23,6 +24,7 @@ import { message } from '@/utils/message'
 import mitt from '@/utils/mitt'
 import { push } from '@/utils/navigator'
 import { STORAGE_GET_CONF_INFO, STORAGE_SET_CONF_INFO } from '@/utils/storage'
+import { calculateBasePnl } from '@/utils/wildcard'
 import { covertProfit, getCurrentQuote } from '@/utils/wsUtil'
 
 import { sessionClock } from '../../../packages/trading-session.mjs'
@@ -108,7 +110,12 @@ class TradeStore {
   @observable openSymbolNameList = [] as Account.TradeSymbolListItem[] // 记录打开的品种名称列表
   @observable favoriteList = [] as Account.TradeSymbolListItem[] // 自选列表
 
-  @observable currentAccountInfo = {} as User.AccountItem // 当前切换的账户信息
+  @observable currentAccountInfo = {} as Omit<User.AccountItem, 'money'> & { money?: number | string }
+  @observable accountDetail?: Account.AccountPageListItem
+  private accountRequest = 0
+  private positionRequest = 0
+  private pendingRequest = 0
+  private symbolRequest = 0
   @observable showBalanceEmptyModal = false // 余额为空弹窗
   @observable accountBalanceInfo = {} as AccountBalanceInfo // 账户余额信息
   @observable positionListSymbolCalcInfo = new Map<string, IPositionListSymbolCalcInfo>() // 持仓单计算信息
@@ -301,16 +308,109 @@ class TradeStore {
 
   // 设置当前切换的账户信息
   @action
-  setCurrentAccountInfo = (info: User.AccountItem) => {
-    this.currentAccountInfo = info || {}
+  setCurrentAccountInfo = (info: User.AccountItem, detail: Account.AccountPageListItem) => {
+    if (String(info.id) !== detail.id) return
+    const changed = this.accountDetail?.id !== detail.id || this.accountDetail.accountGroupId !== detail.accountGroupId
+    if (changed) {
+      this.clearAccountDetail()
+      STORAGE_SET_CONF_INFO(info, 'currentAccountInfo')
+      this.init()
+    }
+    this.currentAccountInfo = info
+    this.applyAccountDetail(detail)
+    if (changed) this.reloadAfterAccountChange()
+  }
 
-    // 缓存当前账号
-    STORAGE_SET_CONF_INFO(info, `currentAccountInfo`)
+  @action
+  clearAccountDetail = () => {
+    ++this.accountRequest
+    ++this.positionRequest
+    ++this.pendingRequest
+    ++this.symbolRequest
+    this.accountDetail = undefined
+    this.currentAccountInfo = {} as User.AccountItem
+    this.symbolList = []
+    this.symbolListAll = []
+    this.symbolMapAll = {}
+    this.tradeSymbolTickerMap = {}
+    this.symbolListLoading = true
+    this.expectedMargin = 0
+    this.maxOpenVolume = 0
+    this.leverageMultipleMaxOpenVolume = 0
+    this.orderSpslChecked = false
+    this.orderType = 'MARKET_ORDER'
+    this.buySell = 'BUY'
+    this.marginType = 'CROSS_MARGIN'
+    this.resetTradeAction()
+    this.positionList = []
+    this.pendingList = []
+    this.positionListSymbolCalcInfo.clear()
+    this.symbolListRefreshTime = 0
+  }
 
-    this.reloadAfterAccountChange()
+  @action
+  applyAccountDetail = (detail: Account.AccountPageListItem) => {
+    if (String(this.currentAccountInfo.id) !== detail.id) return
+    this.accountDetail = detail
+    const { money, margin, isolatedMargin, currencyDecimal, currencyUnit, isTrade } = detail
+    this.currentAccountInfo = { ...this.currentAccountInfo, money, margin, isolatedMargin, currencyDecimal, currencyUnit, isTrade }
+  }
 
-    // 根据accountId切换本地设置的自选、打开的品种列表、激活的品种名称
-    this.init()
+  getPositionNetProfit(row: Order.BgaOrderPageListItem): Big | undefined {
+    if (String(row.tradeAccountId) !== this.accountDetail?.id) return
+    const { symbol, conf, buySell, startPrice, orderVolume } = row
+    // The listener has already included unpaid commission and swap in a marked position.
+    const marked = row.currentQuote && row.profit !== null && row.profit !== undefined ? new Big(row.profit) : undefined
+    if (!symbol || !buySell || !startPrice || !orderVolume || !conf?.contractSize) return marked
+    const quote = getCurrentQuote(symbol)
+    const price = buySell === 'BUY' ? quote.currentQuote?.priceData?.buy ?? quote.bid : quote.currentQuote?.priceData?.sell ?? quote.ask
+    if (!quote.hasQuote || !(Number(price) > 0)) return marked
+    let profit = new Big(
+      calculateBasePnl({
+        calculationType: conf.calculationType === 'FOREIGN_CURRENCY' ? 'FOREX' : 'CFD',
+        side: buySell,
+        openPrice: String(startPrice),
+        closePrice: String(price),
+        lots: orderVolume,
+        contractSize: String(conf.contractSize)
+      })
+    )
+    const source = conf.profitCurrency || 'USD'
+    const target = this.currentAccountInfo.currencyUnit
+    if (source !== target && !profit.eq(0)) {
+      const direct = getCurrentQuote(source + target)
+      const inverse = getCurrentQuote(target + source)
+      if (direct.hasQuote && Number(direct.ask) > 0) profit = profit.times(direct.currentQuote?.priceData?.sell ?? direct.ask)
+      else if (inverse.hasQuote && Number(inverse.ask) > 0)
+        profit = profit.div(inverse.currentQuote?.priceData?.sell ?? inverse.ask).round(8, Big.roundDown)
+      else return marked
+    }
+    return profit
+      .plus(row.interestFees ?? 0)
+      .plus(row.handlingFees ?? 0)
+      .minus(row.paidHandlingFees ?? 0)
+  }
+
+  getAccountSummary = (initial: Account.AccountPageListItem) => {
+    const current = this.accountDetail?.id === initial.id && String(this.currentAccountInfo.id) === initial.id
+    const detail = current && this.accountDetail ? this.accountDetail : initial
+    const money = new Big(detail.money ?? 0)
+    const used = new Big(detail.margin ?? 0).plus(detail.isolatedMargin ?? 0)
+    const positions = current ? this.positionList : []
+    let totalProfit: Big | undefined = new Big(positions.length ? 0 : detail.totalProfitLoss ?? 0)
+    for (const row of positions) {
+      const net = this.getPositionNetProfit(row)
+      if (!net) {
+        totalProfit = undefined
+        break
+      }
+      totalProfit = totalProfit.plus(net)
+    }
+    const equity = totalProfit && money.plus(totalProfit)
+    const includeProfit = !current || this.currentAccountInfo.usableAdvanceCharge === 'PROFIT_LOSS'
+    const freeMargin = (includeProfit ? equity : money)?.minus(used)
+    const withdrawalFunds = totalProfit && money.minus(used).plus(totalProfit.lt(0) ? totalProfit : 0)
+    return { money, used, totalProfit, equity, freeMargin, withdrawalFunds }
   }
 
   @action
@@ -740,7 +840,9 @@ class TradeStore {
     // 记录刷新时间
     this.symbolListRefreshTime = new Date().valueOf()
 
+    const version = ++this.symbolRequest
     const res = await getTradeSymbolList({ ...params, accountId }).catch((e) => e)
+    if (version !== this.symbolRequest || String(accountId) !== this.accountDetail?.id) return
     runInAction(() => {
       this.symbolListLoading = false
     })
@@ -768,6 +870,7 @@ class TradeStore {
 
       // 获取品种后，动态订阅品种
       ws.checkSocketReady(() => {
+        if (version !== this.symbolRequest) return
         // 打开行情订阅
         ws.openSymbol({
           // 构建参数
@@ -783,7 +886,9 @@ class TradeStore {
   // new 选择品种后，查询品种的高开低收信息
   @action
   queryTradeSymbolTicker = async (symbol: string) => {
+    const version = this.symbolRequest
     const res = await getSymbolTicker({ symbol })
+    if (version !== this.symbolRequest) return
     const data = (res?.data || {}) as QuoteSource.SymbolNewTicker
     runInAction(() => {
       this.tradeSymbolTickerMap = {
@@ -856,43 +961,56 @@ class TradeStore {
 
   // 查询持仓列表
   @action
-  getPositionList = async () => {
-    // 查询进行中的订单
-    const res = await getBgaOrderPage({ current: 1, size: 999, status: 'BAG', accountId: this.currentAccountInfo?.id })
-    runInAction(() => {
-      setTimeout(() => {
-        this.positionListLoading = false
-      }, 300)
-    })
-    if (res.success) {
-      runInAction(() => {
-        this.positionList = (res.data?.records || []) as Order.BgaOrderPageListItem[]
-      })
-    }
+  getPositionList = async (withQuotes = false) => {
+    const accountId = this.accountDetail?.id
+    if (!accountId) return
+    const version = ++this.positionRequest
+    const res = await getBgaOrderPage({ current: 1, size: 999, status: 'BAG', accountId })
+    if (version !== this.positionRequest) return
+    this.positionListLoading = false
+    if (!res.success) return
+    const rows: Order.BgaOrderPageListItem[] = res.data?.records ?? []
+    if (rows.some((row) => String(row.tradeAccountId) !== String(accountId))) return
+    if (withQuotes && rows.length) await updateBgaOrderQuoteSource(rows)
+    if (version === this.positionRequest) this.setPositions(rows)
   }
+
+  @action
+  setPositions = (rows: Order.BgaOrderPageListItem[]) => {
+    ++this.positionRequest
+    this.positionList = rows
+    this.positionListLoading = false
+  }
+
   // 查询挂单列表
   @action
   getPendingList = async () => {
+    const accountId = this.accountDetail?.id
+    if (!accountId) return
+    const version = ++this.pendingRequest
     const res = await getOrderPage({
       current: 1,
       size: 999,
       status: 'ENTRUST',
       type: 'LIMIT_BUY_ORDER,LIMIT_SELL_ORDER,STOP_LOSS_LIMIT_BUY_ORDER,STOP_LOSS_LIMIT_SELL_ORDER,STOP_LOSS_MARKET_BUY_ORDER,STOP_LOSS_MARKET_SELL_ORDER',
-      accountId: this.currentAccountInfo?.id
+      accountId
     })
 
-    runInAction(() => {
-      setTimeout(() => {
-        this.pendingListLoading = false
-      }, 300)
-    })
-
-    if (res.success) {
-      runInAction(() => {
-        this.pendingList = (res.data?.records || []) as Order.OrderPageListItem[]
-      })
-    }
+    if (version !== this.pendingRequest) return
+    this.pendingListLoading = false
+    if (!res.success) return
+    this.setPendingOrders(res.data?.records ?? [])
   }
+
+  @action
+  setPendingOrders = (rows: Order.OrderPageListItem[]) => {
+    const id = this.accountDetail?.id
+    if (!id || rows.some((row) => String(row.tradeAccountId) !== id)) return
+    ++this.pendingRequest
+    this.pendingList = rows
+    this.pendingListLoading = false
+  }
+
   // 查询止盈止损列表
   @action
   getStopLossProfitList = async () => {
@@ -940,11 +1058,10 @@ class TradeStore {
   createOrder = async (params: Order.CreateOrder) => {
     const orderType = params.type
     const res = await createOrder(params)
-    if (res.success) {
+    if (res.success && String(params.tradeAccountId) === this.accountDetail?.id) {
       // 市价单：买入卖出单
       if (['MARKET_ORDER'].includes(orderType)) {
-        // 更新持仓列表,通过ws推送更新
-        // this.getPositionList()
+        void this.fetchAccountInfo(String(params.tradeAccountId))
         // 携带持仓订单号则为平仓单
         if (params.executeOrderId) {
           message.info(getIntl().formatMessage({ id: 'mt.pingcangchenggong' }))
@@ -1014,18 +1131,17 @@ class TradeStore {
     return res
   }
 
-  // 获取交易账户详情页账户信息
-  @action
-  fetchAccountInfo = async (accountId: any) => {
-    const res = await getAccountDetail({ id: accountId })
-    const clientId = res.data?.clientId
-    if (!clientId) return
-    // 查询客户用户详情
-    const clientRes = await getClientDetail({ id: clientId })
-    if (clientRes.success) {
-      // 进入详情页，设置当前的账户信息，在交易页面用到
-      const currentAccountInfo = (clientRes.data?.accountList || []).find((item) => item.id === accountId) as unknown as User.AccountItem
-      trade.setCurrentAccountInfo(currentAccountInfo)
+  fetchAccountInfo = async (id: string) => {
+    if (this.accountDetail?.id !== id) return
+    const version = ++this.accountRequest
+    const detail = this.accountDetail
+    const res = await getAccountDetail({ id })
+    if (version !== this.accountRequest || !res.success || res.data?.id !== id || res.data.clientId !== detail.clientId) return
+    if (this.accountDetail && this.accountDetail !== detail) {
+      const { money, margin, isolatedMargin } = this.accountDetail
+      this.applyAccountDetail({ ...res.data, money, margin, isolatedMargin })
+    } else {
+      this.applyAccountDetail(res.data)
     }
   }
 }

@@ -1,11 +1,10 @@
 import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, getIntl, useIntl } from '@umijs/max'
-import classNames from 'classnames'
 
 import { getEnum } from '@/constants/enum'
-import { formatNum, toFixed } from '@/utils'
+import { displayPrice, formatTradeAmount, positionProfit, renderTradeAmount } from '@/pages/admin/order/tradeDisplay'
 
-export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
+export const getColumns = (scale = 2): ProColumns<Order.BgaOrderPageListItem>[] => {
   return [
     {
       title: <FormattedMessage id="mt.chicangdanhao" />,
@@ -62,7 +61,8 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 150
+      width: 150,
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.symbol" />, // 与 antd 中基本相同，但是支持通过传入一个方法
@@ -141,17 +141,13 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: 2,
         placeholder: ''
       },
       formItemProps: {
         label: '' // 去掉form label
       },
       width: 140,
-      renderText(text, record, index, action) {
-        const orderMargin = Number(record.orderMargin || 0)
-        return formatNum(orderMargin, { precision: 2 })
-      }
+      renderText: (text) => formatTradeAmount(text, scale)
     },
     {
       title: <FormattedMessage id="mt.tp" />,
@@ -164,7 +160,8 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 140
+      width: 140,
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.sl" />,
@@ -177,7 +174,8 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 140
+      width: 140,
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="common.status" />,
@@ -218,27 +216,7 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
         label: '' // 去掉form label
       },
       width: 150,
-      renderText(text, record, index, action) {
-        let profit: any = 0
-        // if (record.status === 'BAG') {
-        //   // 计算持仓中的浮动盈亏
-        //   profit = covertProfit(record, {
-        //     symbol: record.quoteSourceSymbol,
-        //     quoteSourceCode: record.quoteSourceCode,
-        //     currentQuote: record.currentQuote
-        //   })
-        // } else {
-        //   // 持仓完成不用计算
-        //   profit = toFixed(record.profit)
-        // }
-        profit = toFixed(record.profit)
-        const flag = Number(profit) > 0
-        return profit ? (
-          <span className={classNames('!font-dingpro-medium', flag ? 'text-green' : 'text-red')}>{flag ? `+${profit}` : profit}</span>
-        ) : (
-          '‑‑'
-        )
-      }
+      renderText: (_text, record) => renderTradeAmount(positionProfit(record), scale)
     },
     {
       title: <FormattedMessage id="mt.shouxufei" />,
@@ -246,13 +224,13 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: 2,
         placeholder: ''
       },
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 140
+      width: 140,
+      renderText: (text) => formatTradeAmount(text, scale)
     },
     {
       title: <FormattedMessage id="mt.kucunfei" />,
@@ -260,13 +238,13 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       fieldProps: {
-        precision: 2,
         placeholder: ''
       },
       formItemProps: {
         label: '' // 去掉form label
       },
-      width: 140
+      width: 140,
+      renderText: (text) => formatTradeAmount(text, scale)
     },
 
     // 表单搜索项

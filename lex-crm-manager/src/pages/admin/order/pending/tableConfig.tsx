@@ -8,11 +8,11 @@ import {
   compareWithNullPosition,
   formatMsTimestamp,
   formatPendingVolume,
-  isMarketOrderType,
   normalizePendingStatus,
   resolveSourceLabel,
   resolveTradeReasonLabel
 } from '../model'
+import { displayPrice, priceValue, renderRequestPrice, requestPrice } from '../tradeDisplay'
 
 const STATUS_TAG_COLORS: Record<string, string> = {
   Started: 'gold',
@@ -92,28 +92,24 @@ export const getPendingColumns = (zh: boolean): ProColumns<Order.OrderPageListIt
       dataIndex: 'limitPrice',
       hideInSearch: true,
       width: 150,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.limitPrice || r.requestPrice, 'ascend', true),
-      renderText: (_text, record) => {
-        if (record.limitPrice) return record.limitPrice
-        if (isMarketOrderType(record.type) && record.requestPrice) return record.requestPrice
-        return record.tradePrice || <FormattedMessage id="mt.shijia" />
-      }
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => requestPrice(r), 'ascend', true),
+      renderText: (_text, record) => renderRequestPrice(record)
     },
     {
       title: <FormattedMessage id="mt.sl" />,
       dataIndex: 'stopLoss',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.stopLoss, 'ascend', true),
-      renderText: (_text, record) => (record.stopLoss !== undefined && record.stopLoss !== null ? String(record.stopLoss) : '--')
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.stopLoss), 'ascend', true),
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="mt.tp" />,
       dataIndex: 'takeProfit',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.takeProfit, 'ascend', true),
-      renderText: (_text, record) => (record.takeProfit !== undefined && record.takeProfit !== null ? String(record.takeProfit) : '--')
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.takeProfit), 'ascend', true),
+      renderText: displayPrice
     },
     {
       title: t('过期时间', 'Expiration'),

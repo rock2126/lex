@@ -1,25 +1,11 @@
 import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, useIntl } from '@umijs/max'
 import { Tag } from 'antd'
-import Big from 'big.js'
-import classNames from 'classnames'
 
 import { getEnum } from '@/constants/enum'
-import { formatNum } from '@/utils'
 
-import { calculateTotalPnl, compareWithNullPosition, formatMsTimestamp, resolveTradeReasonLabel } from '../model'
-
-function getMoneySign(value: string | number | null | undefined): -1 | 0 | 1 {
-  if (value === null || value === undefined || String(value).trim() === '') return 0
-  try {
-    const b = new Big(String(value).trim())
-    if (b.gt(0)) return 1
-    if (b.lt(0)) return -1
-    return 0
-  } catch {
-    return 0
-  }
-}
+import { compareWithNullPosition, formatMsTimestamp, resolveTradeReasonLabel } from '../model'
+import { currencyScale, dealProfit, displayPrice, formatTradeAmount, priceValue, renderTradeAmount, totalPnl } from '../tradeDisplay'
 
 export const getColumns = (zh = true): ProColumns<Order.TradeRecordsPageListItem>[] => {
   const intl = useIntl()
@@ -105,14 +91,16 @@ export const getColumns = (zh = true): ProColumns<Order.TradeRecordsPageListItem
       dataIndex: 'startPrice',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.startPrice, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.startPrice), 'ascend', true),
+      renderText: displayPrice
     },
     {
       title: t('平仓/成交价', 'Close / Deal Price'),
       dataIndex: 'tradePrice',
       hideInSearch: true,
       width: 130,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.tradePrice, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.tradePrice), 'ascend', true),
+      renderText: displayPrice
     },
     {
       title: t('平仓/成交时间', 'Close / Deal Time'),
@@ -156,47 +144,32 @@ export const getColumns = (zh = true): ProColumns<Order.TradeRecordsPageListItem
       dataIndex: 'handlingFees',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.handlingFees, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.handlingFees, 'ascend', true),
+      renderText: (text, record) => formatTradeAmount(text, currencyScale(record))
     },
     {
       title: <FormattedMessage id="mt.kucunfei" />,
       dataIndex: 'interestFees',
       hideInSearch: true,
       width: 120,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.interestFees, 'ascend', true)
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.interestFees, 'ascend', true),
+      renderText: (text, record) => formatTradeAmount(text, currencyScale(record))
     },
     {
       title: <FormattedMessage id="mt.yingkui" />,
       dataIndex: 'profit',
       hideInSearch: true,
       width: 140,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => r.profit, 'ascend', true),
-      renderText: (_text, record) => {
-        const sign = getMoneySign(record.profit)
-        const formatProfit = formatNum(record.profit ?? '0', { precision: 2 })
-        return (
-          <span className={classNames('font-semibold', sign > 0 ? 'text-green' : sign < 0 ? 'text-red' : '')}>
-            {sign > 0 ? `+${formatProfit}` : formatProfit}
-          </span>
-        )
-      }
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => dealProfit(r), 'ascend', true),
+      renderText: (_text, record) => renderTradeAmount(dealProfit(record), currencyScale(record))
     },
     {
       title: t('总盈亏', 'Total PnL'),
       dataIndex: 'totalPnl',
       hideInSearch: true,
       width: 145,
-      sorter: (a, b) =>
-        compareWithNullPosition(a, b, (r) => calculateTotalPnl(r.profit, r.handlingFees, r.interestFees, 2), 'ascend', true),
-      render: (_dom, record) => {
-        const totalPnl = calculateTotalPnl(record.profit, record.handlingFees, record.interestFees, 2)
-        const sign = getMoneySign(totalPnl)
-        return (
-          <span className={classNames('font-semibold', sign > 0 ? 'text-green' : sign < 0 ? 'text-red' : '')}>
-            {sign > 0 ? `+${totalPnl}` : totalPnl}
-          </span>
-        )
-      }
+      sorter: (a, b) => compareWithNullPosition(a, b, (r) => totalPnl(r, dealProfit(r)), 'ascend', true),
+      render: (_text, record) => renderTradeAmount(totalPnl(record, dealProfit(record)), currencyScale(record))
     },
     {
       title: t('交易原因', 'Reason'),

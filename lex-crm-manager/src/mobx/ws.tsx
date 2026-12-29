@@ -295,6 +295,7 @@ class WSStore {
         break
       // 同步计算的结果返回
       case 'SYNC_CALCA_RES':
+        if (!data?.accountId || String(data.accountId) !== trade.accountDetail?.id) return
         runInAction(() => {
           stores.trade.accountBalanceInfo = data?.accountBalanceInfo
           stores.trade.positionListSymbolCalcInfo = data?.positionListSymbolCalcInfo
@@ -640,37 +641,19 @@ class WSStore {
   // 处理交易消息
   @action
   receiveTradeMessage = (data: any) => {
-    // console.log('ws交易消息', data)
+    const detail = trade.accountDetail
+    if (!detail || String(data?.accountId) !== detail.id) return
     const type = data.type as ITradeType
-    // 账户余额变动
     if (type === 'ACCOUNT') {
-      const accountInfo = data.account || {}
-      runInAction(() => {
-        trade.currentAccountInfo = {
-          ...trade.currentAccountInfo,
-          ...accountInfo
-        }
-      })
-      console.log('账户余额变动', trade.currentAccountInfo)
-      console.log('余额money', trade.currentAccountInfo.money)
-      console.log('占用保证金margin', trade.currentAccountInfo.margin)
-    }
-    // 持仓列表
-    else if (type === 'MARKET_ORDER') {
-      const positionList = data.bagOrderList || []
-      runInAction(() => {
-        trade.positionList = formaOrderList(positionList)
-      })
-    }
-    // 挂单列表
-    else if (type === 'LIMIT_ORDER') {
-      const pendingList = data.limiteOrderList || []
-      runInAction(() => {
-        trade.pendingList = formaOrderList(pendingList)
-      })
-    }
-    // 历史成交记录,用不到
-    else if (type === 'TRADING') {
+      if (String(data.account?.id) !== detail.id) return
+      trade.applyAccountDetail({ ...detail, ...data.account, id: detail.id })
+    } else if (type === 'MARKET_ORDER' && Array.isArray(data.bagOrderList)) {
+      const rows = formaOrderList(data.bagOrderList)
+      if (rows.every((row) => String(row.tradeAccountId) === detail.id)) trade.setPositions(rows)
+    } else if (type === 'LIMIT_ORDER' && Array.isArray(data.limiteOrderList)) {
+      trade.setPendingOrders(formaOrderList(data.limiteOrderList))
+    } else if (type === 'TRADING') {
+      void trade.fetchAccountInfo(detail.id)
     }
   }
 }
