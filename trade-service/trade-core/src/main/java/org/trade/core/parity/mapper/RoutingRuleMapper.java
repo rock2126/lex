@@ -8,14 +8,14 @@ import org.trade.core.parity.entity.RoutingRuleEntity;
 import java.util.List;
 
 public interface RoutingRuleMapper extends BaseMapper<RoutingRuleEntity> {
-    @Select("SELECT r.* FROM trade_routing_rule r JOIN blade_user u ON BINARY r.tenant_id=BINARY u.tenant_id WHERE u.id=#{id} AND u.is_deleted=0 AND r.enabled=1 AND r.is_deleted=0 ORDER BY r.priority,r.id")
+    @Select("SELECT r.* FROM trade_routing_rule r JOIN blade_user u ON CAST(r.tenant_id AS BINARY)=CAST(u.tenant_id AS BINARY) WHERE u.id=#{id} AND u.is_deleted=0 AND r.enabled=1 AND r.is_deleted=0 ORDER BY r.priority,r.id")
     List<RoutingRuleEntity> forClient(@Param("id") Long id);
 
     record Gateway(String code, String groups, String symbols) {}
 
     @Select("""
         SELECT g.code, g.account_group_wildcard, g.symbol_wildcard
-        FROM trade_lp_gateway g JOIN market_quote_source q ON BINARY q.code=BINARY g.code
+        FROM trade_lp_gateway g JOIN market_quote_source q ON CAST(q.code AS BINARY)=CAST(g.code AS BINARY)
         WHERE g.tenant_id=#{tenant} AND g.tenant_id='000000' AND g.id=#{id} AND g.enabled=1
         AND g.is_deleted=0 AND g.trade_context_busy=0 AND g.gateway_type IN ('TRADE','TRADE_QUOTE')
         AND JSON_CONTAINS(g.order_types_json,JSON_QUOTE('MARKET'))

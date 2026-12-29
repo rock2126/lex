@@ -11,7 +11,7 @@ import java.util.List;
 
 public interface AutomationRuleMapper extends BaseMapper<AutomationRuleEntity> {
     @Select("""
-        SELECT r.* FROM trade_automation_rule r JOIN blade_user u ON BINARY u.tenant_id=BINARY r.tenant_id
+        SELECT r.* FROM trade_automation_rule r JOIN blade_user u ON CAST(u.tenant_id AS BINARY)=CAST(r.tenant_id AS BINARY)
         WHERE u.id=#{client} AND u.is_deleted=0 AND r.enabled=1 AND r.is_deleted=0
         AND r.trigger_event IN (#{event},#{secondary}) ORDER BY r.id
         """)

@@ -10,11 +10,28 @@ import org.apache.ibatis.datasource.unpooled.UnpooledDataSource;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.junit.jupiter.api.Test;
+import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import org.trade.core.parity.mapper.AutomationRuleMapper;
 import org.trade.core.parity.mapper.RoutingRuleMapper;
 import org.trade.core.parity.mapper.LeverageRuleSetMapper;
 
 class RuleSqlTest {
+    @Test
+    void ruleJoinsSurviveTheApplicationSqlParser() throws Exception {
+        var config = new MybatisConfiguration();
+        config.addMapper(RoutingRuleMapper.class);
+        config.addMapper(AutomationRuleMapper.class);
+        config.addMapper(LeverageRuleSetMapper.class);
+        for (String name : java.util.List.of(
+                RoutingRuleMapper.class.getName() + ".forClient",
+                RoutingRuleMapper.class.getName() + ".gateway",
+                AutomationRuleMapper.class.getName() + ".active",
+                LeverageRuleSetMapper.class.getName() + ".forAccount")) {
+            String sql = config.getMappedStatement(name).getBoundSql(null).getSql();
+            assertNotNull(CCJSqlParserUtil.parse(sql));
+        }
+    }
+
     @Test
     void readsOnlyEnabledRulesInClientTenantAndRestrictsSource() throws Exception {
         String url = System.getenv("LEX_SQL_TEST_URL");
