@@ -17,7 +17,7 @@ export interface QuoteSyncRoute {
 export interface QuoteSyncTaskConfig {
   sourceCode: string
   dataType: 'M1'
-  mode: QuoteSyncMode
+  mode: 'REPLACE'
   fromTime?: string
   toTime?: string
   onlyQuoteSession: boolean

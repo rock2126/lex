@@ -39,8 +39,8 @@ export function validateSyncTaskConfig(
   if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to || to > Date.now() || to - from > 7 * 86400000) {
     errors.push('请选择已收盘的 UTC 时间范围，最长 7 天')
   }
-  if (config.mode !== 'REPLACE' && config.mode !== 'MERGE') {
-    errors.push('同步模式无效')
+  if (config.mode !== 'REPLACE') {
+    errors.push('历史 K 线同步仅支持替换模式')
   }
 
   return {
@@ -63,10 +63,23 @@ export function resolveStatusAfterStop(task: Pick<QuoteSyncHistoryItem, 'status'
   return task.status
 }
 
+const SYNC_LOG_LABELS = new Map([
+  ['START', '任务启动'],
+  ['SYMBOL_START', '开始同步品种'],
+  ['SOURCE_READY', '行情源已响应'],
+  ['M1', '分段写入完成'],
+  ['SYMBOL_DONE', '品种同步完成'],
+  ['SYMBOL', '品种同步失败'],
+  ['END', '任务结束'],
+  ['STOP', '任务已停止']
+])
+
+export function syncLogLabel(tag: string): string {
+  return SYNC_LOG_LABELS.get(tag) ?? tag
+}
+
 export function isAnomalySyncLog(entry: QuoteSyncLogEntry): boolean {
-  if (entry.isAnomaly) return true
-  if (entry.level === 'ERROR' || entry.level === 'WARN') return true
-  return /失败|部分成功|停止|中断/.test(`${entry.tag} ${entry.message}`)
+  return entry.isAnomaly === true || entry.level === 'ERROR' || entry.level === 'WARN'
 }
 
 export function findNextAnomalyIndex(logs: readonly QuoteSyncLogEntry[], currentIndex: number, direction: 'next' | 'prev'): number {

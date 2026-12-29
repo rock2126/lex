@@ -37,7 +37,14 @@ import {
   stopQuoteSyncTask
 } from '@/services/api/market/syncHistory'
 
-import { findNextAnomalyIndex, isAnomalySyncLog, MAX_CONCURRENT_SYNC_TASKS, SYNC_STATUS_META, validateSyncTaskConfig } from './model'
+import {
+  findNextAnomalyIndex,
+  isAnomalySyncLog,
+  MAX_CONCURRENT_SYNC_TASKS,
+  SYNC_STATUS_META,
+  syncLogLabel,
+  validateSyncTaskConfig
+} from './model'
 
 const { RangePicker } = DatePicker
 const { Text } = Typography
@@ -56,13 +63,12 @@ export default function QuoteSyncHistoryPage() {
   const [routes, setRoutes] = useState<QuoteSyncRoute[]>([])
   const [sourceCode, setSourceCode] = useState('')
   const [symbols, setSymbols] = useState<string[]>([])
-  const [mode, setMode] = useState<QuoteSyncMode>('MERGE')
   const [timeRange, setTimeRange] = useState<[Dayjs | null, Dayjs | null] | null>(null)
   const selectedRoutes = routes.filter((route) => route.sourceCode === sourceCode && symbols.includes(route.symbol))
   const [current, setCurrent] = useState(1)
   const [total, setTotal] = useState(0)
   const taskRequest = useRef(0)
-  const logRequest = useRef(0)
+  const logRequest = useRef<symbol>()
 
   const openSync = async () => {
     const res = await getQuoteSyncRoutes()
@@ -73,7 +79,6 @@ export default function QuoteSyncHistoryPage() {
     setRoutes(res.data)
     setSourceCode(res.data[0].sourceCode)
     setSymbols([])
-    setMode('MERGE')
     setTimeRange(null)
     setSyncModalOpen(true)
   }
@@ -86,7 +91,10 @@ export default function QuoteSyncHistoryPage() {
   const [logTaskId, setLogTaskId] = useState('')
   const [logs, setLogs] = useState<QuoteSyncLogEntry[]>([])
   const [logLoading, setLogLoading] = useState(false)
-  const [focusedLogIndex, setFocusedLogIndex] = useState<number>(-1)
+  const [oldestFirst, setOldestFirst] = useState(false)
+  const [focusedLogId, setFocusedLogId] = useState<string>()
+  const logPanel = useRef<HTMLDivElement>(null)
+  const visibleLogs = useMemo(() => (oldestFirst ? [...logs].reverse() : logs), [logs, oldestFirst])
 
   const loadTasks = useCallback(
     async (quiet = false) => {
@@ -122,7 +130,9 @@ export default function QuoteSyncHistoryPage() {
 
   const [queryTaskId, setQueryTaskId] = useState('')
   const fetchLogs = useCallback(async (id: string, quiet = false) => {
-    const seq = ++logRequest.current
+    if (quiet && logRequest.current) return
+    const seq = Symbol()
+    logRequest.current = seq
     if (!quiet) setLogLoading(true)
     try {
       const res = await getQuoteSyncLogs({ taskId: id || undefined })
@@ -134,7 +144,10 @@ export default function QuoteSyncHistoryPage() {
         if (!quiet) message.error(res?.msg || '同步日志加载失败')
       }
     } finally {
-      if (seq === logRequest.current) setLogLoading(false)
+      if (seq === logRequest.current) {
+        logRequest.current = undefined
+        setLogLoading(false)
+      }
     }
   }, [])
 
@@ -142,7 +155,7 @@ export default function QuoteSyncHistoryPage() {
     setLogTaskId(id)
     setQueryTaskId(id)
     setLogModalOpen(true)
-    setFocusedLogIndex(-1)
+    setFocusedLogId(undefined)
     fetchLogs(id)
   }
 
@@ -159,7 +172,7 @@ export default function QuoteSyncHistoryPage() {
     const payload = {
       sourceCode,
       dataType: 'M1' as const,
-      mode,
+      mode: 'REPLACE' as const,
       fromTime: timeRange?.[0]?.format('YYYY-MM-DD HH:mm:00'),
       toTime: timeRange?.[1]?.format('YYYY-MM-DD HH:mm:00'),
       onlyQuoteSession: false,
@@ -213,12 +226,14 @@ export default function QuoteSyncHistoryPage() {
   }
 
   const jumpAnomaly = (direction: 'next' | 'prev') => {
-    const nextIdx = findNextAnomalyIndex(logs, focusedLogIndex, direction)
+    const currentIdx = visibleLogs.findIndex((entry) => entry.id === focusedLogId)
+    const nextIdx = findNextAnomalyIndex(visibleLogs, currentIdx, direction)
     if (nextIdx === -1) {
       message.info('当前日志中没有异常记录')
       return
     }
-    setFocusedLogIndex(nextIdx)
+    setFocusedLogId(visibleLogs[nextIdx].id)
+    logPanel.current?.children[nextIdx]?.scrollIntoView({ block: 'nearest' })
   }
 
   const columns: ColumnsType<QuoteSyncHistoryItem> = [
@@ -418,13 +433,12 @@ export default function QuoteSyncHistoryPage() {
               onChange={setTimeRange}
             />
           </Form.Item>
-          <Form.Item label="同步模式" required>
-            <Radio.Group value={mode} onChange={(event) => setMode(event.target.value)}>
-              <Radio value="MERGE">合并，仅补缺失或无效分钟</Radio>
-              <Radio value="REPLACE">替换上游返回的分钟</Radio>
-            </Radio.Group>
-          </Form.Item>
-          {mode === 'REPLACE' && <Alert showIcon type="warning" message="替换将覆盖共享行情中时间相同的分钟线。上游未返回的分钟将保留。" />}
+          <Alert
+            type="warning"
+            showIcon
+            message="同步模式：替换"
+            description="用源服务器数据覆盖本地同一分钟的 K 线，补齐缺失的 K 线。源端未返回的分钟保留原数据。"
+          />
         </Form>
       </Modal>
 
@@ -468,7 +482,7 @@ export default function QuoteSyncHistoryPage() {
 
       {/* 同步日志 Modal */}
       <Modal
-        title="同步日志（最新 500 条，按时间倒序）"
+        title="同步日志（最新 500 条）"
         open={logModalOpen}
         onCancel={() => setLogModalOpen(false)}
         footer={[
@@ -476,13 +490,13 @@ export default function QuoteSyncHistoryPage() {
             关闭
           </Button>
         ]}
-        width={900}
+        width={1080}
       >
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
           <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
             <Space>
               <Input.Search
-                placeholder="输入同步任务 ID 查询全流程日志"
+                placeholder="输入同步任务 ID 查询日志"
                 value={logTaskId}
                 onChange={(e) => setLogTaskId(e.target.value)}
                 onSearch={(val) => openLogsForTask(val)}
@@ -491,6 +505,10 @@ export default function QuoteSyncHistoryPage() {
               />
             </Space>
             <Space>
+              <Radio.Group value={oldestFirst} onChange={(event) => setOldestFirst(event.target.value)}>
+                <Radio.Button value={false}>最新在前</Radio.Button>
+                <Radio.Button value={true}>最早在前</Radio.Button>
+              </Radio.Group>
               <Button icon={<WarningOutlined />} onClick={() => jumpAnomaly('prev')}>
                 上一条异常
               </Button>
@@ -501,8 +519,12 @@ export default function QuoteSyncHistoryPage() {
           </Space>
 
           <div
+            ref={logPanel}
             style={{
-              maxHeight: 420,
+              maxHeight: 'min(56vh, 600px)',
+              overflowWrap: 'anywhere',
+              whiteSpace: 'pre-wrap',
+              lineHeight: 1.7,
               overflowY: 'auto',
               background: '#141414',
               color: '#e6f4ff',
@@ -517,9 +539,9 @@ export default function QuoteSyncHistoryPage() {
             ) : logs.length === 0 ? (
               <div style={{ color: '#8c8c8c' }}>暂无同步日志</div>
             ) : (
-              logs.map((entry, idx) => {
+              visibleLogs.map((entry) => {
                 const anomaly = isAnomalySyncLog(entry)
-                const focused = idx === focusedLogIndex
+                const focused = entry.id === focusedLogId
                 return (
                   <div
                     key={entry.id}
@@ -532,7 +554,8 @@ export default function QuoteSyncHistoryPage() {
                       borderLeft: focused ? '3px solid #ff4d4f' : '3px solid transparent'
                     }}
                   >
-                    [{entry.timestamp}] 【{entry.tag}】 {entry.message}
+                    <span style={{ color: '#a6b6cb' }}>[{entry.timestamp}]</span> {!queryTaskId && <span>[{entry.taskId}] </span>}
+                    <strong style={{ color: anomaly ? 'inherit' : '#69c0ff' }}>【{syncLogLabel(entry.tag)}】</strong> {entry.message}
                   </div>
                 )
               })

@@ -341,14 +341,14 @@ test('syncHistory: checks configured mappings, closed UTC windows, concurrency c
   const request = {
     sourceCode: 'feed',
     dataType: 'M1',
-    mode: 'MERGE',
+    mode: 'REPLACE',
     fromTime: '2025-01-01 00:00:00',
     toTime: '2025-01-01 01:00:00',
     onlyQuoteSession: false,
     symbols: [{ sourcePattern: 'TEST.m', targetTransform: 'TEST' }]
   }
   assert.equal(syncHistoryModel.validateSyncTaskConfig(request).valid, true)
-  assert.equal(syncHistoryModel.validateSyncTaskConfig({ ...request, mode: 'REPLACE' }).valid, true)
+  assert.equal(syncHistoryModel.validateSyncTaskConfig({ ...request, mode: 'MERGE' }).valid, false)
   assert.equal(syncHistoryModel.validateSyncTaskConfig(request, 1, 1).valid, false)
   for (const invalid of [
     { sourceCode: '' },
@@ -374,6 +374,18 @@ test('syncHistory: checks configured mappings, closed UTC windows, concurrency c
   assert.equal(syncHistoryModel.findNextAnomalyIndex(logs, -1, 'next'), 1)
   assert.equal(syncHistoryModel.findNextAnomalyIndex(logs, 1, 'next'), 2)
   assert.equal(syncHistoryModel.findNextAnomalyIndex(logs, 2, 'prev'), 1)
+})
+
+test('syncHistory: displays Chinese stages and skips successful summaries when navigating anomalies', () => {
+  const summary = { tag: 'END', level: 'INFO', isAnomaly: false, message: '成功 2 个，失败 0 个' }
+  const failed = { tag: 'SYMBOL', level: 'ERROR', message: '源：GBPUSD，目标：GBPUSDm，读取超时' }
+  assert.equal(syncHistoryModel.isAnomalySyncLog(summary), false)
+  assert.equal(syncHistoryModel.findNextAnomalyIndex([summary, failed], -1, 'next'), 1)
+  assert.equal(syncHistoryModel.syncLogLabel('START'), '任务启动')
+  assert.equal(syncHistoryModel.syncLogLabel('M1'), '分段写入完成')
+  assert.equal(syncHistoryModel.syncLogLabel('SYMBOL'), '品种同步失败')
+  assert.equal(syncHistoryModel.syncLogLabel('STOP'), '任务已停止')
+  assert.equal(syncHistoryModel.syncLogLabel('旧版事件'), '旧版事件')
 })
 
 test('priceStats: selects adjustment priority and computes returns + max drawdown accurately with big.js', () => {

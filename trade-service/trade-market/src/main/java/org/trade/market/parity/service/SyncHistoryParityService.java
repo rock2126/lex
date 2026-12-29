@@ -12,10 +12,13 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.trade.market.history.Mt5HistoryProperties;
 import org.trade.market.history.Mt5HistoryProperties.Route;
 import org.trade.market.history.Mt5HistorySource;
+import org.trade.market.mt5.mt5.Msg;
 import org.trade.market.parity.dto.SyncHistoryDTOs.QuoteSyncRoute;
 import org.trade.market.service.impl.KlineWriter;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +33,12 @@ import org.trade.market.parity.entity.QuoteSyncTaskEntity;
 import org.trade.market.parity.mapper.QuoteSyncLogMapper;
 import org.trade.market.parity.mapper.QuoteSyncTaskMapper;
 
+import java.io.EOFException;
+import java.io.IOException;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -43,6 +52,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @Service
 public class SyncHistoryParityService {
@@ -104,8 +114,43 @@ public class SyncHistoryParityService {
 		return voPage;
 	}
 
-	private record Target(Route route, String identity) {}
-	private record Plan(long from, long to, List<Target> targets, boolean merge) {}
+	private record Target(Route route, String identity) {
+		String mapping() {
+			return route.getSourceSymbol() + " → " + route.getSymbol();
+		}
+	}
+	private record Plan(long from, long to, List<Target> targets) {}
+
+	private static final class Counts {
+		int pulled;
+		int written;
+
+		void countAfterCommit(int rows) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					written += rows;
+				}
+			});
+		}
+
+		String summary() {
+			return "拉取 " + pulled + "，写入 " + written;
+		}
+	}
+
+	private static final class SyncRun {
+		final List<String> succeeded = new ArrayList<>();
+		final List<String> failed = new ArrayList<>();
+		final Counts total = new Counts();
+		boolean sourceReady;
+
+		void finish(String symbol, Counts counts, boolean success) {
+			(success ? succeeded : failed).add(symbol);
+			total.pulled += counts.pulled;
+			total.written += counts.written;
+		}
+	}
 
 	private String requireOperator() {
 		String tenant = MarketParitySupport.requireTenantId();
@@ -141,8 +186,8 @@ public class SyncHistoryParityService {
 		if (!properties.isEnabled()) throw new ServiceException("MT5 历史行情源未启用");
 		if (config == null || !"M1".equals(config.getDataType()) || Boolean.TRUE.equals(config.getOnlyQuoteSession()))
 			throw new ServiceException("仅支持 MT5 已收盘的 M1，暂不支持历史逐笔或时段过滤");
-		if (!"MERGE".equals(config.getMode()) && !"REPLACE".equals(config.getMode()))
-			throw new ServiceException("同步模式仅支持 MERGE 或 REPLACE");
+		if (config.getMode() != null && !"REPLACE".equals(config.getMode()))
+			throw new ServiceException("历史同步仅支持替换模式，请刷新页面后重试");
 		long from = minute(config.getFromTime());
 		long to = minute(config.getToTime());
 		if (from >= to || to > System.currentTimeMillis() || to - from > TimeUnit.DAYS.toMillis(7))
@@ -168,7 +213,7 @@ public class SyncHistoryParityService {
 		} catch (RuntimeException unavailable) {
 			throw new ServiceException("MT5 历史行情源不可用，请检查配置");
 		}
-		return new Plan(from, to, List.copyOf(targets), "MERGE".equals(config.getMode()));
+		return new Plan(from, to, List.copyOf(targets));
 	}
 
 	public QuoteSyncHistoryItem startTask(QuoteSyncTaskConfig config) {
@@ -206,7 +251,7 @@ public class SyncHistoryParityService {
 		if (active != null) {
 			if (active.getUpdateTime() == null || active.getUpdateTime().isAfter(now.minusMinutes(15)))
 				throw new ServiceException("同一时间仅允许运行 1 个同步任务");
-			terminate(active, "任务超时，已保留提交的窗口");
+			terminate(active, "END", "任务超时");
 		}
 		var task = new QuoteSyncTaskEntity();
 		task.setTenantId(tenant);
@@ -216,14 +261,13 @@ public class SyncHistoryParityService {
 		task.setStartTime(now);
 		task.setStatus("WAITING");
 		task.setDataType(config.getDataType());
-		task.setMode(config.getMode());
+		task.setMode("REPLACE");
 		task.setFromTime(config.getFromTime());
 		task.setToTime(config.getToTime());
 		task.setOnlyQuoteSession(0);
 		task.setSymbolsJson(MarketParitySupport.toJson(config.getSymbols()));
 		task.setTotalSymbols(config.getSymbols().size());
-		var names = config.getSymbols().stream().map(QuoteSyncSymbolRow::getTargetTransform).limit(5).toList();
-		task.setSymbolSummary(String.join(", ", names) + (task.getTotalSymbols() > 5 ? " 等 " + task.getTotalSymbols() + " 个" : ""));
+		task.setSymbolSummary(symbolNames(config.getSymbols().stream().map(QuoteSyncSymbolRow::getTargetTransform).toList()));
 		task.setSuccessSymbols(0);
 		task.setFailedSymbols(0);
 		task.setProgressPercent(0);
@@ -234,8 +278,16 @@ public class SyncHistoryParityService {
 		task.setUpdateUser(task.getCreateUser());
 		task.setIsDeleted(0);
 		if (taskMapper.insert(task) != 1) throw new ServiceException("创建同步任务失败");
-		log(task, "INFO", "START", "已提交 " + task.getTotalSymbols() + " 个 M1 品种，模式 " + task.getMode());
+		log(task, "INFO", "START", "任务 " + task.getId() + "，操作员 " + task.getOperator() + "，行情源 " + task.getServer()
+			+ "，1 分钟 K 线（M1），替换模式，UTC ["
+			+ task.getFromTime() + ", " + task.getToTime() + ")，报价时段过滤关闭，目标品种 "
+			+ task.getTotalSymbols() + " 个（" + task.getSymbolSummary() + "）");
 		return toItemDTO(task);
+	}
+
+	private static String symbolNames(List<String> names) {
+		return String.join(", ", names.subList(0, Math.min(5, names.size())))
+			+ (names.size() > 5 ? " 等 " + names.size() + " 个" : "");
 	}
 
 	private QuoteSyncTaskEntity lockTask(String tenant, Long id) {
@@ -253,27 +305,19 @@ public class SyncHistoryParityService {
 				task.setStatus("SYNCING");
 				save(task);
 			});
+			var run = new SyncRun();
 			for (var target : plan.targets()) {
-				String error = null;
-				try {
-					if (!syncSymbol(tenant, id, plan, target)) error = "上游未返回任何 M1 分钟线";
-				} catch (CancellationException cancelled) {
-					return;
-				} catch (InterruptedException interrupted) {
-					Thread.currentThread().interrupt();
-					failTask(tenant, id, "同步已中断");
-					return;
-				} catch (Exception failure) {
-					error = "读取或写入失败 (" + failure.getClass().getSimpleName() + ")，已提交窗口保留";
-				}
-				String outcome = error;
+				var counts = new Counts();
+				String error = syncSymbol(tenant, id, plan, target, run, counts);
+				run.finish(target.route().getSymbol(), counts, error == null);
 				transaction.executeWithoutResult(status -> {
 					var task = lockTask(tenant, id);
-					if (outcome == null) {
-						task.setSuccessSymbols(task.getSuccessSymbols() + 1);
+					task.setSuccessSymbols(run.succeeded.size());
+					task.setFailedSymbols(run.failed.size());
+					if (error == null) {
+						log(task, "INFO", "SYMBOL_DONE", target.mapping() + "，" + counts.summary());
 					} else {
-						task.setFailedSymbols(task.getFailedSymbols() + 1);
-						task.setErrorSummary(target.route().getSymbol() + " " + outcome);
+						task.setErrorSummary(target.mapping() + "，" + error + "，" + counts.summary() + "，已写入的数据已保留");
 						log(task, "ERROR", "SYMBOL", task.getErrorSummary());
 					}
 					int done = task.getSuccessSymbols() + task.getFailedSymbols();
@@ -283,45 +327,113 @@ public class SyncHistoryParityService {
 							: task.getSuccessSymbols() > 0 ? "PARTIAL_SUCCESS" : "FAILED");
 						task.setEndTime(LocalDateTime.now());
 						log(task, task.getFailedSymbols() == 0 ? "INFO" : "WARN", "END",
-							"成功 " + task.getSuccessSymbols() + " 个，失败 " + task.getFailedSymbols() + " 个");
+							statusSummary(task) + "，成功 " + groupSummary(run.succeeded) + "，失败 " + groupSummary(run.failed)
+							+ "，" + run.total.summary());
 					}
 					save(task);
 				});
 			}
 		} catch (CancellationException cancelled) {
 			return;
+		} catch (InterruptedException interrupted) {
+			Thread.currentThread().interrupt();
+			failTask(tenant, id, "同步已中断");
 		} catch (RuntimeException failure) {
 			failTask(tenant, id, "任务状态更新失败");
 		}
 	}
 
-	private boolean syncSymbol(String tenant, Long id, Plan plan, Target target) throws Exception {
+	private static String statusSummary(QuoteSyncTaskEntity task) {
+		String status = switch (task.getStatus()) {
+			case "SUCCESS" -> "成功";
+			case "PARTIAL_SUCCESS" -> "部分成功";
+			default -> "失败";
+		};
+		long seconds = Duration.between(task.getStartTime(), task.getEndTime()).toSeconds();
+		return status + "，任务 " + task.getId() + "，耗时" + (seconds < 1 ? "不足 1 秒" : " " + seconds + " 秒");
+	}
+
+	private static String groupSummary(List<String> symbols) {
+		return symbols.isEmpty() ? "0 个" : symbols.size() + " 个（" + symbolNames(symbols) + "）";
+	}
+
+	private String syncSymbol(String tenant, Long id, Plan plan, Target target, SyncRun run, Counts counts)
+			throws InterruptedException {
 		long window = properties.getWindowMinutes() * 60_000L;
-		int received = 0;
 		for (long from = plan.from(); from < plan.to(); from += window) {
 			long to = Math.min(plan.to(), from + window);
-			transaction.executeWithoutResult(status -> lockTask(tenant, id));
-			var result = source.fetch(target.route(), from, to, properties.getTimeoutMillis());
-			if (!target.identity().equals(result.sourceIdentity()) || result.from() != from || result.to() != to
-					|| !properties.isEnabled() || !target.route().equals(properties.route(target.route().getSymbol())))
-				throw new IllegalStateException("HISTORY_RESULT_MISMATCH");
-			received += result.bars().size();
-			writer.syncHistory(target.route(), result, plan.merge(), written -> {
+			boolean first = from == plan.from();
+			transaction.executeWithoutResult(status -> {
 				var task = lockTask(tenant, id);
-				long total = plan.to() - plan.from();
-				long elapsed = total * (task.getSuccessSymbols() + task.getFailedSymbols()) + to - plan.from();
-				task.setProgressPercent((int) Math.min(99, elapsed * 100 / (total * task.getTotalSymbols())));
-				log(task, "INFO", "M1", target.route().getSymbol() + " [" + Instant.ofEpochMilli(result.from()) + ", " + Instant.ofEpochMilli(to)
-					+ ") 返回 " + result.bars().size() + "，写入 " + written + "，保留 " + (result.bars().size() - written));
-				save(task);
+				if (first) log(task, "INFO", "SYMBOL_START", target.mapping() + "，第 "
+					+ (task.getSuccessSymbols() + task.getFailedSymbols() + 1) + "/" + task.getTotalSymbols() + " 个品种");
 			});
+			String range = "UTC [" + UTC_TIME.format(Instant.ofEpochMilli(from).atOffset(ZoneOffset.UTC))
+				+ ", " + UTC_TIME.format(Instant.ofEpochMilli(to).atOffset(ZoneOffset.UTC)) + ")";
+			Mt5HistorySource.Result result;
+			try {
+				result = source.fetch(target.route(), from, to, properties.getTimeoutMillis());
+				if (!target.identity().equals(result.sourceIdentity()) || result.from() != from || result.to() != to
+						|| !properties.isEnabled() || !target.route().equals(properties.route(target.route().getSymbol())))
+					return range + " 行情源、品种映射或返回时间范围不匹配";
+			} catch (InterruptedException interrupted) {
+				throw interrupted;
+			} catch (Exception failure) {
+				return range + " " + fetchFailure(failure);
+			}
+			if (!run.sourceReady) {
+				transaction.executeWithoutResult(status -> log(lockTask(tenant, id), "INFO", "SOURCE_READY",
+					"行情源 " + target.route().getQuoteSourceCode() + " 的首批 M1 数据已通过来源和时间范围校验"));
+				run.sourceReady = true;
+			}
+			int received = result.bars().size();
+			counts.pulled += received;
+			int writtenBefore = counts.written;
+			try {
+				writer.syncHistory(target.route(), result, written -> {
+					var task = lockTask(tenant, id);
+					long total = plan.to() - plan.from();
+					long elapsed = total * (task.getSuccessSymbols() + task.getFailedSymbols()) + to - plan.from();
+					task.setProgressPercent((int) Math.min(99, elapsed * 100 / (total * task.getTotalSymbols())));
+					log(task, "INFO", "M1", target.mapping() + "，" + range + "，返回 " + received + "，写入 " + written
+						+ "，进度 " + task.getProgressPercent() + "%，累计写入 " + (run.total.written + counts.written + written));
+					save(task);
+					counts.countAfterCommit(written);
+				});
+			} catch (RuntimeException failure) {
+				return range + (counts.written > writtenBefore ? " M1 写入后处理失败" : " M1 写入失败");
+			}
 		}
-		return received > 0;
+		return counts.pulled == 0 ? "上游未返回任何 M1 分钟线" : null;
+	}
+
+	private static String fetchFailure(Exception failure) {
+		for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+			if (cause instanceof CancellationException) return "行情源拉取已取消";
+			if (cause instanceof TimeoutException || cause instanceof SocketTimeoutException
+					|| cause instanceof org.trade.market.mt5.mt5.TimeoutException) return "行情源拉取超时";
+			String detail = cause.getMessage();
+			if (cause instanceof IOException && detail != null && detail.startsWith("MT5 account authentication rejected:")) {
+				if (detail.equals("MT5 account authentication rejected: status=" + Msg.ACCOUNT_DISABLED.getValue()))
+					return "行情源账号已禁用，无法登录";
+				return "行情源账号认证失败";
+			}
+			if (cause instanceof IllegalStateException && detail != null && detail.startsWith("HISTORY_SERVER_STATUS_")) {
+				if (detail.equals("HISTORY_SERVER_STATUS_" + Msg.SYMBOL_NOT_FOUND.getValue()))
+					return "源品种不存在，无法获取历史数据";
+				return "行情源历史数据请求失败";
+			}
+			if (cause instanceof SocketException || cause instanceof UnknownHostException || cause instanceof EOFException
+					|| cause instanceof org.trade.market.mt5.mt5.ConnectException) return "行情源连接失败或已断开";
+			if ("HISTORY_SOURCE_CHANGED".equals(detail)) return "行情源配置已变更";
+			if ("MT5_HISTORY_SOURCE_UNAVAILABLE".equals(detail)) return "行情源不可用";
+		}
+		return "M1 数据拉取失败";
 	}
 
 	private void failTask(String tenant, Long id, String reason) {
 		try {
-			transaction.executeWithoutResult(status -> terminate(lockTask(tenant, id), reason));
+			transaction.executeWithoutResult(status -> terminate(lockTask(tenant, id), "END", reason));
 		} catch (CancellationException cancelled) {
 			// A concurrent stop already recorded the terminal state.
 		}
@@ -332,12 +444,14 @@ public class SyncHistoryParityService {
 		if (taskMapper.updateById(task) != 1) throw new ServiceException("同步任务状态更新失败");
 	}
 
-	private void terminate(QuoteSyncTaskEntity task, String reason) {
+	private void terminate(QuoteSyncTaskEntity task, String tag, String reason) {
 		task.setStatus(task.getSuccessSymbols() != null && task.getSuccessSymbols() > 0 ? "PARTIAL_SUCCESS" : "FAILED");
 		task.setEndTime(LocalDateTime.now());
-		task.setErrorSummary(reason);
+		task.setErrorSummary(reason + "，已写入的数据已保留");
 		save(task);
-		log(task, "WARN", "STOP", reason);
+		int unfinished = task.getTotalSymbols() - task.getSuccessSymbols() - task.getFailedSymbols();
+		log(task, "WARN", tag, statusSummary(task) + "，" + task.getErrorSummary()
+			+ "，成功 " + task.getSuccessSymbols() + " 个，失败 " + task.getFailedSymbols() + " 个，未完成 " + unfinished + " 个");
 	}
 
 	@Transactional(rollbackFor = Exception.class)
@@ -345,7 +459,7 @@ public class SyncHistoryParityService {
 		try {
 			var task = lockTask(requireOperator(), MarketParitySupport.parseId(idStr, "id"));
 			task.setUpdateUser(AuthUtil.getUserId());
-			terminate(task, "操作员已停止任务，已提交窗口保留");
+			terminate(task, "STOP", "操作员 " + MarketParitySupport.resolveOperator() + " 已停止任务");
 			return toItemDTO(task);
 		} catch (CancellationException cancelled) {
 			throw new ServiceException("任务不存在或已结束");

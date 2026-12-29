@@ -164,7 +164,7 @@ public class KlineWriter {
 
     /** Operator windows may be disjoint. Never advance the scheduled repair's contiguous cursors. */
     public void syncHistory(Mt5HistoryProperties.Route route, Mt5HistorySource.Result result,
-                            boolean onlyMissing, IntConsumer recordProgress) {
+                            IntConsumer recordProgress) {
         long closedEnd = validateWindow(route, result);
         if (result.bars().isEmpty()) {
             writeTransaction(() -> recordProgress.accept(0));
@@ -183,17 +183,9 @@ public class KlineWriter {
                 if (!result.sourceIdentity().equals(coverage.getSourceIdentity())
                         || !route.getCalendarZone().equals(coverage.getCalendarZone()) || route.start() != coverage.getStartTime())
                     throw new IllegalStateException("HISTORY_SOURCE_CHANGED_REQUIRES_NEW_PLAN");
-                List<SaveKlineVO> updates = result.bars();
-                if (onlyMissing) {
-                    var existing = new HashSet<>(mapper.validMinuteTimes(symbol,
-                        updates.stream().map(SaveKlineVO::getTimestamp).toList()));
-                    updates = updates.stream().filter(bar -> !existing.contains(bar.getTimestamp())).toList();
-                }
-                if (!updates.isEmpty()) {
-                    mapper.upsertHistoryMinutes(symbol, updates, result.sourceIdentity());
-                    rebuildCovered(route, result.from(), result.to(), coverage, closedEnd, updates);
-                }
-                recordProgress.accept(updates.size());
+                mapper.upsertHistoryMinutes(symbol, result.bars(), result.sourceIdentity());
+                rebuildCovered(route, result.from(), result.to(), coverage, closedEnd, result.bars());
+                recordProgress.accept(result.bars().size());
             });
             try { invalidate(symbol); }
             catch (RuntimeException cacheFailure) {

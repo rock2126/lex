@@ -23,7 +23,7 @@ public final class SyncHistoryDTOs {
 	public static class QuoteSyncTaskConfig implements Serializable {
 		private String sourceCode;
 		private String dataType;
-		private String mode; // REPLACE | MERGE
+		private String mode; // 仅支持 REPLACE
 		private String fromTime;
 		private String toTime;
 		private Boolean onlyQuoteSession;
