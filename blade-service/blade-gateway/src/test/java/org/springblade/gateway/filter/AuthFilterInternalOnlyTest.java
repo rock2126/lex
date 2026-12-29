@@ -14,6 +14,8 @@ class AuthFilterInternalOnlyTest {
 		assertTrue(filter.isInternalOnly("/trade-agent/agent/getUserInfo/getUserAccount"));
 		assertTrue(filter.isInternalOnly("/trade-agent/agent/getUserInfo/getUserInfo"));
 		assertTrue(filter.isInternalOnly("/agent/getUserInfo/getUserAccount"));
+		assertTrue(filter.isInternalOnly("/internal/manager-api-key/resolve"));
+		assertTrue(filter.isInternalOnly("/blade-system/internal/manager-api-key/resolve"));
 	}
 
 	@Test

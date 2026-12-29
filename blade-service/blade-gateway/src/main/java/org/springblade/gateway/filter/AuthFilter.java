@@ -63,12 +63,16 @@ public class AuthFilter implements GlobalFilter, Ordered {
 	private final BladeProperties bladeProperties;
 	private final AntPathMatcher antPathMatcher = new AntPathMatcher();
 
+	public static final String API_KEY_AUTHENTICATED_ATTR = "LEX_API_KEY_AUTHENTICATED";
+
 	/**
-	 * 仅供服务间 Feign 调用的内部接口（如 blade-auth 登录前查询代理商账户），禁止经网关对外暴露
+	 * 仅供服务间 Feign / 内部调用的接口，禁止经网关对外暴露
 	 */
 	static final java.util.List<String> INTERNAL_ONLY_URL = java.util.List.of(
 		"/agent/getUserInfo/**",
-		"/trade-agent/agent/getUserInfo/**"
+		"/trade-agent/agent/getUserInfo/**",
+		"/internal/manager-api-key/**",
+		"/blade-system/internal/manager-api-key/**"
 	);
 
 	@Override
@@ -78,6 +82,9 @@ public class AuthFilter implements GlobalFilter, Ordered {
 		String path = exchange.getRequest().getURI().getPath();
 		if (isInternalOnly(path) || isInternalOnly(originalRequestUrl)) {
 			return forbidden(exchange.getResponse(), "内部接口禁止外部访问");
+		}
+		if (Boolean.TRUE.equals(exchange.getAttribute(API_KEY_AUTHENTICATED_ATTR))) {
+			return chain.filter(exchange);
 		}
 		if (isSkip(path) || isSkip(originalRequestUrl)) {
 			return chain.filter(exchange);

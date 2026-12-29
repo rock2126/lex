@@ -1,0 +1,244 @@
+package org.springblade.common.apikey;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ApiKeyRoutePolicyTest {
+
+	private static final ObjectMapper MAPPER = new ObjectMapper();
+
+	@Test
+	void redisKeysAndSpecSerializationContract() throws Exception {
+		assertEquals("blade:apikey:hash:abc", ApiKeyRedisKeys.redisKey("abc"));
+		assertTrue(ApiKeyRedisKeys.isApiKeyToken("lex_mk_secret123456"));
+		assertTrue(ApiKeyRedisKeys.isApiKeyToken("lex_tk_secret123456"));
+		assertFalse(ApiKeyRedisKeys.isApiKeyToken("lex_mk_"));
+		assertFalse(ApiKeyRedisKeys.isApiKeyToken("eyJhbGciOiJIUzI1NiJ9.payload.sig"));
+		assertEquals(64, ApiKeyRedisKeys.sha256Hex("lex_mk_test_value").length());
+		assertEquals(8, ApiKeyRedisKeys.INTERNAL_HEADERS.size());
+		assertTrue(ApiKeyRedisKeys.maskToken("lex_mk_1234567890abcdef").contains("****"));
+
+		ApiKeyAuthSpec spec = fullManagerSpec();
+		String json = MAPPER.writeValueAsString(spec);
+		assertFalse(json.contains("secretHash"));
+		assertFalse(json.contains("apiKeySecret"));
+		ApiKeyAuthSpec decoded = MAPPER.readValue(json, ApiKeyAuthSpec.class);
+		assertEquals("1001", decoded.getKeyId());
+		assertEquals("000000", decoded.getTenantId());
+		assertTrue(decoded.isEnabled());
+		assertTrue(decoded.isManager());
+	}
+
+	@Test
+	void alwaysDeniesDisabledKeyAndSelfPrivilegeEscalationAndInternalPaths() {
+		ApiKeyAuthSpec disabled = fullManagerSpec();
+		disabled.setStatus("DISABLED");
+		var disabledDecision = ApiKeyRoutePolicy.evaluate(disabled, "GET", "/agent/v1/whoami", Map.of());
+		assertFalse(disabledDecision.allowed());
+		assertEquals(403, disabledDecision.httpStatus());
+		assertTrue(disabledDecision.reason().contains("权限不足"));
+
+		ApiKeyAuthSpec active = fullManagerSpec();
+		for (String forbidden : List.of(
+			"/manager-api-key/list",
+			"/blade-system/manager-api-key/create",
+			"/api/blade-system/manager-api-key/rotate",
+			"/internal/manager-api-key/resolve",
+			"/blade-system/internal/manager-api-key/resolve",
+			"/trade-crm/crmApi/client/../../manager-api-key/list",
+			"/unknown/unmapped/endpoint"
+		)) {
+			var decision = ApiKeyRoutePolicy.evaluate(active, "GET", forbidden, Map.of());
+			assertFalse(decision.allowed(), "Expected deny for " + forbidden);
+			assertEquals(403, decision.httpStatus());
+			assertTrue(decision.reason().contains("权限不足"));
+		}
+	}
+
+	@Test
+	void allowsWhoamiForAnyEnabledKeyAfterIpCheck() {
+		ApiKeyAuthSpec minimal = ApiKeyAuthSpec.builder()
+			.keyId("2001")
+			.tenantId("000000")
+			.name("Minimal")
+			.keyType("MANAGER")
+			.status("ENABLED")
+			.actionPermissions(Map.of())
+			.ipWhitelist(List.of("203.0.113.0/24"))
+			.build();
+
+		assertTrue(ApiKeyRoutePolicy.evaluate(minimal, "GET", "/agent/v1/whoami", Map.of(), "203.0.113.42").allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(minimal, "POST", "/agent/v1/whoami", Map.of(), "203.0.113.42").allowed());
+		var badIp = ApiKeyRoutePolicy.evaluate(minimal, "GET", "/agent/v1/whoami", Map.of(), "198.51.100.1");
+		assertFalse(badIp.allowed());
+		assertEquals(403, badIp.httpStatus());
+	}
+
+	@Test
+	void mapsAllEighteenModulesWithAndWithoutGatewayPrefixes() {
+		Map<String, String> samples = new LinkedHashMap<>();
+		samples.put("/trade-crm/crmApi/client/list", "customer");
+		samples.put("/crmApi/kycAuth/detail", "customer");
+		samples.put("/trade-core/coreApi/account/list", "account");
+		samples.put("/trade-core/coreApi/accountGroup/list", "accountGroup");
+		samples.put("/trade-core/coreApi/symbols/list", "symbol");
+		samples.put("/trade-core/coreApi/symbolGroup/list", "symbolGroup");
+		samples.put("/trade-core/coreApi/openAccountSetting/accountTypes", "openAccountSetting");
+		samples.put("/trade-core/coreApi/orders/orderPage", "order");
+		samples.put("/trade-market/marketApi/price/list", "realtimeQuote");
+		samples.put("/trade-market/marketApi/kline/symbol/newTicker/EURUSD", "realtimeQuote");
+		samples.put("/trade-market/marketApi/kline/list", "historyQuote");
+		samples.put("/trade-market/marketApi/price/symbol", "historyQuote");
+		samples.put("/trade-core/coreApi/corporate-action/list", "corporateAction");
+		samples.put("/trade-payment/paymentApi/report/funding/summary", "funding");
+		samples.put("/trade-core/coreApi/systemSet/detail", "timeSetting");
+		samples.put("/trade-core/coreApi/holiday/list", "holiday");
+		samples.put("/trade-core/coreApi/leverageRule/list", "leverage");
+		samples.put("/trade-core/coreApi/holdingFeeRule/list", "leverage");
+		samples.put("/trade-market/marketApi/gateway/list", "gateway");
+		samples.put("/trade-core/coreApi/routing/list", "routing");
+		samples.put("/trade-core/coreApi/automation/list", "automation");
+		samples.put("/blade-system/firewall/list", "security");
+
+		for (Map.Entry<String, String> entry : samples.entrySet()) {
+			assertEquals(entry.getValue(), ApiKeyRoutePolicy.resolveModule(entry.getKey()), "Path: " + entry.getKey());
+		}
+		assertEquals(18, ApiKeyRoutePolicy.READ_WRITE_MODULES.size() + ApiKeyRoutePolicy.READ_ONLY_MODULES.size());
+	}
+
+	@Test
+	void enforcesManagerViewEditReadOnlyAndAllowTradeRequest() {
+		ApiKeyAuthSpec spec = fullManagerSpec();
+		spec.setActionPermissions(Map.of(
+			"customer", List.of("VIEW"),
+			"order", List.of("VIEW", "EDIT"),
+			"funding", List.of("VIEW", "EDIT") // tampered EDIT on read-only module must still be denied
+		));
+		spec.setAllowTradeRequest(false);
+
+		// VIEW-only allows GET, blocks POST
+		assertTrue(ApiKeyRoutePolicy.evaluate(spec, "GET", "/trade-crm/crmApi/client/list", Map.of()).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(spec, "POST", "/trade-crm/crmApi/client/update", Map.of()).allowed());
+
+		// Read-only module allows GET, blocks POST even if tampered
+		assertTrue(ApiKeyRoutePolicy.evaluate(spec, "GET", "/trade-payment/paymentApi/deposit/list", Map.of()).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(spec, "POST", "/trade-payment/paymentApi/deposit/approve", Map.of()).allowed());
+
+		// Order write requires allowTradeRequest == true
+		assertTrue(ApiKeyRoutePolicy.evaluate(spec, "GET", "/trade-core/coreApi/orders/orderPage", Map.of()).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(spec, "POST", "/trade-core/coreApi/orders/createOrder", Map.of()).allowed());
+
+		spec.setAllowTradeRequest(true);
+		assertTrue(ApiKeyRoutePolicy.evaluate(spec, "POST", "/trade-core/coreApi/orders/createOrder", Map.of()).allowed());
+	}
+
+	@Test
+	void enforcesTradingKeyPermissionsInstructionsOrderTypesCreateAccountAndAdminDeny() {
+		ApiKeyAuthSpec trading = ApiKeyAuthSpec.builder()
+			.keyId("3001")
+			.tenantId("000000")
+			.name("AlgoBot")
+			.keyType("TRADING")
+			.status("ENABLED")
+			.allowTradeRequest(true)
+			.allowCreateAccount(false)
+			.defaultAccountGroup("Demo/Quotes")
+			.accountGroupScope("Real/*")
+			.allowedAccountIds(List.of("10001", "10002"))
+			.excludedAccountIds(List.of("99999"))
+			.tradeInstructions(List.of("OPEN", "MODIFY"))
+			.orderTypes(List.of("BUY", "SELL"))
+			.build();
+
+		// Allowed reads: quotes, symbols, orders, account balance
+		assertTrue(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-market/marketApi/price/latest", Map.of()).allowed());
+		assertTrue(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-market/marketApi/kline/history", Map.of()).allowed());
+		assertTrue(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-core/coreApi/symbols/list", Map.of()).allowed());
+		assertTrue(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-core/coreApi/orders/orderPage", Map.of("accountId", "10001")).allowed());
+
+		// Denied admin/config reads & writes
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-crm/crmApi/client/list", Map.of()).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "GET", "/blade-system/firewall/list", Map.of()).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-payment/paymentApi/deposit/list", Map.of()).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "POST", "/trade-core/coreApi/symbols/save", Map.of()).allowed());
+
+		// Order writes with matching instruction & orderType
+		assertTrue(ApiKeyRoutePolicy.evaluate(trading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of("accountId", "10001", "instruction", "OPEN", "orderType", "BUY")).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of("accountId", "10001", "instruction", "CLOSE", "orderType", "BUY")).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of("accountId", "10001", "instruction", "OPEN", "orderType", "BUYLIMIT")).allowed());
+		// Inferred path check: orderCancel requires CANCEL_PENDING or CLOSE (neither granted)
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "POST", "/trade-core/coreApi/orders/orderCancel",
+			Map.of("accountId", "10001")).allowed());
+		// Inferred path check: orderEdit requires MODIFY (granted)
+		assertTrue(ApiKeyRoutePolicy.evaluate(trading, "POST", "/trade-core/coreApi/orders/orderEdit",
+			Map.of("accountId", "10001")).allowed());
+
+		// Account creation gated by allowCreateAccount
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "POST", "/trade-core/coreApi/account/save", Map.of()).allowed());
+		trading.setAllowCreateAccount(true);
+		assertTrue(ApiKeyRoutePolicy.evaluate(trading, "POST", "/trade-core/coreApi/account/save", Map.of()).allowed());
+
+		// Account ID scope enforcement (query accountId, account detail/list id/ids, and path id)
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-core/coreApi/orders/orderPage", Map.of("accountId", "99999")).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-core/coreApi/orders/orderPage", Map.of("accountId", "20000")).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-core/coreApi/account/detail", Map.of("id", "99999")).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-core/coreApi/account/list", Map.of("id", "20000")).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-core/coreApi/account/list", Map.of("ids", "10001,20000")).allowed());
+		assertTrue(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-core/coreApi/account/detail", Map.of("id", "10001")).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-core/coreApi/account/20000", Map.of()).allowed());
+		assertTrue(ApiKeyRoutePolicy.evaluate(trading, "GET", "/trade-core/coreApi/account/10002", Map.of()).allowed());
+	}
+
+	@Test
+	void enforcesManagerExcludedAndRestrictSpecificAccountScope() {
+		ApiKeyAuthSpec manager = fullManagerSpec();
+		manager.setExcludedAccountIds(List.of("777"));
+		manager.setAllowedAccountIds(List.of("100", "101"));
+		manager.setRestrictSpecificAccounts(false);
+
+		// Excluded always denied
+		assertFalse(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/coreApi/orders/orderPage", Map.of("accountId", "777")).allowed());
+		// Non-restricted Manager allows non-excluded accountId even outside allowedAccountIds
+		assertTrue(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/coreApi/orders/orderPage", Map.of("accountId", "888")).allowed());
+
+		// When restrictSpecificAccounts is enabled, only allowedAccountIds are permitted (including ?id= on account endpoints)
+		manager.setRestrictSpecificAccounts(true);
+		assertFalse(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/coreApi/orders/orderPage", Map.of("accountId", "888")).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/coreApi/account/detail", Map.of("id", "888")).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/coreApi/account/detail", Map.of("id", "777")).allowed());
+		assertTrue(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/coreApi/account/detail", Map.of("id", "100")).allowed());
+		assertTrue(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/coreApi/accountGroup/detail", Map.of("id", "888")).allowed());
+		assertTrue(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/coreApi/orders/orderPage", Map.of("accountId", "100")).allowed());
+	}
+
+	private static ApiKeyAuthSpec fullManagerSpec() {
+		Map<String, List<String>> perms = new LinkedHashMap<>();
+		for (String mod : ApiKeyRoutePolicy.READ_WRITE_MODULES) {
+			perms.put(mod, List.of("VIEW", "EDIT"));
+		}
+		for (String mod : ApiKeyRoutePolicy.READ_ONLY_MODULES) {
+			perms.put(mod, List.of("VIEW"));
+		}
+		return ApiKeyAuthSpec.builder()
+			.keyId("1001")
+			.tenantId("000000")
+			.name("FullManager")
+			.keyType("MANAGER")
+			.status("ENABLED")
+			.allowTradeRequest(true)
+			.accountGroupScope("*")
+			.symbolGroupScope("*")
+			.actionPermissions(perms)
+			.ipWhitelist(List.of())
+			.build();
+	}
+}

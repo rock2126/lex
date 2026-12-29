@@ -4,8 +4,21 @@
     <select id="activeQuoteGroups" resultType="int">
         SELECT COUNT(*) FROM trade_account_group
         WHERE is_deleted = 0 AND status = '1'
-          AND is_simulate = #{demo}
-          AND (group_code = #{relative} OR group_code = #{path})
+        <if test="simulate != null">
+          AND is_simulate = #{simulate}
+        </if>
+          AND (group_code = #{path} OR group_code = #{relative} OR group_code = #{leaf})
+    </select>
+
+    <select id="selectBySecretHash" resultType="org.springblade.system.parity.entity.ManagerApiKeyEntity">
+        SELECT * FROM blade_manager_api_key
+        WHERE secret_hash = #{secretHash} AND is_deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectAllActiveForCache" resultType="org.springblade.system.parity.entity.ManagerApiKeyEntity">
+        SELECT * FROM blade_manager_api_key
+        WHERE is_deleted = 0
     </select>
 
     <update id="disableBrokers">

@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springblade.common.apikey.ApiKeyAuthSpec;
+import org.springblade.common.apikey.ApiKeyRedisKeys;
 import org.springblade.core.log.exception.ServiceException;
 import org.springblade.core.secure.BladeUser;
 import org.springblade.core.secure.utils.AuthUtil;
@@ -18,25 +20,70 @@ import org.springblade.system.parity.support.ManagerApiKeyValidator;
 import org.springblade.system.parity.vo.ManagerApiKeyCreateResultVO;
 import org.springblade.system.parity.vo.ManagerApiKeyListVO;
 import org.springblade.system.parity.vo.ManagerApiKeyVO;
+import org.springblade.system.parity.vo.ManagerApiKeyWebhookTestResultVO;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
-import java.util.List;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
+@Slf4j
 @Service
-@RequiredArgsConstructor
 public class ManagerApiKeyParityService {
 
 	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 	private static final TypeReference<Map<String, List<String>>> ACTION_PERM_TYPE = new TypeReference<>() {};
 	private static final TypeReference<List<String>> STRING_LIST_TYPE = new TypeReference<>() {};
+	private static final Pattern SHA256_HEX_PATTERN = Pattern.compile("^[0-9a-fA-F]{64}$");
 
 	private final ManagerApiKeyMapper managerApiKeyMapper;
+	private final StringRedisTemplate stringRedisTemplate;
+	private final ApiKeyWebhookDispatcher webhookDispatcher;
+
+	@Autowired
+	public ManagerApiKeyParityService(
+		ManagerApiKeyMapper managerApiKeyMapper,
+		ObjectProvider<StringRedisTemplate> stringRedisTemplateProvider,
+		ObjectProvider<ApiKeyWebhookDispatcher> webhookDispatcherProvider
+	) {
+		this(
+			managerApiKeyMapper,
+			stringRedisTemplateProvider != null ? stringRedisTemplateProvider.getIfAvailable() : null,
+			webhookDispatcherProvider != null ? webhookDispatcherProvider.getIfAvailable(ApiKeyWebhookDispatcher::new) : new ApiKeyWebhookDispatcher()
+		);
+	}
+
+	public ManagerApiKeyParityService(ManagerApiKeyMapper managerApiKeyMapper) {
+		this(managerApiKeyMapper, null, new ApiKeyWebhookDispatcher());
+	}
+
+	public ManagerApiKeyParityService(ManagerApiKeyMapper managerApiKeyMapper, StringRedisTemplate stringRedisTemplate) {
+		this(managerApiKeyMapper, stringRedisTemplate, new ApiKeyWebhookDispatcher());
+	}
+
+	public ManagerApiKeyParityService(
+		ManagerApiKeyMapper managerApiKeyMapper,
+		StringRedisTemplate stringRedisTemplate,
+		ApiKeyWebhookDispatcher webhookDispatcher
+	) {
+		this.managerApiKeyMapper = managerApiKeyMapper;
+		this.stringRedisTemplate = stringRedisTemplate;
+		this.webhookDispatcher = webhookDispatcher != null ? webhookDispatcher : new ApiKeyWebhookDispatcher();
+	}
 
 	public ManagerApiKeyListVO list(Integer current, Integer size, String keyword, String status, String type) {
 		String tenantId = resolveTenantId();
@@ -114,6 +161,7 @@ public class ManagerApiKeyParityService {
 		} catch (DuplicateKeyException ex) {
 			throw new ServiceException("API Key 名称已存在");
 		}
+		scheduleRedisSync(entity, null);
 		return new ManagerApiKeyCreateResultVO(toVO(entity), plaintextSecret);
 	}
 
@@ -149,6 +197,7 @@ public class ManagerApiKeyParityService {
 		} catch (DuplicateKeyException ex) {
 			throw new ServiceException("API Key 名称已存在");
 		}
+		scheduleRedisSync(existing, null);
 		return toVO(existing);
 	}
 
@@ -169,6 +218,7 @@ public class ManagerApiKeyParityService {
 		existing.setUpdateUser(AuthUtil.getUserId());
 		existing.setUpdateTime(new Date());
 		requireWrite(managerApiKeyMapper.updateById(existing));
+		scheduleRedisSync(existing, null);
 		return true;
 	}
 
@@ -178,6 +228,7 @@ public class ManagerApiKeyParityService {
 		Long id = parseId(idStr);
 		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id, true);
 
+		String oldSecretHash = existing.getSecretHash();
 		String plaintextSecret = ManagerApiKeyValidator.generatePlaintextSecret(existing.getKeyType());
 		existing.setSecretHash(ManagerApiKeyValidator.sha256Hex(plaintextSecret));
 		existing.setMaskedKey(ManagerApiKeyValidator.maskSecret(plaintextSecret));
@@ -185,6 +236,7 @@ public class ManagerApiKeyParityService {
 		existing.setUpdateTime(new Date());
 
 		requireWrite(managerApiKeyMapper.updateById(existing));
+		scheduleRedisSync(existing, oldSecretHash);
 		return new ManagerApiKeyCreateResultVO(toVO(existing), plaintextSecret);
 	}
 
@@ -193,9 +245,139 @@ public class ManagerApiKeyParityService {
 		String tenantId = resolveTenantId();
 		Long id = parseId(idStr);
 		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id, true);
+		String oldSecretHash = existing.getSecretHash();
 		disableBrokers(existing, false);
 		requireWrite(managerApiKeyMapper.deleteById(existing.getId()));
+		scheduleRedisSync(null, oldSecretHash);
 		return true;
+	}
+
+	/**
+	 * Internal cache-miss resolver for blade-gateway. Returns null if not found or invalid hash.
+	 */
+	public ApiKeyAuthSpec resolveBySecretHash(String secretHash) {
+		if (StringUtil.isBlank(secretHash)) {
+			return null;
+		}
+		String normalized = secretHash.trim().toLowerCase(Locale.ROOT);
+		if (!SHA256_HEX_PATTERN.matcher(normalized).matches()) {
+			return null;
+		}
+		ManagerApiKeyEntity entity = managerApiKeyMapper.selectBySecretHash(normalized);
+		if (entity == null) {
+			return null;
+		}
+		ApiKeyAuthSpec spec = toAuthSpec(entity);
+		writeSpecToRedisSafe(normalized, spec, entity.getId());
+		return spec;
+	}
+
+	/**
+	 * Sends a signed SSRF-safe test webhook event for a tenant-owned API Key.
+	 */
+	public ManagerApiKeyWebhookTestResultVO testWebhook(String idStr, String overrideWebhookUrl) {
+		String tenantId = resolveTenantId();
+		Long id = parseId(idStr);
+		ManagerApiKeyEntity existing = findTenantKeyOrThrow(tenantId, id, false);
+		String targetUrl = StringUtil.isNotBlank(overrideWebhookUrl) ? overrideWebhookUrl.trim() : existing.getWebhookUrl();
+		return webhookDispatcher.sendTestEvent(existing, targetUrl);
+	}
+
+	@EventListener(ApplicationReadyEvent.class)
+	public void warmRedisCache() {
+		if (stringRedisTemplate == null) {
+			return;
+		}
+		try {
+			List<ManagerApiKeyEntity> activeKeys = managerApiKeyMapper.selectAllActiveForCache();
+			if (activeKeys == null || activeKeys.isEmpty()) {
+				return;
+			}
+			int synced = 0;
+			for (ManagerApiKeyEntity entity : activeKeys) {
+				if (entity != null && StringUtil.isNotBlank(entity.getSecretHash())) {
+					writeSpecToRedisSafe(entity.getSecretHash(), toAuthSpec(entity), entity.getId());
+					synced++;
+				}
+			}
+			log.info("Warmed {} API Key auth specs into Redis", synced);
+		} catch (Exception ex) {
+			log.warn("Skipped API Key Redis cache warmup: {}", ex.getMessage());
+		}
+	}
+
+	public ApiKeyAuthSpec toAuthSpec(ManagerApiKeyEntity entity) {
+		boolean trading = "TRADING".equals(entity.getKeyType());
+		return ApiKeyAuthSpec.builder()
+			.keyId(entity.getId() != null ? String.valueOf(entity.getId()) : null)
+			.tenantId(entity.getTenantId())
+			.name(entity.getName())
+			.keyType(entity.getKeyType())
+			.status(entity.getKeyStatus())
+			.allowTradeRequest(Boolean.TRUE.equals(entity.getAllowTradeRequest()))
+			.allowCreateAccount(Boolean.TRUE.equals(entity.getAllowCreateAccount()))
+			.restrictSpecificAccounts(Boolean.TRUE.equals(entity.getRestrictSpecificAccounts()))
+			.accountGroupScope(entity.getAccountGroupScope())
+			.allowedAccountIds(new ArrayList<>(ManagerApiKeyValidator.accountIds(entity.getAllowedAccountIds())))
+			.excludedAccountIds(new ArrayList<>(ManagerApiKeyValidator.accountIds(entity.getExcludedAccountIds())))
+			.symbolGroupScope(entity.getSymbolGroupScope())
+			.defaultAccountGroup(entity.getDefaultAccountGroup())
+			.actionPermissions(trading ? Map.of() : readActionPermissions(entity.getActionPermissionsJson()))
+			.tradeInstructions(trading ? readStringList(entity.getTradeInstructionsJson()) : List.of())
+			.orderTypes(trading ? readStringList(entity.getOrderTypesJson()) : List.of())
+			.ipWhitelist(readStringList(entity.getIpWhitelistJson()))
+			.webhookUrl(entity.getWebhookUrl())
+			.updatedAt(formatIso(entity.getUpdateTime()))
+			.build();
+	}
+
+	private void scheduleRedisSync(ManagerApiKeyEntity upsertEntity, String evictSecretHash) {
+		if (stringRedisTemplate == null) {
+			return;
+		}
+		final String newHash = upsertEntity != null ? upsertEntity.getSecretHash() : null;
+		final ApiKeyAuthSpec specSnapshot = upsertEntity != null ? toAuthSpec(upsertEntity) : null;
+		final Long keyId = upsertEntity != null ? upsertEntity.getId() : null;
+		Runnable action = () -> {
+			if (StringUtil.isNotBlank(evictSecretHash) && !evictSecretHash.equals(newHash)) {
+				evictFromRedisSafe(evictSecretHash, keyId);
+			}
+			if (StringUtil.isNotBlank(newHash) && specSnapshot != null) {
+				writeSpecToRedisSafe(newHash, specSnapshot, keyId);
+			}
+		};
+		if (TransactionSynchronizationManager.isActualTransactionActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					action.run();
+				}
+			});
+		} else {
+			action.run();
+		}
+	}
+
+	private void writeSpecToRedisSafe(String secretHash, ApiKeyAuthSpec spec, Long keyId) {
+		if (stringRedisTemplate == null || StringUtil.isBlank(secretHash) || spec == null) {
+			return;
+		}
+		try {
+			stringRedisTemplate.opsForValue().set(ApiKeyRedisKeys.redisKey(secretHash), writeJson(spec));
+		} catch (Exception ex) {
+			log.warn("Failed to sync API Key spec to Redis for keyId={}: {}", keyId, ex.getMessage());
+		}
+	}
+
+	private void evictFromRedisSafe(String secretHash, Long keyId) {
+		if (stringRedisTemplate == null || StringUtil.isBlank(secretHash)) {
+			return;
+		}
+		try {
+			stringRedisTemplate.delete(ApiKeyRedisKeys.redisKey(secretHash));
+		} catch (Exception ex) {
+			log.warn("Failed to evict API Key spec from Redis for keyId={}: {}", keyId, ex.getMessage());
+		}
 	}
 
 	private void disableBrokers(ManagerApiKeyEntity key, boolean tradingOnly) {
@@ -205,8 +387,18 @@ public class ManagerApiKeyParityService {
 	}
 
 	private void requireQuoteGroup(String path) {
-		if (path == null || !(path.startsWith("Demo/") || path.startsWith("Real/"))
-			|| managerApiKeyMapper.activeQuoteGroups(path.startsWith("Demo/"), path.substring(5), path) != 1) {
+		if (!ManagerApiKeyValidator.isValidGroupPath(path)) {
+			throw new ServiceException("默认行情账户组不存在、重复或已停用");
+		}
+		String trimmed = path.trim();
+		int firstSlash = trimmed.indexOf('/');
+		String rootPrefix = trimmed.substring(0, firstSlash);
+		String relative = trimmed.substring(firstSlash + 1);
+		String leaf = trimmed.substring(trimmed.lastIndexOf('/') + 1);
+		Integer simulate = "Demo".equals(rootPrefix)
+			? Integer.valueOf(1)
+			: ("Real".equals(rootPrefix) ? Integer.valueOf(0) : null);
+		if (managerApiKeyMapper.activeQuoteGroups(simulate, relative, leaf, trimmed) != 1) {
 			throw new ServiceException("默认行情账户组不存在、重复或已停用");
 		}
 	}
@@ -245,7 +437,7 @@ public class ManagerApiKeyParityService {
 		} else {
 			entity.setAllowTradeRequest(Boolean.TRUE.equals(request.getAllowTradeRequest()));
 			entity.setRestrictSpecificAccounts(Boolean.TRUE.equals(request.getRestrictSpecificAccounts()));
-			entity.setSymbolGroupScope(request.getSymbolGroupScope().trim());
+			entity.setSymbolGroupScope(StringUtil.isBlank(request.getSymbolGroupScope()) ? "*" : request.getSymbolGroupScope().trim());
 			entity.setActionPermissionsJson(writeJson(ManagerApiKeyValidator.normalizeActionPermissions(request.getActionPermissions())));
 		}
 		entity.setIpWhitelistJson(writeJson(ManagerApiKeyValidator.sanitizeIpWhitelist(request.getIpWhitelist())));
@@ -287,6 +479,7 @@ public class ManagerApiKeyParityService {
 		vo.setIpWhitelist(readStringList(entity.getIpWhitelistJson()));
 		vo.setWebhookUrl(entity.getWebhookUrl());
 		vo.setCreatedBy(entity.getCreatedByName());
+		vo.setCreatedById(entity.getCreateUser() != null ? String.valueOf(entity.getCreateUser()) : null);
 		vo.setCreatedAt(formatIso(entity.getCreateTime()));
 		vo.setUpdatedAt(formatIso(entity.getUpdateTime()));
 		return vo;

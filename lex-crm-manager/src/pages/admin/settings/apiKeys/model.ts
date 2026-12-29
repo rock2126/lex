@@ -43,6 +43,12 @@ export type ActionPermissionMatrix = Record<string, ApiKeyActionVerb[]>
 export const TRADE_INSTRUCTIONS = ['OPEN', 'CLOSE', 'CLOSE_BY', 'CLOSE_PARTIAL', 'PENDING', 'CANCEL_PENDING', 'MODIFY'] as const
 export const ORDER_TYPES = ['BUY', 'BUYLIMIT', 'BUYSTOP', 'SELL', 'SELLLIMIT', 'SELLSTOP'] as const
 
+const TRADE_INSTRUCTION_SET = new Set<string>(TRADE_INSTRUCTIONS)
+const ORDER_TYPE_SET = new Set<string>(ORDER_TYPES)
+
+export const DEFAULT_MANAGER_ALLOW_TRADE_REQUEST = true
+export const DEFAULT_SYMBOL_GROUP_SCOPE = '*'
+
 export interface TradingPermissions {
   defaultAccountGroup: string
   tradeInstructions: (typeof TRADE_INSTRUCTIONS)[number][]
@@ -64,7 +70,7 @@ interface KeySettings {
 interface ManagerPermissions {
   allowTradeRequest: boolean
   restrictSpecificAccounts: boolean
-  symbolGroupScope: string
+  symbolGroupScope?: string
   actionPermissions: ActionPermissionMatrix
 }
 
@@ -74,6 +80,7 @@ export type ManagerApiKeyRecord = ManagerApiKeyPayload & {
   id: string
   maskedKey: string
   createdBy?: string
+  createdById?: string
   createdAt?: string
   updatedAt?: string
 }
@@ -92,6 +99,11 @@ export interface ApiKeyValidationResult {
 
 export const API_KEY_NAME_MAX_LENGTH = 256
 export const API_KEY_REMARK_MAX_LENGTH = 256
+
+export function normalizeManagerSymbolGroupScope(scope?: string): string {
+  const trimmed = (scope ?? '').trim()
+  return trimmed || DEFAULT_SYMBOL_GROUP_SCOPE
+}
 
 export function createDefaultActionPermissions(): ActionPermissionMatrix {
   const matrix: ActionPermissionMatrix = {}
@@ -221,6 +233,11 @@ export function validateApiKeyWebhookUrl(url: string | undefined): ApiKeyValidat
   return { valid: true }
 }
 
+export function parseAccountIds(value?: string): string[] {
+  if (!value?.trim()) return []
+  return value.split(',').map((part) => part.trim())
+}
+
 export function validAccountIds(value?: string): boolean {
   if (!value?.trim()) return true
   return (
@@ -230,6 +247,19 @@ export function validAccountIds(value?: string): boolean {
       return /^[1-9]\d{0,18}$/.test(id) && (id.length < 19 || id <= '9223372036854775807')
     })
   )
+}
+
+const DEFAULT_ACCOUNT_GROUP_PATH_REGEX = /^(?:Real|Demo|Contest|Prop)(?:\/[^/!*,?\u0000-\u001f\u007f]+)+$/
+
+export function isValidDefaultAccountGroup(value?: string): boolean {
+  if (!value) return false
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.length > WILDCARD_MAX_LENGTH) return false
+  if (!DEFAULT_ACCOUNT_GROUP_PATH_REGEX.test(trimmed)) return false
+  return trimmed.split('/').every((segment) => {
+    const part = segment.trim()
+    return part.length > 0 && part !== '.' && part !== '..'
+  })
 }
 
 export function validateManagerApiKeyPayload(payload: ManagerApiKeyPayload): ApiKeyValidationResult {
@@ -246,18 +276,42 @@ export function validateManagerApiKeyPayload(payload: ManagerApiKeyPayload): Api
   if (!validAccountIds(payload.allowedAccountIds) || !validAccountIds(payload.excludedAccountIds)) {
     return { valid: false, message: '交易账户 ID 必须使用英文逗号分隔的正整数' }
   }
-  if (payload.type === 'MANAGER' || payload.accountGroupScope) {
+  if (payload.type === 'MANAGER' || payload.accountGroupScope?.trim()) {
     const accountScopeCheck = validateApiKeyScopeExpression(payload.accountGroupScope, '交易账户（组）数据权限')
     if (!accountScopeCheck.valid) return accountScopeCheck
   }
   if (payload.type === 'MANAGER') {
-    const symbolScopeCheck = validateApiKeyScopeExpression(payload.symbolGroupScope, '品种组数据权限')
+    const symbolScope = normalizeManagerSymbolGroupScope(payload.symbolGroupScope)
+    const symbolScopeCheck = validateApiKeyScopeExpression(symbolScope, '品种组数据权限')
     if (!symbolScopeCheck.valid) return symbolScopeCheck
+
+    if (payload.restrictSpecificAccounts) {
+      const allowed = parseAccountIds(payload.allowedAccountIds)
+      const excluded = new Set(parseAccountIds(payload.excludedAccountIds))
+      const hasEffectiveAllowed = allowed.some((id) => !excluded.has(id))
+      if (!hasEffectiveAllowed) {
+        return { valid: false, message: '仅允许指定账户时请填写至少一个未被排除的交易账户 ID' }
+      }
+    }
   } else {
-    if (!payload.defaultAccountGroup || /[!*?,]/.test(payload.defaultAccountGroup)) {
+    if (!isValidDefaultAccountGroup(payload.defaultAccountGroup)) {
       return { valid: false, message: '请选择一个有效的默认账户组，不支持通配符' }
     }
-    if (payload.allowCreateAccount && !payload.accountGroupScope) {
+    if (
+      !Array.isArray(payload.tradeInstructions) ||
+      payload.tradeInstructions.length > TRADE_INSTRUCTIONS.length ||
+      payload.tradeInstructions.some((item) => !TRADE_INSTRUCTION_SET.has(item))
+    ) {
+      return { valid: false, message: '交易指令包含无效选项' }
+    }
+    if (
+      !Array.isArray(payload.orderTypes) ||
+      payload.orderTypes.length > ORDER_TYPES.length ||
+      payload.orderTypes.some((item) => !ORDER_TYPE_SET.has(item))
+    ) {
+      return { valid: false, message: '订单类型包含无效选项' }
+    }
+    if (payload.allowCreateAccount && !payload.accountGroupScope?.trim()) {
       return { valid: false, message: '允许开户时必须指定交易账户组' }
     }
   }
@@ -269,4 +323,165 @@ export function validateManagerApiKeyPayload(payload: ManagerApiKeyPayload): Api
   if (!webhookCheck.valid) return webhookCheck
 
   return { valid: true }
+}
+
+export function formatCreatorDisplay(createdBy?: string, createdById?: string): string {
+  const name = createdBy?.trim() || ''
+  const id = createdById?.trim() || ''
+  if (name && id) return `${name}（${id}）`
+  if (name) return name
+  if (id) return id
+  return '-'
+}
+
+export function formatTradeInstructionLabel(value: string): string {
+  return value.replace(/_/g, ' ')
+}
+
+export type ApiKeyToggleableColumnKey =
+  | 'maskedKey'
+  | 'accountGroupScope'
+  | 'allowTradeRequest'
+  | 'quoteScope'
+  | 'allowedAccountIds'
+  | 'excludedAccountIds'
+  | 'tradeInstructions'
+  | 'orderTypes'
+  | 'ipWhitelist'
+  | 'createdBy'
+  | 'createdAt'
+  | 'updatedAt'
+
+export interface ApiKeyColumnOption {
+  key: ApiKeyToggleableColumnKey
+  label: string
+  defaultVisible: boolean
+}
+
+const MANAGER_TOGGLEABLE_COLUMNS: readonly ApiKeyColumnOption[] = [
+  { key: 'maskedKey', label: '密钥掩码', defaultVisible: true },
+  { key: 'accountGroupScope', label: '交易账户（组）', defaultVisible: true },
+  { key: 'allowTradeRequest', label: '允许交易（权限）', defaultVisible: true },
+  { key: 'quoteScope', label: '品种组范围', defaultVisible: true },
+  { key: 'ipWhitelist', label: 'IP 白名单', defaultVisible: true },
+  { key: 'createdBy', label: '创建人', defaultVisible: true },
+  { key: 'createdAt', label: '创建时间', defaultVisible: true },
+  { key: 'updatedAt', label: '更新时间', defaultVisible: true }
+]
+
+const TRADING_TOGGLEABLE_COLUMNS: readonly ApiKeyColumnOption[] = [
+  { key: 'maskedKey', label: '密钥掩码', defaultVisible: true },
+  { key: 'accountGroupScope', label: '交易账户（组）', defaultVisible: true },
+  { key: 'allowedAccountIds', label: '交易账户（ID）', defaultVisible: true },
+  { key: 'excludedAccountIds', label: '排除账户（ID）', defaultVisible: true },
+  { key: 'tradeInstructions', label: '交易指令', defaultVisible: true },
+  { key: 'orderTypes', label: '订单类型', defaultVisible: true },
+  { key: 'allowTradeRequest', label: '允许交易（权限）', defaultVisible: true },
+  { key: 'quoteScope', label: '默认账户组（仅行情）', defaultVisible: true },
+  { key: 'ipWhitelist', label: 'IP 白名单', defaultVisible: true },
+  { key: 'createdBy', label: '创建人', defaultVisible: true },
+  { key: 'createdAt', label: '创建时间', defaultVisible: true },
+  { key: 'updatedAt', label: '更新时间', defaultVisible: true }
+]
+
+export function getToggleableColumnOptions(keyType: ManagerApiKeyType): readonly ApiKeyColumnOption[] {
+  return keyType === 'TRADING' ? TRADING_TOGGLEABLE_COLUMNS : MANAGER_TOGGLEABLE_COLUMNS
+}
+
+export function getDefaultVisibleColumnKeys(keyType: ManagerApiKeyType): ApiKeyToggleableColumnKey[] {
+  return getToggleableColumnOptions(keyType)
+    .filter((option) => option.defaultVisible)
+    .map((option) => option.key)
+}
+
+export function toggleVisibleColumnKey(
+  current: readonly ApiKeyToggleableColumnKey[],
+  key: ApiKeyToggleableColumnKey,
+  visible: boolean
+): ApiKeyToggleableColumnKey[] {
+  const next = new Set(current)
+  if (visible) {
+    next.add(key)
+  } else {
+    next.delete(key)
+  }
+  return Array.from(next)
+}
+
+export interface AgentOpenApiUrls {
+  proxyUrl: string
+  gatewayPath: string
+  whoamiUrl: string
+}
+
+export function buildAgentOpenApiUrls(origin?: string): AgentOpenApiUrls {
+  const cleanOrigin = (origin ?? '').trim().replace(/\/+$/, '')
+  return {
+    proxyUrl: `${cleanOrigin}/api/agent/v1/openapi.json?basePath=/api`,
+    gatewayPath: '/agent/v1/openapi.json',
+    whoamiUrl: `${cleanOrigin}/api/agent/v1/whoami`
+  }
+}
+
+export function buildAgentCurlExample(origin?: string, authMode: 'x-api-key' | 'bearer' = 'x-api-key'): string {
+  const { whoamiUrl } = buildAgentOpenApiUrls(origin)
+  const header = authMode === 'bearer' ? 'Authorization: Bearer lex_mk_YOUR_API_KEY' : 'X-API-Key: lex_mk_YOUR_API_KEY'
+  return `curl -sS "${whoamiUrl}" \\\n  -H "${header}" \\\n  -H "Accept: application/json"`
+}
+
+export function buildAgentPythonExample(origin?: string): string {
+  const { whoamiUrl } = buildAgentOpenApiUrls(origin)
+  return [
+    'import os',
+    'import requests',
+    '',
+    `WHOAMI_URL = "${whoamiUrl}"`,
+    'API_KEY = os.environ["LEX_API_KEY"]',
+    '',
+    'resp = requests.get(',
+    '    WHOAMI_URL,',
+    '    headers={"X-API-Key": API_KEY, "Accept": "application/json"},',
+    '    timeout=10,',
+    ')',
+    'resp.raise_for_status()',
+    'print(resp.json())'
+  ].join('\n')
+}
+
+export interface GrantedPermissionSummaryItem {
+  key: string
+  label: string
+  verbs: ApiKeyActionVerb[]
+}
+
+export interface GrantedPermissionSummary {
+  totalModules: number
+  grantedModules: number
+  viewCount: number
+  editCount: number
+  items: GrantedPermissionSummaryItem[]
+}
+
+export function summarizeGrantedPermissions(matrix?: ActionPermissionMatrix): GrantedPermissionSummary {
+  const normalized = normalizeActionPermissions(matrix ?? {})
+  const items: GrantedPermissionSummaryItem[] = []
+  let viewCount = 0
+  let editCount = 0
+
+  for (const def of ALL_ACTION_PERMISSIONS) {
+    const verbs = normalized[def.key] ?? []
+    if (verbs.length > 0) {
+      items.push({ key: def.key, label: def.label, verbs })
+      if (verbs.includes('VIEW')) viewCount += 1
+      if (verbs.includes('EDIT')) editCount += 1
+    }
+  }
+
+  return {
+    totalModules: ALL_ACTION_PERMISSIONS.length,
+    grantedModules: items.length,
+    viewCount,
+    editCount,
+    items
+  }
 }

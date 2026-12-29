@@ -67,6 +67,8 @@ public class AuthProvider {
 		// Cregis verifies these two webhooks with its own signature and source IP.
 		DEFAULT_SKIP_URL.add("/trade-payment/paymentApi/callbackLog/recharge");
 		DEFAULT_SKIP_URL.add("/trade-payment/paymentApi/callbackLog/withdrawal");
+		// Public read-only OpenAPI 3.1.0 schema for ChatGPT Custom GPT Actions & AI Agents.
+		DEFAULT_SKIP_URL.add("/agent/v1/openapi.json");
 	}
 
 	/**

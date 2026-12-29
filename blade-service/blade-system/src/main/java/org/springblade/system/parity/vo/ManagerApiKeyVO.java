@@ -27,6 +27,7 @@ public class ManagerApiKeyVO {
 	private List<String> ipWhitelist;
 	private String webhookUrl;
 	private String createdBy;
+	private String createdById;
 	private String createdAt;
 	private String updatedAt;
 }

@@ -206,6 +206,313 @@ test('apiKeys: validates CIDR IP whitelist, wildcard scopes, webhook URLs, and a
   assert.deepEqual(normalized.security, [])
 })
 
+test('apiKeys: Manager defaults allowTradeRequest=true, treats blank symbolGroupScope as *, and enforces restrictSpecificAccounts', () => {
+  assert.equal(apiKeyModel.DEFAULT_MANAGER_ALLOW_TRADE_REQUEST, true)
+  assert.equal(apiKeyModel.normalizeManagerSymbolGroupScope(undefined), '*')
+  assert.equal(apiKeyModel.normalizeManagerSymbolGroupScope(''), '*')
+  assert.equal(apiKeyModel.normalizeManagerSymbolGroupScope('   '), '*')
+  assert.equal(apiKeyModel.normalizeManagerSymbolGroupScope(' Forex/* '), 'Forex/*')
+
+  const baseManager = {
+    name: 'Agent Read Key',
+    type: 'MANAGER',
+    status: 'ENABLED',
+    accountGroupScope: 'Real/*',
+    allowTradeRequest: apiKeyModel.DEFAULT_MANAGER_ALLOW_TRADE_REQUEST,
+    restrictSpecificAccounts: false,
+    symbolGroupScope: '',
+    actionPermissions: apiKeyModel.createDefaultActionPermissions(),
+    ipWhitelist: ['203.0.113.10/32'],
+    webhookUrl: 'https://hooks.partner.io/lex'
+  }
+  assert.equal(apiKeyModel.validateManagerApiKeyPayload(baseManager).valid, true)
+  assert.equal(apiKeyModel.validateManagerApiKeyPayload({ ...baseManager, symbolGroupScope: undefined }).valid, true)
+  assert.equal(apiKeyModel.validateManagerApiKeyPayload({ ...baseManager, symbolGroupScope: '!!Forex/*' }).valid, false)
+
+  // restrictSpecificAccounts requires at least one non-excluded account ID
+  assert.equal(
+    apiKeyModel.validateManagerApiKeyPayload({
+      ...baseManager,
+      restrictSpecificAccounts: true,
+      allowedAccountIds: ''
+    }).valid,
+    false
+  )
+  assert.equal(
+    apiKeyModel.validateManagerApiKeyPayload({
+      ...baseManager,
+      restrictSpecificAccounts: true,
+      allowedAccountIds: '100001',
+      excludedAccountIds: '100001'
+    }).valid,
+    false
+  )
+  assert.equal(
+    apiKeyModel.validateManagerApiKeyPayload({
+      ...baseManager,
+      restrictSpecificAccounts: true,
+      allowedAccountIds: '100001,100002',
+      excludedAccountIds: '100001'
+    }).valid,
+    true
+  )
+})
+
+test('apiKeys: validates TRADING payload (defaultAccountGroup incl. Contest/Prop/subfolders, validAccountIds, instructions, orderTypes, allowCreateAccount)', () => {
+  // validAccountIds helper
+  assert.equal(apiKeyModel.validAccountIds(''), true)
+  assert.equal(apiKeyModel.validAccountIds(undefined), true)
+  assert.equal(apiKeyModel.validAccountIds('100001, 9223372036854775807'), true)
+  assert.equal(apiKeyModel.validAccountIds('0'), false)
+  assert.equal(apiKeyModel.validAccountIds('-100'), false)
+  assert.equal(apiKeyModel.validAccountIds('012345'), false)
+  assert.equal(apiKeyModel.validAccountIds('9223372036854775808'), false)
+  assert.equal(apiKeyModel.validAccountIds('100001,'), false)
+  assert.equal(apiKeyModel.validAccountIds('abc'), false)
+
+  const baseTrading = {
+    name: 'Quant Execution Key',
+    type: 'TRADING',
+    status: 'ENABLED',
+    defaultAccountGroup: 'Real/Standard',
+    accountGroupScope: 'Real/*',
+    allowedAccountIds: '100001,100002',
+    excludedAccountIds: '100099',
+    tradeInstructions: ['OPEN', 'CLOSE', 'CLOSE_BY', 'CLOSE_PARTIAL'],
+    orderTypes: ['BUY', 'SELL', 'BUYLIMIT'],
+    allowCreateAccount: false,
+    ipWhitelist: [],
+    webhookUrl: ''
+  }
+
+  // Valid defaultAccountGroup paths including Contest/, Prop/, and nested subfolders
+  for (const validGroup of [
+    'Demo/Standard',
+    'Real/VIP',
+    'Contest/Spring2026',
+    'Prop/Challenge/Phase1',
+    'Real/EU/Institutional/Raw-USD'
+  ]) {
+    assert.equal(apiKeyModel.isValidDefaultAccountGroup(validGroup), true, `expected valid: ${validGroup}`)
+    assert.equal(
+      apiKeyModel.validateManagerApiKeyPayload({ ...baseTrading, defaultAccountGroup: validGroup }).valid,
+      true,
+      `expected payload valid for group: ${validGroup}`
+    )
+  }
+
+  // Invalid defaultAccountGroup paths
+  for (const invalidGroup of ['', 'Real', 'Demo/*', 'Unknown/Std', 'Real/', 'Real/../Demo', 'Real/./Std', 'Real/a,b', 'Prop/foo?bar']) {
+    assert.equal(apiKeyModel.isValidDefaultAccountGroup(invalidGroup), false, `expected invalid: ${invalidGroup}`)
+    assert.equal(
+      apiKeyModel.validateManagerApiKeyPayload({ ...baseTrading, defaultAccountGroup: invalidGroup }).valid,
+      false,
+      `expected payload invalid for group: ${invalidGroup}`
+    )
+  }
+
+  // Invalid account IDs rejected on TRADING payload
+  assert.equal(apiKeyModel.validateManagerApiKeyPayload({ ...baseTrading, allowedAccountIds: '0,100' }).valid, false)
+  assert.equal(apiKeyModel.validateManagerApiKeyPayload({ ...baseTrading, excludedAccountIds: 'not-id' }).valid, false)
+
+  // tradeInstructions & orderTypes validation
+  assert.equal(apiKeyModel.validateManagerApiKeyPayload({ ...baseTrading, tradeInstructions: [], orderTypes: [] }).valid, true)
+  assert.equal(
+    apiKeyModel.validateManagerApiKeyPayload({
+      ...baseTrading,
+      tradeInstructions: [...apiKeyModel.TRADE_INSTRUCTIONS],
+      orderTypes: [...apiKeyModel.ORDER_TYPES]
+    }).valid,
+    true
+  )
+  assert.equal(
+    apiKeyModel.validateManagerApiKeyPayload({ ...baseTrading, tradeInstructions: ['OPEN', 'INVALID_OP'] }).valid,
+    false
+  )
+  assert.equal(
+    apiKeyModel.validateManagerApiKeyPayload({ ...baseTrading, orderTypes: ['BUY', 'MARKET_UNKNOWN'] }).valid,
+    false
+  )
+
+  // allowCreateAccount requires accountGroupScope
+  assert.equal(
+    apiKeyModel.validateManagerApiKeyPayload({ ...baseTrading, allowCreateAccount: true, accountGroupScope: '' }).valid,
+    false
+  )
+  assert.equal(
+    apiKeyModel.validateManagerApiKeyPayload({ ...baseTrading, allowCreateAccount: false, accountGroupScope: '' }).valid,
+    true
+  )
+  assert.equal(
+    apiKeyModel.validateManagerApiKeyPayload({ ...baseTrading, allowCreateAccount: true, accountGroupScope: 'Demo/*' }).valid,
+    true
+  )
+})
+
+test('apiKeys: column visibility, creator formatting, and Agent integration helpers', () => {
+  assert.equal(apiKeyModel.formatCreatorDisplay('Alice', '10086'), 'Alice（10086）')
+  assert.equal(apiKeyModel.formatCreatorDisplay('Alice', undefined), 'Alice')
+  assert.equal(apiKeyModel.formatCreatorDisplay(undefined, '10086'), '10086')
+  assert.equal(apiKeyModel.formatCreatorDisplay('', ''), '-')
+  assert.equal(apiKeyModel.formatTradeInstructionLabel('CANCEL_PENDING'), 'CANCEL PENDING')
+
+  const managerCols = apiKeyModel.getToggleableColumnOptions('MANAGER').map((col) => col.key)
+  assert.ok(managerCols.includes('allowTradeRequest'))
+  assert.ok(managerCols.includes('updatedAt'))
+  assert.ok(managerCols.includes('createdBy'))
+  assert.ok(!managerCols.includes('tradeInstructions'))
+  assert.ok(!managerCols.includes('orderTypes'))
+
+  const tradingCols = apiKeyModel.getToggleableColumnOptions('TRADING').map((col) => col.key)
+  assert.ok(tradingCols.includes('allowedAccountIds'))
+  assert.ok(tradingCols.includes('excludedAccountIds'))
+  assert.ok(tradingCols.includes('tradeInstructions'))
+  assert.ok(tradingCols.includes('orderTypes'))
+  assert.ok(tradingCols.includes('allowTradeRequest'))
+  assert.ok(tradingCols.includes('updatedAt'))
+
+  const defaults = apiKeyModel.getDefaultVisibleColumnKeys('MANAGER')
+  const withoutUpdated = apiKeyModel.toggleVisibleColumnKey(defaults, 'updatedAt', false)
+  assert.ok(!withoutUpdated.includes('updatedAt'))
+  const restored = apiKeyModel.toggleVisibleColumnKey(withoutUpdated, 'updatedAt', true)
+  assert.ok(restored.includes('updatedAt'))
+
+  // Agent OpenAPI URL & code snippet builders
+  const urls = apiKeyModel.buildAgentOpenApiUrls('https://crm.lex.example/')
+  assert.equal(urls.proxyUrl, 'https://crm.lex.example/api/agent/v1/openapi.json?basePath=/api')
+  assert.equal(urls.gatewayPath, '/agent/v1/openapi.json')
+  assert.equal(urls.whoamiUrl, 'https://crm.lex.example/api/agent/v1/whoami')
+
+  const curlKey = apiKeyModel.buildAgentCurlExample('https://crm.lex.example', 'x-api-key')
+  assert.match(curlKey, /X-API-Key: lex_mk_YOUR_API_KEY/)
+  assert.match(curlKey, /\/api\/agent\/v1\/whoami/)
+
+  const curlBearer = apiKeyModel.buildAgentCurlExample('https://crm.lex.example', 'bearer')
+  assert.match(curlBearer, /Authorization: Bearer lex_mk_YOUR_API_KEY/)
+
+  const py = apiKeyModel.buildAgentPythonExample('https://crm.lex.example')
+  assert.match(py, /os\.environ\["LEX_API_KEY"\]/)
+  assert.match(py, /https:\/\/crm\.lex\.example\/api\/agent\/v1\/whoami/)
+
+  const summary = apiKeyModel.summarizeGrantedPermissions({
+    customer: ['VIEW', 'EDIT'],
+    funding: ['VIEW', 'EDIT'],
+    security: []
+  })
+  assert.equal(summary.totalModules, 18)
+  assert.equal(summary.grantedModules, 2)
+  assert.equal(summary.viewCount, 2)
+  assert.equal(summary.editCount, 1)
+})
+
+test('apiKeys service: webhook test endpoint & agent whoami probe send X-API-Key without Blade-Auth', async () => {
+  const httpCalls = []
+  const mockHttp = {
+    wave3Get: async (url, params) => {
+      httpCalls.push(['GET', url, params])
+      return { success: true, data: {} }
+    },
+    wave3Mutate: async (url, method, data) => {
+      httpCalls.push([method, url, data])
+      return { success: true, data: { delivered: true, httpStatus: 200, latencyMs: 42 } }
+    }
+  }
+
+  const servicePath = path.resolve(__dirname, '..', 'src/services/api/settings/apiKeys.ts')
+  const source = fs.readFileSync(servicePath, 'utf8')
+  const { outputText } = ts.transpileModule(source, {
+    fileName: servicePath,
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true
+    }
+  })
+  const mod = { exports: {} }
+  const customRequire = (specifier) => {
+    if (specifier === '@/services/api/security/http') return mockHttp
+    if (specifier === '@/pages/admin/settings/apiKeys/model') return apiKeyModel
+    return require(specifier)
+  }
+  new Function('exports', 'require', 'module', outputText)(mod.exports, customRequire, mod)
+  const apiKeysService = mod.exports
+
+  assert.equal(
+    apiKeysService.getAgentOpenApiUrl('https://crm.lex.example'),
+    'https://crm.lex.example/api/agent/v1/openapi.json?basePath=/api'
+  )
+
+  const webhookRes = await apiKeysService.testManagerApiKeyWebhook('19001')
+  assert.equal(webhookRes.success, true)
+  assert.deepEqual(httpCalls[0], ['POST', '/api/blade-system/manager-api-key/test-webhook', { id: '19001' }])
+
+  const originalFetch = global.fetch
+  const fetchCalls = []
+  try {
+    // Empty key fails closed without calling fetch
+    global.fetch = async () => {
+      throw new Error('fetch should not be called for empty key')
+    }
+    const emptyRes = await apiKeysService.probeAgentWhoami('   ')
+    assert.equal(emptyRes.success, false)
+    assert.equal(emptyRes.status, 400)
+
+    // 200 OK with X-API-Key only (no Blade-Auth / Authorization)
+    global.fetch = async (url, init) => {
+      fetchCalls.push([url, init])
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            code: 200,
+            success: true,
+            data: {
+              keyId: '19001',
+              name: 'GPT Key',
+              keyType: 'MANAGER',
+              status: 'ENABLED',
+              allowTradeRequest: true
+            }
+          })
+      }
+    }
+    const okRes = await apiKeysService.probeAgentWhoami('lex_mk_sample_probe_key')
+    assert.equal(okRes.success, true)
+    assert.equal(okRes.status, 200)
+    assert.equal(okRes.data.keyId, '19001')
+    assert.equal(fetchCalls[0][0], '/api/agent/v1/whoami')
+    assert.equal(fetchCalls[0][1].credentials, 'omit')
+    assert.equal(fetchCalls[0][1].headers['X-API-Key'], 'lex_mk_sample_probe_key')
+    assert.equal(fetchCalls[0][1].headers['Blade-Auth'], undefined)
+    assert.equal(fetchCalls[0][1].headers['Authorization'], undefined)
+
+    // 403 disabled key returns exact message without throwing
+    global.fetch = async () => ({
+      ok: false,
+      status: 403,
+      text: async () => JSON.stringify({ code: 403, msg: '权限不足：API Key 已禁用', data: null })
+    })
+    const forbiddenRes = await apiKeysService.probeAgentWhoami('lex_mk_disabled_key')
+    assert.equal(forbiddenRes.success, false)
+    assert.equal(forbiddenRes.status, 403)
+    assert.equal(forbiddenRes.message, '权限不足：API Key 已禁用')
+
+    // 401 invalid key returns exact message without throwing
+    global.fetch = async () => ({
+      ok: false,
+      status: 401,
+      text: async () => JSON.stringify({ code: 401, msg: '无效的 API Key', data: null })
+    })
+    const invalidRes = await apiKeysService.probeAgentWhoami('lex_mk_bad')
+    assert.equal(invalidRes.success, false)
+    assert.equal(invalidRes.status, 401)
+    assert.equal(invalidRes.message, '无效的 API Key')
+  } finally {
+    global.fetch = originalFetch
+  }
+})
+
 // ============================================================
 // 4. V2.1.0 Brand Settings Validation & Theme CSS Generation
 // ============================================================

@@ -1,12 +1,11 @@
 package org.springblade.system.parity.support;
 
+import org.springblade.common.apikey.ApiKeyCidrMatcher;
+import org.springblade.common.apikey.ApiKeyRedisKeys;
 import org.springblade.core.tool.utils.StringUtil;
 import org.springblade.system.parity.dto.ManagerApiKeyRequest;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -42,7 +41,6 @@ public final class ManagerApiKeyValidator {
 	);
 
 	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-	private static final Pattern STRICT_PREFIX_PATTERN = Pattern.compile("^(?:0|[1-9]\\d?)$");
 	private static final Pattern LOOPBACK_IP_PATTERN = Pattern.compile("^127\\.\\d+\\.\\d+\\.\\d+$");
 	private static final Pattern LINK_LOCAL_IP_PATTERN = Pattern.compile("^169\\.254\\.\\d+\\.\\d+$");
 
@@ -56,17 +54,7 @@ public final class ManagerApiKeyValidator {
 	}
 
 	public static String sha256Hex(String secret) {
-		try {
-			MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			byte[] hashed = digest.digest(secret.getBytes(StandardCharsets.UTF_8));
-			StringBuilder hex = new StringBuilder(hashed.length * 2);
-			for (byte b : hashed) {
-				hex.append(String.format("%02x", b));
-			}
-			return hex.toString();
-		} catch (NoSuchAlgorithmException ex) {
-			throw new IllegalStateException("SHA-256 algorithm unavailable", ex);
-		}
+		return ApiKeyRedisKeys.sha256Hex(secret);
 	}
 
 	public static String maskSecret(String secret) {
@@ -123,25 +111,23 @@ public final class ManagerApiKeyValidator {
 	}
 
 	public static boolean isValidCidrOrIpv4(String entry) {
-		if (entry == null || entry.trim().isEmpty()) {
+		return ApiKeyCidrMatcher.isValidCidrOrIpv4(entry);
+	}
+
+	public static boolean isValidGroupPath(String group) {
+		if (group == null) {
 			return false;
 		}
-		String trimmed = entry.trim();
-		if (trimmed.contains("/")) {
-			String[] parts = trimmed.split("/", -1);
-			if (parts.length != 2) {
-				return false;
-			}
-			if (FirewallRuleValidator.parseIpv4ToUnsignedLong(parts[0]) == null) {
-				return false;
-			}
-			if (!STRICT_PREFIX_PATTERN.matcher(parts[1]).matches()) {
-				return false;
-			}
-			int prefix = Integer.parseInt(parts[1]);
-			return prefix >= 0 && prefix <= 32;
+		String trimmed = group.trim();
+		if (trimmed.isEmpty() || trimmed.length() > WILDCARD_MAX_LENGTH || !GROUP_PATH.matcher(trimmed).matches()) {
+			return false;
 		}
-		return FirewallRuleValidator.parseIpv4ToUnsignedLong(trimmed) != null;
+		for (String part : trimmed.split("/", -1)) {
+			if (part.isBlank() || ".".equals(part) || "..".equals(part)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public static String validateWildcardExpression(String expression, String label) {
@@ -246,9 +232,7 @@ public final class ManagerApiKeyValidator {
 	}
 
 	private static String validateTrading(ManagerApiKeyRequest request) {
-		String group = request.getDefaultAccountGroup();
-		if (group == null || group.length() > WILDCARD_MAX_LENGTH || !GROUP_PATH.matcher(group.trim()).matches()
-			|| List.of(group.split("/")).stream().anyMatch(part -> part.isBlank() || ".".equals(part) || "..".equals(part))) {
+		if (!isValidGroupPath(request.getDefaultAccountGroup())) {
 			return "请选择一个有效的默认账户组，不支持通配符";
 		}
 		if (Boolean.TRUE.equals(request.getAllowCreateAccount()) && StringUtil.isBlank(request.getAccountGroupScope())) {
@@ -294,7 +278,14 @@ public final class ManagerApiKeyValidator {
 				return error;
 			}
 		}
-		String error = trading ? validateTrading(request) : validateWildcardExpression(request.getSymbolGroupScope(), "品种组数据权限");
+		String error;
+		if (trading) {
+			error = validateTrading(request);
+		} else if (StringUtil.isNotBlank(request.getSymbolGroupScope())) {
+			error = validateWildcardExpression(request.getSymbolGroupScope(), "品种组数据权限");
+		} else {
+			error = null;
+		}
 		if (error != null) {
 			return error;
 		}

@@ -77,26 +77,29 @@ public class GlobalRequestLogFilter implements GlobalFilter, Ordered {
 		// 日志参数
 		List<Object> beforeReqArgs = new ArrayList<>();
 		beforeReqLog.append("\n\n================ Gateway Request Start  ================\n");
-		// 打印路由
+		// 路由
 		beforeReqLog.append("===> {}: {}\n");
 		// 参数
 		String requestMethod = request.getMethod().name();
 		beforeReqArgs.add(requestMethod);
 		beforeReqArgs.add(requestUrl);
 
-		// 打印请求头
+		// 请求头
 		HttpHeaders headers = request.getHeaders();
 		headers.forEach((headerName, headerValue) -> {
 			beforeReqLog.append("===Headers===  {}: {}\n");
 			beforeReqArgs.add(headerName);
-			if (AuthProvider.AUTH_KEY.toLowerCase().equals(headerName)) {
-				String value = headerValue.get(0);
+			if (AuthProvider.AUTH_KEY.equalsIgnoreCase(headerName)) {
+				String value = headerValue.isEmpty() ? null : headerValue.get(0);
 				String token = JwtUtil.getToken(value);
-				Claims claims = JwtUtil.parseJWT(token);
+				Claims claims = token == null ? null : JwtUtil.parseJWT(token);
 				beforeReqArgs.add((claims == null) ? "" : claims.toString());
 				beforeReqLog.append("===Headers===  {}: {}\n");
 				beforeReqArgs.add(headerName.concat("-original"));
 				beforeReqArgs.add(headerValue.toArray());
+			} else if (RequestProvider.API_KEY_HEADER.equalsIgnoreCase(headerName)
+				|| HttpHeaders.AUTHORIZATION.equalsIgnoreCase(headerName)) {
+				beforeReqArgs.add(RequestProvider.redactHeaderValues(headerName, headerValue).toArray());
 			} else {
 				beforeReqArgs.add(headerValue.toArray());
 			}

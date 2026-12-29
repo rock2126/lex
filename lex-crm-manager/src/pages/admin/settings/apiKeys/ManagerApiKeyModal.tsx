@@ -1,5 +1,22 @@
 import { CopyOutlined, KeyOutlined, LockOutlined } from '@ant-design/icons'
-import { Alert, Button, Checkbox, Col, Divider, Form, Input, message, Modal, Row, Space, Switch, Tag, Typography } from 'antd'
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Col,
+  Descriptions,
+  Divider,
+  Form,
+  Input,
+  message,
+  Modal,
+  Row,
+  Select,
+  Space,
+  Switch,
+  Tag,
+  Typography
+} from 'antd'
 import React, { useEffect, useState } from 'react'
 
 import { WildcardCascader, type WildcardTreeNode } from '@/components/Admin/WildcardCascader'
@@ -11,10 +28,15 @@ import {
   API_KEY_REMARK_MAX_LENGTH,
   type ApiKeyActionVerb,
   createDefaultActionPermissions,
+  DEFAULT_MANAGER_ALLOW_TRADE_REQUEST,
+  DEFAULT_SYMBOL_GROUP_SCOPE,
+  formatCreatorDisplay,
+  formatTradeInstructionLabel,
   type ManagerApiKeyPayload,
   type ManagerApiKeyRecord,
   type ManagerApiKeyType,
   normalizeActionPermissions,
+  normalizeManagerSymbolGroupScope,
   ORDER_TYPES,
   parseIpWhitelistInput,
   READ_ONLY_ACTION_PERMISSIONS,
@@ -49,10 +71,15 @@ interface ManagerApiKeyFormValues extends TradingPermissions {
   restrictSpecificAccounts: boolean
   allowedAccountIds?: string
   excludedAccountIds?: string
-  symbolGroupScope: string
+  symbolGroupScope?: string
   ipWhitelistText: string
   webhookUrl?: string
 }
+
+const KEY_TYPE_OPTIONS: { value: ManagerApiKeyType; label: string }[] = [
+  { value: 'MANAGER', label: 'Manager' },
+  { value: 'TRADING', label: 'Trading' }
+]
 
 export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
   open,
@@ -65,16 +92,22 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
   onSubmit
 }) => {
   const [form] = Form.useForm<ManagerApiKeyFormValues>()
+  const [selectedType, setSelectedType] = useState<ManagerApiKeyType>(editingRecord?.type ?? keyType)
   const [actionPermissions, setActionPermissions] = useState<ActionPermissionMatrix>(createDefaultActionPermissions)
 
-  const isTrading = (editingRecord?.type ?? keyType) === 'TRADING'
+  const activeType: ManagerApiKeyType = editingRecord ? editingRecord.type : selectedType
+  const isTrading = activeType === 'TRADING'
   const typeLabel = isTrading ? 'Trading' : 'Manager'
   const restrictSpecificAccounts = Form.useWatch('restrictSpecificAccounts', form) ?? false
 
   useEffect(() => {
     if (!open) return
+    const initialType: ManagerApiKeyType = editingRecord?.type ?? keyType
+    setSelectedType(initialType)
     const manager = editingRecord?.type === 'MANAGER' ? editingRecord : null
     const trading = editingRecord?.type === 'TRADING' ? editingRecord : null
+    const initialIsTrading = initialType === 'TRADING'
+
     form.setFieldsValue({
       name: editingRecord?.name ?? '',
       statusEnabled: !editingRecord || editingRecord.status === 'ENABLED',
@@ -83,17 +116,36 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
       tradeInstructions: trading?.tradeInstructions ?? [],
       orderTypes: trading?.orderTypes ?? [],
       allowCreateAccount: trading?.allowCreateAccount ?? false,
-      accountGroupScope: editingRecord?.accountGroupScope ?? (isTrading ? '' : '*'),
-      allowTradeRequest: manager?.allowTradeRequest ?? false,
+      accountGroupScope: editingRecord?.accountGroupScope ?? (initialIsTrading ? '' : '*'),
+      allowTradeRequest: manager ? manager.allowTradeRequest : DEFAULT_MANAGER_ALLOW_TRADE_REQUEST,
       restrictSpecificAccounts: manager?.restrictSpecificAccounts ?? false,
       allowedAccountIds: editingRecord?.allowedAccountIds ?? '',
       excludedAccountIds: editingRecord?.excludedAccountIds ?? '',
-      symbolGroupScope: manager?.symbolGroupScope ?? '*',
+      symbolGroupScope: manager ? normalizeManagerSymbolGroupScope(manager.symbolGroupScope) : DEFAULT_SYMBOL_GROUP_SCOPE,
       ipWhitelistText: (editingRecord?.ipWhitelist ?? []).join('\n'),
       webhookUrl: editingRecord?.webhookUrl ?? ''
     })
     setActionPermissions(manager ? normalizeActionPermissions(manager.actionPermissions ?? {}) : createDefaultActionPermissions())
-  }, [open, editingRecord, form, isTrading])
+  }, [open, editingRecord, form, keyType])
+
+  const handleCreateTypeChange = (nextType: ManagerApiKeyType) => {
+    if (editingRecord || nextType === selectedType) return
+    setSelectedType(nextType)
+    const currentAccountScope = form.getFieldValue('accountGroupScope') as string | undefined
+    const currentSymbolScope = form.getFieldValue('symbolGroupScope') as string | undefined
+    const currentAllowTrade = form.getFieldValue('allowTradeRequest') as boolean | undefined
+    if (nextType === 'MANAGER') {
+      form.setFieldsValue({
+        accountGroupScope: currentAccountScope?.trim() ? currentAccountScope : '*',
+        symbolGroupScope: normalizeManagerSymbolGroupScope(currentSymbolScope),
+        allowTradeRequest: currentAllowTrade ?? DEFAULT_MANAGER_ALLOW_TRADE_REQUEST
+      })
+    } else if (currentAccountScope === '*') {
+      form.setFieldsValue({
+        accountGroupScope: ''
+      })
+    }
+  }
 
   const handlePermissionToggle = (moduleKey: string, verbs: ApiKeyActionVerb[]) => {
     setActionPermissions((prev) =>
@@ -131,17 +183,17 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
       ? {
           ...settings,
           type: 'TRADING',
-          defaultAccountGroup: values.defaultAccountGroup.trim(),
-          tradeInstructions: values.tradeInstructions,
-          orderTypes: values.orderTypes,
-          allowCreateAccount: values.allowCreateAccount
+          defaultAccountGroup: (values.defaultAccountGroup || '').trim(),
+          tradeInstructions: values.tradeInstructions ?? [],
+          orderTypes: values.orderTypes ?? [],
+          allowCreateAccount: Boolean(values.allowCreateAccount)
         }
       : {
           ...settings,
           type: 'MANAGER',
           allowTradeRequest: Boolean(values.allowTradeRequest),
           restrictSpecificAccounts: Boolean(values.restrictSpecificAccounts),
-          symbolGroupScope: values.symbolGroupScope.trim(),
+          symbolGroupScope: normalizeManagerSymbolGroupScope(values.symbolGroupScope),
           actionPermissions: normalizeActionPermissions(actionPermissions)
         }
 
@@ -163,7 +215,7 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
           <span>
             {editingRecord ? '编辑' : '新增'} API KEY - {typeLabel}
           </span>
-          <Tag color="blue">{typeLabel}</Tag>
+          <Tag color={isTrading ? 'purple' : 'blue'}>{typeLabel}</Tag>
         </Space>
       }
       okText={editingRecord ? '保存配置' : '创建并生成密钥'}
@@ -201,8 +253,16 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
             </Form.Item>
           </Col>
           <Col span={6}>
-            <Form.Item label="类型">
-              <Input value={typeLabel} disabled />
+            <Form.Item
+              label={editingRecord ? '类型（不可修改）' : '类型'}
+              tooltip={editingRecord ? '创建后类型不可更改' : '创建时可直接切换 Manager 或 Trading'}
+            >
+              <Select<ManagerApiKeyType>
+                value={activeType}
+                disabled={Boolean(editingRecord)}
+                options={KEY_TYPE_OPTIONS}
+                onChange={handleCreateTypeChange}
+              />
             </Form.Item>
           </Col>
           <Col span={editingRecord ? 24 : 4}>
@@ -224,8 +284,8 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
         {isTrading && (
           <Form.Item
             name="defaultAccountGroup"
-            label="默认账户组"
-            extra="仅提供实时行情和历史报价，不授予连接账户、交易或开户权限。"
+            label="默认账户组（仅行情）"
+            extra="仅提供实时行情和历史报价，支持 Real / Demo / Contest / Prop 及子目录；不授予连接账户、交易或开户权限。"
             rules={[
               { required: true, message: '请选择默认账户组' },
               {
@@ -287,7 +347,7 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
           {(isTrading || restrictSpecificAccounts) && (
             <Col span={12}>
               <Form.Item
-                label={isTrading ? '额外允许的交易账户 ID（逗号分隔）' : '允许访问的交易账户 ID（逗号分隔）'}
+                label={isTrading ? '交易账户（ID）（额外允许，逗号分隔）' : '允许访问的交易账户 ID（逗号分隔）'}
                 name="allowedAccountIds"
                 rules={[{ required: !isTrading, message: '勾选“仅允许访问指定的账户”后必须填写账户 ID' }]}
               >
@@ -296,7 +356,7 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
             </Col>
           )}
           <Col span={isTrading || restrictSpecificAccounts ? 12 : 24}>
-            <Form.Item label="排除交易账户 ID（可选，逗号分隔）" name="excludedAccountIds" extra="排除规则优先于账户组和允许列表">
+            <Form.Item label="排除账户（ID）（可选，逗号分隔）" name="excludedAccountIds" extra="排除规则优先于账户组和允许列表">
               <Input placeholder="例如：100099" />
             </Form.Item>
           </Col>
@@ -304,11 +364,11 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
 
         {isTrading ? (
           <>
-            <Divider orientation="left">API 权限</Divider>
+            <Divider orientation="left">Trading 交易能力</Divider>
             <Form.Item label="交易指令" name="tradeInstructions" extra="未选择指令或订单类型时，禁止交易。全选表示不限。">
-              <Checkbox.Group options={TRADE_INSTRUCTIONS.map((value) => ({ value, label: value.replace(/_/g, ' ') }))} />
+              <Checkbox.Group options={TRADE_INSTRUCTIONS.map((value) => ({ value, label: formatTradeInstructionLabel(value) }))} />
             </Form.Item>
-            <Form.Item label="订单类型" name="orderTypes">
+            <Form.Item label="订单类型" name="orderTypes" extra="支持市价单与挂单类型多选。">
               <Checkbox.Group options={[...ORDER_TYPES]} />
             </Form.Item>
             <Form.Item name="allowCreateAccount" valuePropName="checked">
@@ -318,25 +378,25 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
         ) : (
           <>
             <Form.Item
-              label="品种组范围"
+              label="品种组范围（可选）"
               name="symbolGroupScope"
               rules={[
-                { required: true, message: '请配置品种组表达式' },
                 {
-                  validator: async (_, val: string) => {
-                    const check = validateApiKeyScopeExpression(val || '', '品种组')
+                  validator: async (_, val?: string) => {
+                    if (!val?.trim()) return
+                    const check = validateApiKeyScopeExpression(val, '品种组')
                     if (!check.valid) throw new Error(check.message)
                   }
                 }
               ]}
-              extra="支持级联多选与通配符（例如 Forex/*, Metals/*）"
+              extra="可选，留空自动按 *（全部品种组）处理；支持级联多选与通配符（例如 Forex/*, Metals/*）"
             >
               <WildcardCascader
                 treeData={symbolGroupTree}
                 multiple
                 showPreviewButton
                 previewModalTitle="浏览生效品种"
-                placeholder="选择或输入品种通配符表达式，如 Forex/*, Metals/*"
+                placeholder="默认 *（留空即匹配全部品种），如 Forex/*, Metals/*"
               />
             </Form.Item>
 
@@ -432,8 +492,9 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
         </Form.Item>
 
         <Form.Item
-          label="Webhooks（POST 回调 URL）"
+          label="Webhooks（可选，POST 回调 URL）"
           name="webhookUrl"
+          extra="可选，用于事件回调推送，支持保存后测试连通；须使用公网地址，回调请求携带 HMAC-SHA256 签名。"
           rules={[
             {
               validator: async (_, val: string) => {
@@ -445,6 +506,22 @@ export const ManagerApiKeyModal: React.FC<ManagerApiKeyModalProps> = ({
         >
           <Input placeholder="https://example.com/webhooks/lex" allowClear />
         </Form.Item>
+
+        {editingRecord && (
+          <>
+            <Divider orientation="left">记录元信息（只读）</Divider>
+            <Descriptions bordered size="small" column={2}>
+              <Descriptions.Item label="创建时间">{editingRecord.createdAt || '-'}</Descriptions.Item>
+              <Descriptions.Item label="创建人">
+                {formatCreatorDisplay(editingRecord.createdBy, editingRecord.createdById)}
+              </Descriptions.Item>
+              <Descriptions.Item label="更新时间">{editingRecord.updatedAt || '-'}</Descriptions.Item>
+              <Descriptions.Item label="密钥掩码">
+                {editingRecord.maskedKey ? <Text code>{editingRecord.maskedKey}</Text> : '-'}
+              </Descriptions.Item>
+            </Descriptions>
+          </>
+        )}
       </Form>
     </Modal>
   )
@@ -513,7 +590,7 @@ export const OneTimeSecretModal: React.FC<OneTimeSecretModalProps> = ({ open, ke
           <Text type="secondary">名称：</Text>
           <Text strong>{keyName}</Text>
         </div>
-        <Input.Password value={secretValue || ''} readOnly autoComplete="off" />
+        <Input.Password value={secretValue || ''} readOnly autoComplete="new-password" data-lpignore="true" />
       </Space>
     </Modal>
   )

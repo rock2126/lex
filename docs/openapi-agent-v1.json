@@ -1,0 +1,2010 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LEX Trading & CRM Agent API",
+    "version": "1.0.0",
+    "description": "Scoped REST API for ChatGPT Custom GPT Actions and AI Agents on the LEX platform. Authenticate with a Manager API Key (lex_mk_*) or Trading API Key (lex_tk_*) via Authorization: Bearer <key> or X-API-Key: <key>. Call GET /agent/v1/whoami first to inspect active scopes, permissions, and trade capabilities."
+  },
+  "servers": [
+    {
+      "url": "https://api.example.com/api",
+      "description": "LEX API Gateway"
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    },
+    {
+      "ApiKeyHeader": []
+    }
+  ],
+  "paths": {
+    "/agent/v1/whoami": {
+      "get": {
+        "operationId": "getApiKeyWhoami",
+        "summary": "Inspect current API Key identity, status, scopes, and granted permissions",
+        "description": "Returns the authenticated Manager or Trading API Key profile without exposing any secret material. Always call this first to understand allowed modules, account scopes, and trading capabilities.",
+        "tags": [
+          "Agent"
+        ],
+        "x-openai-isConsequential": false,
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhoamiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-crm/crmApi/client/list": {
+      "get": {
+        "operationId": "listCustomers",
+        "summary": "List CRM customers (paginated)",
+        "description": "Requires Manager API Key with customer:VIEW permission.",
+        "tags": [
+          "Customers"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "description": "Page number (1-based)",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Page size (1-100)",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "description": "Filter by customer name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "description": "Filter by email",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "required": false,
+            "description": "Filter by phone",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-crm/crmApi/client/detail": {
+      "get": {
+        "operationId": "getCustomerDetail",
+        "summary": "Get CRM customer detail by ID",
+        "description": "Requires Manager API Key with customer:VIEW permission.",
+        "tags": [
+          "Customers"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "Customer ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-crm/crmApi/client/insights": {
+      "get": {
+        "operationId": "getCustomerInsights",
+        "summary": "Get customer distribution and daily growth insights",
+        "description": "Requires Manager API Key with customer:VIEW permission.",
+        "tags": [
+          "Customers"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "description": "Start date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "description": "End date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/account/list": {
+      "get": {
+        "operationId": "listTradeAccounts",
+        "summary": "List trading accounts (paginated)",
+        "description": "Requires Manager API Key with account:VIEW permission.",
+        "tags": [
+          "Accounts"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "description": "Page number (1-based)",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Page size (1-100)",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "Filter by trade account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by customer ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountGroupId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by account group ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/account/detail": {
+      "get": {
+        "operationId": "getTradeAccountDetail",
+        "summary": "Get trading account detail by account ID",
+        "description": "Requires Manager API Key with account:VIEW permission and account ID within scope.",
+        "tags": [
+          "Accounts"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "Trade account ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/accountGroup/list": {
+      "get": {
+        "operationId": "listAccountGroups",
+        "summary": "List trading account groups (paginated)",
+        "description": "Requires Manager API Key with accountGroup:VIEW permission.",
+        "tags": [
+          "Accounts"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "description": "Page number (1-based)",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Page size (1-100)",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          },
+          {
+            "name": "groupName",
+            "in": "query",
+            "required": false,
+            "description": "Filter by group name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "isSimulate",
+            "in": "query",
+            "required": false,
+            "description": "Filter demo (true) vs live (false) groups",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/orders/bgaOrderPage": {
+      "get": {
+        "operationId": "listPositions",
+        "summary": "List open trading positions (paginated)",
+        "description": "Accessible to Manager keys (order:VIEW) and Trading keys within allowed account scope.",
+        "tags": [
+          "Orders"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "description": "Page number (1-based)",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Page size (1-100)",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          },
+          {
+            "name": "tradeAccountId",
+            "in": "query",
+            "required": false,
+            "description": "Trade account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "description": "Trading symbol (e.g. EURUSD, XAUUSD)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/orders/orderPage": {
+      "get": {
+        "operationId": "listPendingOrders",
+        "summary": "List entrust / pending orders (paginated)",
+        "description": "Accessible to Manager keys (order:VIEW) and Trading keys within allowed account scope.",
+        "tags": [
+          "Orders"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "description": "Page number (1-based)",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Page size (1-100)",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          },
+          {
+            "name": "tradeAccountId",
+            "in": "query",
+            "required": false,
+            "description": "Trade account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "description": "Trading symbol",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated order statuses",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/orders/tradeRecordsPage": {
+      "get": {
+        "operationId": "listHistoryOrders",
+        "summary": "List historical trade executions (paginated)",
+        "description": "Accessible to Manager keys (order:VIEW) and Trading keys within allowed account scope.",
+        "tags": [
+          "Orders"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "description": "Page number (1-based)",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Page size (1-100)",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          },
+          {
+            "name": "tradeAccountId",
+            "in": "query",
+            "required": false,
+            "description": "Trade account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "description": "Trading symbol",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/orders/createOrder": {
+      "post": {
+        "operationId": "createTradeOrder",
+        "summary": "Place a new market/pending order or close an open position",
+        "description": "Executes a trade order. Pass executeOrderId to close an existing open position. Requires allowTradeRequest=true (plus order:EDIT for Manager keys or matching instruction/orderType for Trading keys).",
+        "tags": [
+          "Orders"
+        ],
+        "x-openai-isConsequential": true,
+        "parameters": [
+          {
+            "name": "tradeAccountId",
+            "in": "query",
+            "required": false,
+            "description": "Trade account ID for gateway account-scope check",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "instruction",
+            "in": "query",
+            "required": false,
+            "description": "Trading instruction (OPEN, CLOSE, CLOSE_PARTIAL, PENDING)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderType",
+            "in": "query",
+            "required": false,
+            "description": "Trading order type (BUY, SELL, BUYLIMIT, BUYSTOP, SELLLIMIT, SELLSTOP)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/orders/orderCancel": {
+      "post": {
+        "operationId": "cancelPendingOrder",
+        "summary": "Cancel a pending order by order ID",
+        "description": "Requires allowTradeRequest=true (plus order:EDIT for Manager keys or CANCEL_PENDING for Trading keys).",
+        "tags": [
+          "Orders"
+        ],
+        "x-openai-isConsequential": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "Pending order ID to cancel",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tradeAccountId",
+            "in": "query",
+            "required": false,
+            "description": "Trade account ID for scope validation",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/orders/orderEdit": {
+      "post": {
+        "operationId": "modifyPendingOrder",
+        "summary": "Modify an active pending order",
+        "description": "Requires allowTradeRequest=true (plus order:EDIT for Manager keys or MODIFY for Trading keys).",
+        "tags": [
+          "Orders"
+        ],
+        "x-openai-isConsequential": true,
+        "parameters": [
+          {
+            "name": "tradeAccountId",
+            "in": "query",
+            "required": false,
+            "description": "Trade account ID for scope validation",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModifyOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/orders/stopProfitLoss": {
+      "post": {
+        "operationId": "modifyPositionStopProfitLoss",
+        "summary": "Modify stop-loss and take-profit on an open position",
+        "description": "Requires allowTradeRequest=true (plus order:EDIT for Manager keys or MODIFY for Trading keys).",
+        "tags": [
+          "Orders"
+        ],
+        "x-openai-isConsequential": true,
+        "parameters": [
+          {
+            "name": "tradeAccountId",
+            "in": "query",
+            "required": false,
+            "description": "Trade account ID for scope validation",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopProfitLossRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/symbols/page": {
+      "get": {
+        "operationId": "listSymbols",
+        "summary": "List trading symbols (paginated)",
+        "description": "Accessible to Manager keys (symbol:VIEW) and Trading keys.",
+        "tags": [
+          "Market"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "description": "Page number (1-based)",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Page size (1-100)",
+            "schema": {
+              "type": "integer",
+              "default": 50
+            }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "description": "Symbol filter",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/symbols/symbol/detail": {
+      "get": {
+        "operationId": "getSymbolDetail",
+        "summary": "Get trading symbol specification by symbol code",
+        "description": "Accessible to Manager keys (symbol:VIEW) and Trading keys.",
+        "tags": [
+          "Market"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": true,
+            "description": "Symbol code (e.g. EURUSD, XAUUSD)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-market/marketApi/kline/symbol/newTicker/{symbol}": {
+      "get": {
+        "operationId": "getRealtimeTicker",
+        "summary": "Get latest real-time ticker (OHLC) for a symbol",
+        "description": "Accessible to Manager keys (realtimeQuote:VIEW) and Trading keys.",
+        "tags": [
+          "Market"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "description": "Symbol code (e.g. EURUSD, BTCUSD)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-market/marketApi/kline/symbol/klineList": {
+      "get": {
+        "operationId": "getHistoricalKlines",
+        "summary": "Get historical OHLC kline bars for a symbol",
+        "description": "Accessible to Manager keys (historyQuote:VIEW) and Trading keys.",
+        "tags": [
+          "Market"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": true,
+            "description": "Symbol code (e.g. EURUSD)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "klineType",
+            "in": "query",
+            "required": true,
+            "description": "Timeframe (e.g. 1min, 5min, 15min, 1hour, 1day)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "klineTime",
+            "in": "query",
+            "required": false,
+            "description": "Cursor timestamp in epoch milliseconds",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Number of bars to return",
+            "schema": {
+              "type": "integer",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-market/marketApi/price/symbol": {
+      "get": {
+        "operationId": "getHistoricalTickPrices",
+        "summary": "Get archived tick prices for a symbol in an hour bucket",
+        "description": "Accessible to Manager keys (historyQuote:VIEW) and Trading keys.",
+        "tags": [
+          "Market"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": true,
+            "description": "Symbol code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "queryTime",
+            "in": "query",
+            "required": true,
+            "description": "Target epoch timestamp in milliseconds",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-payment/paymentApi/report/funding/summary": {
+      "get": {
+        "operationId": "getFundingOverview",
+        "summary": "Get settled deposit and withdrawal funding overview",
+        "description": "Requires Manager API Key with funding:VIEW permission.",
+        "tags": [
+          "Funding"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "description": "Start date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "description": "End date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "description": "Aggregation period (DAY, WEEK, MONTH, QUARTER, YEAR)",
+            "schema": {
+              "type": "string",
+              "default": "DAY"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "description": "Optional settlement currency filter",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-payment/paymentApi/report/funding/entries": {
+      "get": {
+        "operationId": "listFundingLedger",
+        "summary": "List funding ledger entries (paginated)",
+        "description": "Requires Manager API Key with funding:VIEW permission.",
+        "tags": [
+          "Funding"
+        ],
+        "x-openai-isConsequential": false,
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "description": "Start date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "description": "End date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "description": "Aggregation period (DAY, WEEK, MONTH, QUARTER, YEAR)",
+            "schema": {
+              "type": "string",
+              "default": "DAY"
+            }
+          },
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "description": "Page number (1-based)",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Page size (1-100)",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blade-system/firewall/overview": {
+      "get": {
+        "operationId": "getFirewallOverview",
+        "summary": "Get IP firewall configuration and active rules overview",
+        "description": "Requires Manager API Key with security:VIEW permission.",
+        "tags": [
+          "Operations"
+        ],
+        "x-openai-isConsequential": false,
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-market/marketApi/gateway/list": {
+      "get": {
+        "operationId": "listQuoteGateways",
+        "summary": "List quote and liquidity gateway instances",
+        "description": "Requires Manager API Key with gateway:VIEW permission.",
+        "tags": [
+          "Operations"
+        ],
+        "x-openai-isConsequential": false,
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/routing/list": {
+      "get": {
+        "operationId": "listRoutingRules",
+        "summary": "List order execution routing rules",
+        "description": "Requires Manager API Key with routing:VIEW permission.",
+        "tags": [
+          "Operations"
+        ],
+        "x-openai-isConsequential": false,
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/leverageRule/list": {
+      "get": {
+        "operationId": "listLeverageRules",
+        "summary": "List dynamic leverage rules",
+        "description": "Requires Manager API Key with leverage:VIEW permission.",
+        "tags": [
+          "Operations"
+        ],
+        "x-openai-isConsequential": false,
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-core/coreApi/holdingFeeRule/list": {
+      "get": {
+        "operationId": "listHoldingFeeRules",
+        "summary": "List overnight swap / holding fee rules",
+        "description": "Requires Manager API Key with leverage:VIEW permission.",
+        "tags": [
+          "Operations"
+        ],
+        "x-openai-isConsequential": false,
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: disabled key, CIDR denied, or insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "LEX API Key (lex_mk_* or lex_tk_*)",
+        "description": "Send your LEX Manager or Trading API Key in Authorization: Bearer <API_KEY>."
+      },
+      "ApiKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Send your LEX Manager or Trading API Key in the X-API-Key header."
+      }
+    },
+    "schemas": {
+      "ApiEnvelope": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "HTTP-aligned status code (200 on success)"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "description": "Endpoint-specific response payload"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "401 invalid API key, 403 insufficient permissions"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "type": "null"
+          }
+        }
+      },
+      "WhoamiData": {
+        "type": "object",
+        "properties": {
+          "keyId": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "keyType": {
+            "type": "string",
+            "enum": [
+              "MANAGER",
+              "TRADING"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ENABLED",
+              "DISABLED"
+            ]
+          },
+          "allowTradeRequest": {
+            "type": "boolean"
+          },
+          "allowCreateAccount": {
+            "type": "boolean"
+          },
+          "accountGroupScope": {
+            "type": "string"
+          },
+          "allowedAccountIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excludedAccountIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "symbolGroupScope": {
+            "type": "string"
+          },
+          "defaultAccountGroup": {
+            "type": "string"
+          },
+          "actionPermissions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "tradeInstructions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "orderTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ipWhitelistConfigured": {
+            "type": "boolean"
+          },
+          "webhookConfigured": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WhoamiEnvelope": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/WhoamiData"
+          }
+        }
+      },
+      "CreateOrderRequest": {
+        "type": "object",
+        "required": [
+          "tradeAccountId",
+          "symbol",
+          "buySell",
+          "type",
+          "orderVolume"
+        ],
+        "properties": {
+          "executeOrderId": {
+            "type": "string",
+            "description": "Optional open position ID to close"
+          },
+          "tradeAccountId": {
+            "type": "string",
+            "description": "Target trade account ID"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Trading symbol code (e.g. EURUSD, XAUUSD)"
+          },
+          "buySell": {
+            "type": "string",
+            "enum": [
+              "BUY",
+              "SELL"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "Order execution type (e.g. MARKET_ORDER, LIMIT_BUY_ORDER, LIMIT_SELL_ORDER)"
+          },
+          "marginType": {
+            "type": "string",
+            "description": "Margin mode (e.g. CROSS_MARGIN, ISOLATED_MARGIN)"
+          },
+          "orderVolume": {
+            "type": "number",
+            "description": "Order lot size / volume"
+          },
+          "limitPrice": {
+            "type": "number",
+            "description": "Limit or trigger price for pending orders"
+          },
+          "stopLoss": {
+            "type": "number",
+            "description": "Optional stop-loss price"
+          },
+          "takeProfit": {
+            "type": "number",
+            "description": "Optional take-profit price"
+          },
+          "leverageMultiple": {
+            "type": "integer",
+            "description": "Optional leverage multiplier"
+          }
+        }
+      },
+      "ModifyOrderRequest": {
+        "type": "object",
+        "required": [
+          "orderId"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "Pending order ID"
+          },
+          "limitPrice": {
+            "type": "number",
+            "description": "Updated limit price"
+          },
+          "orderVolume": {
+            "type": "number",
+            "description": "Updated lot size"
+          },
+          "stopLoss": {
+            "type": "number",
+            "description": "Updated stop-loss price"
+          },
+          "takeProfit": {
+            "type": "number",
+            "description": "Updated take-profit price"
+          }
+        }
+      },
+      "StopProfitLossRequest": {
+        "type": "object",
+        "required": [
+          "bagOrderId"
+        ],
+        "properties": {
+          "bagOrderId": {
+            "type": "string",
+            "description": "Open position ID"
+          },
+          "stopLoss": {
+            "type": "number",
+            "description": "Stop-loss price (0 to clear)"
+          },
+          "takeProfit": {
+            "type": "number",
+            "description": "Take-profit price (0 to clear)"
+          }
+        }
+      }
+    }
+  }
+}

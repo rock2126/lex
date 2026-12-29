@@ -8,15 +8,16 @@ import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tenant.annotation.NonDS;
 import org.springblade.core.tool.api.R;
-import org.springblade.core.tool.constant.RoleConstant;
 import org.springblade.core.tool.utils.StringUtil;
 import org.springblade.system.parity.dto.IdRequest;
 import org.springblade.system.parity.dto.ManagerApiKeyRequest;
 import org.springblade.system.parity.dto.ManagerApiKeyStatusRequest;
+import org.springblade.system.parity.dto.ManagerApiKeyWebhookTestRequest;
 import org.springblade.system.parity.service.ManagerApiKeyParityService;
 import org.springblade.system.parity.vo.ManagerApiKeyCreateResultVO;
 import org.springblade.system.parity.vo.ManagerApiKeyListVO;
 import org.springblade.system.parity.vo.ManagerApiKeyVO;
+import org.springblade.system.parity.vo.ManagerApiKeyWebhookTestResultVO;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 @RequestMapping("/manager-api-key")
 @Tag(name = "Manager / Trading API Key 管理")
-@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
+@PreAuth("hasAnyRole('administrator','admin') || hasMenu('settings:api-keys')")
 public class ManagerApiKeyController extends BladeController {
 
 	private final ManagerApiKeyParityService managerApiKeyParityService;
@@ -101,5 +102,14 @@ public class ManagerApiKeyController extends BladeController {
 	public R<Boolean> remove(@RequestBody IdRequest payload) {
 		String id = payload != null ? payload.getId() : null;
 		return R.data(managerApiKeyParityService.remove(id));
+	}
+
+	@PostMapping("/test-webhook")
+	@ApiOperationSupport(order = 9)
+	@Operation(summary = "测试 API Key Webhook 连通与签名")
+	public R<ManagerApiKeyWebhookTestResultVO> testWebhook(@RequestBody ManagerApiKeyWebhookTestRequest payload) {
+		String id = payload != null ? payload.getId() : null;
+		String webhookUrl = payload != null ? payload.getWebhookUrl() : null;
+		return R.data(managerApiKeyParityService.testWebhook(id, webhookUrl));
 	}
 }
