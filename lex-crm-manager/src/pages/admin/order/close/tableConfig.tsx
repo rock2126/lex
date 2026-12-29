@@ -5,7 +5,16 @@ import { Tag } from 'antd'
 import { getEnum } from '@/constants/enum'
 
 import { compareWithNullPosition, formatMsTimestamp, resolveTradeReasonLabel } from '../model'
-import { currencyScale, dealProfit, displayPrice, formatTradeAmount, priceValue, renderTradeAmount, totalPnl } from '../tradeDisplay'
+import {
+  currencyScale,
+  dealPrice,
+  dealProfit,
+  displayPrice,
+  formatTradeAmount,
+  priceValue,
+  renderTradeAmount,
+  totalPnl
+} from '../tradeDisplay'
 
 export const getColumns = (zh = true): ProColumns<Order.TradeRecordsPageListItem>[] => {
   const intl = useIntl()
@@ -87,7 +96,7 @@ export const getColumns = (zh = true): ProColumns<Order.TradeRecordsPageListItem
       width: 120
     },
     {
-      title: <FormattedMessage id="mt.qingqiujiage" />,
+      title: <FormattedMessage id="mt.kaicangjia" />,
       dataIndex: 'startPrice',
       hideInSearch: true,
       width: 120,
@@ -95,15 +104,15 @@ export const getColumns = (zh = true): ProColumns<Order.TradeRecordsPageListItem
       renderText: displayPrice
     },
     {
-      title: t('平仓/成交价', 'Close / Deal Price'),
+      title: <FormattedMessage id="mt.chengjiaojia" />,
       dataIndex: 'tradePrice',
       hideInSearch: true,
       width: 130,
-      sorter: (a, b) => compareWithNullPosition(a, b, (r) => priceValue(r.tradePrice), 'ascend', true),
-      renderText: displayPrice
+      sorter: (a, b) => compareWithNullPosition(a, b, dealPrice, 'ascend', true),
+      renderText: (_value, row) => displayPrice(dealPrice(row))
     },
     {
-      title: t('平仓/成交时间', 'Close / Deal Time'),
+      title: <FormattedMessage id="mt.chengjiaoshijian" />,
       dataIndex: 'createTime',
       hideInSearch: true,
       width: 210,

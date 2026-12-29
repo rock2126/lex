@@ -19,7 +19,6 @@ package org.trade.core.vo.detail;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.trade.core.entity.AccountGroupEntity;
 import org.trade.core.entity.BagOrderEntity;
 import org.trade.core.vo.page.AccountPageVO;
 
@@ -42,6 +41,9 @@ public class BagOrderDetailVO extends BagOrderEntity {
 	 */
 	@Schema(description = "订阅Symbol")
 	private String subSymbol;
+
+	@Schema(description = "品种小数位")
+	private Integer symbolDecimal;
 
 	/**
 	 * 用户信息

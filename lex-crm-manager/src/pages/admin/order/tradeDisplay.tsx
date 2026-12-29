@@ -17,15 +17,25 @@ function decimal(value: Decimal) {
 
 // Optional prices are positive. Keep the original decimal string for edit forms.
 export function priceValue<T extends Decimal>(value: T) {
-  return decimal(value)?.gt(0) ? value : undefined
+  return value !== null && value !== undefined && decimal(value)?.gt(0) ? value : undefined
 }
 
 export function displayPrice(value: Decimal) {
   return priceValue(value) ?? '--'
 }
 
+// Trade records store the entry fill in startPrice. On an exit that field is the position's cost basis.
+export function dealPrice(row: { inOut?: string; startPrice?: Decimal; tradePrice?: Decimal }) {
+  const execution = priceValue(row.tradePrice)
+  return row.inOut === 'IN' ? priceValue(row.startPrice) ?? execution : execution
+}
+
 export function requestPrice(row: Pick<Order.OrderPageListItem, 'limitPrice' | 'requestPrice'>) {
   return priceValue(row.limitPrice) ?? priceValue(row.requestPrice)
+}
+
+export function dealRequestPrice(row: { requestPrice?: Decimal }, order?: Pick<Order.OrderPageListItem, 'limitPrice' | 'requestPrice'>) {
+  return priceValue(row.requestPrice) ?? (order && requestPrice(order))
 }
 
 export function renderRequestPrice(row: Pick<Order.OrderPageListItem, 'type' | 'limitPrice' | 'requestPrice'>) {

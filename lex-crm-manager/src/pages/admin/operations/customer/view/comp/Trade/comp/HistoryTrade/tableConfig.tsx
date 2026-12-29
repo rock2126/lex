@@ -1,19 +1,16 @@
 import { ProColumns } from '@ant-design/pro-components'
-import { FormattedMessage, getIntl, useParams } from '@umijs/max'
-import classNames from 'classnames'
+import { FormattedMessage, getIntl } from '@umijs/max'
 import { useEffect, useMemo, useState } from 'react'
 
 import { DEFAULT_PRECISION } from '@/constants'
-import { formatNum } from '@/pages/admin/operations'
+import { currencyScale, dealPrice, dealProfit, displayPrice, renderTradeAmount } from '@/pages/admin/order/tradeDisplay'
 import { getBuySellInfo } from '@/utils/business'
 import { cn } from '@/utils/cn'
 
 export const getColumns = (
   groups: Record<string, { text: string; color?: string }>,
   accounts: Record<string, { text: string; color?: string; groupId?: number }>
-): ProColumns<CrmClient.PositionsItem>[] => {
-  const { id } = useParams()
-
+): ProColumns<CrmClient.HistoryTradeItem>[] => {
   const [group, setGroup] = useState('ALLALL')
 
   const showAccounts = useMemo(() => {
@@ -24,7 +21,7 @@ export const getColumns = (
       acc[key] = accounts[key]
       return acc
     }, {} as Record<string, { text: string; color?: string }>)
-  }, [group])
+  }, [group, accounts])
 
   const [account, setAccount] = useState('ALLALL')
   useEffect(() => {
@@ -101,16 +98,13 @@ export const getColumns = (
       }
     },
     {
-      title: <FormattedMessage id="mt.kaicangjunjia" />,
+      title: <FormattedMessage id="mt.kaicangjia" />,
       dataIndex: 'startPrice',
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
       copyable: false,
       align: 'center',
-      fieldProps: {
-        // precision: DEFAULT_PRECISION,
-        placeholder: ''
-      },
+      renderText: displayPrice,
       formItemProps: {
         label: '' // 去掉form label
       },
@@ -123,10 +117,7 @@ export const getColumns = (
       ellipsis: false,
       copyable: false,
       align: 'center',
-      fieldProps: {
-        precision: DEFAULT_PRECISION,
-        placeholder: ''
-      },
+      renderText: (_value, row) => displayPrice(dealPrice(row)),
       formItemProps: {
         label: '' // 去掉form label
       },
@@ -208,16 +199,7 @@ export const getColumns = (
       width: 100,
       fixed: 'right',
       align: 'right',
-      renderText(text, record, index, action) {
-        const profit = formatNum(record.profit, { precision: DEFAULT_PRECISION })
-        return profit ? (
-          <span className={classNames('font-semibold', Number(profit) > 0 ? 'text-green' : 'text-red')}>
-            {Number(profit) > 0 ? '+' + profit : profit}
-          </span>
-        ) : (
-          '0'
-        )
-      }
+      renderText: (_value, row) => renderTradeAmount(dealProfit(row), currencyScale(row))
     },
 
     // 表单搜索项

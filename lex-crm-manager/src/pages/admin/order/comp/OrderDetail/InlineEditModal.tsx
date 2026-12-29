@@ -276,7 +276,7 @@ export default function InlineEditModal({
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item label={t('开仓价', 'Open Price')} name="openPrice">
+            <Form.Item label={entityKind === 'deal' ? t('成交价', 'Deal Price') : t('开仓价', 'Open Price')} name="openPrice">
               <Input style={highlightStyle('openPrice')} />
             </Form.Item>
           </Col>

@@ -2,6 +2,7 @@ import { FormattedMessage, useParams } from '@umijs/max'
 import { forwardRef, useEffect, useRef } from 'react'
 
 import StandardTable, { Instance } from '@/components/Admin/StandardTable'
+import { dealDetailPath } from '@/pages/admin/order/model'
 import { currencyScale } from '@/pages/admin/order/tradeDisplay'
 import { getTradeRecordsPage } from '@/services/api/tradeCore/order'
 import { push } from '@/utils/navigator'
@@ -38,14 +39,11 @@ export default forwardRef(({ style, onFieldsChange, onValuesChange, initialValue
       }}
       opColumnWidth={80}
       showOptionColumn
-      renderOptionColumn={(record: any) => {
+      renderOptionColumn={(record: Order.TradeRecordsPageListItem) => {
+        const path = dealDetailPath(record)
+        if (!path) return '--'
         return (
-          <a
-            className="!text-primary font-medium text-sm cursor-pointer"
-            onClick={() => {
-              push(`/order/close/view/${record.bagOrderId}`)
-            }}
-          >
+          <a className="!text-primary font-medium text-sm cursor-pointer" onClick={() => push(path)}>
             <FormattedMessage id="common.chakan" />
           </a>
         )

@@ -2,7 +2,7 @@ import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, useIntl } from '@umijs/max'
 
 import { getEnum } from '@/constants/enum'
-import { dealProfit, displayPrice, formatTradeAmount, renderTradeAmount } from '@/pages/admin/order/tradeDisplay'
+import { dealPrice, dealProfit, displayPrice, formatTradeAmount, renderTradeAmount } from '@/pages/admin/order/tradeDisplay'
 
 export const getColumns = (scale = 2): ProColumns<Order.TradeRecordsPageListItem>[] => {
   return [
@@ -67,7 +67,7 @@ export const getColumns = (scale = 2): ProColumns<Order.TradeRecordsPageListItem
       width: 120
     },
     {
-      title: <FormattedMessage id="mt.qingqiujiage" />,
+      title: <FormattedMessage id="mt.kaicangjia" />,
       dataIndex: 'startPrice',
       hideInSearch: true, // 在 table的查询表单 中隐藏
       ellipsis: false,
@@ -92,7 +92,7 @@ export const getColumns = (scale = 2): ProColumns<Order.TradeRecordsPageListItem
         label: '' // 去掉form label
       },
       width: 120,
-      renderText: displayPrice
+      renderText: (_value, row) => displayPrice(dealPrice(row))
     },
     {
       title: <FormattedMessage id="mt.chengjiaoshijian" />,

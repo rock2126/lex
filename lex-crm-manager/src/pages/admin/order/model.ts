@@ -4,6 +4,17 @@ import { escapeCsvCell } from '../../../utils/filteredCsv'
 
 export type OrderEntityKind = 'position' | 'order' | 'deal'
 
+type DealIdentity = { id?: string | number; bagOrderId?: string | number }
+
+export function dealDetailPath({ bagOrderId, id }: DealIdentity) {
+  if (!/^[1-9]\d*$/.test(String(bagOrderId)) || !/^[1-9]\d*$/.test(String(id))) return undefined
+  return `/order/close/view/${bagOrderId}?dealId=${id}`
+}
+
+export function selectDeal<T extends DealIdentity>(deals: readonly T[], dealId: string | null) {
+  return dealId === null ? deals.at(-1) : deals.find((row) => String(row.id) === dealId)
+}
+
 export type TradeReasonCode =
   | 'PENDING_ACTIVATE'
   | 'PENDING_EXPIRE'
@@ -308,6 +319,10 @@ export function calculateOrderPnl(input: OrderPnlInput): string {
   return depositPnl.toFixed(decimals, Big.roundHalfUp)
 }
 
+export function symbolDigits(digits?: number | null) {
+  return typeof digits === 'number' && Number.isInteger(digits) && digits >= 0 && digits <= 16 ? digits : undefined
+}
+
 /**
  * Slippage in points per prototype:
  * - Buy:  (requestPrice - fillPrice) / 10^(-digits)
@@ -317,15 +332,17 @@ export function calculateSlippagePoints(
   side: 'BUY' | 'SELL' | string | undefined,
   requestPrice: string | number | null | undefined,
   fillPrice: string | number | null | undefined,
-  symbolDecimals = 2
+  symbolDecimals?: number | null
 ): string | null {
+  const digits = symbolDigits(symbolDecimals)
   const req = toBigSafe(requestPrice)
   const fill = toBigSafe(fillPrice)
-  if (!req || !fill || !side) return null
+  if (digits === undefined || !req?.gt(0) || !fill?.gt(0)) return null
 
-  const normalizedSide = String(side).toUpperCase()
-  const point = new Big(10).pow(-Math.max(0, Math.floor(symbolDecimals)))
-  const diff = normalizedSide.includes('SELL') ? fill.minus(req) : req.minus(fill)
+  const normalizedSide = side?.toUpperCase()
+  if (normalizedSide !== 'BUY' && normalizedSide !== 'SELL') return null
+  const point = new Big(10).pow(-digits)
+  const diff = normalizedSide === 'SELL' ? fill.minus(req) : req.minus(fill)
   const points = diff.div(point)
   const rounded = points.round(2, Big.roundHalfUp)
   const text = rounded.toString()
@@ -538,7 +555,10 @@ export function buildOrderFieldDiffs(
 
   for (const key of keys) {
     if (!(key in after)) continue
-    const meta = ORDER_EDITABLE_FIELD_LABELS[key]
+    const meta =
+      key === 'openPrice' && options.entityKind === 'deal'
+        ? { zh: '成交价', en: 'Deal Price', numeric: true }
+        : ORDER_EDITABLE_FIELD_LABELS[key]
     const prevText = normalizeEditableText(before[key])
     const nextText = normalizeEditableText(after[key])
 

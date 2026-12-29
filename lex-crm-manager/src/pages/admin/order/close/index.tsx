@@ -13,8 +13,8 @@ import { push } from '@/utils/navigator'
 
 import AccountGroupSidebar from '../comp/AccountGroupSidebar'
 import OrderContextMenu, { type ContextMenuPosition } from '../comp/OrderContextMenu'
-import { buildDisplayedColumnsCsv, type DisplayedColumnDescriptor, formatMsTimestamp, triggerCsvDownload } from '../model'
-import { dealProfit, priceValue, totalPnl } from '../tradeDisplay'
+import { buildDisplayedColumnsCsv, dealDetailPath, type DisplayedColumnDescriptor, formatMsTimestamp, triggerCsvDownload } from '../model'
+import { dealPrice, dealProfit, priceValue, totalPnl } from '../tradeDisplay'
 import { useOrderGroupFilter } from '../useOrderGroupFilter'
 import { getColumns } from './tableConfig'
 
@@ -75,9 +75,9 @@ export default function CloseOrderList() {
       { key: 'symbol', title: t('交易品种', 'Symbol'), accessor: (r) => r.symbol },
       { key: 'inOut', title: t('成交方向', 'Direction'), accessor: (r) => r.inOut },
       { key: 'tradingVolume', title: t('交易量', 'Volume'), accessor: (r) => r.tradingVolume },
-      { key: 'startPrice', title: t('开仓/请求价', 'Open Price'), accessor: (r) => priceValue(r.startPrice) },
-      { key: 'tradePrice', title: t('平仓/成交价', 'Close Price'), accessor: (r) => priceValue(r.tradePrice) },
-      { key: 'createTime', title: t('平仓时间', 'Close Time'), accessor: (r) => formatMsTimestamp(r.closeTime || r.createTime) },
+      { key: 'startPrice', title: t('开仓价', 'Open Price'), accessor: (r) => priceValue(r.startPrice) },
+      { key: 'tradePrice', title: t('成交价', 'Deal Price'), accessor: dealPrice },
+      { key: 'createTime', title: t('成交时间', 'Deal Time'), accessor: (r) => formatMsTimestamp(r.closeTime || r.createTime) },
       { key: 'handlingFees', title: t('手续费', 'Commission'), accessor: (r) => r.handlingFees ?? '0' },
       { key: 'interestFees', title: t('隔夜利息', 'Swap'), accessor: (r) => r.interestFees ?? '0' },
       { key: 'profit', title: t('交易盈亏', 'Trading PnL'), accessor: (r) => dealProfit(r) ?? '' },
@@ -105,12 +105,16 @@ export default function CloseOrderList() {
   const contextMenuItems: MenuProps['items'] = useMemo(() => {
     if (!contextMenu) return []
     const record = contextMenu.record
+    const detailPath = dealDetailPath(record)
     const batchTargets = selectedRecords.length > 1 ? selectedRecords : [record]
     return [
       {
         key: 'edit',
         label: t('查看/编辑订单详情', 'View / Edit Detail'),
-        onClick: () => push(`/order/close/view/${record.bagOrderId || record.id}`)
+        disabled: !detailPath,
+        onClick: () => {
+          if (detailPath) push(detailPath)
+        }
       },
       {
         key: 'delete',
@@ -197,12 +201,10 @@ export default function CloseOrderList() {
               </Space>
             )}
             renderOptionColumn={(record) => {
-              const row = record as Order.TradeRecordsPageListItem
+              const detailPath = dealDetailPath(record)
+              if (!detailPath) return '--'
               return (
-                <a
-                  className="!text-primary font-medium text-sm cursor-pointer"
-                  onClick={() => push(`/order/close/view/${row.bagOrderId || row.id}`)}
-                >
+                <a className="!text-primary font-medium text-sm cursor-pointer" onClick={() => push(detailPath)}>
                   <FormattedMessage id="common.chakan" />
                 </a>
               )

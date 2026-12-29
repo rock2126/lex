@@ -1,6 +1,6 @@
 import { EditOutlined } from '@ant-design/icons'
 import { ProCard } from '@ant-design/pro-components'
-import { FormattedMessage, useIntl, useParams } from '@umijs/max'
+import { FormattedMessage, useIntl, useParams, useSearchParams } from '@umijs/max'
 import { useRequest } from 'ahooks'
 import { Button, Descriptions, Empty, Space, Spin, Table, Tabs, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -23,11 +23,15 @@ import {
   type OrderEditableValues,
   type OrderEntityKind,
   resolveSourceLabel,
-  resolveTradeReasonLabel
+  resolveTradeReasonLabel,
+  selectDeal,
+  symbolDigits
 } from '../../model'
 import {
   currencyScale,
+  dealPrice,
   dealProfit,
+  dealRequestPrice,
   displayPrice,
   formatTradeAmount,
   positionProfit,
@@ -71,8 +75,9 @@ export const transferTableData = (info: Order.OrderDetailListItem | undefined): 
           return {
             ...v,
             accountDetail: info?.accountDetail,
+            requestPrice: dealRequestPrice(v, item)?.toString(),
             direction: getEnum().Enum.OrderInOut[v.inOut as string]?.text,
-            price: displayPrice(v.inOut === 'IN' ? priceValue(v.startPrice) ?? v.tradePrice : v.tradePrice),
+            price: displayPrice(dealPrice(v)),
             row_type: 'close',
             row_key: `deal_${v.id ?? ''}`,
             layers: 3
@@ -102,8 +107,8 @@ function Detail({ type }: IProps) {
   const [orderRawDetails, setOrderRawDetails] = useState<Order.OrderDetailListItem[]>([])
   const [activeTab, setActiveTab] = useState<'execution' | 'request' | 'audit'>('execution')
 
-  // Selected entity for inspection & V2.1.0 inline editing
-  const [selectedDealIndex, setSelectedDealIndex] = useState(0)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedDealId = searchParams.get('dealId')
   const [auditEntries, setAuditEntries] = useState<InlineEditAuditEntry[]>([])
   const [editTarget, setEditTarget] = useState<{
     entityId: string
@@ -134,15 +139,6 @@ function Detail({ type }: IProps) {
     }
     return list.sort((a, b) => String(a.createTime || '').localeCompare(String(b.createTime || '')))
   }, [info])
-
-  useEffect(() => {
-    if (deals.length > 0) {
-      // Position opens on latest deal (bottom of ascending list)
-      setSelectedDealIndex(deals.length - 1)
-    } else {
-      setSelectedDealIndex(0)
-    }
-  }, [deals.length])
 
   const getOrderDetailForQuoteSource = useCallback(async () => {
     const result: OrderDetailTreeRow[] = []
@@ -177,8 +173,9 @@ function Detail({ type }: IProps) {
     }
   }, [dataSource])
 
-  const selectedDeal = deals[selectedDealIndex]
-  const selectedOrder = selectedDeal?.parentOrder || info?.ordersInfo?.[0]
+  const selectedDeal = selectDeal(deals, requestedDealId)
+  const selectedOrder = selectedDeal?.parentOrder ?? (requestedDealId === null ? info?.ordersInfo?.[0] : undefined)
+  const submittedPrice = selectedDeal && dealRequestPrice(selectedDeal, selectedOrder)
 
   const positionStatus = useMemo(() => {
     const raw = String(info?.status || '').toUpperCase()
@@ -202,7 +199,7 @@ function Detail({ type }: IProps) {
 
     for (const d of deals) {
       const vol = new Big(String(d.tradingVolume ?? 0))
-      const price = d.inOut === 'IN' ? priceValue(d.startPrice) ?? priceValue(d.tradePrice) : priceValue(d.tradePrice)
+      const price = dealPrice(d)
       if (d.inOut === 'IN') {
         if (price !== undefined) {
           openVolSum = openVolSum.plus(vol)
@@ -220,7 +217,7 @@ function Detail({ type }: IProps) {
       totalSwap = totalSwap.plus(new Big(String(d.interestFees ?? 0)))
     }
 
-    const digits = info?.symbolDecimal ?? 2
+    const digits = symbolDigits(info?.symbolDecimal)
     const openAvg = openVolSum.gt(0) ? openWeightedSum.div(openVolSum).toFixed(digits) : displayPrice(info?.startPrice)
     const closeAvg = pricedCloseVol.gt(0) ? closeWeightedSum.div(pricedCloseVol).toFixed(digits) : displayPrice(info?.closePrice)
     const floating = isPositionFullyClosed ? 0 : info && positionProfit(info)
@@ -275,15 +272,15 @@ function Detail({ type }: IProps) {
       if (!target) return
       const entityId = String(target.id ?? '')
       const override = localOverrides[`deal:${entityId}`] || {}
-      const direction: 'IN' | 'OUT' | 'IN_OUT' = target.inOut === 'IN' ? 'IN' : 'OUT'
+      const direction = target.inOut
       setEditTarget({
         entityId,
         entityKind: 'deal',
         dealDirection: direction,
         initialValues: {
           orderType: String(override.orderType ?? target.buySell ?? info?.buySell ?? 'buy').toLowerCase(),
-          requestPrice: String(override.requestPrice ?? priceValue(target.requestPrice) ?? priceValue(target.startPrice) ?? ''),
-          openPrice: String(override.openPrice ?? priceValue(target.tradePrice) ?? priceValue(target.startPrice) ?? ''),
+          requestPrice: String(override.requestPrice ?? dealRequestPrice(target, target.parentOrder) ?? ''),
+          openPrice: String(override.openPrice ?? dealPrice(target) ?? ''),
           volume: String(override.volume ?? target.tradingVolume ?? ''),
           outVolume: String(override.outVolume ?? target.outVolume ?? (direction === 'OUT' ? target.tradingVolume ?? '' : '0')),
           stopLoss: String(override.stopLoss ?? priceValue(target.stopLoss) ?? ''),
@@ -335,12 +332,12 @@ function Detail({ type }: IProps) {
   const slippagePoints = useMemo(() => {
     if (!selectedDeal) return null
     return calculateSlippagePoints(
-      selectedDeal.buySell || info?.buySell,
-      priceValue(selectedDeal.requestPrice) ?? priceValue(selectedOrder?.limitPrice) ?? priceValue(selectedDeal.startPrice),
-      priceValue(selectedDeal.tradePrice),
-      info?.symbolDecimal ?? selectedDeal.symbolDecimal ?? 2
+      selectedDeal.buySell || selectedOrder?.buySell,
+      submittedPrice,
+      dealPrice(selectedDeal),
+      symbolDigits(info?.symbolDecimal) ?? selectedDeal.symbolDecimal
     )
-  }, [selectedDeal, selectedOrder, info])
+  }, [selectedDeal, selectedOrder, submittedPrice, info])
 
   const dealColumns: ColumnsType<FlatDealRow> = [
     {
@@ -365,7 +362,7 @@ function Detail({ type }: IProps) {
       title: t('方向', 'Side'),
       dataIndex: 'buySell',
       width: 90,
-      render: (val: string) => val || info?.buySell || '--'
+      render: (val: string, row) => val || row.parentOrder?.buySell || '--'
     },
     {
       title: t('成交手数', 'Volume'),
@@ -376,7 +373,7 @@ function Detail({ type }: IProps) {
       title: t('成交价', 'Deal Price'),
       dataIndex: 'tradePrice',
       width: 120,
-      render: displayPrice
+      render: (_value, row) => displayPrice(dealPrice(row))
     },
     {
       title: t('手续费', 'Comm'),
@@ -531,10 +528,13 @@ function Detail({ type }: IProps) {
             pagination={false}
             columns={dealColumns}
             dataSource={deals}
-            rowClassName={(_r, idx) => (idx === selectedDealIndex ? 'bg-blue-50 cursor-pointer' : 'cursor-pointer')}
-            onRow={(_r, idx) => ({
+            rowClassName={(row) => (row === selectedDeal ? 'ant-table-row-selected cursor-pointer' : 'cursor-pointer')}
+            onRow={(row) => ({
               onClick: () => {
-                if (typeof idx === 'number') setSelectedDealIndex(idx)
+                if (!row.id || row === selectedDeal) return
+                const next = new URLSearchParams(searchParams)
+                next.set('dealId', String(row.id))
+                setSearchParams(next, { replace: true })
               }
             })}
           />
@@ -557,12 +557,9 @@ function Detail({ type }: IProps) {
                     </Descriptions.Item>
                     <Descriptions.Item label="Order ID">#{selectedDeal.orderId || '--'}</Descriptions.Item>
                     <Descriptions.Item label={t('请求价', 'Request Price')}>
-                      {priceValue(selectedDeal.requestPrice) ??
-                        priceValue(selectedOrder?.limitPrice) ??
-                        priceValue(selectedDeal.startPrice) ??
-                        '--'}
+                      {submittedPrice ?? (selectedOrder ? renderRequestPrice(selectedOrder) : '--')}
                     </Descriptions.Item>
-                    <Descriptions.Item label={t('成交价', 'Deal Price')}>{displayPrice(selectedDeal.tradePrice)}</Descriptions.Item>
+                    <Descriptions.Item label={t('成交价', 'Deal Price')}>{displayPrice(dealPrice(selectedDeal))}</Descriptions.Item>
                     <Descriptions.Item label={t('滑点 (Points)', 'Slippage (Points)')}>
                       {slippagePoints !== null ? `${slippagePoints} points` : '--'}
                     </Descriptions.Item>
@@ -610,10 +607,11 @@ function Detail({ type }: IProps) {
                   </Descriptions>
                 ) : (
                   <Empty
-                    description={t(
-                      '当前无关联 Deal 记录（挂单仅展示原始请求）',
-                      'No associated deals (pending orders show original request only)'
-                    )}
+                    description={
+                      requestedDealId !== null
+                        ? t('当前持仓中未找到该笔成交', 'Deal not found in this position')
+                        : t('当前无关联 Deal 记录（挂单仅展示原始请求）', 'No associated deals (pending orders show original request only)')
+                    }
                   />
                 )
               },

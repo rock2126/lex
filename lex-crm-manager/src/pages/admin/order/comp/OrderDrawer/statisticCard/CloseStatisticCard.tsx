@@ -3,7 +3,7 @@ import { FormattedMessage } from '@umijs/max'
 
 import StatisticCard from '@/components/Admin/StatisticCard'
 
-import { currencyScale, dealProfit, displayPrice, formatTradeAmount, renderTradeAmount } from '../../../tradeDisplay'
+import { currencyScale, dealPrice, dealProfit, displayPrice, formatTradeAmount, renderTradeAmount } from '../../../tradeDisplay'
 import { OrderInfo } from '..'
 
 type IProps = {
@@ -20,13 +20,13 @@ export default function SymbolCard({ info, ...res }: IProps) {
         needFormatValue
         items={[
           {
-            label: <FormattedMessage id="mt.qingqiujiage" />,
+            label: <FormattedMessage id="mt.kaicangjia" />,
             value: displayPrice(info.startPrice),
             noFormatValue: true
           },
           {
             label: <FormattedMessage id="mt.chengjiaojia" />,
-            value: displayPrice(info.tradePrice),
+            value: displayPrice(dealPrice(info)),
             noFormatValue: true
           },
           {

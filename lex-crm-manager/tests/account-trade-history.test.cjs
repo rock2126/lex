@@ -14,6 +14,8 @@ const trade = {
 const load = Module._load
 Module._load = function (name, ...args) {
   if (name === '@umijs/max') return { FormattedMessage: ({ id }) => id, getIntl: intl, useIntl: intl }
+  if (name === '@/utils/business') return {}
+  if (name === '@/utils/cn') return {}
   if (name === 'mobx-react') return { observer: (component) => component }
   if (name === '@/context/mobxProvider') return { useStores: () => ({ trade }) }
   if (name === '@/utils/wsUtil') return { getCurrentQuote: (symbol) => (symbol === 'TEST' ? { bid: 1, ask: 2 } : null) }
@@ -32,11 +34,14 @@ const positions = require(form + 'HistoryPosition/tableConfig')
 const deals = require(form + 'HistoryClose/tableConfig')
 const ledger = require(form + 'Balance/comp/Table/tableConfig')
 const order = '../src/pages/admin/order/'
+const { dealPrice, dealRequestPrice } = require(order + 'tradeDisplay')
+const { buildOrderFieldDiffs, calculateSlippagePoints, dealDetailPath, selectDeal } = require(order + 'model')
 const list = require(order + 'list/tableConfig')
 const pendingOrders = { getColumns: require(order + 'pending/tableConfig').getPendingColumns }
 const positionOrders = require(order + 'position/tableConfig')
 const closeOrders = require(order + 'close/tableConfig')
 const tree = require(order + 'comp/OrderDetail/tableConfig')
+const clientHistory = require('../src/pages/admin/operations/customer/view/comp/Trade/comp/HistoryTrade/tableConfig')
 const active = '../src/components/Trade/comp/TradeRecord/comp/PositionList/comp/'
 const singleProfit = require(active + 'ProfitYieldRate').default
 const groupedProfit = require(active + 'RowTotalProfitYieldRate').default
@@ -69,6 +74,76 @@ test('unset stop prices stay blank while configured levels keep symbol precision
       assert.equal(cell(table, key, { [key]: '1.23456', symbolDecimal: 5 }), '1.23456')
     }
   }
+})
+
+test('account and order lists show the actual entry and exit fills without losing fractional digits', () => {
+  for (const table of [deals, closeOrders]) {
+    const entry = { inOut: 'IN', startPrice: '48588.525', tradePrice: -1 }
+    const exit = { inOut: 'OUT', startPrice: '48588.525', tradePrice: '48583.35' }
+    assert.equal(cell(table, 'tradePrice', entry), '48588.525')
+    assert.equal(cell(table, 'tradePrice', { ...entry, startPrice: -1, tradePrice: '1.21655' }), '1.21655')
+    assert.equal(cell(table, 'tradePrice', exit), '48583.35')
+    assert.equal(cell(table, 'tradePrice', { ...exit, inOut: 'IN_OUT' }), '48583.35')
+    assert.equal(cell(table, 'tradePrice', { ...exit, tradePrice: -1 }), '--')
+    assert.equal(cell(table, 'startPrice', exit), '48588.525')
+    const openColumn = table.getColumns().find((c) => c.dataIndex === 'startPrice')
+    assert.equal(renderToStaticMarkup(openColumn.title), 'mt.kaicangjia')
+  }
+})
+
+test('the customer history table keeps entry fills, excludes unrealized entry profit and rounds an exit like its ledger', () => {
+  let columns
+  function CustomerHistory() {
+    columns = clientHistory.getColumns({}, {})
+    return null
+  }
+  renderToStaticMarkup(require('react').createElement(CustomerHistory))
+  const history = { getColumns: () => columns }
+  const entry = { inOut: 'IN', startPrice: '48588.525', tradePrice: -1, profit: -1 }
+  assert.equal(cell(history, 'tradePrice', entry), '48588.525')
+  assert.equal(cell(history, 'profit', entry), '--')
+  assert.equal(cell(history, 'profit', { ...entry, inOut: 'OUT', profit: '-0.10885000' }), '-0.11')
+})
+
+test('slippage uses a submitted request and its own execution, never the position cost basis', () => {
+  const exit = { inOut: 'OUT', startPrice: '48588.525', tradePrice: '48583.35', requestPrice: -1 }
+  const market = { type: 'MARKET_ORDER', limitPrice: -1 }
+  const points = (row, parent) => calculateSlippagePoints('SELL', dealRequestPrice(row, parent), dealPrice(row), 2)
+  assert.equal(points(exit, market), null)
+  assert.equal(points(exit, { limitPrice: '48583.33' }), '+2')
+  assert.equal(points({ ...exit, requestPrice: '48583.37' }, { limitPrice: '48583.33' }), '-2')
+  assert.equal(points({ ...exit, tradePrice: null }, { requestPrice: '48582.41' }), null)
+  assert.equal(points({ inOut: 'IN', startPrice: '12.345', tradePrice: -1 }, { requestPrice: '12.34' }), '+0.5')
+})
+
+test('slippage uses symbol digits and stays empty when quote precision or inputs are unavailable', () => {
+  assert.equal(calculateSlippagePoints('BUY', '1.10005', '1.10004', 5), '+1')
+  assert.equal(calculateSlippagePoints('SELL', 11, 9, 0), '-2')
+  for (const digits of [undefined, -1, 2.5, null, NaN, 99]) {
+    assert.equal(calculateSlippagePoints('BUY', 45, 44, digits), null)
+  }
+  assert.equal(calculateSlippagePoints('SELL', -1, 100, 2), null)
+  assert.equal(calculateSlippagePoints('UNKNOWN', 100, 101, 2), null)
+})
+
+test('price changes retain the execution or position meaning in the edit preview', () => {
+  const label = (entityKind) => buildOrderFieldDiffs({ openPrice: 31 }, { openPrice: 30 }, { entityId: '10', entityKind }).diffs[0].labelZh
+  assert.equal(label('position'), '开仓价')
+  assert.equal(label('deal'), '成交价')
+})
+
+test('viewing an entry targets that exact deal in a shared position and never selects a different fill for an unknown ID', () => {
+  const entry = { bagOrderId: '9007199254742020', id: '9007199254742016', inOut: 'IN' }
+  const exit = { ...entry, id: '9007199254742017', inOut: 'OUT' }
+  const rows = [entry, exit]
+  assert.equal(dealDetailPath(entry), '/order/close/view/9007199254742020?dealId=9007199254742016')
+  assert.equal(dealDetailPath({ id: 23 }), undefined)
+  assert.equal(dealDetailPath({ bagOrderId: -1, id: 23 }), undefined)
+  assert.equal(selectDeal(rows, entry.id), entry)
+  assert.equal(selectDeal(rows, exit.id), exit)
+  assert.equal(selectDeal(rows, null), exit)
+  assert.equal(selectDeal(rows, '404'), undefined)
+  assert.equal(selectDeal([], null), undefined)
 })
 
 test('open positions and entry deals do not show realized profit', () => {

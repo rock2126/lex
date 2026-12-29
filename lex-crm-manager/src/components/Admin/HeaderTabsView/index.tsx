@@ -1,10 +1,11 @@
 import { UnorderedListOutlined } from '@ant-design/icons'
-import { useIntl } from '@umijs/max'
+import { useIntl, useLocation } from '@umijs/max'
 import { Button, Dropdown, Tabs, Tooltip } from 'antd'
 import { observer } from 'mobx-react'
+import { useEffect, useRef } from 'react'
 
 import { useStores } from '@/context/mobxProvider'
-import { replace } from '@/utils/navigator'
+import { getPathname, replace } from '@/utils/navigator'
 
 import styles from './index.less'
 
@@ -13,6 +14,20 @@ function HeaderTabsView() {
   const intl = useIntl()
   const paths = global.openMenuList || []
   const activeKey = global.currentOpenMenuPath
+  const { pathname, search } = useLocation()
+  const selectedDeals = useRef(new Map<string, string>())
+  useEffect(() => {
+    const path = getPathname(pathname)
+    const selection = selectedDeals.current
+    for (const key of selection.keys()) {
+      if (!paths.includes(key)) selection.delete(key)
+    }
+    if (!/^\/order\/(close|list|position)\/view\/\d+(,\d+)*$/.test(path)) return
+    const dealId = new URLSearchParams(search).get('dealId')
+    if (dealId && /^[1-9]\d*$/.test(dealId)) selection.set(path, dealId)
+    else selection.delete(path)
+  }, [pathname, search, paths])
+
   const labelFor = (path: string) => {
     const parts = path.split('/').filter((part) => part && !['zh-CN', 'zh-TW', 'en-US'].includes(part))
     while (parts.length) {
@@ -24,7 +39,8 @@ function HeaderTabsView() {
   }
   const activate = (path: string) => {
     global.setActiveMenuPath(path)
-    replace(path)
+    const dealId = selectedDeals.current.get(path)
+    replace(dealId ? `${path}?dealId=${dealId}` : path)
   }
   const moreItems = [
     ...paths.map((path) => ({ key: path, label: labelFor(path) })),

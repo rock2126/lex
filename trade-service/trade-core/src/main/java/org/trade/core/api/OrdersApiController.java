@@ -231,6 +231,12 @@ public class OrdersApiController extends BladeController {
 	public R<BagOrderDetailVO> allDetail(@Parameter(description = "主键id", required = true) @NotNull(message = "{param.not_null}") @RequestParam Long id) {
 		BagOrderDetailVO detail = ordersService.allDetail(id);
 		Assert.isTrue(commonService.operateAccountAuth(detail.getTradeAccountId()), I18nUtil.language("validate.no_data_permission"));
+		if (detail.getSymbol() != null && !detail.getSymbol().isBlank()) {
+			SymbolsEntity symbol = symbolsService.getSymbol(detail.getSymbol());
+			if (symbol != null) {
+				detail.setSymbolDecimal(symbol.getSymbolDecimal());
+			}
+		}
 		return R.data(detail);
 	}
 
