@@ -1,8 +1,10 @@
 import { useIntl, useModel } from '@umijs/max'
 import { useState } from 'react'
 
-import { createGoogleScret, isBindGoogleAuthCode, resetMchGoogle, verifyGoogleScret } from '@/services/api/crm/manager'
+import { createGoogleScret, getGoogleAuthList, isBindGoogleAuthCode, resetMchGoogle, verifyGoogleScret } from '@/services/api/crm/manager'
 import { message } from '@/utils/message'
+
+const OTP_PATTERN = /^\d{6}$/
 
 type IProps = {
   userId?: string
@@ -21,28 +23,36 @@ export default function useAuthenticator(props?: IProps) {
   const userId = (props?.userId || currentUser?.user_id) as string
   const code = props?.code as string
   const requireUnbindCode = props?.requireUnbindCode ?? true
+  const [devices, setDevices] = useState<Manager.GoogleAuthDevice[]>([])
   const [isBindGoogleAuth, setIsBindGoogleAuth] = useState(false)
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(false)
-  const [scretInfo, setScretInfo] = useState({} as Manager.createGoogleScretRes)
+  const [scretInfo, setScretInfo] = useState<Manager.createGoogleScretRes>({})
 
   // 刷新谷歌授权码信息
-  const onRefreshScret = async () => {
+  const onRefreshScret = async (label?: string) => {
+    if (!userId) {
+      return {} as Manager.createGoogleScretRes
+    }
     setLoading(true)
     try {
-      const data = await createGoogleScret({
-        userId
+      const res = await createGoogleScret({
+        userId,
+        label: label?.trim() || undefined
       })
-      setScretInfo((data?.data || {}) as Manager.createGoogleScretRes)
+      if (res?.success) {
+        const next = (res.data || {}) as Manager.createGoogleScretRes
+        setScretInfo(next)
+        return next
+      }
+      setScretInfo({})
+      return {} as Manager.createGoogleScretRes
     } finally {
-      setTimeout(() => {
-        setLoading(false)
-      }, 200)
+      setLoading(false)
     }
   }
 
-  // 查询是否绑定谷歌验证器
   const onQueryIsBindGoogleAuth = async (id?: string) => {
     const res = await isBindGoogleAuthCode({ userId: id || userId })
     const isBind = !!res.success && !!res.data
@@ -50,32 +60,71 @@ export default function useAuthenticator(props?: IProps) {
     return isBind
   }
 
-  // 校验用户是否绑定谷歌授权码，然后刷新秘钥信息
+  const onQueryGoogleAuthList = async (id?: string): Promise<Manager.GoogleAuthDevice[] | null> => {
+    const targetUserId = id || userId
+    if (!targetUserId) {
+      setDevices([])
+      setIsBindGoogleAuth(false)
+      return []
+    }
+    const res = await getGoogleAuthList({ userId: targetUserId })
+    if (res?.success) {
+      const list = Array.isArray(res.data) ? res.data : []
+      setDevices(list)
+      setIsBindGoogleAuth(list.length > 0)
+      return list
+    }
+    return null
+  }
+
   const onCheckUserAuth = async () => {
-    const isBind = await onQueryIsBindGoogleAuth()
-    // 未绑定 创建/获取谷歌验证秘钥
-    if (!isBind) {
+    if (!userId) return
+    setLoading(true)
+    let shouldRefresh = false
+    try {
+      const list = await onQueryGoogleAuthList()
+      if (list === null) {
+        const isBind = await onQueryIsBindGoogleAuth()
+        setDevices([])
+        shouldRefresh = !isBind
+      } else {
+        shouldRefresh = list.length === 0
+      }
+    } finally {
+      setLoading(false)
+    }
+    if (shouldRefresh) {
       await onRefreshScret()
     }
   }
 
   // 绑定谷歌授权
-  const onVerifyGoogleScret = async (verifyCode: string) => {
-    if (!verifyCode || verifyCode.trim().length < 6) {
+  const onVerifyGoogleScret = async (verifyCode: string, label?: string) => {
+    const trimmedCode = (verifyCode || '').trim()
+    if (!OTP_PATTERN.test(trimmedCode)) {
       message.info(intl.formatMessage({ id: 'mt.yanzhengmabunengweikong' }))
+      setError(true)
+      return false
+    }
+    if (!scretInfo?.secret) {
+      setError(true)
       return false
     }
     setSubmitting(true)
     try {
+      const trimmedLabel = label?.trim() || undefined
       const res = await verifyGoogleScret({
-        googleCode: verifyCode.trim(),
-        secret: scretInfo?.secret as string,
-        userId
+        googleCode: trimmedCode,
+        secret: scretInfo.secret,
+        userId,
+        ...(trimmedLabel ? { label: trimmedLabel } : {})
       })
-      if (res.success) {
+      if (res.success && res.data !== false) {
         setError(false)
         message.info(intl.formatMessage({ id: 'common.opSuccess' }))
         setIsBindGoogleAuth(true)
+        setScretInfo({})
+        await onQueryGoogleAuthList()
         return true
       }
       setError(true)
@@ -85,10 +134,9 @@ export default function useAuthenticator(props?: IProps) {
     }
   }
 
-  // 解除绑定谷歌授权
-  const onReset = async (verifyCode?: string) => {
+  const onReset = async (verifyCode?: string, authenticatorId?: string) => {
     const trimmedCode = (verifyCode ?? code ?? '').trim()
-    if (requireUnbindCode && trimmedCode.length < 6) {
+    if (requireUnbindCode && !OTP_PATTERN.test(trimmedCode)) {
       message.info(intl.formatMessage({ id: 'mt.yanzhengmabunengweikong' }))
       setError(true)
       return false
@@ -97,13 +145,28 @@ export default function useAuthenticator(props?: IProps) {
     try {
       const res = await resetMchGoogle({
         userId,
+        ...(authenticatorId ? { authenticatorId } : {}),
         ...(requireUnbindCode ? { googleCode: trimmedCode } : {})
       })
-      if (res.success) {
+      if (res.success && res.data !== false) {
         setError(false)
         message.info(intl.formatMessage({ id: 'common.opSuccess' }))
-        setIsBindGoogleAuth(false)
-        await onRefreshScret()
+        const list = await onQueryGoogleAuthList()
+        if (list === null) {
+          if (!authenticatorId) {
+            setDevices([])
+            setIsBindGoogleAuth(false)
+            await onRefreshScret()
+          } else {
+            const isBind = await onQueryIsBindGoogleAuth()
+            if (!isBind) {
+              setDevices([])
+              await onRefreshScret()
+            }
+          }
+        } else if (list.length === 0) {
+          await onRefreshScret()
+        }
         return true
       }
       setError(true)
@@ -113,21 +176,23 @@ export default function useAuthenticator(props?: IProps) {
     }
   }
 
-  const onSubmit = async () => {
+  const onSubmit = async (label?: string) => {
     if (isBindGoogleAuth) {
       return onReset(code)
     }
-    return onVerifyGoogleScret(code)
+    return onVerifyGoogleScret(code, label)
   }
 
   return {
     onCheckUserAuth,
     onRefreshScret,
     onQueryIsBindGoogleAuth,
+    onQueryGoogleAuthList,
     onVerifyGoogleScret,
     onReset,
     onSubmit,
 
+    devices,
     scretInfo,
     isBindGoogleAuth,
     setIsBindGoogleAuth,

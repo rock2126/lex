@@ -18,6 +18,7 @@ package org.trade.crm.service.impl;
 
 import cn.hutool.crypto.symmetric.AES;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.lang.Assert;
@@ -48,21 +49,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.trade.crm.constant.CommonConstants;
 import org.trade.crm.dto.ManagerDTO;
+import org.trade.crm.dto.UserGoogleAuthRecord;
 import org.trade.crm.dto.VerifyGoogleCodeDTO;
 import org.trade.crm.dto.VerifySecretDTO;
 import org.trade.crm.entity.ManagerEntity;
 import org.trade.crm.enums.GoogleEnum;
 import org.trade.crm.mapper.ManagerMapper;
+import org.trade.crm.mapper.UserGoogleAuthMapper;
 import org.trade.crm.service.IClientService;
 import org.trade.crm.service.IManagerService;
 import org.trade.crm.util.AesUtils;
 import org.trade.crm.util.GoogleAuthenticatorUtils;
+import org.trade.crm.vo.GoogleAuthDeviceVO;
 import org.trade.crm.vo.GoogleSecretVo;
 import org.trade.crm.vo.ResetGoogleDTO;
 import org.trade.crm.vo.save.ManagerSaveVO;
 import org.trade.crm.vo.search.ManagerSearchVO;
 
 import jakarta.annotation.Resource;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -83,6 +88,8 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 	private IUserSearchClient userSearchClient;
 	@Autowired
 	private IClientService clientService;
+	@Autowired
+	private UserGoogleAuthMapper userGoogleAuthMapper;
 
 	private static final PasswordEncoder ENCODER = new BCryptPasswordEncoder();
 
@@ -195,6 +202,10 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 	private static final int TWO_FACTOR_BIND_SECRET_TTL_SECONDS = 900;
 	private static final int TWO_FACTOR_MAX_FAIL_ATTEMPTS = 5;
 	private static final int TWO_FACTOR_FAIL_WINDOW_SECONDS = 300;
+	private static final int MAX_GOOGLE_AUTH_DEVICES = 20;
+	private static final int MAX_GOOGLE_AUTH_LABEL_LENGTH = 64;
+	private static final String DEFAULT_GOOGLE_AUTH_LABEL = "默认验证器";
+	private static final String DEFAULT_TENANT_ID = "000000";
 	private static final RedisScript<Long> RECORD_TWO_FACTOR_FAILURE = RedisScript.of("""
 		local count = redis.call('INCR', KEYS[1])
 		if count == 1 then redis.call('EXPIRE', KEYS[1], %d) end
@@ -273,48 +284,163 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 		}
 	}
 
+	private boolean hasLegacyGoogleSecret(User user) {
+		return user != null
+			&& Integer.valueOf(GoogleEnum.GOOGLE_STATUS_YES.getStatus()).equals(user.getGoogleStatus())
+			&& StringUtil.isNotBlank(user.getGoogleSecretKey());
+	}
+
+	private String resolveTenantId(User user) {
+		return user != null && StringUtil.isNotBlank(user.getTenantId()) ? user.getTenantId() : DEFAULT_TENANT_ID;
+	}
+
+	private Date resolveLegacyCreateTime(User user) {
+		if (user.getUpdateTime() != null) {
+			return user.getUpdateTime();
+		}
+		if (user.getCreateTime() != null) {
+			return user.getCreateTime();
+		}
+		return new Date();
+	}
+
+	private UserGoogleAuthRecord buildLegacyGoogleAuthRecord(User user, boolean includeSyntheticId) {
+		UserGoogleAuthRecord record = new UserGoogleAuthRecord();
+		if (includeSyntheticId) {
+			record.setId(user.getId());
+		}
+		record.setTenantId(resolveTenantId(user));
+		record.setUserId(user.getId());
+		record.setLabel(DEFAULT_GOOGLE_AUTH_LABEL);
+		record.setSecretKey(user.getGoogleSecretKey().trim());
+		record.setCreateUser(user.getId());
+		record.setCreateTime(resolveLegacyCreateTime(user));
+		record.setIsDeleted(0);
+		return record;
+	}
+
+	private List<UserGoogleAuthRecord> loadActiveGoogleAuthDevices(User user) {
+		List<UserGoogleAuthRecord> active = new ArrayList<>();
+		if (userGoogleAuthMapper != null) {
+			List<UserGoogleAuthRecord> stored = userGoogleAuthMapper.selectActiveByUserId(user.getId());
+			if (stored != null) {
+				active.addAll(stored);
+			}
+		}
+		if (active.isEmpty() && hasLegacyGoogleSecret(user)) {
+			active.add(buildLegacyGoogleAuthRecord(user, true));
+		}
+		return active;
+	}
+
+	private List<UserGoogleAuthRecord> syncAndLoadActiveGoogleAuthDevices(User user) {
+		List<UserGoogleAuthRecord> active = new ArrayList<>();
+		if (userGoogleAuthMapper == null) {
+			if (hasLegacyGoogleSecret(user)) {
+				active.add(buildLegacyGoogleAuthRecord(user, false));
+			}
+			return active;
+		}
+		List<UserGoogleAuthRecord> stored = userGoogleAuthMapper.selectActiveByUserId(user.getId());
+		if (stored != null) {
+			active.addAll(stored);
+		}
+		if (active.isEmpty() && hasLegacyGoogleSecret(user)) {
+			UserGoogleAuthRecord legacy = buildLegacyGoogleAuthRecord(user, true);
+			userGoogleAuthMapper.insertDevice(legacy);
+			active.add(legacy);
+		}
+		return active;
+	}
+
+	private String trimAndValidateLabel(String rawLabel) {
+		String trimmed = rawLabel == null ? "" : rawLabel.trim();
+		if (trimmed.length() > MAX_GOOGLE_AUTH_LABEL_LENGTH) {
+			throw new ServiceException("验证器备注名长度不能超过 64 个字符");
+		}
+		return trimmed;
+	}
+
+	private UserGoogleAuthRecord findMatchingDevice(String googleCode, List<UserGoogleAuthRecord> devices) {
+		for (UserGoogleAuthRecord device : devices) {
+			if (Boolean.TRUE.equals(GoogleAuthenticatorUtils.authcode(googleCode, device.getSecretKey()))) {
+				return device;
+			}
+		}
+		return null;
+	}
+
 	@Override
-	public R<GoogleSecretVo> createGoogleScret(Long userId) {
+	public List<GoogleAuthDeviceVO> listGoogleAuthDevices(Long userId) {
 		Long targetUserId = resolveAuthorizedTargetUserId(userId, true);
-		GoogleSecretVo googleSecretVo = new GoogleSecretVo();
 		User user = userClient.userInfoById(targetUserId).getData();
 		if (user == null) {
 			throw new ServiceException("用户不存在");
 		}
-		Integer status = user.getGoogleStatus() == null ? GoogleEnum.GOOGLE_STATUS_NO.getStatus() : user.getGoogleStatus();
-		if (status.intValue() == GoogleEnum.GOOGLE_STATUS_NO.getStatus()) {
-			// 未绑定：生成新的加密安全随机密钥并暂存服务端 Redis（15 分钟有效）
-			String secretKey = GoogleAuthenticatorUtils.generateSecretKey();
-			String qrBarcodeURL = GoogleAuthenticatorUtils.getQRBarcodeURL(GoogleAuthenticatorUtils.MANGE_FORMAT, user.getAccount(), secretKey);
-			RedisTemplate<String, Object> redisTemplate = JwtUtil.getRedisTemplate();
-			if (redisTemplate != null) {
-				redisTemplate.opsForValue().set(
-					TWO_FACTOR_BIND_SECRET_PREFIX + targetUserId,
-					secretKey,
-					TWO_FACTOR_BIND_SECRET_TTL_SECONDS,
-					TimeUnit.SECONDS
-				);
-			}
-			googleSecretVo.setSecret(secretKey);
-			googleSecretVo.setQrCode(qrBarcodeURL);
-			googleSecretVo.setGoogleStatus(status);
-		} else {
-			// 已绑定：禁止再次明文下发密钥或二维码，防止密钥泄露
-			googleSecretVo.setGoogleStatus(GoogleEnum.GOOGLE_STATUS_YES.getStatus());
+		List<UserGoogleAuthRecord> activeDevices = loadActiveGoogleAuthDevices(user);
+		List<GoogleAuthDeviceVO> result = new ArrayList<>(activeDevices.size());
+		for (UserGoogleAuthRecord device : activeDevices) {
+			GoogleAuthDeviceVO vo = new GoogleAuthDeviceVO();
+			vo.setId(device.getId());
+			vo.setLabel(device.getLabel());
+			vo.setCreateTime(device.getCreateTime());
+			vo.setLastUsedTime(device.getLastUsedTime());
+			result.add(vo);
 		}
+		return result;
+	}
+
+	@Override
+	public R<GoogleSecretVo> createGoogleScret(Long userId) {
+		return createGoogleScret(userId, null);
+	}
+
+	@Override
+	public R<GoogleSecretVo> createGoogleScret(Long userId, String label) {
+		Long targetUserId = resolveAuthorizedTargetUserId(userId, true);
+		String trimmedLabel = trimAndValidateLabel(label);
+		User user = userClient.userInfoById(targetUserId).getData();
+		if (user == null) {
+			throw new ServiceException("用户不存在");
+		}
+		List<UserGoogleAuthRecord> activeDevices = loadActiveGoogleAuthDevices(user);
+		int activeCount = activeDevices.size();
+		if (activeCount >= MAX_GOOGLE_AUTH_DEVICES) {
+			throw new ServiceException("单个账号最多绑定 20 个谷歌验证器");
+		}
+		String secretKey = GoogleAuthenticatorUtils.generateSecretKey();
+		String accountDisplay = trimmedLabel.isEmpty() ? user.getAccount() : user.getAccount() + " (" + trimmedLabel + ")";
+		String qrBarcodeURL = GoogleAuthenticatorUtils.getQRBarcodeURL(GoogleAuthenticatorUtils.MANGE_FORMAT, accountDisplay, secretKey);
+		RedisTemplate<String, Object> redisTemplate = JwtUtil.getRedisTemplate();
+		if (redisTemplate != null) {
+			redisTemplate.opsForValue().set(
+				TWO_FACTOR_BIND_SECRET_PREFIX + targetUserId,
+				secretKey,
+				TWO_FACTOR_BIND_SECRET_TTL_SECONDS,
+				TimeUnit.SECONDS
+			);
+		}
+		GoogleSecretVo googleSecretVo = new GoogleSecretVo();
+		googleSecretVo.setSecret(secretKey);
+		googleSecretVo.setQrCode(qrBarcodeURL);
+		googleSecretVo.setGoogleStatus(activeCount > 0 ? GoogleEnum.GOOGLE_STATUS_YES.getStatus() : GoogleEnum.GOOGLE_STATUS_NO.getStatus());
+		googleSecretVo.setBoundCount(activeCount);
 		return R.data(googleSecretVo);
 	}
 
 	@Override
+	@Transactional(rollbackFor = Exception.class)
 	public Boolean verifyGoogleScret(VerifySecretDTO verifySecretDTO) {
 		Long targetUserId = resolveAuthorizedTargetUserId(verifySecretDTO.getUserId(), true);
 		checkTwoFactorRateLimit(targetUserId);
+		String trimmedLabel = trimAndValidateLabel(verifySecretDTO.getLabel());
 		User user = userClient.userInfoById(targetUserId).getData();
 		if (user == null) {
 			throw new ServiceException("用户不存在");
 		}
-		if (Integer.valueOf(GoogleEnum.GOOGLE_STATUS_YES.getStatus()).equals(user.getGoogleStatus())) {
-			throw new ServiceException("该账号已绑定谷歌验证器，请先解绑后再重新绑定");
+		List<UserGoogleAuthRecord> activeDevices = syncAndLoadActiveGoogleAuthDevices(user);
+		if (activeDevices.size() >= MAX_GOOGLE_AUTH_DEVICES) {
+			throw new ServiceException("单个账号最多绑定 20 个谷歌验证器");
 		}
 
 		String secretToVerify = verifySecretDTO.getSecret();
@@ -337,12 +463,32 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 			Assert.isTrue(false, I18nUtil.language("crm.google_fail"));
 		}
 
+		String finalLabel = trimmedLabel.isEmpty()
+			? (activeDevices.isEmpty() ? DEFAULT_GOOGLE_AUTH_LABEL : "验证器 #" + (activeDevices.size() + 1))
+			: trimmedLabel;
+		UserGoogleAuthRecord record = new UserGoogleAuthRecord();
+		record.setId(IdWorker.getId());
+		record.setTenantId(resolveTenantId(user));
+		record.setUserId(targetUserId);
+		record.setLabel(finalLabel);
+		record.setSecretKey(secretToVerify);
+		record.setCreateUser(AuthUtil.getUserId());
+		record.setCreateTime(new Date());
+		record.setIsDeleted(0);
+		int inserted = userGoogleAuthMapper.insertDevice(record);
+		if (inserted != 1) {
+			log.error("写入谷歌验证器绑定记录失败，userId：" + targetUserId);
+			throw new IllegalArgumentException("Failed to bind Google verification code");
+		}
+
 		User temp = new User();
 		temp.setId(user.getId());
 		temp.setGoogleStatus(GoogleEnum.GOOGLE_STATUS_YES.getStatus());
-		temp.setGoogleSecretKey(secretToVerify);
+		if (StringUtil.isBlank(user.getGoogleSecretKey())) {
+			temp.setGoogleSecretKey(secretToVerify);
+		}
 		R<Boolean> r = this.userClient.updateUser(temp);
-		if (!r.isSuccess()) {
+		if (!r.isSuccess() || Boolean.FALSE.equals(r.getData())) {
 			log.error("修改谷歌验证绑定状态失败，userId：" + targetUserId);
 			throw new IllegalArgumentException("Failed to bind Google verification code");
 		}
@@ -354,6 +500,7 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 	}
 
 	@Override
+	@Transactional(rollbackFor = Exception.class)
 	public Boolean resetGoogle(ResetGoogleDTO resetGoogleDTO) {
 		Long currentUserId = AuthUtil.getUserId();
 		Long targetUserId = resolveAuthorizedTargetUserId(resetGoogleDTO.getUserId(), true);
@@ -362,25 +509,47 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 			throw new ServiceException("用户不存在");
 		}
 
+		List<UserGoogleAuthRecord> activeDevices = syncAndLoadActiveGoogleAuthDevices(user);
 		boolean isSelfUnbind = targetUserId.equals(currentUserId);
-		if (isSelfUnbind && Integer.valueOf(GoogleEnum.GOOGLE_STATUS_YES.getStatus()).equals(user.getGoogleStatus())) {
+		if (isSelfUnbind && !activeDevices.isEmpty()) {
 			checkTwoFactorRateLimit(targetUserId);
 			if (StringUtil.isBlank(resetGoogleDTO.getGoogleCode())) {
 				throw new ServiceException("请输入当前 6 位谷歌验证码后再解除绑定");
 			}
-			Boolean verified = GoogleAuthenticatorUtils.authcode(resetGoogleDTO.getGoogleCode(), user.getGoogleSecretKey());
-			if (!Boolean.TRUE.equals(verified)) {
+			UserGoogleAuthRecord matched = findMatchingDevice(resetGoogleDTO.getGoogleCode(), activeDevices);
+			if (matched == null) {
 				recordTwoFactorFailure(targetUserId);
 				Assert.isTrue(false, I18nUtil.language("crm.google_fail"));
 			}
 		}
 
+		List<UserGoogleAuthRecord> remaining = List.of();
+		if (userGoogleAuthMapper != null) {
+			if (resetGoogleDTO.getAuthenticatorId() != null) {
+				int affected = userGoogleAuthMapper.softDeleteByIdAndUserId(resetGoogleDTO.getAuthenticatorId(), targetUserId);
+				if (affected == 0) {
+					throw new ServiceException("未找到对应的谷歌验证器记录");
+				}
+			} else {
+				userGoogleAuthMapper.softDeleteAllByUserId(targetUserId);
+			}
+			List<UserGoogleAuthRecord> queried = userGoogleAuthMapper.selectActiveByUserId(targetUserId);
+			if (queried != null) {
+				remaining = queried;
+			}
+		}
+
 		User update = new User();
 		update.setId(user.getId());
-		update.setGoogleStatus(GoogleEnum.GOOGLE_STATUS_NO.getStatus());
-		update.setGoogleSecretKey("");
+		if (remaining.isEmpty()) {
+			update.setGoogleStatus(GoogleEnum.GOOGLE_STATUS_NO.getStatus());
+			update.setGoogleSecretKey("");
+		} else {
+			update.setGoogleStatus(GoogleEnum.GOOGLE_STATUS_YES.getStatus());
+			update.setGoogleSecretKey(remaining.get(0).getSecretKey());
+		}
 		R<Boolean> updateR = this.userClient.updateUser(update);
-		if (!updateR.isSuccess()) {
+		if (!updateR.isSuccess() || Boolean.FALSE.equals(updateR.getData())) {
 			log.error("调用用户服务重置谷歌验证码失败，userId：" + targetUserId);
 			throw new IllegalArgumentException("Failed to reset Google verification code");
 		}
@@ -389,7 +558,7 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 		if (redisTemplate != null) {
 			redisTemplate.delete(TWO_FACTOR_BIND_SECRET_PREFIX + targetUserId);
 		}
-		return updateR.getData();
+		return true;
 	}
 
 	@Override
@@ -400,13 +569,29 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 		}
 		checkTwoFactorRateLimit(currentUserId);
 		User user = userClient.userInfoById(currentUserId).getData();
-		if (user == null || StringUtil.isBlank(user.getGoogleSecretKey())) {
+		if (user == null) {
 			throw new ServiceException("当前账号未绑定谷歌验证器");
 		}
-		Boolean authcode = GoogleAuthenticatorUtils.authcode(resetGoogleDTO.getGoogleCode(), user.getGoogleSecretKey());
-		if (!Boolean.TRUE.equals(authcode)) {
+		List<UserGoogleAuthRecord> candidates = new ArrayList<>();
+		if (userGoogleAuthMapper != null) {
+			List<UserGoogleAuthRecord> stored = userGoogleAuthMapper.selectActiveByUserId(currentUserId);
+			if (stored != null) {
+				candidates.addAll(stored);
+			}
+		}
+		if (candidates.isEmpty() && StringUtil.isNotBlank(user.getGoogleSecretKey())) {
+			candidates.add(buildLegacyGoogleAuthRecord(user, false));
+		}
+		if (candidates.isEmpty()) {
+			throw new ServiceException("当前账号未绑定谷歌验证器");
+		}
+		UserGoogleAuthRecord matched = findMatchingDevice(resetGoogleDTO.getGoogleCode(), candidates);
+		if (matched == null) {
 			recordTwoFactorFailure(currentUserId);
 			Assert.isTrue(false, I18nUtil.language("crm.google_fail"));
+		}
+		if (matched.getId() != null && userGoogleAuthMapper != null) {
+			userGoogleAuthMapper.touchLastUsedTime(matched.getId());
 		}
 		clearTwoFactorFailure(currentUserId);
 		clearCurrentTokenPendingTwoFactor();
@@ -417,10 +602,17 @@ public class ManagerServiceImpl extends ServiceImpl<ManagerMapper, ManagerEntity
 	public Boolean userId(Long userId) {
 		Long targetUserId = resolveAuthorizedTargetUserId(userId, true);
 		R<User> userR = userClient.userInfoById(targetUserId);
-		if (userR.getData() == null) {
+		User user = userR.getData();
+		if (user == null) {
 			return false;
 		}
-		Integer googleStatus = userR.getData().getGoogleStatus();
+		if (userGoogleAuthMapper != null) {
+			List<UserGoogleAuthRecord> stored = userGoogleAuthMapper.selectActiveByUserId(targetUserId);
+			if (stored != null && !stored.isEmpty()) {
+				return true;
+			}
+		}
+		Integer googleStatus = user.getGoogleStatus();
 		return googleStatus != null && googleStatus.equals(1);
 	}
 

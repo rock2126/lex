@@ -42,6 +42,7 @@ import org.trade.crm.dto.ManagerDTO;
 import org.trade.crm.dto.VerifyGoogleCodeDTO;
 import org.trade.crm.dto.VerifySecretDTO;
 import org.trade.crm.service.IManagerService;
+import org.trade.crm.vo.GoogleAuthDeviceVO;
 import org.trade.crm.vo.GoogleSecretVo;
 import org.trade.crm.vo.ResetGoogleDTO;
 import org.trade.crm.vo.save.ManagerSaveVO;
@@ -50,6 +51,7 @@ import org.trade.crm.vo.search.ManagerSearchVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.Iterator;
+import java.util.List;
 
 /**
  * 系统用户 控制器
@@ -171,15 +173,23 @@ public class ManagerApiController extends BladeController {
 		return R.data(null);
 	}
 
+	@GetMapping("/googleAuthList")
+	@ApiOperationSupport(order = 65)
+	@Operation(summary = "获取已绑定的谷歌验证器列表", description = "用户ID")
+	public R<List<GoogleAuthDeviceVO>> googleAuthList(@Parameter(description = "用户ID", required = true) @NotNull @RequestParam Long userId) {
+		return R.data(managerService.listGoogleAuthDevices(userId));
+	}
+
 	@ApiLog(value = "创建/获取谷歌验证秘钥")
 	@PostMapping("/createGoogleScret")
 	@ApiOperationSupport(order = 70)
 	//@PreAuth("hasPermission('crm:manager:create-googlescret')")
 	@Operation(summary = "创建/获取谷歌验证秘钥", description = "用户ID")
 	//@RedisLock(value = RedisLockConstant.GOOGLE_BIND_CREATE, param = "#userId")
-	public R<GoogleSecretVo> createGoogleScret(@Parameter(description = "用户ID", required = true) @NotNull @RequestParam Long userId) {
-		R<GoogleSecretVo> googleSecretVoR = managerService.createGoogleScret(userId);
-		return googleSecretVoR;
+	public R<GoogleSecretVo> createGoogleScret(
+			@Parameter(description = "用户ID", required = true) @NotNull @RequestParam Long userId,
+			@Parameter(description = "验证器备注名") @RequestParam(required = false) String label) {
+		return managerService.createGoogleScret(userId, label);
 	}
 
 	@ApiLog(value = "绑定谷歌验证码")

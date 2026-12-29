@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.trade.crm.mapper.UserGoogleAuthMapper">
+
+    <resultMap id="userGoogleAuthResultMap" type="org.trade.crm.dto.UserGoogleAuthRecord">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="user_id" property="userId"/>
+        <result column="label" property="label"/>
+        <result column="secret_key" property="secretKey"/>
+        <result column="create_user" property="createUser"/>
+        <result column="create_time" property="createTime"/>
+        <result column="last_used_time" property="lastUsedTime"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+
+    <select id="selectActiveByUserId" resultMap="userGoogleAuthResultMap">
+        SELECT id, tenant_id, user_id, label, secret_key, create_user, create_time, last_used_time, is_deleted
+        FROM blade_user_google_auth
+        WHERE user_id = #{userId} AND is_deleted = 0
+        ORDER BY create_time ASC, id ASC
+    </select>
+
+    <insert id="insertDevice">
+        INSERT INTO blade_user_google_auth (
+            id, tenant_id, user_id, label, secret_key, create_user, create_time, last_used_time, is_deleted
+        ) VALUES (
+            #{id}, #{tenantId}, #{userId}, #{label}, #{secretKey}, #{createUser}, #{createTime}, #{lastUsedTime}, 0
+        )
+    </insert>
+
+    <update id="softDeleteByIdAndUserId">
+        UPDATE blade_user_google_auth
+        SET is_deleted = 1
+        WHERE id = #{id} AND user_id = #{userId} AND is_deleted = 0
+    </update>
+
+    <update id="softDeleteAllByUserId">
+        UPDATE blade_user_google_auth
+        SET is_deleted = 1
+        WHERE user_id = #{userId} AND is_deleted = 0
+    </update>
+
+    <update id="touchLastUsedTime">
+        UPDATE blade_user_google_auth
+        SET last_used_time = NOW()
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+</mapper>

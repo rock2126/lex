@@ -43,6 +43,9 @@ class AuthFilterWebhookTest {
         assertTrue(filter.isAllowedDuringTwoFactor("/blade-auth/oauth/logout"));
         assertFalse(filter.isAllowedDuringTwoFactor("/blade-system/user/info"));
         assertFalse(filter.isAllowedDuringTwoFactor("/blade-system/menu/routes"));
+        assertFalse(filter.isAllowedDuringTwoFactor("/trade-crm/crmApi/manager/googleAuthList"));
+        assertFalse(filter.isAllowedDuringTwoFactor("/trade-crm/crmApi/manager/createGoogleScret"));
+        assertFalse(filter.isAllowedDuringTwoFactor("/trade-crm/crmApi/manager/verifyGoogleScret"));
         assertFalse(filter.isAllowedDuringTwoFactor("/trade-crm/crmApi/manager/resetMchGoogle"));
         assertFalse(filter.isAllowedDuringTwoFactor("/trade-crm/crmApi/client/page"));
     }

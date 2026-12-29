@@ -1550,6 +1550,22 @@
 | `user_id` | `bigint` | 是 |  | 用户ID |
 | `dept_id` | `bigint` | 是 |  | 部门ID |
 
+### blade_user_google_auth
+
+用户多谷歌验证器绑定表
+
+| 字段 | 类型 | 可空 | 主键 | 备注 |
+| --- | --- | --- | --- | --- |
+| `id` | `bigint` | 否 | 是 | 主键 |
+| `tenant_id` | `varchar(64)` | 否 |  | 租户ID |
+| `user_id` | `bigint` | 否 |  | 用户ID |
+| `label` | `varchar(64)` | 否 |  | 验证器备注名 |
+| `secret_key` | `varchar(255)` | 否 |  | 谷歌验证秘钥 |
+| `create_user` | `bigint` | 是 |  | 创建人 |
+| `create_time` | `datetime` | 否 |  | 绑定时间 |
+| `last_used_time` | `datetime` | 是 |  | 最近使用时间 |
+| `is_deleted` | `tinyint` | 否 |  | 是否已删除（0-正常；1-已解绑） |
+
 ### blade_user_oauth
 
 用户第三方认证表

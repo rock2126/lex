@@ -200,6 +200,25 @@ declare namespace Manager {
     parentId: '0'
     children: RoleTreeItem[]
   }
+  // 已绑定的谷歌验证器设备
+  type GoogleAuthDevice = {
+    /**
+     * 验证器ID
+     */
+    id: string
+    /**
+     * 设备或成员备注名
+     */
+    label: string
+    /**
+     * 绑定时间
+     */
+    createTime?: string
+    /**
+     * 最近使用时间
+     */
+    lastUsedTime?: string
+  }
   // 创建谷歌秘钥返回
   type createGoogleScretRes = {
     /**
@@ -214,6 +233,10 @@ declare namespace Manager {
      * 谷歌秘钥
      */
     secret?: string
+    /**
+     * 当前已绑定验证器数量
+     */
+    boundCount?: number
   }
   // 绑定谷歌验证码参数
   type VerifyGoogleScretParams = {
@@ -229,5 +252,9 @@ declare namespace Manager {
      * 用户ID不能为空
      */
     userId: any
+    /**
+     * 设备或成员备注名
+     */
+    label?: string
   }
 }

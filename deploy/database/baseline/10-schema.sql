@@ -2795,6 +2795,20 @@ CREATE TABLE IF NOT EXISTS `blade_user_dept` (
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户部门表';
 
+CREATE TABLE IF NOT EXISTS `blade_user_google_auth` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` varchar(64) NOT NULL DEFAULT '000000' COMMENT '租户ID',
+  `user_id` bigint NOT NULL COMMENT '用户ID',
+  `label` varchar(64) NOT NULL COMMENT '验证器备注名',
+  `secret_key` varchar(255) NOT NULL COMMENT '谷歌验证秘钥',
+  `create_user` bigint DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '绑定时间',
+  `last_used_time` datetime DEFAULT NULL COMMENT '最近使用时间',
+  `is_deleted` tinyint NOT NULL DEFAULT '0' COMMENT '是否已删除（0-正常；1-已解绑）',
+  PRIMARY KEY (`id`),
+  KEY `idx_user_google_auth_user` (`user_id`,`is_deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户多谷歌验证器绑定表';
+
 CREATE TABLE IF NOT EXISTS `blade_user_oauth` (
   `id` bigint NOT NULL COMMENT '主键',
   `tenant_id` varchar(12) DEFAULT NULL COMMENT '租户ID',

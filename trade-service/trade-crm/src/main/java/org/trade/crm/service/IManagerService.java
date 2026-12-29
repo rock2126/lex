@@ -23,10 +23,13 @@ import org.trade.crm.dto.ManagerDTO;
 import org.trade.crm.dto.VerifyGoogleCodeDTO;
 import org.trade.crm.dto.VerifySecretDTO;
 import org.trade.crm.entity.ManagerEntity;
+import org.trade.crm.vo.GoogleAuthDeviceVO;
 import org.trade.crm.vo.GoogleSecretVo;
 import org.trade.crm.vo.ResetGoogleDTO;
 import org.trade.crm.vo.save.ManagerSaveVO;
 import org.trade.crm.vo.search.ManagerSearchVO;
+
+import java.util.List;
 
 /**
  * 经理用户 服务类
@@ -74,7 +77,11 @@ public interface IManagerService extends IService<ManagerEntity> {
 	 */
 	IPage<ManagerDTO> selectManagerPage(IPage<ManagerDTO> page, ManagerSearchVO managerSearch);
 
+	List<GoogleAuthDeviceVO> listGoogleAuthDevices(Long userId);
+
 	R<GoogleSecretVo> createGoogleScret(Long userId);
+
+	R<GoogleSecretVo> createGoogleScret(Long userId, String label);
 
 	Boolean verifyGoogleScret(VerifySecretDTO verifySecretDTO);
 

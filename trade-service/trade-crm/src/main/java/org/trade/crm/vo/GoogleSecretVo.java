@@ -14,6 +14,9 @@ public class GoogleSecretVo {
 
 	@Schema(description = "谷歌绑定状态：0-未绑定；1-已绑定")
 	private Integer googleStatus;
+
+	@Schema(description = "已绑定验证器数量")
+	private Integer boundCount;
 }
 
 

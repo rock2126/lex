@@ -114,6 +114,7 @@ class DatabaseBootstrapTest(unittest.TestCase):
             "trade_quote_sync_task": "id, status, mode, operator, progress_percent",
             "trade_quote_sync_log": "task_id, log_time, tag, message, is_anomaly",
             "trade_weekly_schedule": "tenant_id, time_zone, sessions",
+            "blade_user_google_auth": "id, tenant_id, user_id, label, secret_key, create_user, create_time, last_used_time, is_deleted",
         }.items():
             DB.mysql(self.container, f"SELECT {columns} FROM bladex.{table} LIMIT 0")
         self.assertEqual([[0]], DB.query(self.container, """
@@ -133,7 +134,7 @@ class DatabaseBootstrapTest(unittest.TestCase):
             WHERE h.tenant_id='000000' AND h.is_deleted=0 ORDER BY h.sort_order
         """))
         for table in ("trade_quote_sync_task", "trade_quote_sync_log", "blade_manager_api_key",
-                      "trade_automation_rule", "trade_routing_rule", "trade_account", "crm_client"):
+                      "blade_user_google_auth", "trade_automation_rule", "trade_routing_rule", "trade_account", "crm_client"):
             self.assertEqual([[0]], DB.query(self.container, f"SELECT JSON_ARRAY(COUNT(*)) FROM bladex.{table}"), table)
 
     def test_system_user_profiles_list_existing_accounts(self):

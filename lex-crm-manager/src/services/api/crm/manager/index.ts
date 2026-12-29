@@ -58,11 +58,22 @@ export async function checkGoogleCode(params: { googleCode: string }) {
   })
 }
 
+export async function getGoogleAuthList(params: { userId: string }) {
+  return request<API.Response<Manager.GoogleAuthDevice[]>>('/api/trade-crm/crmApi/manager/googleAuthList', {
+    method: 'GET',
+    params
+  })
+}
+
 // 创建/获取谷歌验证秘钥
-export async function createGoogleScret(body: { userId: string }) {
-  return request<API.Response<Manager.createGoogleScretRes>>(`/api/trade-crm/crmApi/manager/createGoogleScret?userId=${body.userId}`, {
-    method: 'POST'
-    // data: body
+export async function createGoogleScret(body: { userId: string; label?: string }) {
+  const trimmedLabel = body.label?.trim()
+  return request<API.Response<Manager.createGoogleScretRes>>('/api/trade-crm/crmApi/manager/createGoogleScret', {
+    method: 'POST',
+    params: {
+      userId: body.userId,
+      ...(trimmedLabel ? { label: trimmedLabel } : {})
+    }
   })
 }
 
@@ -75,8 +86,7 @@ export async function isBindGoogleAuthCode(params: { userId: string }) {
   })
 }
 
-// 重置谷歌验证码
-export async function resetMchGoogle(body: { userId?: string; googleCode?: string }) {
+export async function resetMchGoogle(body: { userId?: string; authenticatorId?: string; googleCode?: string }) {
   return request<API.Response<boolean>>('/api/trade-crm/crmApi/manager/resetMchGoogle', {
     method: 'POST',
     data: body
@@ -85,7 +95,7 @@ export async function resetMchGoogle(body: { userId?: string; googleCode?: strin
 
 // 绑定谷歌验证码
 export async function verifyGoogleScret(body: Manager.VerifyGoogleScretParams) {
-  return request<API.Response<any>>('/api/trade-crm/crmApi/manager/verifyGoogleScret', {
+  return request<API.Response<boolean>>('/api/trade-crm/crmApi/manager/verifyGoogleScret', {
     method: 'POST',
     data: body
   })

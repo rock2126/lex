@@ -5,6 +5,7 @@ import lombok.Data;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 @Data
 public class VerifySecretDTO {
@@ -20,4 +21,8 @@ public class VerifySecretDTO {
 	@Schema(description = "秘钥")
 	@NotBlank(message = "秘钥不能为空")
 	private String secret;
+
+	@Schema(description = "验证器备注名")
+	@Size(max = 64, message = "验证器备注名长度不能超过 64 个字符")
+	private String label;
 }

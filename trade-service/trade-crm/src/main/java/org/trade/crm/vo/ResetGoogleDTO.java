@@ -11,4 +11,7 @@ public class ResetGoogleDTO {
 
 	@Schema(description = "谷歌验证码（本人解绑时必填）")
 	private String googleCode;
+
+	@Schema(description = "谷歌验证器记录ID（为空时解绑全部）")
+	private Long authenticatorId;
 }

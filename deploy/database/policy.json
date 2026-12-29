@@ -309,6 +309,7 @@
       "blade_report_file",
       "blade_sms",
       "blade_user_app",
+      "blade_user_google_auth",
       "blade_user_oauth",
       "blade_user_other",
       "blade_user_web",
