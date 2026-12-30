@@ -104,6 +104,8 @@ public class StreamInitiator extends MessageCracker implements Application {
 
     @Override
     public void fromAdmin(final Message message, final SessionID sessionID) {
+        // Keep trade-only FIX sessions alive by refreshing heartbeat timestamp on admin messages.
+        PrimexmReconnectCron.syncTimeMap.put(quoteSourceCode, System.currentTimeMillis());
     }
 
     @Override

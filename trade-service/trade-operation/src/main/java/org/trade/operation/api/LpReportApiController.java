@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +23,7 @@ import org.trade.operation.vo.LpReportVO;
 @AllArgsConstructor
 @RequestMapping("operationApi/hedge")
 @Tag(name = "A-Book 对冲报表")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class LpReportApiController {
 
 	private final ILpReportService lpReportService;

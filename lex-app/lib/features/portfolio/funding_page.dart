@@ -105,7 +105,7 @@ class _FundingPageState extends State<FundingPage> {
       );
 }
 
-class _FundingRow extends StatelessWidget {
+class _FundingRow extends StatefulWidget {
   const _FundingRow(
       {required this.row,
       required this.mode,
@@ -122,32 +122,49 @@ class _FundingRow extends StatelessWidget {
   final VoidCallback onChanged;
 
   @override
+  State<_FundingRow> createState() => _FundingRowState();
+}
+
+class _FundingRowState extends State<_FundingRow> {
+  var _submitting = false;
+
+  @override
   Widget build(BuildContext context) {
+    final row = widget.row;
     final id = '${row['id'] ?? ''}';
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
+        enabled: !_submitting,
         title: Text(
-            '${row['name'] ?? row['channelName'] ?? row['paymentType'] ?? mode}'),
+            '${row['name'] ?? row['channelName'] ?? row['paymentType'] ?? widget.mode}'),
         subtitle: Text(
             '${row['status'] ?? row['remark'] ?? row['address'] ?? ''}\n${row['createTime'] ?? row['updatedAt'] ?? ''}'),
-        trailing: Text(
-            '${row['money'] ?? row['amount'] ?? row['baseOrderAmount'] ?? ''}'),
-        onTap: pane == '记录' && id.isNotEmpty
-            ? () => _showActions(context, id)
-            : pane == '渠道'
-                ? () => _createOrder(context)
-                : null,
+        trailing: _submitting
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2))
+            : Text(
+                '${row['money'] ?? row['amount'] ?? row['baseOrderAmount'] ?? ''}'),
+        onTap: _submitting
+            ? null
+            : widget.pane == '记录' && id.isNotEmpty
+                ? () => _showActions(context, id)
+                : widget.pane == '渠道'
+                    ? () => _createOrder(context)
+                    : null,
       ),
     );
   }
 
   Future<void> _createOrder(BuildContext context) async {
+    if (_submitting) return;
     final amount = TextEditingController();
     final value = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-                title: Text('创建$mode订单'),
+                title: Text('创建${widget.mode}订单'),
                 content: TextField(
                     controller: amount,
                     decoration: const InputDecoration(labelText: '金额'),
@@ -161,51 +178,66 @@ class _FundingRow extends StatelessWidget {
                       onPressed: () => Navigator.pop(context, amount.text),
                       child: const Text('继续'))
                 ]));
+    amount.dispose();
     if (value == null ||
         double.tryParse(value) == null ||
         double.parse(value) <= 0) {
-      amount.dispose();
       return;
     }
+    if (!mounted) return;
+    setState(() => _submitting = true);
     try {
-      if (mode == '入金') {
-        await repository.createDeposit({
-          'channelId': row['id'],
-          'tradeAccountId': accountId,
+      if (widget.mode == '入金') {
+        await widget.repository.createDeposit({
+          'channelId': widget.row['id'],
+          'tradeAccountId': widget.accountId,
           'baseOrderAmount': value
         });
       } else {
-        await repository.createWithdrawal({
-          'channelId': row['id'],
-          'tradeAccountId': accountId,
+        await widget.repository.createWithdrawal({
+          'channelId': widget.row['id'],
+          'tradeAccountId': widget.accountId,
           'baseOrderAmount': value
         });
       }
-      onChanged();
+      widget.onChanged();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(this.context)
+            .showSnackBar(SnackBar(content: Text('${widget.mode}提交失败：$error')));
+      }
     } finally {
-      amount.dispose();
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
   Future<void> _showActions(BuildContext context, String id) async {
-    if (mode == '入金') {
-      final cancel = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-                  title: const Text('入金订单'),
-                  content: Text('订单 $id'),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: const Text('关闭')),
-                    FilledButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('取消订单'))
-                  ]));
-      if (cancel == true) {
-        await repository.cancelDeposit(id);
-        onChanged();
+    if (_submitting || widget.mode != '入金') return;
+    final cancel = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+                title: const Text('入金订单'),
+                content: Text('订单 $id'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('关闭')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('取消订单'))
+                ]));
+    if (cancel != true || !mounted) return;
+    setState(() => _submitting = true);
+    try {
+      await widget.repository.cancelDeposit(id);
+      widget.onChanged();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(this.context)
+            .showSnackBar(SnackBar(content: Text('取消订单失败：$error')));
       }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 }

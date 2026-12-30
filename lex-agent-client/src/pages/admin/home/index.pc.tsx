@@ -6,7 +6,7 @@ import React from 'react'
 
 const Page: React.FC = () => {
   return (
-    <div className="flex flex-row gap-5 xl:h-[834px] xl:w-[1400px] xxl:w-[1540px] xxl:h-[920px] mx-auto">
+    <div className="flex flex-row gap-5 p-6 xl:h-[834px] max-w-[1540px] w-full mx-auto">
       <div className=" flex flex-col gap-5 xl:w-[965px] xxl:w-[1062px]">
         <div className=" flex flex-row gap-5 xl:h-[272px] xxl:h-[300px] justify-between">
           <Balance />

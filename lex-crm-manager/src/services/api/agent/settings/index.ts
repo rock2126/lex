@@ -1,5 +1,7 @@
 import { request } from '@/utils/request'
 
+import { parseLevelModeList } from './levelMode'
+
 // 账户组列表
 export async function accountGroupList() {
   return request<API.Response<AgentSettings.accountGroupListItem[]>>('/api/trade-agent/agentApi/settings/accountGroupList', {
@@ -24,10 +26,8 @@ export async function settingsQueryInfo() {
   }).then((res) => {
     if (res.data) {
       const data = res.data
-      if (data.levelMode) {
-        // @ts-ignore
-        data.levelMode = res.data.levelMode?.split(',')
-      }
+      // @ts-ignore
+      data.levelMode = parseLevelModeList(data.levelMode)
       res.data = data
     }
     return res

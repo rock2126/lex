@@ -27,6 +27,7 @@ import org.springblade.core.log.annotation.ApiLog;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.secure.utils.AuthUtil;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springframework.web.bind.annotation.*;
 import org.trade.payment.dto.ExchangeRateAddDTO;
@@ -51,6 +52,7 @@ import java.util.Map;
 @AllArgsConstructor
 @RequestMapping("paymentApi/exchangeRate")
 @Tag(name = "汇率管理")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class ExchangeRateApiController extends BladeController {
 
 	private final IExchangeRateService exchangeRateService;

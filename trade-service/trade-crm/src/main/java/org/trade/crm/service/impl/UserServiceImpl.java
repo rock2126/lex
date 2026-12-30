@@ -50,6 +50,9 @@ public class UserServiceImpl implements IUserService {
 	@Value("${sms.open}")
 	private Boolean smsOpen;
 
+	@Value("${email.mock-code-enabled:false}")
+	private Boolean emailMockCodeEnabled = Boolean.FALSE;
+
 	@Override
 	public Boolean editPwd(Long clientId, String newPassword) {
 		R<User> userR = userClient.userInfoById(clientId);
@@ -71,13 +74,17 @@ public class UserServiceImpl implements IUserService {
 	@Override
 	public void checkPhoneValidateCode(Integer inputValidateCode, Integer redisValidateCode) {
 		log.info("输入的验证码和缓存验证码{},{},{}",inputValidateCode,redisValidateCode,smsOpen);
-		Assert.isTrue(inputValidateCode.equals(redisValidateCode) ||((!smsOpen) &&inputValidateCode.equals(MockConstant.MOCK_CODE)),
+		Assert.isTrue(inputValidateCode != null
+				&& (inputValidateCode.equals(redisValidateCode)
+					|| (Boolean.FALSE.equals(smsOpen) && inputValidateCode.equals(MockConstant.MOCK_CODE))),
 			I18nUtil.language("crm.phone_verification_code_error"));
 	}
 
 	@Override
 	public void checkEmailValidateCode(Integer inputValidateCode, Integer redisValidateCode) {
-		Assert.isTrue(inputValidateCode.equals(redisValidateCode) ||((!smsOpen) &&inputValidateCode.equals(MockConstant.MOCK_CODE)),
+		Assert.isTrue(inputValidateCode != null
+				&& (inputValidateCode.equals(redisValidateCode)
+					|| (Boolean.TRUE.equals(emailMockCodeEnabled) && inputValidateCode.equals(MockConstant.MOCK_CODE))),
 			I18nUtil.language("crm.email_verification_code_error"));
 	}
 

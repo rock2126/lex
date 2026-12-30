@@ -1,5 +1,52 @@
-.lex-loading .loading-orbit path[fill] {
-  fill: #b9f641;
+.lex-dark-loader-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lex-dark-loader {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lex-dark-loader__ring {
+  position: absolute;
+  inset: -12px;
+  border-radius: 28px;
+  border: 2px solid rgba(59, 130, 246, 0.22);
+  border-top-color: #3b82f6;
+  animation: lexDarkSpin 1.15s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+}
+
+.lex-dark-loader__icon {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 24%;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+  animation: lexDarkPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes lexDarkSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lexDarkPulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.96);
+  }
 }
 
 .dot-ani {

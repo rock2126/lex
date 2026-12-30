@@ -15,7 +15,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   late Future<List<Map<String, dynamic>>> _future = _load();
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final data = await widget.api.getJson('/api/blade-message/message/list',
+    final data = await widget.api.getJson('/api/blade-message/message/my/list',
         query: {'current': 1, 'size': 50});
     final rows = data['records'] ?? data['value'];
     return rows is List

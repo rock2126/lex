@@ -59,4 +59,6 @@ public interface IKycAuthService extends IService<KycAuthEntity> {
 	void updateFaceResult();
 
 	Boolean updateFaceResult(FaceAuthUpdateDTO faceAuthUpdateDTO);
+
+	Boolean updateFaceResultForClient(Long clientId, String bizToken, Long auditUserId);
 }

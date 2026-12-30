@@ -186,8 +186,8 @@ export default function userDataStatistics() {
     <PageContainer contentClassNames="block md:flex">
       <SwitchPcOrWapLayout
         pcComponent={
-          <div className="flex flex-row gap-[50px] rounded-[28px] p-[28px] bg-white ">
-            <div className="flex flex-col gap-[24px] w-[445px] flex-shrink-0">
+          <div className="flex flex-row gap-8 rounded-[20px] border border-[var(--agent-border)] p-6 bg-white w-full max-w-[1480px]">
+            <div className="flex flex-col gap-6 w-[380px] xl:w-[420px] flex-shrink-0">
               <div className="text-xl leading-[22px] font-semibold">
                 <FormattedMessage id="a.qianbaoliushui" />
               </div>
@@ -211,59 +211,53 @@ export default function userDataStatistics() {
                 </div>
               </div>
             </div>
-            <StandardTable<Agent.WithdrawalRecordPageListItem, API.PageParams & Agent.CustomerPageListParams>
-              wrapper={false}
-              style={{
-                width: 1025
-              }}
-              // title={() => (
-              //   <div className="mb-6">
-              //     <FormattedMessage id="a.qianbaoliushui" />
-              //   </div>
-              // )}
-              pageSize={size}
-              className="agent-table"
-              dataSource={data}
-              action={{
-                query: (params) => {
-                  onQuery({
-                    ...params,
-                    size,
-                    current
-                  })
-                }
-              }}
-              pagination={{
-                pageSize: size,
-                total: total
-              }}
-              columns={getColumns()}
-              tableExtraRender={(props: any, dataSource: any) => {
-                return (
-                  <div className="flex flex-col gap-[14px]">
-                    <div className="flex flex-row items-center text-sm ">
-                      <Iconfont name="biaoshi" size={14} />
-                      &nbsp;
-                      <span className="">
-                        <FormattedMessage id="a.jiaoyishujujichudanwei" />
-                        &nbsp;{SOURCE_CURRENCY}
-                      </span>
+            <div className="flex-1 min-w-0">
+              <StandardTable<Agent.WithdrawalRecordPageListItem, API.PageParams & Agent.CustomerPageListParams>
+                wrapper={false}
+                pageSize={size}
+                className="agent-table"
+                dataSource={data}
+                action={{
+                  query: (params) => {
+                    onQuery({
+                      ...params,
+                      size,
+                      current
+                    })
+                  }
+                }}
+                pagination={{
+                  pageSize: size,
+                  total: total
+                }}
+                columns={getColumns()}
+                tableExtraRender={(props: any, dataSource: any) => {
+                  return (
+                    <div className="flex flex-col gap-[14px]">
+                      <div className="flex flex-row items-center text-sm ">
+                        <Iconfont name="biaoshi" size={14} />
+                        &nbsp;
+                        <span className="">
+                          <FormattedMessage id="a.jiaoyishujujichudanwei" />
+                          &nbsp;{SOURCE_CURRENCY}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                )
-              }}
-              actionRef={actionRef}
-              onExport={(values) => {
-                return onExport(values)
-              }}
-              rowKey="id" // 注意key不能相同
-            />
+                  )
+                }}
+                actionRef={actionRef}
+                onExport={(values) => {
+                  return onExport(values)
+                }}
+                rowKey="id" // 注意key不能相同
+              />
+            </div>
           </div>
         }
         wapComponent={
           <div className="mt-2">
             <div className="flex justify-between items-center">
-              <span className=" text-[#051c2c] text-base font-medium">
+              <span className="text-[var(--color-text-primary)] text-base font-medium">
                 <FormattedMessage id="menu.withdrawal" />
               </span>
               <span className=" text-green text-base font-medium" onClick={() => popupTipsRef.current.show()}>

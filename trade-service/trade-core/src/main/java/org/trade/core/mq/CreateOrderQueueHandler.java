@@ -41,18 +41,27 @@ public class CreateOrderQueueHandler {
 			log.warn("创建订单队列，手动ACK，接收消息：{}", messageParams);
 
 			OrderCreateVO orderCreate = JSON.parseObject(messageParams, OrderCreateVO.class);
+			boolean requeue = false;
 			try {
 				OrdersEntity order = orderCreate.getType() == OrderType.MARKET_ORDER ? ordersService.marketOrderLock(orderCreate) : ordersService.limitOrderLock(orderCreate);
 				if (order != null) {
 					log.info("创建订单队列执行成功，orderId={}, tradeAccountId={}, symbol={}", order.getId(), order.getTradeAccountId(), order.getSymbol());
 				}
+			} catch (IllegalArgumentException e) {
+				// 业务校验失败（如持仓已平、余额不足等）不可重试，直接确认消费
+				log.error("创建订单队列业务校验失败: {}", e.getMessage());
 			} catch (Exception e) {
-				// 抛出异常打印创建失败；
-				log.error("创建订单队列异常 Exception: ", e);
+				// 瞬时故障（如 DB/Redis/锁/网络异常）：首次失败重新入队重试一次，避免无限循环
+				boolean alreadyRedelivered = Boolean.TRUE.equals(message.getMessageProperties().isRedelivered());
+				requeue = !alreadyRedelivered;
+				log.error("创建订单队列瞬时异常 redelivered={} requeue={}: ", alreadyRedelivered, requeue, e);
 			}
 
-			// 通知 MQ 消息已被成功消费,可以ACK了
-			channel.basicAck(deliveryTag, false);
+			if (requeue) {
+				channel.basicNack(deliveryTag, false, true);
+			} else {
+				channel.basicAck(deliveryTag, false);
+			}
 		} catch (IOException e) {
 			log.error("异常 Exception: ", e);
 			try {

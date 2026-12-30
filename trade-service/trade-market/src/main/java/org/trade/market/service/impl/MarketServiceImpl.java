@@ -149,7 +149,7 @@ public class MarketServiceImpl implements IMarketService {
 											PriceDiscardReasonEnum priceDiscardReason = priceFilter(symbol, quoteSource, timestamp, firstAsk, firstBid, quotationConf, symbolDecimal);
 											if (priceDiscardReason != PriceDiscardReasonEnum.NORMAL) {
 												savePrice(symbol, quoteTime, firstBid, firstAsk, quoteSource, quoteSourceSymbol, sourceTimestamp, priceDiscardReason);
-												return;
+												continue;
 											}
 
 											// 通过过滤后才记录去重基准，保证连续丢弃后获准的相同报价仍能更新缓存和推送。

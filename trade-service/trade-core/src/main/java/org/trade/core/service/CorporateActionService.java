@@ -236,6 +236,7 @@ public class CorporateActionService {
 				+ "JOIN trade_account a ON a.id = b.trade_account_id AND a.is_deleted = 0 "
 				+ "LEFT JOIN blade_user u ON u.id = a.client_id "
 				+ "WHERE b.symbol = ? "
+				+ "AND b.is_deleted = 0 "
 				+ "AND UPPER(a.currency_unit) = ? "
 				+ "AND b.create_time <= ? "
 				+ "AND (b.status = '10' OR (b.status = '20' AND b.finish_time > ?)) "

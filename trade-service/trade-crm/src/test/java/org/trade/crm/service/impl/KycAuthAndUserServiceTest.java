@@ -216,9 +216,11 @@ class KycAuthAndUserServiceTest {
 			assertThrows(IllegalArgumentException.class, () -> userService.checkPhoneValidateCode(MockConstant.MOCK_CODE, 999999));
 			assertThrows(IllegalArgumentException.class, () -> userService.checkEmailValidateCode(MockConstant.MOCK_CODE, null));
 
-			// With smsOpen=false, mock code is allowed for test environments
+			// With smsOpen=false, phone mock code is allowed for test environments, while email mock code requires explicit opt-in
 			ReflectionTestUtils.setField(userService, "smsOpen", Boolean.FALSE);
 			assertDoesNotThrow(() -> userService.checkPhoneValidateCode(MockConstant.MOCK_CODE, null));
+			assertThrows(IllegalArgumentException.class, () -> userService.checkEmailValidateCode(MockConstant.MOCK_CODE, 999999));
+			ReflectionTestUtils.setField(userService, "emailMockCodeEnabled", Boolean.TRUE);
 			assertDoesNotThrow(() -> userService.checkEmailValidateCode(MockConstant.MOCK_CODE, 999999));
 			assertThrows(IllegalArgumentException.class, () -> userService.checkEmailValidateCode(888888, 999999));
 		}

@@ -10,7 +10,9 @@ import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.cache.utils.CacheUtil;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.constant.RoleConstant;
 import org.springblade.core.tool.utils.Func;
 import org.springblade.plugin.email.entity.EmailPlatAddress;
 import org.springblade.plugin.email.service.IEmailPlatAddressService;
@@ -33,6 +35,7 @@ import static org.springblade.plugin.email.constant.EmailConstant.EMAIL_CACHE;
 @AllArgsConstructor
 @RequestMapping("/plat-address")
 @Tag(name = "平台收件人配置接口")
+@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 public class EmailPlatAddressController extends BladeController {
 
     private IEmailPlatAddressService receiverService;

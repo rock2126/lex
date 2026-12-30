@@ -6,6 +6,7 @@ import lombok.Data;
 import org.springblade.common.serialize.BigDecimalSerialize;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 /**
  * Created by lwb on 2024/8/25.
@@ -51,9 +52,9 @@ public class StatChannelVO {
 
 
 	public BigDecimal GustomerPrice(){
-		if(regUserCount == 0 || totalFirstAMoney.compareTo(BigDecimal.ZERO) == 0){
-			return new BigDecimal(0);
+		if (regUserCount == null || regUserCount <= 0 || totalFirstAMoney == null || totalFirstAMoney.compareTo(BigDecimal.ZERO) == 0) {
+			return BigDecimal.ZERO;
 		}
-		return this.totalFirstAMoney.divide(new BigDecimal(regUserCount));
+		return this.totalFirstAMoney.divide(BigDecimal.valueOf(regUserCount), 4, RoundingMode.HALF_UP);
 	}
 }

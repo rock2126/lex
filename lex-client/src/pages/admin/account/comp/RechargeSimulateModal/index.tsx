@@ -1,6 +1,6 @@
 import { FormattedMessage, useIntl, useModel } from '@umijs/max'
 import { observer } from 'mobx-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import ModalForm from '@/components/Admin/ModalForm'
 import Button from '@/components/Base/Button'
@@ -20,6 +20,7 @@ function RechargeSimulateModal({ trigger, info }: IProps) {
   const { fetchUserInfo } = useModel('user')
   const { initialState } = useModel('@@initialState')
   const [loading, setLoading] = useState(false)
+  const submitting = useRef(false)
   const currentUser = initialState?.currentUser
   const accountId = info.id as string
 
@@ -30,23 +31,29 @@ function RechargeSimulateModal({ trigger, info }: IProps) {
       width={420}
       hiddenSubmitter
       onFinish={async (values: any) => {
+        if (submitting.current) return false
+        submitting.current = true
         setLoading(true)
-        const res = await rechargeSimulate({
-          accountId,
-          money: 10000,
-          type: 'DEPOSIT_SIMULATE'
-        })
-        setLoading(false)
-        const success = res.success
+        try {
+          const res = await rechargeSimulate({
+            accountId,
+            money: 10000,
+            type: 'DEPOSIT_SIMULATE'
+          })
+          const success = res.success
 
-        if (success) {
-          message.success(intl.formatMessage({ id: 'mt.monizhanghurujinchenggong' }))
+          if (success) {
+            message.success(intl.formatMessage({ id: 'mt.monizhanghurujinchenggong' }))
 
-          // 刷新账户列表
-          fetchUserInfo(false)
+            // 刷新账户列表
+            fetchUserInfo(false)
+          }
+
+          return success
+        } finally {
+          submitting.current = false
+          setLoading(false)
         }
-
-        return success
       }}
     >
       <div className="mb-4 flex justify-center">

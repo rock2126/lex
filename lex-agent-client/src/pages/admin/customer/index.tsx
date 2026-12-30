@@ -364,7 +364,7 @@ function Customer() {
             formatValue: () => (
               <span
                 className="text-sm font-medium"
-                style={{ color: Number(item?.realizedProfitLoss) > 0 ? theme.colors.green.DEFAULT : 'black' }}
+                style={{ color: Number(item?.realizedProfitLoss) > 0 ? theme.colors.green.DEFAULT : 'var(--color-text-primary)' }}
               >
                 {Number(item?.realizedProfitLoss) > 0 ? '+' : ''}
                 {formatNum(item?.realizedProfitLoss)}
@@ -385,7 +385,7 @@ function Customer() {
             formatValue: () => (
               <span
                 className="text-sm font-medium"
-                style={{ color: Number(item?.generateCommission) > 0 ? theme.colors.green.DEFAULT : 'black' }}
+                style={{ color: Number(item?.generateCommission) > 0 ? theme.colors.green.DEFAULT : 'var(--color-text-primary)' }}
               >
                 {formatNum(item?.generateCommission)}
               </span>
@@ -608,7 +608,7 @@ function Customer() {
         wapComponent={
           <div className="mt-2">
             <div className="flex justify-between items-center">
-              <span className=" text-[#051c2c] text-base font-medium">
+              <span className="text-[var(--color-text-primary)] text-base font-medium">
                 <FormattedMessage id="a.mingxiakehuliebiao" />
               </span>
 

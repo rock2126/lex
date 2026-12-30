@@ -62,7 +62,7 @@ export async function verifyAdminToken(
 ): Promise<boolean> {
 	const trimmedExpected = (expectedAdminToken ?? "").trim();
 	if (!trimmedExpected) {
-		return true;
+		return false;
 	}
 	const candidate = request.headers.get("X-Insights-Admin-Token")?.trim() || "";
 	if (!candidate) return false;

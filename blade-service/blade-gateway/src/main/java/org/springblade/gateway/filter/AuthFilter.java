@@ -72,7 +72,20 @@ public class AuthFilter implements GlobalFilter, Ordered {
 		"/agent/getUserInfo/**",
 		"/trade-agent/agent/getUserInfo/**",
 		"/internal/manager-api-key/**",
-		"/blade-system/internal/manager-api-key/**"
+		"/blade-system/internal/manager-api-key/**",
+		"/tradeMarket/hedge/**",
+		"/trade-market/tradeMarket/hedge/**",
+		"/**/actuator/**",
+		"/**/crmFeign/**",
+		"/**/coreFeign/**",
+		"/**/marketFeign/**",
+		"/**/paymentFeign/**",
+		"/**/socialFeign/**",
+		"/**/agentFeign/**",
+		"/**/listenerFeign/**",
+		"/**/priceSend/**",
+		"/**/tradeMarket/hedge/**",
+		"/**/trade-market/tradeMarket/hedge/**"
 	);
 
 	@Override
@@ -147,16 +160,54 @@ public class AuthFilter implements GlobalFilter, Ordered {
 	}
 
 	protected boolean isAllowedDuringTwoFactor(String path) {
-		if (StringUtils.isBlank(path)) {
+		String normalized = sanitizePath(path);
+		if (StringUtils.isBlank(normalized) || containsDotDotSegment(normalized)) {
 			return false;
 		}
-		return antPathMatcher.match("/**/crmApi/manager/checkGoogleCode", path)
-			|| antPathMatcher.match("/**/crmApi/manager/isBind", path)
-			|| antPathMatcher.match("/**/oauth/logout", path);
+		return antPathMatcher.match("/**/crmApi/manager/checkGoogleCode", normalized)
+			|| antPathMatcher.match("/**/crmApi/manager/isBind", normalized)
+			|| antPathMatcher.match("/**/oauth/logout", normalized);
 	}
 
 	boolean isInternalOnly(String path) {
-		return StringUtils.isNotBlank(path) && INTERNAL_ONLY_URL.stream().anyMatch(pattern -> antPathMatcher.match(pattern, path));
+		String normalized = sanitizePath(path);
+		return StringUtils.isNotBlank(normalized)
+			&& INTERNAL_ONLY_URL.stream().anyMatch(pattern -> antPathMatcher.match(pattern, normalized));
+	}
+
+	static String sanitizePath(String path) {
+		if (StringUtils.isBlank(path)) {
+			return path;
+		}
+		int qIdx = path.indexOf('?');
+		String clean = qIdx >= 0 ? path.substring(0, qIdx) : path;
+		String[] rawSegments = clean.split("/", -1);
+		StringBuilder sb = new StringBuilder(clean.length());
+		for (int i = 0; i < rawSegments.length; i++) {
+			String seg = rawSegments[i];
+			int semi = seg.indexOf(';');
+			if (semi >= 0) {
+				seg = seg.substring(0, semi);
+			}
+			if (i > 0) {
+				sb.append('/');
+			}
+			sb.append(seg);
+		}
+		String normalized = sb.toString();
+		while (normalized.contains("//")) {
+			normalized = normalized.replace("//", "/");
+		}
+		return normalized;
+	}
+
+	static boolean containsDotDotSegment(String path) {
+		for (String segment : path.split("/")) {
+			if ("..".equals(segment)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private Mono<Void> forbidden(ServerHttpResponse resp, String msg) {
@@ -172,12 +223,16 @@ public class AuthFilter implements GlobalFilter, Ordered {
 		return resp.writeWith(Flux.just(buffer));
 	}
 
-	private boolean isSkip(String path) {
-		return AuthProvider.getDefaultSkipUrl().stream().anyMatch(pattern -> antPathMatcher.match(pattern, path))
-			|| authProperties.getSkipUrl().stream().anyMatch(pattern -> antPathMatcher.match(pattern, path))
- 			|| authProperties.getAuth().stream().anyMatch(auth -> antPathMatcher.match(auth.getPattern(), path))
- 			|| authProperties.getBasic().stream().anyMatch(basic -> antPathMatcher.match(basic.getPattern(), path))
-			|| authProperties.getSign().stream().anyMatch(sign -> antPathMatcher.match(sign.getPattern(), path));
+	boolean isSkip(String path) {
+		String normalized = sanitizePath(path);
+		if (StringUtils.isBlank(normalized) || containsDotDotSegment(normalized)) {
+			return false;
+		}
+		return AuthProvider.getDefaultSkipUrl().stream().anyMatch(pattern -> antPathMatcher.match(pattern, normalized))
+			|| authProperties.getSkipUrl().stream().anyMatch(pattern -> antPathMatcher.match(pattern, normalized))
+			|| authProperties.getAuth().stream().anyMatch(auth -> antPathMatcher.match(auth.getPattern(), normalized))
+			|| authProperties.getBasic().stream().anyMatch(basic -> antPathMatcher.match(basic.getPattern(), normalized))
+			|| authProperties.getSign().stream().anyMatch(sign -> antPathMatcher.match(sign.getPattern(), normalized));
 	}
 
 	private Mono<Void> unAuth(ServerHttpResponse resp, String msg) {

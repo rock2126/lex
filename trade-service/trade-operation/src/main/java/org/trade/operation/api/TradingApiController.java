@@ -11,6 +11,7 @@ import org.springblade.common.utils.I18nUtil;
 import org.springblade.common.utils.OrderByUtil;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.OrderUtils;
@@ -42,6 +43,7 @@ import java.util.*;
 @AllArgsConstructor
 @RequestMapping("operationApi/trading")
 @Tag(name = "交易数据统计")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class TradingApiController {
 
 	@Autowired

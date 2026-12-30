@@ -244,7 +244,11 @@ public class DepositOrderServiceImpl extends ServiceImpl<DepositOrderMapper, Dep
 		ExchangeRateEntity exchangeRateEntity = exchangeRateService.getById(channelConfigEntity.getExchangeRateId());
 		PaymentValidation.rate(exchangeRateEntity);
 		R<String> stringR = accountGroupClient.getAccountGroup(accountEntityR.getData().getAccountGroupId());
-		AccountGroupEntity accountGroupEntity = JSON.parseObject(stringR.getData(), AccountGroupEntity.class);
+		AccountGroupEntity accountGroupEntity = (stringR != null && stringR.isSuccess() && stringR.getData() != null)
+			? JSON.parseObject(stringR.getData(), AccountGroupEntity.class)
+			: null;
+		Assert.isTrue(accountGroupEntity != null && !Boolean.TRUE.equals(accountGroupEntity.getIsSimulate()),
+			"模拟账户不支持真实入金");
 		//同一渠道同一用户组创建的订单，订单失效后，可以再次调用，直接返回已存在的信息
 		DepositOrderEntity depositOrderEntity = saveDepositOrder(channelConfigEntity, depositOrderAddDTO, accountGroupEntity, exchangeRateEntity);
 		depositOrderResultVO.setCanncelOrderTime(time);
@@ -266,7 +270,11 @@ public class DepositOrderServiceImpl extends ServiceImpl<DepositOrderMapper, Dep
 			depositOrderEntity.setCreateTime(currentTime);
 			depositOrderResultVO.setCreateTime(currentTime);
 			//汇差收取
-			BigDecimal userDifferenceFee = channelConfigEntity.getUserExchangeDifferencePercentage().multiply(depositOrderAddDTO.getBaseOrderAmount());
+			BigDecimal exchangeDiffPct = channelConfigEntity.getUserExchangeDifferencePercentage() == null
+				? BigDecimal.ZERO
+				: channelConfigEntity.getUserExchangeDifferencePercentage();
+			BigDecimal userDifferenceFee = exchangeDiffPct.multiply(depositOrderAddDTO.getBaseOrderAmount())
+				.divide(BigDecimal.valueOf(100), 8, RoundingMode.DOWN);
 			BigDecimal baseHandlingFee = PaymentFees.userFee(channelConfigEntity, depositOrderAddDTO.getBaseOrderAmount(), 2);
 			depositOrderEntity.setBaseHandlingFee(baseHandlingFee);
 			//换汇含汇差
@@ -896,20 +904,24 @@ public class DepositOrderServiceImpl extends ServiceImpl<DepositOrderMapper, Dep
 	@Transactional(rollbackFor = Exception.class)
 	public Boolean approval(DepositOrderReviewDTO depositOrderReviewDTO) {
 		log.info("审核入金订单 id={}", depositOrderReviewDTO.getId());
-		DepositOrderEntity depositOrderEntityQry = super.getById(depositOrderReviewDTO.getId());
-		if (depositOrderEntityQry.getStatus().equals(DOrdrderSatusEnum.SUCCESS)) {
+		DepositOrderEntity depositOrderEntity = super.getOne(new QueryWrapper<DepositOrderEntity>()
+			.eq("id", depositOrderReviewDTO.getId())
+			.last("FOR UPDATE"));
+		Assert.notNull(depositOrderEntity, "入金订单不存在");
+		if (depositOrderEntity.getStatus() == DOrdrderSatusEnum.SUCCESS) {
 			return Boolean.TRUE;
 		}
-		DepositOrderEntity depositOrderEntity = super.getById(depositOrderReviewDTO.getId());
+		Assert.isTrue(depositOrderEntity.getStatus() == DOrdrderSatusEnum.WAIT, "入金订单已终结，不能重复审核");
 		depositOrderEntity.setCertificateStatus(depositOrderReviewDTO.getCertificateStatus());
 		depositOrderEntity.setCertificateUrl(depositOrderReviewDTO.getCertificateUrl());
 		depositOrderEntity.setRemark(depositOrderReviewDTO.getRemark());
 		//审核通过
 		if (depositOrderReviewDTO.getCertificateStatus().equals(CertificateSatusEnum.PASS)) {
+			Assert.isTrue(depositOrderReviewDTO.getActualAmount() != null && depositOrderReviewDTO.getActualAmount().signum() > 0, "实收金额必须大于零");
 			//结算手续费，上账USD
 			PayAccountChangeVO payAccountChangeVO = new PayAccountChangeVO();
 			payAccountChangeVO.setType(MoneyRecordsType.DEPOSIT);
-			payAccountChangeVO.setAccountId(depositOrderEntityQry.getTradeAccountId());
+			payAccountChangeVO.setAccountId(depositOrderEntity.getTradeAccountId());
 			//实际到账金额
 			BigDecimal baseReceiptAmount;
 			BigDecimal baseHandlingFee;
@@ -1067,7 +1079,7 @@ public class DepositOrderServiceImpl extends ServiceImpl<DepositOrderMapper, Dep
 		List<ReceiveResource> receiveResourceList = receiveResourceService.list(queryWrapper);
 		if (!CollectionUtils.isEmpty(receiveResourceList)) {
 			receiveResourceList.forEach(receiveResource -> {
-				if (receiveResource.getStatus().equals(ReceiveEnum.AUTOSTOP.getStatus())) {
+				if (receiveResource.getStatus() == ReceiveEnum.AUTOSTOP) {
 					ReceiveResouceDTO receiveResouceDTO = new ReceiveResouceDTO();
 					receiveResouceDTO.setChannelId(receiveResource.getChannelId());
 					receiveResouceDTO.setAddress(receiveResource.getAccount());

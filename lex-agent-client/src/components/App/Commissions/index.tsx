@@ -100,31 +100,36 @@ function Commissions() {
     })
   }, [countTimeType])
 
-  const SegmentedClassName = useEmotionCss(({ token }) => {
+  const SegmentedClassName = useEmotionCss(() => {
     return {
-      backgroundColor: '#f4f4f4 !important',
-      // width: '100% !important',
+      backgroundColor: 'var(--agent-surface-subtle) !important',
+      border: '1px solid var(--agent-border) !important',
       height: '32px !important',
       padding: '2px !important',
       borderRadius: '26px !important',
       '.ant-segmented-item': {
         height: '26px !important',
-        margin: '1px !important',
-        padding: '1px 10px !important',
+        margin: '0 1px !important',
+        padding: '0 10px !important',
         borderRadius: '26px !important',
         flex: '1 !important',
         textAlign: 'center !important',
-        fontSize: '14px !important',
+        fontSize: '13px !important',
+        color: 'var(--color-text-secondary) !important',
         '.ant-segmented-item-label': {
           height: '26px !important',
-          lineHeight: '28px !important',
-          fontSize: '14px !important',
+          lineHeight: '26px !important',
+          fontSize: '13px !important',
           fontWeight: '500 !important'
         }
       },
       '.ant-segmented-item-selected': {
-        backgroundColor: 'black !important',
-        color: 'white !important'
+        backgroundColor: 'var(--color-brand-primary) !important',
+        color: '#ffffff !important'
+      },
+      '.ant-segmented-thumb': {
+        backgroundColor: 'var(--color-brand-primary) !important',
+        borderRadius: '26px !important'
       }
     }
   })
@@ -143,9 +148,10 @@ function Commissions() {
     }
   ]
 
-  const SegmentedClassNameMobile = useEmotionCss(({ token }) => {
+  const SegmentedClassNameMobile = useEmotionCss(() => {
     return {
-      backgroundColor: '#f7f7f7 !important',
+      backgroundColor: 'var(--agent-surface-subtle) !important',
+      border: '1px solid var(--agent-border) !important',
       width: '100% !important',
       height: '42px !important',
       padding: '3px !important',
@@ -153,22 +159,27 @@ function Commissions() {
       marginBottom: '20px !important',
       '.ant-segmented-item': {
         height: '34px !important',
-        margin: '1px !important',
-        padding: '1px 10px !important',
+        margin: '0 1px !important',
+        padding: '0 10px !important',
         borderRadius: '26px !important',
         flex: '1 !important',
         textAlign: 'center !important',
         fontSize: '14px !important',
+        color: 'var(--color-text-secondary) !important',
         '.ant-segmented-item-label': {
           height: '34px !important',
-          lineHeight: '32px !important',
+          lineHeight: '34px !important',
           fontSize: '14px !important',
           fontWeight: '500 !important'
         }
       },
       '.ant-segmented-item-selected': {
-        backgroundColor: 'black !important',
-        color: 'white !important'
+        backgroundColor: 'var(--color-brand-primary) !important',
+        color: '#ffffff !important'
+      },
+      '.ant-segmented-thumb': {
+        backgroundColor: 'var(--color-brand-primary) !important',
+        borderRadius: '26px !important'
       }
     }
   })
@@ -230,7 +241,7 @@ function Commissions() {
               </div>
               <div className="flex flex-col gap-2 w-full items-start">
                 <div className="flex justify-center items-center">
-                  <div style={{ border: '2px solid #051C2C', width: 10, height: 10, borderRadius: 5, marginRight: 5 }} />
+                  <div style={{ border: '2px solid var(--color-brand-primary)', width: 10, height: 10, borderRadius: 5, marginRight: 5 }} />
                   <span>
                     <FormattedMessage id="a.xinzengyongjin" />
                   </span>
@@ -272,7 +283,7 @@ function Commissions() {
               </div>
               <div className="flex flex-col gap-2 w-full items-start">
                 <div className="flex justify-center items-center">
-                  <div style={{ border: '2px solid #051C2C', width: 10, height: 10, borderRadius: 5, marginRight: 5 }} />
+                  <div style={{ border: '2px solid var(--color-brand-primary)', width: 10, height: 10, borderRadius: 5, marginRight: 5 }} />
                   <span>
                     <FormattedMessage id="a.chenggongyaoqingrenshu" />
                   </span>

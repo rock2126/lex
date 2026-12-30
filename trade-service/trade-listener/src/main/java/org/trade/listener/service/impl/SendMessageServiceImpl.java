@@ -51,9 +51,21 @@ public class SendMessageServiceImpl implements ISendMessageService {
 
 	@Async
 	public void msgMarginListenerPush(MarginListenerParams marginListenerParams) {
+		if (marginListenerParams == null) {
+			return;
+		}
 		if (marginListenerParams.getClientId() == null) {
-			R<AccountEntity> accountR = accountClient.getAccount(marginListenerParams.getClientId());
-			AccountEntity account = accountR.getData();
+			Long lookupAccountId = marginListenerParams.getAccountId() != null
+				? marginListenerParams.getAccountId()
+				: marginListenerParams.getTradeAccountId();
+			if (lookupAccountId == null) {
+				return;
+			}
+			R<AccountEntity> accountR = accountClient.getAccount(lookupAccountId);
+			AccountEntity account = accountR != null ? accountR.getData() : null;
+			if (account == null || account.getClientId() == null) {
+				return;
+			}
 			marginListenerParams.setClientId(account.getClientId());
 		}
 		// 获取当前日期
@@ -71,10 +83,11 @@ public class SendMessageServiceImpl implements ISendMessageService {
 			jsonParam.put("price", marginListenerParams.getPrice());
 			TemplateMessageVO templateMessage = new TemplateMessageVO(marginListenerParams.getClientId(), MessagePushEnum.FORCED_LIQUIDATION.getCode(), jsonParam.toJSONString());
 			rabbitTemplate.convertAndSend(RabbitMqConstant.MESSAGE_SEND_TEMPLATE_QUEUE, JSON.toJSONString(templateMessage));
-			User user = userClient.userInfoById(marginListenerParams.getClientId()).getData();
-			if (!StringUtils.isEmpty(user.getEmail())) {
+			R<User> userR = userClient.userInfoById(marginListenerParams.getClientId());
+			User user = userR != null ? userR.getData() : null;
+			if (user != null && !StringUtils.isEmpty(user.getEmail())) {
 				TemplateEmailVO templateEmail = new TemplateEmailVO(user.getEmail(), MessagePushEnum.FORCED_LIQUIDATION.getCode(), jsonParam.toJSONString(), null);
-				if (smsOpen) {
+				if (Boolean.TRUE.equals(smsOpen)) {
 					rabbitTemplate.convertAndSend(RabbitMqConstant.EMAIL_SEND_EMAIL_QUEUE, com.alibaba.fastjson.JSON.toJSONString(templateEmail));
 				}
 			}

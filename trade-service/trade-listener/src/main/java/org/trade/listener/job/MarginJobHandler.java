@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StopWatch;
 import org.trade.core.feign.IAccountGroupClient;
+import org.trade.listener.conf.ListenerLeaderElector;
 import org.trade.listener.conf.StaticCache;
 import org.trade.listener.service.IOrderService;
 import org.trade.listener.service.IRedisService;
@@ -31,12 +32,17 @@ public class MarginJobHandler {
 	private IOrderService orderService;
 	@Autowired
 	private IAccountGroupClient accountGroupClient;
+	@Autowired(required = false)
+	private ListenerLeaderElector leaderElector;
 
 	/**
 	 * 定时监听用户订单爆仓
 	 */
 	@XxlJob("accountMargin")
 	public ReturnT<String> accountMargin(String param) throws Exception {
+		if (leaderElector != null && !leaderElector.isLeader()) {
+			return ReturnT.SUCCESS;
+		}
 		try {
 			StopWatch stopWatch = new StopWatch();
 			stopWatch.start();
@@ -59,9 +65,18 @@ public class MarginJobHandler {
 				String accountIdStr = accountIsolatedProfitMap.getKey().substring(accountIsolatedProfitMap.getKey().lastIndexOf(":") + 1);
 				Long accountId = Long.valueOf(accountIdStr);
 				Map<Object, Object> isolatedProfitMap = accountIsolatedProfitMap.getValue();
-				for (Object hashKey : isolatedProfitMap.keySet()) {
-					orderService.marginRatioIsolated(accountId, (String) hashKey, new BigDecimal(String.valueOf(isolatedProfitMap.get(hashKey))));
-					isolatedOrderNum ++;
+				if (isolatedProfitMap == null) continue;
+				for (Map.Entry<Object, Object> entry : isolatedProfitMap.entrySet()) {
+					Object hashKeyObj = entry.getKey();
+					Object profitObj = entry.getValue();
+					if (hashKeyObj == null || profitObj == null) continue;
+					try {
+						BigDecimal profit = profitObj instanceof BigDecimal bd ? bd : new BigDecimal(String.valueOf(profitObj));
+						orderService.marginRatioIsolated(accountId, String.valueOf(hashKeyObj), profit);
+						isolatedOrderNum++;
+					} catch (Exception entryEx) {
+						log.error("逐仓爆仓监控条目异常 accountId={}, hashKey={}: ", accountId, hashKeyObj, entryEx);
+					}
 				}
 			}
 

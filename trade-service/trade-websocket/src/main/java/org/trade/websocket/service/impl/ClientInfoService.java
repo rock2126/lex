@@ -48,16 +48,20 @@ public class ClientInfoService extends BaseServiceImpl<ClientInfoMapper, ClientI
 	 * @return
 	 */
 	private List<ClientInfo> checkClientInfo(String tenantId, String ids) {
+		List<Long> idList = Func.toLongList(ids);
+		if (Func.isEmpty(idList)) {
+			throw new ServiceException("非法请求参数！");
+		}
 		List<ClientInfo> list = this.list(Wrappers.<ClientInfo>lambdaQuery()
-				.in(ClientInfo::getId, ids)
+				.in(ClientInfo::getId, idList)
 				.eq(ClientInfo::getIsDeleted, BladeConstant.DB_NOT_DELETED));
 		if (Func.isEmpty(list) || list.stream().anyMatch(clientInfo -> OnlineStatus.ONLINE.getCode() != clientInfo.getStatus())) {
 			throw new ServiceException("用户离线，请刷新列表后重试！");
 		}
 
-		// 非管理者验证是否同一个租户
-		List<String> tenantIds = list.stream().map(clientInfo -> clientInfo.getTenantId()).distinct().collect(Collectors.toList());
-		if (!tenantId.equals(BladeConstant.ADMIN_TENANT_ID) && !(tenantIds.size() == 1 && tenantIds.get(0).equals(tenantId))) {
+		// 非超级管理员必须校验同一租户
+		List<String> tenantIds = list.stream().map(ClientInfo::getTenantId).distinct().collect(Collectors.toList());
+		if (!AuthUtil.isAdministrator() && !(tenantIds.size() == 1 && tenantIds.get(0).equals(tenantId))) {
 			throw new ServiceException("无租户请求权限！");
 		}
 
@@ -123,8 +127,8 @@ public class ClientInfoService extends BaseServiceImpl<ClientInfoMapper, ClientI
 			throw new ServiceException("不允许发送消息至本人！");
 		}
 
-		// 非管理者验证是否同一个租户
-		if (!AuthUtil.getTenantId().equals(BladeConstant.ADMIN_TENANT_ID) && !clientInfo.getTenantId().equals(AuthUtil.getTenantId())) {
+		// 非超级管理员验证是否同一个租户
+		if (!AuthUtil.isAdministrator() && !clientInfo.getTenantId().equals(AuthUtil.getTenantId())) {
 			throw new ServiceException("无租户请求权限！");
 		}
 		// 发送MQ消息

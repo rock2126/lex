@@ -240,6 +240,7 @@ class CopyTradingLogicTest {
 			.thenReturn(BigDecimal.ZERO)            // prior cumulative profit
 			.thenReturn(new BigDecimal("100.00"));  // post cumulative profit
 		when(followerOrdersService.getProfitSharingTotal(200L, 100L)).thenReturn(BigDecimal.ZERO);
+		when(accountClient.followProfit(any(SocialProfitVO.class))).thenReturn(R.status(true));
 
 		app.outOrderHandler(outOrder);
 
@@ -291,6 +292,7 @@ class CopyTradingLogicTest {
 			.thenReturn(new BigDecimal("-200.00"))
 			.thenReturn(new BigDecimal("-100.00"));
 		when(followerOrdersService.getProfitSharingTotal(200L, 100L)).thenReturn(BigDecimal.ZERO);
+		when(accountClient.followProfit(any(SocialProfitVO.class))).thenReturn(R.status(true));
 
 		app.outOrderHandler(outOrder);
 

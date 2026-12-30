@@ -313,19 +313,9 @@ function Content() {
 }
 
 function Login() {
-  const { pathname } = useLocation()
-  const { setMode } = useTheme()
   const { global } = useStores()
   const ENV = getEnv()
   const brandName = global.env?.name || ENV.name || 'LEX'
-
-  // @TODO 临时设置切换主题，后面删除
-  useEffect(() => {
-    if (pathname !== '/trade') {
-      setMode('light')
-    }
-  }, [pathname])
-
   const { theme } = useTheme()
 
   return (

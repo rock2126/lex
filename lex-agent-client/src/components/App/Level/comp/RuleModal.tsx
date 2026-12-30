@@ -20,7 +20,7 @@ function RuleModal({ trigger }: IProps, ref: any) {
       closeIconColor="white"
       styles={{
         header: {
-          background: 'linear-gradient(180deg, #161617 0%, #313131 100%)',
+          background: 'linear-gradient(155deg, #152d47 0%, #0f172a 100%)',
           backgroundSize: '100% 100%'
         }
       }}
@@ -41,7 +41,7 @@ function RuleModal({ trigger }: IProps, ref: any) {
     >
       <div className="flex items-start flex-col gap-[22px]">
         <div>
-          <div className=" text-[#051c2c] text-base font-medium">
+          <div className="text-[var(--color-text-primary)] text-base font-medium">
             <FormattedMessage id="a.jinsheng" />
           </div>
           <div className=" text-weak text-sm mt-2">
@@ -49,7 +49,7 @@ function RuleModal({ trigger }: IProps, ref: any) {
           </div>
         </div>
         <div>
-          <div className=" text-[#051c2c] text-base font-medium">
+          <div className="text-[var(--color-text-primary)] text-base font-medium">
             <FormattedMessage id="a.jiangji" />
           </div>
           <div className=" text-weak text-sm mt-2">
@@ -57,7 +57,7 @@ function RuleModal({ trigger }: IProps, ref: any) {
           </div>
         </div>
         <div>
-          <div className=" text-[#051c2c] text-base font-medium">
+          <div className="text-[var(--color-text-primary)] text-base font-medium">
             <FormattedMessage id="a.zuididengjibaohu" />
           </div>
           <div className=" text-weak text-sm mt-2">

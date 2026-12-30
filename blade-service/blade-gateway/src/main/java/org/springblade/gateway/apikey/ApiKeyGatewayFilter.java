@@ -695,12 +695,30 @@ public class ApiKeyGatewayFilter implements GlobalFilter, Ordered {
 			|| ("/api" + AgentOpenApiHandler.WHOAMI_PATH).equals(normalized);
 	}
 
-	private static Map<String, String> flattenQueryParams(MultiValueMap<String, String> queryParams) {
+	static Map<String, String> flattenQueryParams(MultiValueMap<String, String> queryParams) {
 		Map<String, String> flat = new LinkedHashMap<>();
 		if (queryParams != null) {
 			queryParams.forEach((k, v) -> {
 				if (k != null && v != null && !v.isEmpty()) {
-					flat.put(k, v.get(0));
+					String joined = v.stream()
+						.filter(StringUtils::hasText)
+						.map(String::trim)
+						.collect(java.util.stream.Collectors.joining(","));
+					if (!StringUtils.hasText(joined)) {
+						return;
+					}
+					String existingKey = null;
+					for (String key : flat.keySet()) {
+						if (key.equalsIgnoreCase(k)) {
+							existingKey = key;
+							break;
+						}
+					}
+					if (existingKey != null) {
+						flat.put(existingKey, flat.get(existingKey) + "," + joined);
+					} else {
+						flat.put(k, joined);
+					}
 				}
 			});
 		}

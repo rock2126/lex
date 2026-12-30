@@ -97,7 +97,9 @@ public class HoldingFeeExecutionService {
 		var rate = new BigDecimal((position.getBuySell() == TradeDirection.BUY ? item.getBuyFee() : item.getSellFee()).trim());
 		SymbolConfEntity conf = JSON.parseObject(position.getConf(), SymbolConfEntity.class);
 		if ("POINTS".equals(rule.getChargeMode())) {
-			int decimals = symbols.getSymbol(position.getSymbol()).getSymbolDecimal();
+			var sym = symbols.getSymbol(position.getSymbol());
+			Assert.notNull(sym, "Missing symbol");
+			int decimals = sym.getSymbolDecimal();
 			Assert.isTrue(decimals >= 0 && conf.getContractSize() > 0, "Invalid point value");
 			rate = rate.multiply(BigDecimal.valueOf(conf.getContractSize())).movePointLeft(decimals);
 		}
@@ -113,6 +115,7 @@ public class HoldingFeeExecutionService {
 		BigDecimal nativeFee = HoldingFeeRuleParityService.calculateHoldingFee(rate, position.getOrderVolume(), multiplier, 8);
 		if (nativeFee.signum() == 0) return Result.SKIPPED;
 		BigDecimal fee = exchange.exchangeSettlementUsd(source, nativeFee, account.currency(), null).setScale(8, RoundingMode.HALF_UP);
+		if (fee.signum() == 0) return Result.SKIPPED;
 		Assert.isTrue(fee.signum() == nativeFee.signum(), "Invalid fee conversion");
 		if (!rule.getSkipBalanceCheck() && fee.signum() < 0) {
 			var accrued = jdbc.queryForObject("""

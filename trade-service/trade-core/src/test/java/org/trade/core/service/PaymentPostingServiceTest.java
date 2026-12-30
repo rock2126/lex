@@ -32,6 +32,10 @@ class PaymentPostingServiceTest {
         jdbc = new JdbcTemplate(ds);
         jdbc.execute("CREATE TABLE trade_payment_posting (order_no varchar(128), operation_type varchar(16), account_id bigint, amount decimal(24,8), completed int, PRIMARY KEY(order_no, operation_type))");
         jdbc.execute("CREATE TABLE trade_money_records (account_id bigint, money decimal(24,8), type varchar(16), order_no varchar(128), operation_user varchar(32))");
+        jdbc.execute("CREATE TABLE trade_account_group (id bigint PRIMARY KEY, is_simulate boolean)");
+        jdbc.execute("CREATE TABLE trade_account (id bigint PRIMARY KEY, account_group_id bigint, is_deleted int)");
+        jdbc.update("INSERT INTO trade_account_group VALUES (10, false), (20, true)");
+        jdbc.update("INSERT INTO trade_account VALUES (1, 10, 0), (2, 10, 0), (3, 20, 0)");
         jdbc.execute("CREATE TABLE test_balance (id bigint PRIMARY KEY, money decimal(24,8))");
         jdbc.update("INSERT INTO test_balance VALUES (1, 100)");
         accounts = mock(IAccountService.class);
@@ -110,5 +114,13 @@ class PaymentPostingServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.post(request(MoneyRecordsType.DEPOSIT, "0")));
         assertThrows(IllegalArgumentException.class, () -> service.post(request(MoneyRecordsType.WITHDRAWAL, "20")));
         assertThrows(IllegalArgumentException.class, () -> service.post(request(MoneyRecordsType.DEPOSIT, "0.000000001")));
+    }
+
+    @Test void rejectsSimulatedAccountForRealPaymentPosting() {
+        var demoReq = request(MoneyRecordsType.DEPOSIT, "100");
+        demoReq.setAccountId(3L);
+        assertThrows(IllegalArgumentException.class, () -> service.post(demoReq));
+        verify(accounts, never()).accountChangeLock(anyLong(), any(), any(), any(), anyString(), anyString());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM trade_payment_posting", Integer.class));
     }
 }

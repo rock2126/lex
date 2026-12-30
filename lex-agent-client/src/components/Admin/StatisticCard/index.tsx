@@ -48,7 +48,7 @@ export default function StatisticCard({
   const { lng } = useLang()
   const proCardStyle = {} as React.CSSProperties
   if (showCardBg) {
-    proCardStyle.background = 'linear-gradient(270deg, #FFFFFF 60%, #F0FFE9 100%)'
+    proCardStyle.background = 'var(--card-gradient-header-bg)'
   }
   const labelFontSize = isMobile ? 12 : 14
   const valueFontSize = isMobile ? 18 : 20
@@ -57,16 +57,16 @@ export default function StatisticCard({
     return (
       <>
         <span
-          className="text-[#051c2c] font-bold text-lg "
+          className="font-bold text-lg"
           style={{
-            color: Number(item?.value) ? item?.valueColor || colorTextPrimary : colorTextPrimary,
+            color: Number(item?.value) ? item?.valueColor || 'var(--color-text-primary)' : 'var(--color-text-primary)',
             fontSize: valueFontSize,
             lineHeight
           }}
         >
           {needFormatValue && !item?.noFormatValue ? formatNum(item?.value, { precision: DEFAULT_CURRENCY_DECIMAL }) : item?.value || 0}
         </span>
-        <span className="text-sub" style={{ fontSize: labelFontSize, lineHeight, ...valueLabelStyle }}>
+        <span className="text-[var(--color-text-secondary)]" style={{ fontSize: labelFontSize, lineHeight, ...valueLabelStyle }}>
           {item?.label}
         </span>
       </>

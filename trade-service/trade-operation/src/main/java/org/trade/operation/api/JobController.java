@@ -21,7 +21,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.constant.RoleConstant;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,6 +35,7 @@ import org.trade.operation.job.OperationReportJobHandler;
 @AllArgsConstructor
 @RequestMapping("operationApi/job")
 @Tag(name = "job测试")
+@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 public class JobController extends BladeController {
 
 

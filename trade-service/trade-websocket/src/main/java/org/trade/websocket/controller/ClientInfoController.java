@@ -34,6 +34,7 @@ import java.util.Map;
 @RestController
 @AllArgsConstructor
 @RequestMapping("/client-info")
+@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 @Tag(name = "客户端信息")
 public class ClientInfoController extends BladeController {
 

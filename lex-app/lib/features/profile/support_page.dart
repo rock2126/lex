@@ -17,24 +17,34 @@ class _SupportPageState extends State<SupportPage> {
   String? _error;
   var _sending = false;
 
-  Future<Map<String, dynamic>> _load() =>
-      widget.api.getJson('/api/im-manager/user/sessions',
-          query: {'language': widget.api.locale});
+  Future<Map<String, dynamic>> _load() async {
+    final session = await widget.api.postJson(
+        '/api/im-manager/user/sessions', {'language': widget.api.locale});
+    final id = session['id']?.toString();
+    if (id == null || id.isEmpty) {
+      throw const FormatException('客服会话不可用');
+    }
+    final thread = await widget.api.getJson('/api/im-manager/user/sessions/$id');
+    return {
+      'session': thread['session'] ?? session,
+      'messages': thread['messages'] ?? const [],
+    };
+  }
 
   Future<void> _send() async {
-    if (_message.text.trim().isEmpty) return;
+    if (_sending || _message.text.trim().isEmpty) return;
     final text = _message.text.trim();
     setState(() {
       _sending = true;
       _error = null;
     });
     try {
-      final session = (await _future)['active'];
-      if (session is! Map || session['id'] == null) {
+      final session = (await _future)['session'];
+      final id = session is Map ? session['id']?.toString() : null;
+      if (id == null || id.isEmpty) {
         throw const FormatException('客服会话不可用');
       }
-      await widget.api.postJson(
-          '/api/im-manager/user/sessions/${session['id']}/messages', {
+      await widget.api.postJson('/api/im-manager/user/sessions/$id/messages', {
         'body': text,
         'clientId': DateTime.now().microsecondsSinceEpoch.toString()
       });
@@ -65,9 +75,9 @@ class _SupportPageState extends State<SupportPage> {
             if (snapshot.hasError) {
               return Center(child: Text('加载失败：${snapshot.error}'));
             }
-            final active = snapshot.data?['active'];
-            final messages = active is Map && active['messages'] is List
-                ? (active['messages'] as List).whereType<Map>().toList()
+            final rawMessages = snapshot.data?['messages'];
+            final messages = rawMessages is List
+                ? rawMessages.whereType<Map>().toList()
                 : const [];
             return Column(children: [
               Expanded(

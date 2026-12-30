@@ -1,5 +1,4 @@
 import { useTheme } from '@/context/themeProvider'
-import { colorWhite } from '@/theme/theme.config'
 import { push } from '@/utils/navigator'
 import { FormattedMessage } from '@umijs/max'
 import { observer } from 'mobx-react'
@@ -10,12 +9,11 @@ function Rebates({ noMore = false }: { noMore?: boolean }) {
 
   return (
     <div
-      className="md:rounded-[28px] rounded-[16px]"
+      className="md:rounded-[20px] rounded-[16px] border border-[var(--agent-border)]"
       style={{
         height: '100%',
         flex: 1,
-        backgroundColor: colorWhite,
-        // aspectRatio: 505 / 270,
+        backgroundColor: 'var(--agent-surface, #ffffff)',
         padding: 20,
         display: 'flex',
         flexDirection: 'column'

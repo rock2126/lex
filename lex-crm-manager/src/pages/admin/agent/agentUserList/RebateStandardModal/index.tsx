@@ -13,6 +13,7 @@ import Tabs from '@/components/Admin/Tabs'
 import Hidden from '@/components/Base/Hidden'
 import Iconfont from '@/components/Base/Iconfont'
 import { settingsQueryInfo } from '@/services/api/agent/settings'
+import { parseLevelModeList } from '@/services/api/agent/settings/levelMode'
 import { rebateStandardsQueryList, updateRebateConfig } from '@/services/api/agent/user'
 import { cn } from '@/utils/cn'
 import { message } from '@/utils/message'
@@ -164,7 +165,7 @@ function RebateStandardModal({ trigger, info, reload, onClose }: IProps, ref: an
     }
   ]
 
-  const levelMode = info?.levelMode?.split(',') || []
+  const levelMode = parseLevelModeList(info?.levelMode)
   const tabsList = [
     {
       label: <FormattedMessage id="mt.agent.dengjimoshifanyong" />,
@@ -179,7 +180,8 @@ function RebateStandardModal({ trigger, info, reload, onClose }: IProps, ref: an
   ].filter((item) => item.show)
 
   useEffect(() => {
-    setActiveKey(info?.levelMode === 'multiple' ? 'multiple' : 'single')
+    const modes = parseLevelModeList(info?.levelMode)
+    setActiveKey(modes.length === 1 && modes[0] === 'multiple' ? 'multiple' : 'single')
   }, [info?.levelMode])
 
   useEffect(() => {

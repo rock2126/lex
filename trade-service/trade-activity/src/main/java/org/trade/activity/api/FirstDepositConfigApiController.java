@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springframework.web.bind.annotation.*;
 import org.trade.activity.dto.FirstDepositConfigDTO;
@@ -19,6 +20,7 @@ import jakarta.validation.Valid;
 @AllArgsConstructor
 @RequestMapping("activityApi/config")
 @Tag(name = "首充活动配置")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class FirstDepositConfigApiController extends BladeController {
 
 	private final IFirstDepositConfigService firstDepositConfigService;

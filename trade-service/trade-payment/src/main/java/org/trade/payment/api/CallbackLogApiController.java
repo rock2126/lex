@@ -27,8 +27,10 @@ import org.springblade.common.enums.WsMsg;
 import org.springblade.common.vo.WsMsgVO;
 import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.redis.lock.RedisLock;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.constant.RoleConstant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -109,12 +111,14 @@ public class CallbackLogApiController extends BladeController {
 
 
 	@PostMapping("/test")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	public R test() throws Exception {
 		ReturnT<String> xx = depositOrderJobHandler.updateOrdertatus(null);
 		return R.status(true);
 	}
 
 	@PostMapping("/push")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	public R push(@RequestBody PushDTO pushDTO) {
 		WsMsgVO wsMsgVO = new WsMsgVO();
 		wsMsgVO.setUserId(AuthUtil.getUserId());

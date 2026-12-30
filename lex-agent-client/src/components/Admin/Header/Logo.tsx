@@ -1,38 +1,29 @@
 import { useTheme } from '@/context/themeProvider'
 
 export default function Logo({
-  textColor = '#231916',
-  iconColor1 = '#00A29A',
-  iconColor2 = '#183EFC'
+  variant = 'auto',
+  textColor
 }: {
+  variant?: 'header' | 'auto' | 'light' | 'dark'
   textColor?: string
   iconColor1?: string
   iconColor2?: string
 }) {
   const { theme } = useTheme()
+  const useDarkLogo = variant === 'header' || variant === 'dark' || textColor === 'white' || (variant === 'auto' && theme.isDark)
 
   return (
-    // <img
-    //   src={ENV.logo}
-    //   alt="logo"
-    //   onClick={() => {
-    //     push(WEB_HOME_PAGE)
-    //   }}
-    //   className="!h-[48px] w-[171px]"
-    // />
     <span
-      className="!h-[auto] w-[195px] cursor-default"
+      className="agent-brand cursor-default"
       onClick={(e) => {
         e.stopPropagation()
-        // if (STORAGE_GET_TOKEN()) {
-        //   if (!currentUser?.accountList?.length) return
-        //   push(WEB_HOME_PAGE)
-        // } else {
-        //   push('/user/login')
-        // }
       }}
     >
-      <img className="!h-[55px] w-[195px]" src={theme.isDark ? '/platform/img/pc-logo-dark.png' : '/platform/img/pc-logo.svg'} alt="logo" />
+      <img
+        className="h-[40px] w-auto max-w-[172px] object-contain"
+        src={useDarkLogo ? '/platform/img/pc-logo-dark.svg' : '/platform/img/pc-logo.svg'}
+        alt="LEX"
+      />
     </span>
   )
 }

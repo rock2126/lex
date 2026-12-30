@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import lombok.AllArgsConstructor;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
+import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.tool.api.R;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,9 +58,24 @@ public class LeadApiController {
     @Autowired
     private ILeadRatingService leadRatingService;
 
+    private Long requireCurrentUserId() {
+        Long currentUserId = AuthUtil.getUserId();
+        AssertUtils.assertTrue(currentUserId != null, "请先登录");
+        return currentUserId;
+    }
+
+    private LeadEntity requireOwnedLead(Long leadId) {
+        Long currentUserId = requireCurrentUserId();
+        LeadEntity lead = leadService.getById(leadId);
+        AssertUtils.assertTrue(lead != null, "数据不存在");
+        AssertUtils.assertTrue(currentUserId.equals(lead.getClientId()), "无权操作他人带单项目");
+        return lead;
+    }
+
     @PostMapping("/save")
     @Operation(summary = "带单人-新增")
     public R save(@Valid @RequestBody LeadSaveVO vo) {
+        vo.setClientId(requireCurrentUserId());
         return R.status(leadService.create(vo));
 
     }
@@ -67,6 +83,7 @@ public class LeadApiController {
     @PostMapping("/settings")
     @Operation(summary = "带单人-设置")
     public R editSettings(@Valid @RequestBody LeadSettingVO vo) {
+        requireOwnedLead(vo.getLeadId());
         return R.status(leadService.setting(vo));
     }
 
@@ -79,6 +96,7 @@ public class LeadApiController {
     @Operation(summary = "带单人-结束带单")
     @PostMapping("/close")
     public R close(@Parameter(description = "带单人Id", required = true) @NotNull @RequestParam Long leadId) {
+        requireOwnedLead(leadId);
         applicationService.closeLeadOrder(leadId);
         return R.status(true);
     }
@@ -87,12 +105,14 @@ public class LeadApiController {
     @GetMapping("/in_progress_bag")
     @Operation(summary = "带单人-查询是否有持仓订单")
     public R<Boolean> getLeadBagOrder(@Parameter(description = "带单人Id", required = true) @NotNull @RequestParam Long leadId) {
+        requireOwnedLead(leadId);
         return R.data(leadService.getLeadBagOrder(leadId));
     }
 
     @Operation(summary = "带单人-自动平仓")
     @GetMapping("/auto_close_position")
     public R<Boolean> autoClosePosition(@Parameter(description = "带单人Id", required = true) @NotNull @RequestParam Long leadId) {
+        requireOwnedLead(leadId);
         return R.data(leadService.autoClosePosition(leadId));
     }
 
@@ -153,13 +173,15 @@ public class LeadApiController {
     @GetMapping("/managements")
     @Operation(summary = "带单人-带单管理")
     public R<IPage<LeadManagementVO>> listLeadManagement(Query query, Long clientId) {
+        Long currentUserId = requireCurrentUserId();
         IPage page = Condition.getPage(query);
-        return R.data(page.setRecords(applicationService.listLeadManagement(page, clientId)));
+        return R.data(page.setRecords(applicationService.listLeadManagement(page, currentUserId)));
     }
 
     @GetMapping("/lead_profit_sharing")
     @Operation(summary = "带单人-分润")
     public R<IPage<ProfitSharingVO>> listProfitSharing(Query query, Long leadId) {
+        requireOwnedLead(leadId);
         IPage page = Condition.getPage(query);
         return R.data(page.setRecords(applicationService.listProfitSharing(page, leadId)));
     }
@@ -167,6 +189,7 @@ public class LeadApiController {
     @GetMapping("/lead_profit_sharing_detail")
     @Operation(summary = "带单人-分润详情")
     public R<IPage<ProfitSharingDetailVO>> listProfitSharingDetail(Query query, Long leadId, LocalDate date) {
+        requireOwnedLead(leadId);
         IPage page = Condition.getPage(query);
         return R.data(page.setRecords(applicationService.listProfitSharingDetail(page, leadId, date)));
     }

@@ -365,6 +365,7 @@ public class ApplicationServiceImpl implements IApplicationService {
 		List<FollowerOrdersEntity> followerOrdersEntities = followerOrdersService.list(followerOrdersEntityQueryWrapper);
 		vo.setTradeAmountTotal(followerOrdersEntities.stream().map(FollowerOrdersEntity::getOrderMargin).reduce(BigDecimal.ZERO, BigDecimal::add));
 		TradeAccountVO tradeAccountVO = leadService.getTradeAccount(followerAccountId, clientId, accountGroupId);
+		AssertUtils.assertTrue(tradeAccountVO != null, "账户不存在或无权限");
 		vo.setAccountMoney(tradeAccountVO.getMoney());
 
 		List<FollowerOrdersEntity> ordersEntities = followerOrdersService.listProfitByFollowerAccountId(followerAccountId);
@@ -609,16 +610,17 @@ public class ApplicationServiceImpl implements IApplicationService {
 		}
 
 		if (profitSharingSumAmount.compareTo(BigDecimal.ZERO) > 0) {
-			ProfitSharingRecordEntity profitSharingRecordEntity = ProfitSharingRecordEntity.init(followerOrdersEntity, ProfitSharingRecordStatusEnum.SUCCESS);
-			if (profitSharingRecordEntity != null) {
-				profitSharingRecordService.save(profitSharingRecordEntity);
-			}
 			SocialProfitVO followProfitVO = new SocialProfitVO();
 			followProfitVO.setFollowAccountId(followerOrdersEntity.getTradeAccountId());
 			followProfitVO.setLeadAccountId(leadEntity.getTradeAccountId());
 			followProfitVO.setProfitMoney(profitSharingSumAmount);
 			followProfitVO.setRemark("Copy trading profit share order #" + ordersEntity.getId());
-			accountClient.followProfit(followProfitVO);
+			R<?> profitResult = accountClient.followProfit(followProfitVO);
+			AssertUtils.assertTrue(profitResult != null && profitResult.isSuccess(), "分润划转失败");
+			ProfitSharingRecordEntity profitSharingRecordEntity = ProfitSharingRecordEntity.init(followerOrdersEntity, ProfitSharingRecordStatusEnum.SUCCESS);
+			if (profitSharingRecordEntity != null) {
+				profitSharingRecordService.save(profitSharingRecordEntity);
+			}
 		}
 
 		BigDecimal profitTotal = followerOrdersService.getProfitByLeadIdAndFollowerId(
@@ -661,13 +663,15 @@ public class ApplicationServiceImpl implements IApplicationService {
 			return;
 		}
 
-		// Determine lead close ratio (handles both full close and partial close accurately)
+		// Determine lead close ratio (handles consecutive partial closes accurately via remainingBeforeClose)
 		BagOrderEntity leadBag = inLeadOrdersEntity.getBagOrderId() != null ? otherMapper.getBagOrderById(inLeadOrdersEntity.getBagOrderId()) : null;
 		boolean leadFullyClosed = leadBag == null || leadBag.getStatus() != BagOrderStatus.BAG || leadBag.getOrderVolume() == null || leadBag.getOrderVolume().compareTo(BigDecimal.ZERO) <= 0;
 		BigDecimal leadCloseRatio = BigDecimal.ONE;
-		if (!leadFullyClosed && inLeadOrdersEntity.getTradingVolume() != null && inLeadOrdersEntity.getTradingVolume().compareTo(BigDecimal.ZERO) > 0
-			&& ordersEntity.getTradingVolume() != null && ordersEntity.getTradingVolume().compareTo(BigDecimal.ZERO) > 0) {
-			leadCloseRatio = ordersEntity.getTradingVolume().divide(inLeadOrdersEntity.getTradingVolume(), 6, RoundingMode.HALF_UP).min(BigDecimal.ONE);
+		if (!leadFullyClosed && ordersEntity.getTradingVolume() != null && ordersEntity.getTradingVolume().compareTo(BigDecimal.ZERO) > 0) {
+			BigDecimal remainingBeforeClose = leadBag.getOrderVolume().add(ordersEntity.getTradingVolume());
+			if (remainingBeforeClose.compareTo(BigDecimal.ZERO) > 0) {
+				leadCloseRatio = ordersEntity.getTradingVolume().divide(remainingBeforeClose, 6, RoundingMode.HALF_UP).min(BigDecimal.ONE);
+			}
 		}
 
 		for (FollowerOrdersEntity followerOrdersEntity : followerOrdersEntities) {
@@ -748,7 +752,8 @@ public class ApplicationServiceImpl implements IApplicationService {
 			updateWrapper.set("end_time", LocalDateTime.now());
 			updateWrapper.eq("id", followerEntity.getId());
 			followerService.update(updateWrapper);
-			accountClient.closeFollow(followerEntity.getTradeAccountId());
+			R<?> closeFollowResult = accountClient.closeFollow(followerEntity.getTradeAccountId());
+			AssertUtils.assertTrue(closeFollowResult != null && closeFollowResult.isSuccess(), "关闭跟单状态同步失败");
 			followerRecordService.save(FollowerRecordEntity.init(followerService.getById(followerEntity.getId()), null));
 		}
 	}

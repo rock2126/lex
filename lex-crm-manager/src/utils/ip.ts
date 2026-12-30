@@ -13,8 +13,13 @@ export const getIpInfo = () => {
       return resolve(localLocationInfo)
     }
 
+    const apiKey = process.env.IP_LOOKUP_API_KEY
+    if (!apiKey) {
+      return resolve({} as LocationData)
+    }
+
     return axios
-      .get('https://api.ipdatacloud.com/v2/query?key=dbd5ba57bf4011ee830d00163e25360e', { timeout: 5000 })
+      .get(`https://api.ipdatacloud.com/v2/query?key=${encodeURIComponent(apiKey)}`, { timeout: 5000 })
       .then((res) => {
         const location = res?.data?.data?.location
         //  const countryCode = location?.country_code // 国家区号 参考 https://www.chinassl.net/ssltools/country-code.html

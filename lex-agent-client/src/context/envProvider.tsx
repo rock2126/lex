@@ -64,22 +64,6 @@ const Context = createContext<ProviderType>({} as ProviderType)
 export const EnvProvider = ({ children }: IProps) => {
   const [screenSize, setScreenSize] = useState({} as SizeInfo)
 
-  // 根据不同分辨率缩放屏幕大小
-  function adjustScale(size: SizeInfo) {
-    const width = size?.width
-    let scale = 1
-
-    if (width >= 1540) {
-      scale = 1 // 100%
-    } else if (width < 1540 && width >= 1470) {
-      scale = 0.9 // 94%
-    } else if (width < 1470 && width >= 1200) {
-      scale = 0.85 // 85%
-    }
-    // @ts-ignore
-    document.body.style.zoom = scale
-  }
-
   const onResize = useCallback(
     debounce(() => {
       const size: SizeInfo = {
@@ -87,7 +71,6 @@ export const EnvProvider = ({ children }: IProps) => {
         height: document.documentElement.clientHeight
       }
       setScreenSize(size)
-      adjustScale(size)
     }, 100),
     []
   ) // 100ms 的防抖时间

@@ -109,13 +109,13 @@ export const errorConfig: RequestConfig = {
         if (status !== 401) {
           statusText && message.info(statusText)
         }
+      } else if (error.code === 'ECONNABORTED' || error.message?.startsWith('timeout')) {
+        message.info('Request Timeout')
       } else if (error.request) {
         // 请求已经成功发起，但没有收到响应
         // \`error.request\` 在浏览器中是 XMLHttpRequest 的实例，
         // 而在node.js中是 http.ClientRequest 的实例
         message.info('None response! Please retry.')
-      } else if (error.message?.startsWith('timeout')) {
-        message.info('Request Timeout')
       } else {
         // 发送请求时出了点问题
         // message.info('Request error, please retry.')

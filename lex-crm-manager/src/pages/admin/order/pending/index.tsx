@@ -12,7 +12,8 @@ import {
   batchRemoveOrderEntities,
   cancelOrder,
   getOrderPage,
-  modifyPendingOrder
+  modifyPendingOrder,
+  updateOrderMetadata
 } from '@/services/api/tradeCore/order'
 import { message } from '@/utils/message'
 import { push } from '@/utils/navigator'
@@ -28,6 +29,7 @@ import {
   normalizePendingStatus,
   triggerCsvDownload
 } from '../model'
+import { buildPendingModifyPayloads } from '../quickModify'
 import { priceValue, requestPrice } from '../tradeDisplay'
 import { useOrderGroupFilter } from '../useOrderGroupFilter'
 import { getPendingColumns } from './tableConfig'
@@ -87,19 +89,27 @@ export default function TradingPendingOrderList() {
     const values = await modifyForm.validateFields()
     setSavingModify(true)
     try {
-      const res = await modifyPendingOrder({
-        orderId: String(editingOrder.id),
-        limitPrice: values.limitPrice?.trim() || undefined,
-        stopLoss: values.stopLoss?.trim() || undefined,
-        takeProfit: values.takeProfit?.trim() || undefined,
+      const { orderEditPayload, metadataPayload } = buildPendingModifyPayloads(editingOrder, {
+        limitPrice: values.limitPrice,
+        stopLoss: values.stopLoss,
+        takeProfit: values.takeProfit,
         expirationTime: values.expirationTime ? values.expirationTime.format('YYYY-MM-DD HH:mm:ss') : undefined,
-        remark: values.remark?.trim() || undefined
+        remark: values.remark
       })
-      if (res?.success) {
-        message.info(t('挂单已修改', 'Pending order updated'))
-        setEditingOrder(null)
-        instanceRef.current?.action?.reload()
+      const res = await modifyPendingOrder(orderEditPayload)
+      if (!res?.success) return
+      if (metadataPayload) {
+        const metaRes = await updateOrderMetadata(metadataPayload)
+        if (!metaRes?.success) {
+          antdMessage.error(
+            metaRes?.msg || t('挂单价格已修改，但备注或过期时间保存失败', 'Order price updated, but metadata update failed')
+          )
+          return
+        }
       }
+      message.info(t('挂单已修改', 'Pending order updated'))
+      setEditingOrder(null)
+      instanceRef.current?.action?.reload()
     } finally {
       setSavingModify(false)
     }

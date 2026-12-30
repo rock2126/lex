@@ -151,9 +151,12 @@ class _OrderRowState extends State<OrderRow> {
                     pending ? '委托时间' : '开仓时间': stamp('createTime'),
                     if (closed || cancelled)
                       cancelled ? '撤单时间' : '平仓时间': stamp('finishTime'),
-                    '止损': row['stopLoss'] == null ? '未设置' : price('stopLoss'),
-                    '止盈':
-                        row['takeProfit'] == null ? '未设置' : price('takeProfit'),
+                    '止损': positivePrice(row['stopLoss']) == null
+                        ? '未设置'
+                        : price('stopLoss'),
+                    '止盈': positivePrice(row['takeProfit']) == null
+                        ? '未设置'
+                        : price('takeProfit'),
                     if (!pending) '保证金': money('orderMargin'),
                     if (!pending) '手续费': money('handlingFees'),
                     if (!pending) '库存费': money('interestFees'),

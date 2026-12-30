@@ -95,6 +95,14 @@ export async function modifyPendingOrder(body: Order.UpdatePendingOrderParams) {
   })
 }
 
+// 更新委托单扩展元信息（如 remark、expirationTime，orderEdit VO 不包含这些字段）
+export async function updateOrderMetadata(body: { id: string | number; remark?: string; expirationTime?: string }) {
+  return request<API.Response>('/api/trade-core/trade/orders/update', {
+    method: 'POST',
+    data: body
+  })
+}
+
 // 取消委托单-挂单
 export async function cancelOrder(body: API.IdParam) {
   return request<API.Response>(`/api/trade-core/coreApi/orders/orderCancel?${qs.stringify(body)}`, {

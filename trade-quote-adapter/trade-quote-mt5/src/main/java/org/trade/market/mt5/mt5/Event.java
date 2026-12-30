@@ -2,10 +2,15 @@ package org.trade.market.mt5.mt5;
 
 public final class Event<T>
 {
-	public java.util.List<T> listeners = new java.util.ArrayList<T>();
+	public java.util.List<T> listeners = new java.util.concurrent.CopyOnWriteArrayList<T>();
 	public void addListener(T unnamedEventHandlerMethod)
 	{
 		listeners.add(unnamedEventHandlerMethod);
+	}
+
+	public void removeListener(T unnamedEventHandlerMethod)
+	{
+		listeners.remove(unnamedEventHandlerMethod);
 	}
 
 	public java.util.List<T> listeners()

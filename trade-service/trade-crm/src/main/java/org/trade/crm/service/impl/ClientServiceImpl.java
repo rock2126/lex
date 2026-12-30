@@ -60,6 +60,7 @@ import org.trade.core.vo.detail.AccountCountVO;
 import org.trade.core.vo.save.AccountCreateVO;
 import org.trade.crm.constant.KeyConstant;
 import org.trade.crm.constant.MockConstant;
+import org.trade.crm.util.OtpGuard;
 import org.trade.crm.entity.ClientEntity;
 import org.trade.crm.entity.ClientGroupEntity;
 import org.trade.crm.entity.KycAuthEntity;
@@ -469,7 +470,8 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 		String dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + clientPhoneBindVO.getPhone();
 		Integer validateCode = (Integer) redisTemplate.opsForValue().get(dataKey);
 
-		userService.checkPhoneValidateCode(clientPhoneBindVO.getPhoneCode(), validateCode);
+		OtpGuard.verifyAndConsume(redisTemplate, dataKey,
+			() -> userService.checkPhoneValidateCode(clientPhoneBindVO.getPhoneCode(), validateCode));
 		User user = new User();
 		user.setId(AuthUtil.getUserId());
 		user.setPhone(clientPhoneBindVO.getPhone());
@@ -493,11 +495,12 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 		List<String> accountList = listR.getData();
 		Assert.isTrue(accountList.size() == 0, I18nUtil.language("crm.email_used_already"));
 
-		// 校验邮箱验证码
+		// 校验邮箱验证码（单次消费 + 失败锁定）
+		String dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + clientEmailBindVO.getEmail();
+		Integer validateCode = (Integer) redisTemplate.opsForValue().get(dataKey);
 
-		Integer validateCode = (Integer) redisTemplate.opsForValue().get(KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + clientEmailBindVO.getEmail());
-
-		userService.checkEmailValidateCode(clientEmailBindVO.getEmailCode(), validateCode);
+		OtpGuard.verifyAndConsume(redisTemplate, dataKey,
+			() -> userService.checkEmailValidateCode(clientEmailBindVO.getEmailCode(), validateCode));
 
 		User user = new User();
 		user.setId(AuthUtil.getUserId());
@@ -513,14 +516,19 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 	public Boolean editPhone(ClientPhoneEditVO clientPhoneEditVO) {
 		ClientUserVO clientUser = clientUser(AuthUtil.getUserId());
 		String phone = clientUser.getUserInfo().getPhone();
-		// 校验旧手机验证码
-		Integer oldCode = (Integer) redisTemplate.opsForValue().get(KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + phone);
+		// 校验旧手机验证码（单次消费 + 失败锁定）
+		String oldKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + phone;
+		Integer oldCode = (Integer) redisTemplate.opsForValue().get(oldKey);
+		OtpGuard.verifyAndConsume(redisTemplate, oldKey, () ->
+			Assert.isTrue(clientPhoneEditVO.getOldPhoneCode() != null
+				&& (clientPhoneEditVO.getOldPhoneCode().equals(oldCode)
+					|| (Boolean.FALSE.equals(smsOpen) && clientPhoneEditVO.getOldPhoneCode().equals(MockConstant.MOCK_CODE))),
+				I18nUtil.language("crm.old_phone_verification_code_error")));
 
-		Assert.isTrue(clientPhoneEditVO.getOldPhoneCode().equals(oldCode) || ((!smsOpen) && clientPhoneEditVO.getOldPhoneCode().equals(MockConstant.MOCK_CODE)),
-			I18nUtil.language("crm.old_phone_verification_code_error"));
-		Integer newCode = (Integer) redisTemplate.opsForValue().get(KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + clientPhoneEditVO.getNewPhone());
-
-		userService.checkPhoneValidateCode(clientPhoneEditVO.getNewPhoneCode(), newCode);
+		String newKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + clientPhoneEditVO.getNewPhone();
+		Integer newCode = (Integer) redisTemplate.opsForValue().get(newKey);
+		OtpGuard.verifyAndConsume(redisTemplate, newKey,
+			() -> userService.checkPhoneValidateCode(clientPhoneEditVO.getNewPhoneCode(), newCode));
 
 		// 验证账号、邮箱、手机号是否重复
 		R<List<String>> listR = userSearchClient.selectUserAccount(new SelectUserAccountVO(clientPhoneEditVO.getNewPhone(), AuthUtil.getUserId()));
@@ -547,14 +555,16 @@ public class ClientServiceImpl extends ServiceImpl<ClientMapper, ClientEntity> i
 	public Boolean editEmail(ClientEmailEditVO clientEmailEditVO) {
 		ClientUserVO clientUser = clientUser(AuthUtil.getUserId());
 		String email = clientUser.getUserInfo().getEmail();
-		// 校验旧邮箱验证码
-		Integer oldCode = (Integer) redisTemplate.opsForValue().get(KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + email);
-		Assert.isTrue(clientEmailEditVO.getOldEmailCode().equals(oldCode) || ((!smsOpen) && clientEmailEditVO.getOldEmailCode().equals(MockConstant.MOCK_CODE)),
-			I18nUtil.language("crm.old_email_verification_code_error"));
+		// 校验旧邮箱验证码（单次消费 + 失败锁定，不再受 !smsOpen 绕过影响）
+		String oldKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + email;
+		Integer oldCode = (Integer) redisTemplate.opsForValue().get(oldKey);
+		OtpGuard.verifyAndConsume(redisTemplate, oldKey,
+			() -> userService.checkEmailValidateCode(clientEmailEditVO.getOldEmailCode(), oldCode));
 
-		Integer newCode = (Integer) redisTemplate.opsForValue().get(KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + clientEmailEditVO.getNewEmail());
-		Assert.isTrue(clientEmailEditVO.getNewEmailCode().equals(newCode) || ((!smsOpen) && clientEmailEditVO.getNewEmailCode().equals(MockConstant.MOCK_CODE)),
-			I18nUtil.language("crm.new_email_verification_code_error"));
+		String newKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + clientEmailEditVO.getNewEmail();
+		Integer newCode = (Integer) redisTemplate.opsForValue().get(newKey);
+		OtpGuard.verifyAndConsume(redisTemplate, newKey,
+			() -> userService.checkEmailValidateCode(clientEmailEditVO.getNewEmailCode(), newCode));
 
 		// 验证账号、邮箱、手机号是否重复
 		R<List<String>> listR = userSearchClient.selectUserAccount(new SelectUserAccountVO(clientEmailEditVO.getNewEmail(), AuthUtil.getUserId()));

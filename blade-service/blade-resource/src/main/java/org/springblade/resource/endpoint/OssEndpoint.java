@@ -26,6 +26,7 @@ import org.springblade.common.utils.I18nUtil;
 import org.springblade.core.oss.model.BladeFile;
 import org.springblade.core.oss.model.OssFile;
 import org.springblade.core.secure.annotation.PreAuth;
+import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.tenant.annotation.NonDS;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.constant.RoleConstant;
@@ -110,6 +111,7 @@ public class OssEndpoint {
 	 */
 	@SneakyThrows
 	@PostMapping("/copy-file")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "拷贝文件", description = "传入")
 	public R copyFile(@RequestParam String fileName, @RequestParam String destBucketName, String destFileName) {
 		ossBuilder.template().copyFile(fileName, destBucketName, destFileName);
@@ -124,6 +126,7 @@ public class OssEndpoint {
 	 */
 	@SneakyThrows
 	@GetMapping("/stat-file")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "获取文件信息", description = "传入")
 	public R<OssFile> statFile(@RequestParam String fileName) {
 		return R.data(ossBuilder.template().statFile(fileName));
@@ -137,6 +140,7 @@ public class OssEndpoint {
 	 */
 	@SneakyThrows
 	@GetMapping("/file-path")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "获取文件相对路径", description = "传入")
 	public R<String> filePath(@RequestParam String fileName) {
 		return R.data(ossBuilder.template().filePath(fileName));
@@ -151,6 +155,7 @@ public class OssEndpoint {
 	 */
 	@SneakyThrows
 	@GetMapping("/file-link")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "获取文件外链", description = "传入")
 	public R<String> fileLink(@RequestParam String fileName) {
 		return R.data(ossBuilder.template().fileLink(fileName));
@@ -164,16 +169,17 @@ public class OssEndpoint {
 	 */
 	@SneakyThrows
 	@PostMapping("/put-file")
+	@PreAuth("hasAuth()")
 	@Operation(summary = "上传文件", description = "传入")
 	public R<BladeFile> putFile(@RequestParam MultipartFile file) {
+		Assert.isTrue(AuthUtil.getUserId() != null && AuthUtil.getUserId() > 0, "未授权");
 		try {
 			checkFile(file);
 			BladeFile bladeFile = ossBuilder.template().putFile(file.getOriginalFilename(), file.getInputStream());
 			bladeFile.setAttachId(buildAttach(file.getOriginalFilename(), file.getSize(), bladeFile));
 			return R.data(bladeFile);
 		} catch (Exception e) {
-			e.printStackTrace();
-			log.error("文件上传失败= ", e);
+			log.error("文件上传失败", e);
 			throw new IllegalArgumentException("文件上传失败,请重试");
 		}
 	}
@@ -195,8 +201,10 @@ public class OssEndpoint {
 	 */
 	@SneakyThrows
 	@PostMapping("/put-file-by-name")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "上传文件", description = "传入")
 	public R<BladeFile> putFile(@RequestParam String fileName, @RequestParam MultipartFile file) {
+		checkFile(file);
 		BladeFile bladeFile = ossBuilder.template().putFile(fileName, file.getInputStream());
 		return R.data(bladeFile);
 	}
@@ -209,8 +217,10 @@ public class OssEndpoint {
 	 */
 	@SneakyThrows
 	@PostMapping("/put-file-attach")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "上传文件并保存至附件表", description = "传入")
 	public R<BladeFile> putFileAttach(@RequestParam MultipartFile file) {
+		checkFile(file);
 		String fileName = file.getOriginalFilename();
 		BladeFile bladeFile = ossBuilder.template().putFile(fileName, file.getInputStream());
 		Long attachId = buildAttach(fileName, file.getSize(), bladeFile);
@@ -227,8 +237,10 @@ public class OssEndpoint {
 	 */
 	@SneakyThrows
 	@PostMapping("/put-file-attach-by-name")
+	@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 	@Operation(summary = "上传文件并保存至附件表", description = "传入")
 	public R<BladeFile> putFileAttach(@RequestParam String fileName, @RequestParam MultipartFile file) {
+		checkFile(file);
 		BladeFile bladeFile = ossBuilder.template().putFile(fileName, file.getInputStream());
 		Long attachId = buildAttach(fileName, file.getSize(), bladeFile);
 		bladeFile.setAttachId(attachId);

@@ -66,7 +66,7 @@ function Modal(
     okText,
     styles,
     titleStyle,
-    closeIconColor = 'black',
+    closeIconColor = 'var(--color-text-primary)',
     destroyOnClose = true,
     disabledOk = false,
     ...res
@@ -181,16 +181,21 @@ function Modal(
           styles={{
             ...styles,
             header: {
-              background: isTabList ? 'var(--modal-header-bg)' : '#fff',
+              background: isTabList ? 'var(--modal-header-bg)' : 'var(--modal-bg)',
               paddingTop: 24,
               paddingLeft: 0,
               paddingRight: 0,
               ...styles?.header
             },
+            content: {
+              background: 'var(--modal-bg)',
+              ...styles?.content
+            },
             footer: {
               paddingTop: 5,
               paddingLeft: 28,
               paddingRight: 28,
+              background: 'var(--modal-bg)',
               ...styles?.footer
             }
           }}

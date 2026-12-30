@@ -67,9 +67,10 @@ public class PrimexmMarketServiceImpl implements IQuoteSourceMarketService {
 				connect.getSsl());
 			Stream primexmStream = new Stream(streamSession);
 			log.info("---------------------------------------------- 启动 {} PrimeXM 连接 ----------------------------------------------", connect.getQuoteSourceCode());
-			Boolean isConnect = primexmStream.connect();// 创建连接
-			PrimexmConnectStart.marketMap.put(connect.getQuoteSourceCode(), primexmStream);
+			Stream existing = PrimexmConnectStart.marketMap.put(connect.getQuoteSourceCode(), primexmStream);
+			if (existing != null) existing.disconnect();
 			PrimexmConnectStart.infoMap.put(connect.getQuoteSourceCode(), connect);
+			Boolean isConnect = primexmStream.connect();// 创建连接
 			if (isConnect && isConnect(connect.getQuoteSourceCode())) {
 				log.info("---------------------------------------------- 订阅 {} PrimeXM 品种价格 ----------------------------------------------", connect.getQuoteSourceCode());
 				subAllSymbol(connect.getQuoteSourceCode());		// 订阅品种价格
@@ -84,30 +85,28 @@ public class PrimexmMarketServiceImpl implements IQuoteSourceMarketService {
 	private PrimexmConnectInfo getQuoteSourceCodeConf(String quoteSourceCode) {
 		PrimexmConnectInfo connect = null;
 		if (quoteSourceCode != null) {
-			do {
-				if (StaticCacheInfo.quoteSourceConfigMap != null) {
-					QuoteSourceEntity quoteSourceEntity = StaticCacheInfo.quoteSourceConfigMap.get(quoteSourceCode);
-					if (quoteSourceEntity.getQuoteSourceType() == QuoteSourceType.PRIMEXM && quoteSourceEntity.getStatus() == UsableStatus.ENABLE) {
-						String confInfo = quoteSourceEntity.getConfInfo();
-						if (JSON.isValidObject(confInfo)) {
-							JSONObject jsonConf = JSON.parseObject(confInfo);
+			while (StaticCacheInfo.quoteSourceConfigMap == null) {
+				try { Thread.sleep(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
+			}
+			QuoteSourceEntity quoteSourceEntity = StaticCacheInfo.quoteSourceConfigMap.get(quoteSourceCode);
+			if (quoteSourceEntity != null && quoteSourceEntity.getQuoteSourceType() == QuoteSourceType.PRIMEXM && quoteSourceEntity.getStatus() == UsableStatus.ENABLE) {
+				String confInfo = quoteSourceEntity.getConfInfo();
+				if (JSON.isValidObject(confInfo)) {
+					JSONObject jsonConf = JSON.parseObject(confInfo);
 
-							connect = new PrimexmConnectInfo();
-							connect.setId(quoteSourceEntity.getId());
-							connect.setQuoteSourceCode(quoteSourceEntity.getCode());
-							connect.setHost(jsonConf.getString("host"));
-							connect.setPort(jsonConf.getInteger("port"));
-							connect.setUsername(jsonConf.getString("username"));
-							connect.setPassword(jsonConf.getString("password"));
-							connect.setSenderCompId(jsonConf.getString("senderCompId"));
-							connect.setTargetCompId(jsonConf.getString("targetCompId"));
-							connect.setResetOnLogon("Y");
-							connect.setSsl("N");
-						}
-					}
+					connect = new PrimexmConnectInfo();
+					connect.setId(quoteSourceEntity.getId());
+					connect.setQuoteSourceCode(quoteSourceEntity.getCode());
+					connect.setHost(jsonConf.getString("host"));
+					connect.setPort(jsonConf.getInteger("port"));
+					connect.setUsername(jsonConf.getString("username"));
+					connect.setPassword(jsonConf.getString("password"));
+					connect.setSenderCompId(jsonConf.getString("senderCompId"));
+					connect.setTargetCompId(jsonConf.getString("targetCompId"));
+					connect.setResetOnLogon("Y");
+					connect.setSsl("N");
 				}
-				try { Thread.sleep(1000); } catch (InterruptedException e) { }
-			} while (StaticCacheInfo.quoteSourceConfigMap == null);
+			}
 		}
 		return connect;
 	}
@@ -122,9 +121,15 @@ public class PrimexmMarketServiceImpl implements IQuoteSourceMarketService {
 		PrimexmConnectInfo connectInfo = PrimexmConnectStart.infoMap.get(quoteSource);
 		if (connectInfo != null) marketService.saveLastConnectTime(connectInfo.getId());
 
-		PrimexmConnectStart.marketMap.get(quoteSource).disconnect();		// 断开连接
-		Boolean isConnect = PrimexmConnectStart.marketMap.get(quoteSource).connect();// 重新连接 PrimeXM
-		if (isConnect) subAllSymbol(quoteSource);	// 订阅行情
+		Stream stream = PrimexmConnectStart.marketMap.get(quoteSource);
+		if (stream == null) {
+			log.warn("PrimeXM 重连降级为冷启动：marketMap 不存在 quoteSource={}", quoteSource);
+			startConnect(quoteSource);
+			return;
+		}
+		stream.disconnect();		// 断开连接
+		Boolean isConnect = stream.connect();// 重新连接 PrimeXM
+		if (Boolean.TRUE.equals(isConnect)) subAllSymbol(quoteSource);	// 订阅行情
 	}
 
 	/**

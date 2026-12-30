@@ -10,6 +10,7 @@ import org.trade.core.enums.MoneyRecordsType;
 import org.trade.core.vo.PayAccountChangeVO;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 
 /** Payment retries must share a durable key with the balance mutation. */
@@ -22,6 +23,12 @@ public class PaymentPostingService {
     @Transactional(rollbackFor = Exception.class)
     public AccountEntity post(PayAccountChangeVO request) {
         validate(request);
+        List<Boolean> simulateFlags = jdbc.queryForList(
+            "SELECT g.is_simulate FROM trade_account a JOIN trade_account_group g ON g.id = a.account_group_id "
+                + "WHERE a.id = ? AND a.is_deleted = 0",
+            Boolean.class, request.getAccountId());
+        Assert.isTrue(!simulateFlags.isEmpty(), "交易账户不存在");
+        Assert.isTrue(!Boolean.TRUE.equals(simulateFlags.get(0)), "模拟账户不允许真实资金过账");
         String type = request.getType().getCode();
         jdbc.update("INSERT INTO trade_payment_posting (order_no, operation_type, account_id, amount, completed) "
                 + "VALUES (?, ?, ?, ?, 0) ON DUPLICATE KEY UPDATE order_no = order_no",

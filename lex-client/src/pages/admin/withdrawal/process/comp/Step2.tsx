@@ -2,7 +2,7 @@ import { ProForm, ProFormText as RawProFormText } from '@ant-design/pro-componen
 import { FormattedMessage, getIntl, useIntl, useModel } from '@umijs/max'
 import { Form } from 'antd'
 import { FormInstance } from 'antd/lib'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 // import CodeInput from '@/components/Base/CodeInput'
 import Iconfont from '@/components/Base/Iconfont'
@@ -127,7 +127,7 @@ export const Step2 = ({
   ]
 
   const [sendTime, setSendTime] = useState(0)
-  const [timer, setTimer] = useState<NodeJS.Timeout | null>(null)
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const registerWay = stores.global.registerWay
 
   const handleGetVerificationCode = async () => {
@@ -162,19 +162,26 @@ export const Step2 = ({
 
   useEffect(() => {
     if (sendTime === 60) {
-      const timer = setInterval(() => {
-        setSendTime((prev) => prev - 1)
-      }, 1000)
-
-      setTimer(timer)
-    }
-
-    if (sendTime === 0) {
-      if (timer) {
-        clearInterval(timer)
+      if (timerRef.current) {
+        clearInterval(timerRef.current)
       }
+      timerRef.current = setInterval(() => {
+        setSendTime((prev) => (prev <= 1 ? 0 : prev - 1))
+      }, 1000)
+    } else if (sendTime <= 0 && timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
     }
   }, [sendTime])
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current)
+        timerRef.current = null
+      }
+    }
+  }, [])
 
   const [valid, setValid] = useState(false)
   const password = Form.useWatch('password', form)

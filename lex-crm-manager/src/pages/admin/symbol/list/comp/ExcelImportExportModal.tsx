@@ -212,7 +212,7 @@ export default function ExcelImportExportModal({ open, mode, onClose, onSuccess 
             symbol: row.symbol,
             codeSuffix: row.codeSuffix || undefined,
             alias: row.alias || row.symbol,
-            symbolGroupId: Number(row.symbolGroupId || 1),
+            symbolGroupId: String(row.symbolGroupId ?? '').trim() || '1',
             calculationType: (row.calculationType as API.CalculationType) || 'CFD',
             symbolDecimal: Number(row.symbolDecimal || 5),
             contractSize: Number(row.contractSize || 100000),

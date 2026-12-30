@@ -371,6 +371,77 @@ class ApiKeyRoutePolicyTest {
 		).allowed());
 	}
 
+	@Test
+	void normalizesTradeDirectionCodesAndRejectsMatrixPathBypasses() {
+		// TradeDirection: BUY="10", SELL="20"; also support 0=BUY, 1=SELL
+		assertEquals("BUY", ApiKeyRoutePolicy.normalizeOrderType("MARKET_ORDER", "BUY"));
+		assertEquals("BUY", ApiKeyRoutePolicy.normalizeOrderType("MARKET_ORDER", "10"));
+		assertEquals("BUY", ApiKeyRoutePolicy.normalizeOrderType("MARKET_ORDER", "0"));
+		assertEquals("SELL", ApiKeyRoutePolicy.normalizeOrderType("MARKET_ORDER", "SELL"));
+		assertEquals("SELL", ApiKeyRoutePolicy.normalizeOrderType("MARKET_ORDER", "20"));
+		assertEquals("SELL", ApiKeyRoutePolicy.normalizeOrderType("MARKET_ORDER", "1"));
+		assertEquals("BUY", ApiKeyRoutePolicy.normalizeOrderType("10", "10"));
+		assertEquals("SELL", ApiKeyRoutePolicy.normalizeOrderType("10", "20"));
+		assertNull(ApiKeyRoutePolicy.normalizeOrderType("MARKET_ORDER", "2"));
+		assertNull(ApiKeyRoutePolicy.normalizeOrderType("MARKET_ORDER", "99"));
+
+		ApiKeyAuthSpec buyOnlyTrading = ApiKeyAuthSpec.builder()
+			.keyId("3004")
+			.tenantId("000000")
+			.name("BuyOnlyTrading")
+			.keyType("TRADING")
+			.status("ENABLED")
+			.allowTradeRequest(true)
+			.allowedAccountIds(List.of("10001"))
+			.tradeInstructions(List.of("OPEN"))
+			.orderTypes(List.of("BUY"))
+			.build();
+
+		// buySell=10 and buySell=0 are BUY -> allowed
+		assertTrue(ApiKeyRoutePolicy.evaluate(
+			buyOnlyTrading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of(), Map.of(),
+			Map.of("tradeAccountId", "10001", "type", "10", "buySell", "10"),
+			null
+		).allowed());
+		assertTrue(ApiKeyRoutePolicy.evaluate(
+			buyOnlyTrading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of(), Map.of(),
+			Map.of("tradeAccountId", "10001", "type", "MARKET_ORDER", "buySell", "0"),
+			null
+		).allowed());
+
+		// buySell=1 and buySell=20 are SELL -> blocked by BUY-only Trading key
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			buyOnlyTrading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of(), Map.of(),
+			Map.of("tradeAccountId", "10001", "type", "MARKET_ORDER", "buySell", "1"),
+			null
+		).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			buyOnlyTrading, "POST", "/trade-core/coreApi/orders/createOrder",
+			Map.of(), Map.of(),
+			Map.of("tradeAccountId", "10001", "type", "10", "buySell", "20"),
+			null
+		).allowed());
+
+		// Matrix parameter bypass attempts on forbidden system/internal paths and traversal segments
+		ApiKeyAuthSpec manager = fullManagerSpec();
+		assertFalse(ApiKeyRoutePolicy.evaluate(manager, "GET", "/blade-system/manager-api-key;a=1/list", Map.of(), null, null).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/internal;x=1/secret", Map.of(), null, null).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/..;a=1/coreApi/orders/orderPage", Map.of(), null, null).allowed());
+		assertFalse(ApiKeyRoutePolicy.evaluate(manager, "GET", "/trade-core/.;a=1/coreApi/orders/orderPage", Map.of(), null, null).allowed());
+
+		// Matrix params on createOrder must still trigger body inspection and policy enforcement
+		assertTrue(ApiKeyRoutePolicy.requiresBodyInspection("POST", "/trade-core/coreApi/orders;x=1/createOrder"));
+		assertFalse(ApiKeyRoutePolicy.evaluate(
+			buyOnlyTrading, "POST", "/trade-core/coreApi/orders;x=1/createOrder",
+			Map.of(), Map.of(),
+			Map.of("tradeAccountId", "10001", "type", "MARKET_ORDER", "buySell", "20"),
+			null
+		).allowed());
+	}
+
 	private static ApiKeyAuthSpec fullManagerSpec() {
 		Map<String, List<String>> perms = new LinkedHashMap<>();
 		for (String mod : ApiKeyRoutePolicy.READ_WRITE_MODULES) {

@@ -31,9 +31,13 @@ import org.springblade.core.secure.BladeUser;
 import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.tenant.annotation.NonDS;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.constant.RoleConstant;
 import org.springblade.core.tool.support.Kv;
+import org.springblade.core.tool.utils.CollectionUtil;
+import org.springblade.core.tool.utils.Func;
 import org.springblade.core.tool.utils.StringUtil;
 import org.springblade.core.tool.utils.WebUtil;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -124,6 +128,9 @@ public class BladeTokenEndPoint {
 	@GetMapping("/oauth/clear-cache")
 	@Operation(summary = "缓存清空", description = "传入null")
 	public Kv clearCache() {
+		if (!hasAdminRole(AuthUtil.getUser())) {
+			throw new AccessDeniedException("无权限清空缓存");
+		}
 		CacheUtil.clear(BIZ_CACHE);
 		CacheUtil.clear(USER_CACHE);
 		CacheUtil.clear(DICT_CACHE);
@@ -137,6 +144,15 @@ public class BladeTokenEndPoint {
 		CacheUtil.clear(SYS_CACHE, Boolean.FALSE);
 		CacheUtil.clear(PARAM_CACHE, Boolean.FALSE);
 		return Kv.create().set("success", "true").set("msg", "success");
+	}
+
+	static boolean hasAdminRole(BladeUser user) {
+		if (user == null || StringUtil.isBlank(user.getRoleName())) {
+			return false;
+		}
+		String[] roles = Func.toStrArray(user.getRoleName());
+		return CollectionUtil.contains(roles, RoleConstant.ADMINISTRATOR)
+			|| CollectionUtil.contains(roles, RoleConstant.ADMIN);
 	}
 
 }

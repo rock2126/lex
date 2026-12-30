@@ -112,23 +112,23 @@ export const green = {
 
 // 蓝色 色值50 - 900 阶梯加深
 export const blue = {
-  50: '#F8FBFD',
-  400: '#4775EE',
-  500: '#3253F6',
-  700: '#183EFC'
+  50: '#F8FAFC',
+  400: '#60A5FA',
+  500: '#3B82F6',
+  700: '#2563EB'
 } as const
 
 // 品牌色
-export const colorBrandPrimary = gray['950']
+export const colorBrandPrimary = blue['700']
 // export const colorBrandSecondary = blue['500']
 
 // 文字
-export const colorTextPrimary = gray['900']
-export const colorTextSecondary = gray['600']
-export const colorTextWeak = gray['500']
-export const colorTextMuted = gray['110']
+export const colorTextPrimary = '#0f172a'
+export const colorTextSecondary = '#475569'
+export const colorTextWeak = '#56657a'
+export const colorTextMuted = '#64748b'
 // 其他
-export const bgColorBase = gray['50']
+export const bgColorBase = '#f8fafc'
 
 export const colorWhite = '#fff'
 
@@ -216,16 +216,20 @@ export const lightTheme = {
   '--dropdown-item-hover-bg': gray['70'], // 选项hover背景颜色
 
   // border
-  '--border-primary-color': gray['200'], // 通用边框颜色
-  // '--border-weak-color': gray['80'], // 通用边框颜色
-  // '--border-light-color': gray['80'], // 通用边框颜色
+  '--border-primary-color': '#e2e8f0', // 通用边框颜色
+  '--agent-border': '#e2e8f0',
+  '--agent-surface': '#ffffff',
+  '--agent-surface-subtle': '#f8fafc',
+  '--agent-hover': '#f1f5f9',
+  '--agent-active-bg': '#eff6ff',
+  '--agent-active-border': '#bfdbfe',
 
   // 页面颜色
-  '--bg-primary': gray['bg'], // 页面背景
+  '--bg-primary': '#f8fafc', // 页面背景
   '--bg-base-gray': bgColorBase, // 页面背景-灰色
 
   // 头部渐变颜色
-  '--card-gradient-header-bg': 'linear-gradient(1deg, #FFFFFF 10%, #CDE2FF 100%)', // 卡片渐变背景颜色
+  '--card-gradient-header-bg': 'linear-gradient(135deg, #ffffff 0%, #eff6ff 100%)', // 卡片渐变背景颜色
 
   // 滚动条颜色
   '--scrollbar-color': `${colorWhite} ${colorWhite}`, // 滚动条颜色
@@ -272,92 +276,96 @@ export const lightTheme = {
 export const darkTheme = {
   ...lightTheme,
   // brand
-  '--color-brand-primary': blue['500'], // 品牌主色
+  '--color-brand-primary': blue['400'], // 品牌主色
   '--color-brand-text-primary': blue['400'], // 品牌主色-文字颜色
-  // '--color-brand-secondary': colorBrandSecondary, // 品牌主色-第二色-衍生色1
-  // '--color-brand-weak': colorBrandWeak, // 品牌主色-衍生色2
-  // '--color-brand-light': colorBrandLight // 品牌主色-衍生色3
 
   // text
-  '--color-text-primary': gray['95'], // 文字主色-正文
-  '--color-text-secondary': gray['570'], // 文字-第二色-衍生色1
-  '--color-text-weak': gray['570'], // 文字-衍生色2
-  '--color-text-muted': '#9c9c9c', // 文字-次次描述文本
-  // '--color-text-light': colorTextLight, // 文字-第二色-衍生色3
+  '--color-text-primary': '#f1f5f9', // 文字主色-正文
+  '--color-text-secondary': '#cbd5e1', // 文字-第二色-衍生色1
+  '--color-text-weak': '#94a3b8', // 文字-衍生色2
+  '--color-text-muted': '#94a3b8', // 文字-次次描述文本
 
   // button
-  '--btn-primary': gray['950'], // 按钮主色
-  '--btn-default-border': gray['656'], // 默认按钮边框
-  '--btn-default-bg': gray['620'], // 默认按钮背景色
-  '--btn-disabled-bg': gray['651'], // 禁用背景色
-  '--btn-disabled-text-color': gray['500'], // 禁用按钮文字颜色
+  '--btn-primary': colorBrandPrimary, // 按钮主色
+  '--btn-default-border': '#26354d', // 默认按钮边框
+  '--btn-default-bg': '#162032', // 默认按钮背景色
+  '--btn-disabled-bg': '#1e293b', // 禁用背景色
+  '--btn-disabled-text-color': '#64748b', // 禁用按钮文字颜色
 
   // input
-  '--input-bg': gray['750'], // 输入框背景色
-  '--input-disabled-bg': gray['651'], // 输入框禁用置灰背景色
-  '--input-disabled-border': gray['650'], // 输入框禁用置灰背景色
-  '--input-border': gray['610'], // 输入框、选择框边框颜色
-  '--input-border-hover': gray['370'], // 输入框、选择框边框颜色
-  '--input-placeholder-text-color': gray['570'], // placeholder文字颜色
+  '--input-bg': '#0f172a', // 输入框背景色
+  '--input-disabled-bg': '#1e293b', // 输入框禁用置灰背景色
+  '--input-disabled-border': '#26354d', // 输入框禁用置灰背景色
+  '--input-border': '#26354d', // 输入框、选择框边框颜色
+  '--input-border-hover': '#3b82f6', // 输入框、选择框边框颜色
+  '--input-placeholder-text-color': '#64748b', // placeholder文字颜色
 
   // tabs
-  '--tabs-active-bg': gray['670'], // 激活背景
-  '--tabs-border-color': '#282b2e', // tabs组件底部边框线颜色
+  '--tabs-active-bg': '#162032', // 激活背景
+  '--tabs-border-color': '#1e293b', // tabs组件底部边框线颜色
 
   // select
-  '--select-border': gray['665'], // 边框
-  '--select-border-hover': gray['665'], // 边框hover
-  '--select-bg': gray['750'], // 选择组件背景颜色
-  '--select-dropdown-bg': gray['680'], // 选择展开的区域背景颜色
-  '--select-item-hover-bg': gray['655'], // 选项hover背景颜色
+  '--select-border': '#26354d', // 边框
+  '--select-border-hover': '#3b82f6', // 边框hover
+  '--select-bg': '#0f172a', // 选择组件背景颜色
+  '--select-dropdown-bg': '#162032', // 选择展开的区域背景颜色
+  '--select-item-hover-bg': '#1e293b', // 选项hover背景颜色
 
   // modal
-  '--modal-bg': gray['730'], // 弹窗背景颜色
-  '--modal-header-bg': blue['50'], // 头部背景颜色
-  '--modal-border-color': gray['690'], // 弹窗悬浮框边框颜色
-  '--modal-input-border-color': gray['653'], // 弹窗上的输入框边框颜色
-  '--modal-mask-bg': 'rgba(7,7,7,0.7)',
+  '--modal-bg': '#111827', // 弹窗背景颜色
+  '--modal-header-bg': '#162032', // 头部背景颜色
+  '--modal-border-color': '#1e293b', // 弹窗悬浮框边框颜色
+  '--modal-input-border-color': '#243247', // 弹窗上的输入框边框颜色
+  '--modal-mask-bg': 'rgba(2, 6, 23, 0.72)',
 
   // divider
-  '--divider-line-color': '#282b2e', // 边框分割线条颜色
+  '--divider-line-color': '#1e293b', // 边框分割线条颜色
 
   // dropdown
-  '--dropdown-bg': gray['680'], // 背景颜色
-  '--dropdown-border-color': gray['665'], // 弹窗悬浮框边框颜色
-  '--dropdown-item-hover-bg': gray['655'], // 选项hover背景颜色
+  '--dropdown-bg': '#162032', // 背景颜色
+  '--dropdown-border-color': '#243247', // 弹窗悬浮框边框颜色
+  '--dropdown-item-hover-bg': '#1e293b', // 选项hover背景颜色
 
   // border
-  '--border-primary-color': gray['610'], // 通用边框颜色
+  '--border-primary-color': '#1e293b', // 通用边框颜色
+  '--agent-border': '#1e293b',
+  '--agent-surface': '#111827',
+  '--agent-surface-subtle': '#162032',
+  '--agent-hover': '#1e293b',
+  '--agent-active-bg': 'rgba(59, 130, 246, 0.2)',
+  '--agent-active-border': 'rgba(96, 165, 250, 0.45)',
 
   // hover
-  '--hover-primary-bg': 'rgba(225, 225, 225, .2)', // hover颜色
+  '--hover-primary-bg': 'rgba(148, 163, 184, 0.14)', // hover颜色
 
   // 页面背景
-  '--bg-primary': gray['675'],
-  '--bg-base-gray': gray['675'], // 页面背景-灰色
+  '--bg-primary': '#0b1120',
+  '--bg-base-gray': '#0b1120', // 页面背景-灰色
 
   // list
-  '--list-item-disabled': gray['651'], // 列表项目禁用颜色
-  '--list-hover-bg': gray['660'], // 列表项hover背景颜色
+  '--list-item-disabled': '#1e293b', // 列表项目禁用颜色
+  '--list-hover-bg': '#162032', // 列表项hover背景颜色
 
-  '--list-hover-primary-bg': gray['590'], // hover主要颜色
-  '--list-hover-light-bg': gray['655'], // hover-淡一点的颜色
+  '--list-hover-primary-bg': '#162032', // hover主要颜色
+  '--list-hover-light-bg': '#1e293b', // hover-淡一点的颜色
 
   // 深度进度条颜色
   '--depth-buy-bg': 'rgba(41, 190, 149, 0.3)', // 买
   '--depth-sell-bg': 'rgba(250, 46, 76, 0.2)', // 卖
 
   // 头部渐变颜色
-  '--card-gradient-header-bg': 'transparent', // 卡片渐变背景颜色
+  '--card-gradient-header-bg': 'linear-gradient(135deg, #162032 0%, #13283d 100%)', // 卡片渐变背景颜色
 
   // 滚动条颜色
-  '--scrollbar-color': `${gray[675]} ${gray[675]}`, // 滚动条颜色
-  '--scrollbar-hover-color': `${gray[578]} ${gray[675]}`, // hover颜色 第一个滚动条颜色、第二个滚动条轨道颜色
+  '--scrollbar-color': '#0b1120 #0b1120', // 滚动条颜色
+  '--scrollbar-hover-color': '#334155 #0b1120', // hover颜色 第一个滚动条颜色、第二个滚动条轨道颜色
 
   // 默认颜色
-  '--color-gray': gray['95'], // 默认全局黑
-  '--color-green': green['600'], // 全局绿
-  '--color-red': red['650'] // 全局红
+  '--color-gray': '#f1f5f9', // 默认全局黑
+  '--color-green': '#34d399', // 全局绿
+  '--color-red': '#fca5a5', // 全局红
+  '--color-blue': blue['400'],
+  '--color-yellow': '#fbbf24'
 }
 
 export const setRootVars = (themeVars: any, isImportant?: boolean) => {
@@ -374,7 +382,9 @@ export const setRootVars = (themeVars: any, isImportant?: boolean) => {
 export const pcCssVars = `
   :root {
     ${setRootVars(lightTheme)};
+    color-scheme: light;
   }
+  :root.dark,
   :root[class=dark] {
     ${setRootVars(darkTheme)}
     color-scheme: dark;

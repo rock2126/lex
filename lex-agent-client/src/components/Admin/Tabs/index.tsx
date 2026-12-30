@@ -121,19 +121,21 @@ export default function Tabs({
     return (
       <>
         {tabItems.length > 0 && (
-          <div className="flex custom-tabbar-card border-gray-150 border-b">
+          <div className="flex custom-tabbar-card border-[var(--agent-border)] border-b">
             {tabItems.map((item, idx) => (
               <div
                 key={idx}
                 className={cn(
-                  'min-w-[186px] relative hover:text-primary cursor-pointer border-gray-150 border-l border-t border-r flex items-center justify-center text-base rounded-t-2xl h-[50px] font-semibold',
-                  item.key === tabKey ? 'bg-white !border-b-0 text-primary !z-[3]' : 'bg-[#F8FBFD] text-secondary'
+                  'min-w-[186px] relative hover:text-primary cursor-pointer border-[var(--agent-border)] border-l border-t border-r flex items-center justify-center text-base rounded-t-2xl h-[50px] font-semibold',
+                  item.key === tabKey
+                    ? 'bg-[var(--agent-surface)] !border-b-0 text-primary !z-[3]'
+                    : 'bg-[var(--agent-surface-subtle)] text-secondary'
                 )}
                 style={{ zIndex: tabItems.length - idx, left: -16 * idx, ...tabBarStyle }}
                 onClick={() => handleChange(item.key)}
               >
                 {item.tab}
-                {item.key === tabKey && <div className="absolute -bottom-[1px] left-0 border-b border-white w-full" />}
+                {item.key === tabKey && <div className="absolute -bottom-[1px] left-0 border-b border-[var(--agent-surface)] w-full" />}
               </div>
             ))}
           </div>

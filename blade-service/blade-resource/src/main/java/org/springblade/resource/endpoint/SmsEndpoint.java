@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import lombok.AllArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.sms.model.SmsCode;
 import org.springblade.core.sms.model.SmsData;
 import org.springblade.core.sms.model.SmsResponse;
@@ -51,6 +52,7 @@ import static org.springblade.resource.utils.SmsUtil.*;
 @AllArgsConstructor
 @RequestMapping("/sms/endpoint")
 @Tag(name = "短信服务端点")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class SmsEndpoint {
 
 	/**

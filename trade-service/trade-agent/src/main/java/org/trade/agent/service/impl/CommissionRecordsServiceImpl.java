@@ -104,12 +104,15 @@ public class CommissionRecordsServiceImpl extends ServiceImpl<CommissionRecordsM
 	private void handleUserType(CommissionRecordsDTO commissionRecordsDTO, UsersEntity usersEntity) {
 		Long agentId = commissionRecordsDTO.getAgentId();
 		Long currentUserId = AuthUtil.getUserId();
+		if (SourceEnum.AGENT.equals(commissionRecordsDTO.getSourceType()) && agentId != null) {
+			usersService.assertInSubtree(agentId);
+		}
 		if (usersEntity != null && UserTypeEnum.USER.equals(usersEntity.getUserType())) {
 			handleUserTypeForUser(commissionRecordsDTO, agentId, currentUserId);
 		} else if (JumpEnum.GC.equals(commissionRecordsDTO.getJumpType())) {
 			handleJumpTypeGC(commissionRecordsDTO, agentId, currentUserId);
 		} else if (JumpEnum.CL.equals(commissionRecordsDTO.getJumpType())) {
-			commissionRecordsDTO.setAgentId(agentId);
+			commissionRecordsDTO.setAgentId(agentId != null ? agentId : currentUserId);
 		} else {
 			handleDefaultCase(commissionRecordsDTO, currentUserId);
 		}

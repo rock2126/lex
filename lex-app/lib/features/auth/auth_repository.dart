@@ -102,10 +102,10 @@ class AuthRepository {
     await _loadConfig();
     final suffix = phone ? 'Phone' : 'Email';
     await _api.postJson(
-        '/api/trade-crm/crmClient/validateCode/custom$suffix',
-        {
+        '/api/trade-crm/crmClient/validateCode/custom$suffix', const {},
+        query: {
           if (phone) 'phone': address.trim(),
-          if (phone) 'phoneAreaCode': phoneAreaCode,
+          if (phone && phoneAreaCode != null) 'phoneAreaCode': phoneAreaCode,
           if (!phone) 'email': address.trim(),
         },
         authorized: false);

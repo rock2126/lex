@@ -27,6 +27,7 @@ import org.springblade.core.excel.util.ExcelUtil;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.secure.BladeUser;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.utils.DateUtil;
 import org.springblade.system.entity.CountryEntity;
@@ -51,6 +52,7 @@ import java.util.Map;
 @AllArgsConstructor
 @RequestMapping("paymentApi/report")
 @Tag(name = "报表管理")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class PaymentReportApiController extends BladeController {
 
 	private final IPaymentReportService paymentReportService;

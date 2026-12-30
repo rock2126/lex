@@ -41,9 +41,16 @@
                 and u.agent_id = #{dto.agentId}
             </if>
             </if>
-            <!--代理商后台-->
+            <!--代理商后台：无搜索条件时展示当前代理本人，有搜索条件时严格限定在当前代理子树内-->
             <if test="dto.platformType != null and dto.platformType.status==2 and dto.agentId!=null">
-                and u.id = #{dto.agentId}
+                <choose>
+                    <when test="(dto.userName != null and dto.userName != '') or (dto.phone != null and dto.phone != '') or (dto.email != null and dto.email != '') or (dto.userUid != null and dto.userUid != '')">
+                        and u.id IN (SELECT descendant FROM agent_users_closure WHERE ancestor = #{dto.agentId})
+                    </when>
+                    <otherwise>
+                        and u.id = #{dto.agentId}
+                    </otherwise>
+                </choose>
             </if>
 
             <if test="dto.userName != null">
@@ -444,4 +451,15 @@
             #{agentId}
         </foreach>
     </select>
+
+    <update id="adjustBalanceAtomic">
+        UPDATE agent_users
+        SET money = COALESCE(money, 0) + #{moneyDelta},
+            frozen_money = GREATEST(0, COALESCE(frozen_money, 0) + #{frozenDelta})
+        WHERE id = #{userId}
+          AND is_deleted = 0
+        <if test="minRequiredMoney != null">
+          AND COALESCE(money, 0) >= #{minRequiredMoney}
+        </if>
+    </update>
 </mapper>

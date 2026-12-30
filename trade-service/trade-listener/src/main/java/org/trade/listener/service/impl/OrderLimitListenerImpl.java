@@ -116,11 +116,30 @@ public class OrderLimitListenerImpl implements IOrderLimitListener {
 	 * @param symbol
 	 * @param accountGroupId
 	 */
+	private static final String[] ORDER_TYPE_KEYS = new String[] {
+		RedisKey.ORDER_LIMIT,
+		RedisKey.ORDER_STOP_LOSS,
+		RedisKey.ORDER_TAKE_PROFIT,
+		RedisKey.ORDER_MARKET_STOP_LOSS,
+		RedisKey.ORDER_LIMIT_STOP_LOSS,
+		RedisKey.ORDER_LIMIT_STOP_LOSS_TRIGGER
+	};
+
 	@Override
 	public void orderLimitThread(JSONObject priceInfo, String symbol, String accountGroupId) {
+		// 仅查询当前 (symbol, accountGroupId) 相关的 12 个已知 Key，避免每笔 Tick 扫描全库 trade:order*
 		List<String> orderKeys = redisService.getKeys("trade:order");
 		if (orderKeys == null || orderKeys.isEmpty()) {
-			return;
+			orderKeys = new java.util.ArrayList<>(ORDER_TYPE_KEYS.length * 2);
+			for (String typeKey : ORDER_TYPE_KEYS) {
+				String buyKey = typeKey + ":" + symbol + ":" + accountGroupId + ":buy";
+				String sellKey = typeKey + ":" + symbol + ":" + accountGroupId + ":sell";
+				if (Boolean.TRUE.equals(bladeRedis.exists(buyKey))) orderKeys.add(buyKey);
+				if (Boolean.TRUE.equals(bladeRedis.exists(sellKey))) orderKeys.add(sellKey);
+			}
+			if (orderKeys.isEmpty()) {
+				return;
+			}
 		}
 		for (String orderKey : orderKeys) {
 			if (orderKey == null) {
@@ -302,12 +321,16 @@ public class OrderLimitListenerImpl implements IOrderLimitListener {
 			// 获取可成交的限价单【买】 价格从高到低 ，分数大于当前价格则说明可以成交
 			Set<ZSetOperations.TypedTuple<Object>> limitOrderBuy = bladeRedis.getZSetOps().reverseRangeByScoreWithScores(
 				orderKey, price.doubleValue(), Double.MAX_VALUE);
+			if (limitOrderBuy == null || limitOrderBuy.isEmpty()) {
+				return;
+			}
 
 			Iterator<ZSetOperations.TypedTuple<Object>> iterator = limitOrderBuy.iterator();
 			while (iterator.hasNext()){
 				ZSetOperations.TypedTuple<Object> next = iterator.next();
-				orderTrading((String) next.getValue(), orderKey, priceData);
-				log.warn("可成交限价单【{}】, value: {}, score: {}, 当前价格【sell】: {}" , orderKey, next.getValue(), next.getScore(), price);
+				if (orderTrading((String) next.getValue(), orderKey, priceData)) {
+					log.warn("可成交限价单【{}】, value: {}, score: {}, 当前价格【sell】: {}" , orderKey, next.getValue(), next.getScore(), price);
+				}
 			}
 		}
 	}
@@ -329,12 +352,16 @@ public class OrderLimitListenerImpl implements IOrderLimitListener {
 			// 获取可成交的限价单【卖】 价格从低到高，分数小于于当前价格则说明可以成交
 			Set<ZSetOperations.TypedTuple<Object>> limitOrderSell = bladeRedis.getZSetOps().rangeByScoreWithScores(
 				orderKey, Double.MIN_VALUE, price.doubleValue());
+			if (limitOrderSell == null || limitOrderSell.isEmpty()) {
+				return;
+			}
 
 			Iterator<ZSetOperations.TypedTuple<Object>> iterator = limitOrderSell.iterator();
 			while (iterator.hasNext()) {
 				ZSetOperations.TypedTuple<Object> next = iterator.next();
-				orderTrading((String) next.getValue(), orderKey, priceData);
-				log.warn("可成交限价单【{}】, value: {}, score: {}, 当前价格【buy】: {}", orderKey, next.getValue(), next.getScore(), price);
+				if (orderTrading((String) next.getValue(), orderKey, priceData)) {
+					log.warn("可成交限价单【{}】, value: {}, score: {}, 当前价格【buy】: {}", orderKey, next.getValue(), next.getScore(), price);
+				}
 			}
 		}
 	}
@@ -355,6 +382,9 @@ public class OrderLimitListenerImpl implements IOrderLimitListener {
 			// 获取可成交的止损限价买入单 价格从低到高
 			Set<ZSetOperations.TypedTuple<Object>> stopLossLimitOrderBuy = bladeRedis.getZSetOps().rangeByScoreWithScores(
 				orderKey, Double.MIN_VALUE, price.doubleValue());
+			if (stopLossLimitOrderBuy == null || stopLossLimitOrderBuy.isEmpty()) {
+				return;
+			}
 
 			Iterator<ZSetOperations.TypedTuple<Object>> iterator = stopLossLimitOrderBuy.iterator();
 			while (iterator.hasNext()) {
@@ -369,8 +399,9 @@ public class OrderLimitListenerImpl implements IOrderLimitListener {
 						, orderInfoStr, next.getScore());
 					log.warn("已触发的止损限价买入单【{}】, value: {}, score: {}, 当前价格【sell】: {}" , orderKey, next.getValue(), next.getScore(), price);
 				} else if (RedisKey.ORDER_MARKET_STOP_LOSS.equals(orderTypeKey)) {
-					orderTrading(orderInfoStr, orderKey, null);
-					log.warn("可成交止损限价买入单【{}】, value: {}, score: {}, 当前价格【buy】: {}", orderKey, next.getValue(), next.getScore(), price);
+					if (orderTrading(orderInfoStr, orderKey, null)) {
+						log.warn("可成交止损限价买入单【{}】, value: {}, score: {}, 当前价格【buy】: {}", orderKey, next.getValue(), next.getScore(), price);
+					}
 				}
 
 			}
@@ -394,6 +425,9 @@ public class OrderLimitListenerImpl implements IOrderLimitListener {
 			// 获取可成交的止损限价(市价)卖出单 价格从高到低
 			Set<ZSetOperations.TypedTuple<Object>> stopLossLimitOrderSell = bladeRedis.getZSetOps().reverseRangeByScoreWithScores(
 				orderKey, price.doubleValue(), Double.MAX_VALUE);
+			if (stopLossLimitOrderSell == null || stopLossLimitOrderSell.isEmpty()) {
+				return;
+			}
 
 			Iterator<ZSetOperations.TypedTuple<Object>> iterator = stopLossLimitOrderSell.iterator();
 			while (iterator.hasNext()) {
@@ -408,29 +442,32 @@ public class OrderLimitListenerImpl implements IOrderLimitListener {
 						, orderInfoStr, next.getScore());
 					log.warn("已触发的止损限价卖出单【{}】, value: {}, score: {}, 当前价格【buy】: {}", orderKey, next.getValue(), next.getScore(), price);
 				} else if (RedisKey.ORDER_MARKET_STOP_LOSS.equals(orderTypeKey)) {
-					orderTrading(orderInfoStr, orderKey, null);
-					log.warn("可成交止损市价卖出单【{}】, value: {}, score: {}, 当前价格【buy】: {}", orderKey, next.getValue(), next.getScore(), price);
+					if (orderTrading(orderInfoStr, orderKey, null)) {
+						log.warn("可成交止损市价卖出单【{}】, value: {}, score: {}, 当前价格【buy】: {}", orderKey, next.getValue(), next.getScore(), price);
+					}
 				}
 			}
 		}
 	}
 
 	/**
-	 * 订单成交
+	 * 订单成交：先原子摘除 ZSet 成员再发 MQ，防止并发 Tick 重复触发同一挂单
 	 * @param orderInfoStr
 	 * @param limitOrderKey
 	 * @param priceData
 	 */
-	private void orderTrading(String orderInfoStr, String limitOrderKey, JSONObject priceData) {
+	private boolean orderTrading(String orderInfoStr, String limitOrderKey, JSONObject priceData) {
+		Long removed = bladeRedis.getZSetOps().remove(limitOrderKey, orderInfoStr);
+		if (removed == null || removed <= 0L) {
+			return false;
+		}
 		JSONObject returnJson = new JSONObject();
 		returnJson.put("orderId", orderInfoStr);
 		String priceStr = JSON.toJSONString(returnJson);
 
 		// 发送消息队列(成交订单)
 		rabbitTemplate.convertAndSend(RabbitMqConstant.CORE_TRADE_ORDER_QUEUE, priceStr);
-
-		// 移除，下次监测不再显示
-		bladeRedis.getZSetOps().remove(limitOrderKey, orderInfoStr);
+		return true;
 	}
 
 }

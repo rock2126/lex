@@ -13,6 +13,8 @@ class AccountCreationPage extends StatefulWidget {
 
 class _AccountCreationPageState extends State<AccountCreationPage> {
   late Future<List<Map<String, dynamic>>> _future = _loadGroups();
+  final _name = TextEditingController();
+  List<Map<String, dynamic>> _groups = const [];
   String? _group;
   var _simulate = false;
   var _busy = false;
@@ -23,12 +25,14 @@ class _AccountCreationPageState extends State<AccountCreationPage> {
         '/api/trade-crm/crmClient/account/accountGroup',
         query: {'isSimulate': _simulate});
     final rows = data['value'] ?? data['items'];
-    return rows is List
+    final groups = rows is List
         ? rows
             .whereType<Map>()
             .map((row) => Map<String, dynamic>.from(row))
             .toList()
-        : const [];
+        : const <Map<String, dynamic>>[];
+    _groups = groups;
+    return groups;
   }
 
   Future<void> _create() async {
@@ -36,19 +40,39 @@ class _AccountCreationPageState extends State<AccountCreationPage> {
       setState(() => _message = '请选择账户组');
       return;
     }
+    final selected =
+        _groups.where((row) => '${row['id']}' == _group).firstOrNull;
+    final defaultName =
+        '${selected?['groupName'] ?? selected?['name'] ?? (_simulate ? 'Demo Account' : 'Live Account')}'
+            .trim();
+    final accountName =
+        _name.text.trim().isNotEmpty ? _name.text.trim() : defaultName;
+    if (accountName.isEmpty) {
+      setState(() => _message = '请输入账户名称');
+      return;
+    }
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
-      await widget.api.postJson('/api/trade-core/coreApi/account/save',
-          {'accountGroupId': _group, 'isSimulate': _simulate});
+      await widget.api.postJson('/api/trade-core/coreApi/account/save', {
+        'accountGroupId': _group,
+        'name': accountName,
+        'isSimulate': _simulate
+      });
       if (mounted) setState(() => _message = '账户申请已提交');
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
   }
 
   @override
@@ -89,6 +113,11 @@ class _AccountCreationPageState extends State<AccountCreationPage> {
                         .toList(),
                     onChanged: (value) => setState(() => _group = value));
               }),
+          const SizedBox(height: 12),
+          TextField(
+              controller: _name,
+              decoration: const InputDecoration(
+                  labelText: '账户名称', hintText: '留空将默认使用所选账户组名称')),
           if (_message != null)
             Padding(
                 padding: const EdgeInsets.only(top: 12),

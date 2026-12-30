@@ -57,8 +57,11 @@ public class UserServiceHelper {
 		}
 	}
 
-	// 辅助方法：如果用户信息不为空，清除代理商 ID
+	// 辅助方法：如果用户信息不为空，清除代理商 ID（仅限运营后台跨代理检索；代理商后台严禁清除子树约束）
 	public void clearAgentIdIfUserInfoProvided(UsersDTO usersDTO) {
+		if (UserTypeEnum.AGENT.equals(usersDTO.getPlatformType())) {
+			return;
+		}
 		if (!StringUtils.isEmpty(usersDTO.getUserName()) ||
 			!StringUtils.isEmpty(usersDTO.getUserUid()) ||
 			!StringUtils.isEmpty(usersDTO.getEmail()) ||

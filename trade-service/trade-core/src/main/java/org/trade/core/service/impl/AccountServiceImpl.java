@@ -35,6 +35,7 @@ import org.springblade.common.vo.TemplateEmailVO;
 import org.springblade.core.redis.cache.BladeRedis;
 import org.springblade.core.redis.lock.LockType;
 import org.springblade.core.redis.lock.RedisLock;
+import org.springblade.core.redis.lock.RedisLockClient;
 import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.utils.BeanUtil;
@@ -71,6 +72,8 @@ import org.trade.core.vo.ws.WsAccountSyncVO;
 import org.trade.listener.feign.IOrderListenerClient;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -112,6 +115,8 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 	private IOrderListenerClient orderListenerClient;
 	@Autowired
 	private ISendMessageService sendMessageService;
+	@Autowired(required = false)
+	private RedisLockClient redisLockClient;
 
 	@Autowired
 	private IUserClient userClient;
@@ -467,6 +472,20 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 		return moneyChange(accountId, moneyRecordsType, money, remark, operationUser, orderNo);
 	}
 
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	@RedisLock(value = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT, type = LockType.FAIR, param = "#accountId")
+	public AccountEntity rechargeSimulateLock(Long accountId, BigDecimal money, String remark, String operationUser) {
+		Assert.isTrue(money != null && money.signum() > 0, I18nUtil.language("return.operation_fail"));
+		QueryWrapper<MoneyRecordsEntity> queryWrapper = new QueryWrapper<>();
+		queryWrapper.eq("type", MoneyRecordsType.DEPOSIT_SIMULATE.getCode());
+		queryWrapper.eq("account_id", accountId);
+		queryWrapper.between("create_time", LocalDate.now().atStartOfDay(), LocalDateTime.now());
+		long count = moneyRecordsService.count(queryWrapper);
+		Assert.isTrue(count == 0, I18nUtil.language("core.simulated_deposit_today"));
+		return moneyChange(accountId, MoneyRecordsType.DEPOSIT_SIMULATE, money, remark, operationUser, null);
+	}
+
 	/**
 	 * 账户统计
 	 *
@@ -502,20 +521,22 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 	private AccountEntity moneyChange(AccountEntity account, MoneyRecordsType moneyRecordsType, BigDecimal money,
 	                                 String remark, String operationUser, String orderNo) {
 		Long accountId = account.getId();
-		// 金额为负数，资金变更类型为：结余、划转、提现、跟单分润，判断余额是否充足
+		// 金额为负数，资金变更类型为：结余、划转、提现、跟单分润、活动扣减，判断余额是否充足
 		if (money.compareTo(BigDecimal.ZERO) < 0 &&
 			(moneyRecordsType == MoneyRecordsType.TRANSFER || moneyRecordsType == MoneyRecordsType.BALANCE
-				|| moneyRecordsType == MoneyRecordsType.WITHDRAWAL || moneyRecordsType == MoneyRecordsType.FOLLOW_PROFIT)||moneyRecordsType == MoneyRecordsType.ACTIVITY) {
+				|| moneyRecordsType == MoneyRecordsType.WITHDRAWAL || moneyRecordsType == MoneyRecordsType.FOLLOW_PROFIT
+				|| moneyRecordsType == MoneyRecordsType.ACTIVITY)) {
 			BigDecimal extractMoney = account.getMoney().subtract(account.getMargin()).subtract(account.getIsolatedMargin());
 			/** 获取盈亏
 			 * 正盈亏：可提取金额 = 账户余额 - 全仓保证金 - 逐仓保证金；
 			 * 负盈亏：可提取金额 = 账户余额 - 全仓保证金 - 逐仓保证金 + 盈亏；*/
 			R<BigDecimal> accountProfitR = orderListenerClient.accountProfit(accountId);
-			if (moneyRecordsType == MoneyRecordsType.WITHDRAWAL || moneyRecordsType == MoneyRecordsType.BALANCE) {
+			if (moneyRecordsType == MoneyRecordsType.WITHDRAWAL || moneyRecordsType == MoneyRecordsType.BALANCE
+				|| moneyRecordsType == MoneyRecordsType.TRANSFER) {
 				Assert.isTrue(accountProfitR != null && accountProfitR.isSuccess() && accountProfitR.getData() != null,
 					I18nUtil.language("return.operation_fail"));
 			}
-			if (accountProfitR.isSuccess() && accountProfitR.getData().compareTo(BigDecimal.ZERO) < 0)
+			if (accountProfitR != null && accountProfitR.isSuccess() && accountProfitR.getData() != null && accountProfitR.getData().compareTo(BigDecimal.ZERO) < 0)
 				extractMoney = extractMoney.add(accountProfitR.getData());
 			Assert.isTrue(extractMoney.compareTo(money.negate()) >= 0, I18nUtil.language("core.money_insufficient"));
 		}
@@ -626,6 +647,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 		Long accountGroupId = null;
 		if (accountId != null) {
 			AccountEntity account = getAccount(accountId);
+			Assert.notNull(account, I18nUtil.language("validate.not_null", "account"));
 			accountGroupId = account.getAccountGroupId();
 		}
 		List<SymbolsPageVO> tradeSymbolList = baseMapper.accountTradeSymbolList(accountGroupId, symbol, symbolPath, classify);
@@ -652,26 +674,72 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, AccountEntity
 	 * @return
 	 */
 	@Override
-	@Transactional
+	@Transactional(rollbackFor = Exception.class)
 	public Boolean moneyTransfer(AccountMoneyTransferVO accountMoneyTransfer) {
-		IAccountService accountService = SpringUtil.getBean(IAccountService.class);
-		// 扣除from交易账户
-		AccountEntity fromAccount = accountService.accountChangeLock(accountMoneyTransfer.getFromAccountId(), MoneyRecordsType.TRANSFER,
-			accountMoneyTransfer.getMoney().negate(), JSON.toJSONString(accountMoneyTransfer), AuthUtil.getUserAccount(), null);
+		Long fromId = accountMoneyTransfer.getFromAccountId();
+		Long toId = accountMoneyTransfer.getToAccountId();
+		Assert.notNull(fromId, I18nUtil.language("param.not_null"));
+		Assert.notNull(toId, I18nUtil.language("param.not_null"));
+		Assert.isTrue(!fromId.equals(toId), I18nUtil.language("core.in_out_account_cannot_identical"));
+		Assert.isTrue(accountMoneyTransfer.getMoney() != null && accountMoneyTransfer.getMoney().signum() > 0,
+			I18nUtil.language("return.operation_fail"));
+
+		Long firstId = Math.min(fromId, toId);
+		Long secondId = Math.max(fromId, toId);
+		if (redisLockClient != null) {
+			String firstKey = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT + ":" + firstId;
+			String secondKey = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT + ":" + secondId;
+			return redisLockClient.lockFair(firstKey, 30, 100,
+				() -> redisLockClient.lockFair(secondKey, 30, 100,
+					() -> executeOrderedTransfer(accountMoneyTransfer, fromId, toId, firstId, secondId)));
+		}
+		return executeOrderedTransfer(accountMoneyTransfer, fromId, toId, firstId, secondId);
+	}
+
+	private Boolean executeOrderedTransfer(AccountMoneyTransferVO accountMoneyTransfer, Long fromId, Long toId, Long firstId, Long secondId) {
+		AccountEntity firstAccount = super.getOne(new QueryWrapper<AccountEntity>().eq("id", firstId).last("FOR UPDATE"));
+		AccountEntity secondAccount = super.getOne(new QueryWrapper<AccountEntity>().eq("id", secondId).last("FOR UPDATE"));
+		AccountEntity fromAccount = fromId.equals(firstId) ? firstAccount : secondAccount;
+		AccountEntity toAccount = toId.equals(firstId) ? firstAccount : secondAccount;
+		Assert.notNull(fromAccount, "交易账户不存在");
+		Assert.notNull(toAccount, "交易账户不存在");
+		Assert.isTrue(fromAccount.getStatus() != AccountStatus.DISABLED && !Boolean.TRUE.equals(fromAccount.getIsDeleted()),
+			I18nUtil.language("core.account_disable"));
+		Assert.isTrue(toAccount.getStatus() != AccountStatus.DISABLED && !Boolean.TRUE.equals(toAccount.getIsDeleted()),
+			I18nUtil.language("core.account_disable"));
+		String fromCurrency = fromAccount.getCurrencyUnit() == null || fromAccount.getCurrencyUnit().isBlank() ? "USD" : fromAccount.getCurrencyUnit().trim();
+		String toCurrency = toAccount.getCurrencyUnit() == null || toAccount.getCurrencyUnit().isBlank() ? "USD" : toAccount.getCurrencyUnit().trim();
+		Assert.isTrue(fromCurrency.equalsIgnoreCase(toCurrency), I18nUtil.language("return.operation_fail"));
+
+		String operator = AuthUtil.getUserAccount();
+		String payload = JSON.toJSONString(accountMoneyTransfer);
+		fromAccount = moneyChange(fromAccount, MoneyRecordsType.TRANSFER, accountMoneyTransfer.getMoney().negate(), payload, operator, null);
 		log.info("【资金划转】扣除from交易账户: {}, {}", JSON.toJSONString(fromAccount), accountMoneyTransfer.getMoney().negate());
-		// 加入to交易账户
-		AccountEntity toAccount = accountService.accountChangeLock(accountMoneyTransfer.getToAccountId(), MoneyRecordsType.TRANSFER,
-			accountMoneyTransfer.getMoney(), JSON.toJSONString(accountMoneyTransfer), AuthUtil.getUserAccount(), null);
-		log.info("【资金划转】加入to交易账户: {}, {}", JSON.toJSONString(fromAccount), accountMoneyTransfer.getMoney());
+		toAccount = moneyChange(toAccount, MoneyRecordsType.TRANSFER, accountMoneyTransfer.getMoney(), payload, operator, null);
+		log.info("【资金划转】加入to交易账户: {}, {}", JSON.toJSONString(toAccount), accountMoneyTransfer.getMoney());
 		Assert.isTrue(fromAccount != null && toAccount != null, I18nUtil.language("core_account_money_transfer_fail"));
 
-		// 清除账户缓存
-		cacheService.clearAccount(accountMoneyTransfer.getToAccountId());
-		cacheService.clearAccount(accountMoneyTransfer.getFromAccountId());
-
-		// websocket 交易账号同步
-		accountService.accountWsSync(fromAccount);
-		accountService.accountWsSync(toAccount);
+		AccountEntity finalFrom = fromAccount;
+		AccountEntity finalTo = toAccount;
+		Runnable postCommit = () -> {
+			cacheService.clearAccount(toId);
+			cacheService.clearAccount(fromId);
+			IAccountService self = SpringUtil.getBean(IAccountService.class);
+			if (self != null) {
+				self.accountWsSync(finalFrom);
+				self.accountWsSync(finalTo);
+			}
+		};
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					postCommit.run();
+				}
+			});
+		} else {
+			postCommit.run();
+		}
 		return true;
 	}
 

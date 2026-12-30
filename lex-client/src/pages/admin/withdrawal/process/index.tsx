@@ -3,7 +3,7 @@ import './index.less'
 import { useIntl } from '@ant-design/pro-components'
 import { FormattedMessage, useModel } from '@umijs/max'
 import { Form } from 'antd'
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import PageContainer from '@/components/Admin/PageContainer'
 import { stores } from '@/context/mobxProvider'
@@ -64,6 +64,7 @@ function WithdrawalProcess() {
   }, [fromAccountId, accountList])
 
   const [step, setStep] = useState(0)
+  const withdrawRequestInFlight = useRef(false)
 
   // const [values, setValues] = useState<Record<string, any> | undefined>(undefined)
   const handleSubmit0 = async () => {
@@ -100,54 +101,30 @@ function WithdrawalProcess() {
   }
 
   const handleSubmit1 = async () => {
-    form
-      .validateFields()
-      .then((values) => {
-        setLoading(true)
-
-        generateWithdrawOrder({
-          address: values.toAccountId,
-          bankName: values.bankName,
-          bankCard: values.bankCard,
-          baseOrderAmount: values.amount,
-          channelId: values.methodId,
-          password: md5(values.password),
-          phoneCode: values.code,
-          tradeAccountId: values.fromAccountId
-        })
-          .then((res) => {
-            // 回填生成的订单 id
-            // form.setFieldValue('orderId', res?.data?.id ?? 'xxxx')
-
-            // setValues({
-            //   ...values,
-            //   orderId: res?.data?.id ?? 'xxxx'
-            // })
-
-            if (res.success) {
-              setStep(2)
-            }
-          })
-          .finally(() => {
-            setLoading(false)
-          })
-
-        // confirmWithdrawOrder({
-        //   orderId: values.orderId,
-        //   password: md5(values.password as string),
-        //   code: values.code
-        // })
-        //   .then((res) => {
-        //     // push('/withdrawal/order')
-        //     setStep(2)
-        //   })
-        //   .finally(() => {
-        //     setLoading(false)
-        //   })
+    if (withdrawRequestInFlight.current) return
+    withdrawRequestInFlight.current = true
+    try {
+      const values = await form.validateFields()
+      setLoading(true)
+      const res = await generateWithdrawOrder({
+        address: values.toAccountId,
+        bankName: values.bankName,
+        bankCard: values.bankCard,
+        baseOrderAmount: values.amount,
+        channelId: values.methodId,
+        password: md5(values.password),
+        phoneCode: values.code,
+        tradeAccountId: values.fromAccountId
       })
-      .catch((err) => {
-        console.log('err', err)
-      })
+      if (res.success) {
+        setStep(2)
+      }
+    } catch (err) {
+      console.log('err', err)
+    } finally {
+      withdrawRequestInFlight.current = false
+      setLoading(false)
+    }
   }
 
   const handleSubmit2 = async () => {

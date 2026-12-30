@@ -24,9 +24,11 @@ import lombok.AllArgsConstructor;
 import jakarta.validation.Valid;
 
 import org.springblade.core.secure.BladeUser;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.constant.RoleConstant;
 import org.springblade.core.tool.utils.Func;
 import org.springframework.web.bind.annotation.*;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -53,6 +55,7 @@ import jakarta.servlet.http.HttpServletResponse;
 @RestController
 @AllArgsConstructor
 @RequestMapping("follow/leadProfitDistribution")
+@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 @Tag(name = "分润表接口")
 public class LeadProfitDistributionController extends BladeController {
 

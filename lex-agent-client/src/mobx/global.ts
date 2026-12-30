@@ -68,18 +68,27 @@ export class GlobalStore {
 
   // 获取平台配置
   getPlatformConfig = async (onError: () => void) => {
-    const config = await fetch(location.origin + `/platform/config.json?t=${Date.now()}`).then(async (res) => {
-      try {
-        return await res.json()
-      } catch (error) {
-        onError()
-        return {
-          error: true
+    const config = await fetch(location.origin + `/platform/config.json?t=${Date.now()}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          onError()
+          return { error: true }
         }
-      }
-    })
+        try {
+          return await res.json()
+        } catch (error) {
+          onError()
+          return {
+            error: true
+          }
+        }
+      })
+      .catch(() => {
+        onError()
+        return { error: true }
+      })
 
-    if (config.error) return
+    if (!config || config.error) return
 
     // 缓存配置到本地
     STORAGE_SET_PLATFORM_CONFIG(config)

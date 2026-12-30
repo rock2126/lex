@@ -31,6 +31,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.ibatis.annotations.Param;
 import org.trade.payment.LoginUserVO;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -99,4 +100,9 @@ public interface UsersMapper extends BaseMapper<UsersEntity> {
 	List<UsersVO> selectUsersList(@Param("dto") UsersDTO usersDTO);
 
 	List<UsersVO> selectAllUsersPage(IPage<UsersVO> page, @Param("dto") UserPageDTO userPageDTO);
+
+	int adjustBalanceAtomic(@Param("userId") Long userId,
+							@Param("moneyDelta") BigDecimal moneyDelta,
+							@Param("frozenDelta") BigDecimal frozenDelta,
+							@Param("minRequiredMoney") BigDecimal minRequiredMoney);
 }

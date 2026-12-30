@@ -14,6 +14,7 @@ import org.trade.websocket.constant.SocketServiceConst;
 import org.trade.websocket.constant.TopicServiceConst;
 import org.trade.websocket.dto.P2PBody;
 import org.trade.websocket.server.service.ISocketService;
+import org.trade.websocket.server.session.Session;
 import org.trade.websocket.server.utils.SocketUtil;
 import org.springframework.stereotype.Component;
 
@@ -44,9 +45,19 @@ public class P2PMessageService implements ISocketService {
 	@Override
 	public boolean handle(String direction, SocketData data) {
 		SocketHeader header = data.getHeader();
+		Session session = SocketUtil.getTenantIdByChannel(data.getChannel());
+		if (session == null || !session.canMonitorTenant()) {
+			log.warn("拒绝非管理员 WS 客户端发送 P2P 指令 tenant={} user={}", header.getTenantId(), header.getUserId());
+			SocketUtil.sendMessage(data.getChannel(), new ServerRespVO(header.getMsgId(), header.getFlowId(), ServerRespVO.msg_error));
+			return true;
+		}
 
 		// 转换消息体对象
 		P2PBody body = JSONObject.parseObject(JSON.toJSONString(data.getBody()), P2PBody.class);
+		if (body == null || body.getToUserId() == null || body.getToUserId().isBlank()) {
+			SocketUtil.sendMessage(data.getChannel(), new ServerRespVO(header.getMsgId(), header.getFlowId(), ServerRespVO.msg_error));
+			return true;
+		}
 
 		// 组合MQ主题名称，获取真实的主题名称（为了防止用户冲突，拼接租户）
 		String sendToTopic = MqttUtil.getRealTopic(TopicServiceConst.TOPIC_P2P, String.format("%s_%s", header.getTenantId(), body.getToUserId()));

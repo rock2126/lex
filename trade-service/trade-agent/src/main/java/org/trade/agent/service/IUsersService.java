@@ -77,6 +77,8 @@ public interface IUsersService extends IService<UsersEntity> {
 
 	public Boolean moneyChange(MoneyChangeDTO moneyChangeDTO);
 
+	Boolean adjustBalanceAtomic(Long userId, java.math.BigDecimal moneyDelta, java.math.BigDecimal frozenDelta, java.math.BigDecimal minRequiredMoney);
+
 	UserInfoVO getUserInfo(Long id);
 
 	IPage<UsersVO> selectUsersListPage(IPage<UsersVO> page, UsersDTO usersDTO);

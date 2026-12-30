@@ -41,6 +41,14 @@ import type { AdapterResult, SourceProvenance, SourceTier } from "./types.ts";
 
 const D1_FRESHNESS_MS = 10 * 60 * 1000; // 10 minutes before live refresh
 
+function decodePathParam(raw: string): string | null {
+	try {
+		return decodeURIComponent(raw);
+	} catch {
+		return null;
+	}
+}
+
 function defaultDateWindow(): { fromUtc: string; toUtc: string } {
 	const now = new Date();
 	const start = new Date(
@@ -523,7 +531,16 @@ export default {
 			// 2. Economic Calendar event detail + multi-year history
 			const calDetailMatch = pathname.match(/^\/api\/v1\/calendar\/events\/([^/]+)\/detail$/);
 			if (calDetailMatch) {
-				const eventId = decodeURIComponent(calDetailMatch[1]);
+				const eventId = decodePathParam(calDetailMatch[1]);
+				if (eventId === null) {
+					return jsonError(
+						400,
+						"BAD_REQUEST",
+						"Invalid URL-encoded eventId parameter",
+						requestId,
+						cfRay,
+					);
+				}
 				const eventDateId = url.searchParams.get("eventDateId")?.trim() || null;
 				const ttl = parsePositiveInt(env.CACHE_TTL_CALENDAR_DETAIL_SECONDS, 300, 30, 86400);
 				return await withEdgeCache(request, ctx, ttl, requestId, () =>
@@ -603,7 +620,16 @@ export default {
 			// 4. Market News detail (D1 cache hit for full content, else live fetch + D1 backfill)
 			const newsDetailMatch = pathname.match(/^\/api\/v1\/news\/articles\/([^/]+)$/);
 			if (newsDetailMatch) {
-				const encodedId = decodeURIComponent(newsDetailMatch[1]);
+				const encodedId = decodePathParam(newsDetailMatch[1]);
+				if (encodedId === null) {
+					return jsonError(
+						400,
+						"BAD_REQUEST",
+						"Invalid URL-encoded article id parameter",
+						requestId,
+						cfRay,
+					);
+				}
 				const ttl = parsePositiveInt(env.CACHE_TTL_NEWS_DETAIL_SECONDS, 300, 30, 86400);
 				return await withEdgeCache(request, ctx, ttl, requestId, async () => {
 					try {

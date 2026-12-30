@@ -49,7 +49,7 @@ class _KycPageState extends State<KycPage> {
       _message = null;
     });
     try {
-      await widget.api.postJson('/api/trade-crm/crmApi/user/seniorAuth', {},
+      await widget.api.postJson('/api/trade-crm/crmClient/user/seniorAuth', {},
           query: {'authImgsUrl': _file!});
       if (mounted) setState(() => _message = '高级认证资料已提交，请等待审核');
     } catch (error) {
@@ -71,7 +71,7 @@ class _KycPageState extends State<KycPage> {
       _message = null;
     });
     try {
-      await widget.api.postJson('/api/trade-crm/crmApi/user/baseAuth', {
+      await widget.api.postJson('/api/trade-crm/crmClient/user/baseAuth', {
         'country': _country,
         'firstName': _firstName.text.trim(),
         'lastName': _lastName.text.trim(),

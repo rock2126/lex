@@ -15,6 +15,7 @@ import org.trade.crm.service.IClientGroupService;
 import org.trade.crm.service.IClientService;
 import org.springblade.core.tool.api.R;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.RestController;
 import org.trade.crm.entity.ClientEntity;
 import org.trade.crm.vo.ClientSaveReqVO;
@@ -76,21 +77,43 @@ public class ClientImpl implements IClient {
 		}
 	}
 
+	private static final String CLIENT_ROLE_ID = "1792377441658871810";
+
 	@Override
 	public R modifyPwd(ClientSaveReqVO clientSaveReqVO) {
-		R<List<String>> accountListR = userSearchClient.selectUserAccount(new SelectUserAccountVO(clientSaveReqVO.getPhone(), null));
+		String identifier = StringUtils.hasText(clientSaveReqVO.getPhone())
+			? clientSaveReqVO.getPhone()
+			: clientSaveReqVO.getEmail();
+		if (!StringUtils.hasText(identifier)) {
+			throw new IllegalArgumentException("账号不存在");
+		}
+		R<List<String>> accountListR = userSearchClient.selectUserAccount(new SelectUserAccountVO(identifier, null));
 		if (!accountListR.isSuccess()) {
 			return R.status(accountListR.isSuccess());
 		}
-		if (accountListR.getData() == null) {
+		if (accountListR.getData() == null || accountListR.getData().isEmpty()) {
 			throw new IllegalArgumentException("账号不存在");
 		}
 		R<User> userR = userClient.userByAccount("000000", accountListR.getData().get(0));
-		User user = userR.getData();
+		User user = userR != null ? userR.getData() : null;
+		if (user == null || user.getId() == null) {
+			throw new IllegalArgumentException("账号不存在");
+		}
+		if (!isClientOnlyUser(user)) {
+			throw new IllegalArgumentException("仅允许修改客户账号密码");
+		}
 		PasswordSubmitVO passwordSubmitVO = new PasswordSubmitVO();
 		passwordSubmitVO.setUserId(user.getId());
 		passwordSubmitVO.setPassword(clientSaveReqVO.getPassword());
 		return userClient.editPassword(passwordSubmitVO);
+	}
+
+	private boolean isClientOnlyUser(User user) {
+		if (clientService.getClientInfo(user.getId()) == null) {
+			return false;
+		}
+		String roleId = user.getRoleId();
+		return !StringUtils.hasText(roleId) || CLIENT_ROLE_ID.equals(roleId.trim());
 	}
 
 

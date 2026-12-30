@@ -17,7 +17,15 @@ export async function getChannelConfigDetail(params: API.IdParam) {
     const info = res.data
     if (info?.channelLanguageAddDTOList?.length) {
       info.channelLanguageAddDTOList = info.channelLanguageAddDTOList.map((item) => {
-        const explanation = typeof item.explanation === 'string' ? JSON.parse(item.explanation) : []
+        const rawExplanation: unknown = item.explanation
+        let explanation: unknown = []
+        if (typeof rawExplanation === 'string' && rawExplanation.trim()) {
+          try {
+            explanation = JSON.parse(rawExplanation)
+          } catch {
+            explanation = []
+          }
+        }
 
         return {
           ...item,

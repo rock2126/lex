@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.trade.core.serialize.BigDecimalSerialize;
 
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -28,6 +29,7 @@ public class OrderExtractMarginSubmitVO implements Serializable {
 	 * 提取保证金
 	 */
 	@NotNull(message = "{param.not_null}")
+	@DecimalMin(value = "0", inclusive = false, message = "{return.operation_fail}")
 	@JsonSerialize(using = BigDecimalSerialize.class)
 	@Schema(description = "提取保证金", requiredMode = Schema.RequiredMode.REQUIRED)
 	private BigDecimal extractMargin;

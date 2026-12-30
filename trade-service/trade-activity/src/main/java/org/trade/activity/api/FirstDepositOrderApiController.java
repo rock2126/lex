@@ -8,6 +8,7 @@ import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springframework.web.bind.annotation.*;
 import org.trade.activity.dto.FirstDepositOrderDTO;
@@ -25,6 +26,7 @@ import jakarta.validation.Valid;
 @AllArgsConstructor
 @RequestMapping("activityApi/order")
 @Tag(name = "首充活动订单")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class FirstDepositOrderApiController extends BladeController {
 
 	private final IFirstDepositOrderService firstDepositOrderService;

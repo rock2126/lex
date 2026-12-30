@@ -185,22 +185,23 @@ public class WithdrawalOrderServiceImpl extends ServiceImpl<WithdrawalOrderMappe
 		PaymentValidation.channel(channelConfigEntity);
 		if (channelConfigEntity.getPaymentType() == ChanelPaymentTypeEnum.CHAIN) PaymentValidation.cregis(channelConfigEntity);
 
-		//校验手机验证码
+		//校验手机/邮箱验证码（字符串校验并单次消费，防非数字500与重放）
 		R<User> userR = userClient.userInfoById(AuthUtil.getUserId());
-
+		Assert.isTrue(userR != null && userR.isSuccess() && userR.getData() != null, I18nUtil.language("payment.code_error"));
 
 		R<String> paramValue = sysClient.getParamValue("trade.recharge");
-		String codeType=paramValue.getData();
-		Integer validateCode=0;
-		if(codeType.equals("EMAIL")){
-			validateCode = (Integer) redisTemplate.opsForValue().get(KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + userR.getData().getEmail());
-		}else{
-			validateCode = (Integer) redisTemplate.opsForValue().get(KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + userR.getData().getPhone());
-		}
-		Integer inputPhone = Integer.valueOf(withdrawalOrderAddDTO.getPhoneCode());
-		Assert.isTrue(!StringUtils.isEmpty(validateCode), I18nUtil.language("payment.code_error"));
-		Assert.isTrue(inputPhone.equals(validateCode) || ((!smsOpen) && inputPhone.equals(MockConstant.MOCK_CODE)),
+		String codeType = paramValue != null ? paramValue.getData() : null;
+		String codeKey = "EMAIL".equals(codeType)
+			? KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + userR.getData().getEmail()
+			: KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + userR.getData().getPhone();
+		Object cachedCodeObj = redisTemplate.opsForValue().get(codeKey);
+		String inputCode = withdrawalOrderAddDTO.getPhoneCode() != null ? withdrawalOrderAddDTO.getPhoneCode().trim() : "";
+		Assert.isTrue(!StringUtils.isEmpty(cachedCodeObj) && !inputCode.isEmpty(), I18nUtil.language("payment.code_error"));
+		String expectedCode = String.valueOf(cachedCodeObj).trim();
+		boolean matchedMock = !smsOpen && String.valueOf(MockConstant.MOCK_CODE).equals(inputCode);
+		Assert.isTrue(expectedCode.equals(inputCode) || matchedMock,
 			I18nUtil.language("payment.phone_verification_code_error"));
+		redisTemplate.delete(codeKey);
 		//获取汇率
 		ExchangeRateEntity exchangeRateEntity = exchangeRateService.getById(channelConfigEntity.getExchangeRateId());
 		PaymentValidation.rate(exchangeRateEntity);
@@ -224,7 +225,11 @@ public class WithdrawalOrderServiceImpl extends ServiceImpl<WithdrawalOrderMappe
 		withdrawalOrderEntity.setUserId(AuthUtil.getUserId());
 		withdrawalOrderEntity.setChannelRevealName(channelConfigEntity.getChannelRevealName());
 		R<String> stringR = accountGroupClient.getAccountGroup(accountEntityR.getData().getAccountGroupId());
-		AccountGroupEntity accountGroupEntity = JSON.parseObject(stringR.getData(), AccountGroupEntity.class);
+		AccountGroupEntity accountGroupEntity = (stringR != null && stringR.isSuccess() && stringR.getData() != null)
+			? JSON.parseObject(stringR.getData(), AccountGroupEntity.class)
+			: null;
+		Assert.isTrue(accountGroupEntity != null && !Boolean.TRUE.equals(accountGroupEntity.getIsSimulate()),
+			"模拟账户不支持提现");
 		withdrawalOrderEntity.setGroupCode(accountGroupEntity.getGroupCode());
 		withdrawalOrderEntity.setGroupName(accountGroupEntity.getGroupName());
 		withdrawalOrderEntity.setExchangeRate(exchangeRateEntity.getExchangeRatio());
@@ -233,6 +238,12 @@ public class WithdrawalOrderServiceImpl extends ServiceImpl<WithdrawalOrderMappe
 		withdrawalOrderEntity.setChannelNo(channelConfigEntity.getChannelNo());
 		withdrawalOrderEntity.setChannelNoValue(channelConfigEntity.getChannelNoValue());
 		withdrawalOrderEntity.setExchangeDifferencePercentage(channelConfigEntity.getUserExchangeDifferencePercentage());
+		// 出金单笔限额校验（CHAIN 与 OTC 统一生效）
+		boolean withinSingleLimit = channelConfigEntity.getSingleAmountMin() != null
+			&& channelConfigEntity.getSingleAmountMax() != null
+			&& channelConfigEntity.getSingleAmountMax().compareTo(withdrawalOrderAddDTO.getBaseOrderAmount()) >= 0
+			&& channelConfigEntity.getSingleAmountMin().compareTo(withdrawalOrderAddDTO.getBaseOrderAmount()) <= 0;
+		Assert.isTrue(withinSingleLimit, I18nUtil.language("payment.d.limit"));
 		//换汇含汇差
 		BigDecimal exchangeRate = exchangeRateEntity.getExchangeRatio().multiply(BigDecimal.valueOf(1).subtract(null != channelConfigEntity.getUserExchangeDifferencePercentage() ? channelConfigEntity.getUserExchangeDifferencePercentage().divide(BigDecimal.valueOf(100), 8, RoundingMode.DOWN) : BigDecimal.ZERO.divide(BigDecimal.valueOf(100), 8, RoundingMode.DOWN)));
 		if (ChanelPaymentTypeEnum.CHAIN.equals(channelConfigEntity.getPaymentType())) {
@@ -245,7 +256,7 @@ public class WithdrawalOrderServiceImpl extends ServiceImpl<WithdrawalOrderMappe
 			//渠道到账金额计价金额转渠道法币
 			BigDecimal orderAmount = baseOrderAmount.multiply(exchangeRate.setScale(8, RoundingMode.DOWN));
 			//汇差收取金额计价单位
-			BigDecimal exchangeDifferenceFee = channelConfigEntity.getUserExchangeDifferencePercentage().multiply(baseOrderAmount).divide(BigDecimal.valueOf(100), 8, RoundingMode.DOWN);
+			BigDecimal exchangeDifferenceFee = (channelConfigEntity.getUserExchangeDifferencePercentage() == null ? BigDecimal.ZERO : channelConfigEntity.getUserExchangeDifferencePercentage()).multiply(baseOrderAmount).divide(BigDecimal.valueOf(100), 8, RoundingMode.DOWN);
 			//汇差收取费用USD
 			withdrawalOrderEntity.setOrderAmount(orderAmount);
 			withdrawalOrderEntity.setExchangeDifferenceFee(exchangeDifferenceFee);
@@ -253,6 +264,7 @@ public class WithdrawalOrderServiceImpl extends ServiceImpl<WithdrawalOrderMappe
 			BigDecimal receiptAmount = getReceiptAmount(exchangeRateEntity, channelConfigEntity, withdrawalOrderAddDTO.getBaseOrderAmount());
 			//到账金额USD不需要换汇
 			BigDecimal baseReceiptAmount = withdrawalOrderAddDTO.getBaseOrderAmount().subtract(baseHandlingFee);
+			Assert.isTrue(baseReceiptAmount.signum() > 0 && receiptAmount.signum() > 0, "扣除手续费后实际到账金额必须大于零");
 			withdrawalOrderEntity.setReceiptAmount(receiptAmount);
 			withdrawalOrderEntity.setBaseReceiptAmount(baseReceiptAmount);
 
@@ -302,6 +314,7 @@ public class WithdrawalOrderServiceImpl extends ServiceImpl<WithdrawalOrderMappe
 			BigDecimal receiptAmount = getReceiptAmount(exchangeRateEntity, channelConfigEntity, withdrawalOrderAddDTO.getBaseOrderAmount());
 			//到账金额USD不需要换汇
 			BigDecimal baseReceiptAmount = withdrawalOrderAddDTO.getBaseOrderAmount().subtract(baseHandlingFee);
+			Assert.isTrue(baseReceiptAmount.signum() > 0 && receiptAmount.signum() > 0, "扣除手续费后实际到账金额必须大于零");
 			withdrawalOrderEntity.setReceiptAmount(receiptAmount);
 			withdrawalOrderEntity.setBaseReceiptAmount(baseReceiptAmount);
 			//渠道手续费
@@ -621,7 +634,10 @@ public class WithdrawalOrderServiceImpl extends ServiceImpl<WithdrawalOrderMappe
 
 	@Override
 	public WOrderDetailVO getOrderDetail(Long id) {
+		Assert.notNull(id, "出金订单ID不能为空");
 		WithdrawalOrderEntity withdrawalOrderEntity = super.getById(id);
+		Assert.isTrue(withdrawalOrderEntity != null && Objects.equals(withdrawalOrderEntity.getUserId(), AuthUtil.getUserId()),
+			"出金订单不存在");
 		WOrderDetailVO wOrderDetailVO = new WOrderDetailVO();
 		BeanUtils.copyProperties(withdrawalOrderEntity, wOrderDetailVO);
 		return wOrderDetailVO;

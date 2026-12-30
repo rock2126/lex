@@ -582,10 +582,10 @@ public final class ApiKeyRoutePolicy {
 					yield null;
 				}
 				String dir = buySell.trim().toUpperCase(Locale.ROOT);
-				if ("BUY".equals(dir) || "0".equals(dir) || "1".equals(dir)) {
+				if ("BUY".equals(dir) || "10".equals(dir) || "0".equals(dir)) {
 					yield "BUY";
 				}
-				if ("SELL".equals(dir) || "2".equals(dir)) {
+				if ("SELL".equals(dir) || "20".equals(dir) || "1".equals(dir)) {
 					yield "SELL";
 				}
 				yield null;
@@ -741,18 +741,20 @@ public final class ApiKeyRoutePolicy {
 		if (!path.startsWith("/")) {
 			path = "/" + path;
 		}
-		while (path.contains("//")) {
-			path = path.replace("//", "/");
-		}
-		if (path.length() > 1 && path.endsWith("/")) {
-			path = path.substring(0, path.length() - 1);
-		}
-		for (String segment : path.split("/")) {
-			if ("..".equals(segment) || ".".equals(segment)) {
+		String[] rawSegments = path.split("/", -1);
+		StringBuilder sb = new StringBuilder(path.length());
+		for (String rawSeg : rawSegments) {
+			int semi = rawSeg.indexOf(';');
+			String seg = semi >= 0 ? rawSeg.substring(0, semi) : rawSeg;
+			if (seg.isEmpty()) {
+				continue;
+			}
+			if ("..".equals(seg) || ".".equals(seg)) {
 				return null;
 			}
+			sb.append('/').append(seg);
 		}
-		return path;
+		return sb.length() == 0 ? "/" : sb.toString();
 	}
 
 	private static boolean matchesPrefix(String path, String prefix) {

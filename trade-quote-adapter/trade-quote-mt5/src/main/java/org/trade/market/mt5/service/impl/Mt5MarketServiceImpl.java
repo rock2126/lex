@@ -40,6 +40,8 @@ public class Mt5MarketServiceImpl implements IQuoteSourceMarketService {
 	@Autowired
 	private IMarketService marketService;
 
+	private final java.util.concurrent.ConcurrentHashMap<String, OnQuote> quoteListeners = new java.util.concurrent.ConcurrentHashMap<>();
+
 	/**
 	 * 启动连接
 	 * @param quoteSource
@@ -81,25 +83,23 @@ public class Mt5MarketServiceImpl implements IQuoteSourceMarketService {
 	private Mt5ConnectInfo getQuoteSourceCodeConf(String quoteSourceCode) {
 		Mt5ConnectInfo connect = null;
 		if (quoteSourceCode != null) {
-			do {
-				if (StaticCacheInfo.quoteSourceConfigMap != null) {
-					QuoteSourceEntity quoteSourceEntity = StaticCacheInfo.quoteSourceConfigMap.get(quoteSourceCode);
-					if (quoteSourceEntity.getQuoteSourceType() == QuoteSourceType.MT5 && quoteSourceEntity.getStatus() == UsableStatus.ENABLE) {
-						String confInfo = quoteSourceEntity.getConfInfo();
-						if (JSON.isValidObject(confInfo)) {
-							JSONObject jsonConf = JSON.parseObject(confInfo);
-							connect = new Mt5ConnectInfo();
-							connect.setId(quoteSourceEntity.getId());
-							connect.setQuoteSourceCode(quoteSourceEntity.getCode());
-							connect.setHost(jsonConf.getString("host"));
-							connect.setPort(jsonConf.getInteger("port"));
-							connect.setUser(jsonConf.getLong("login"));
-							connect.setPassword(jsonConf.getString("password"));
-						}
-					}
+			while (StaticCacheInfo.quoteSourceConfigMap == null) {
+				try { Thread.sleep(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
+			}
+			QuoteSourceEntity quoteSourceEntity = StaticCacheInfo.quoteSourceConfigMap.get(quoteSourceCode);
+			if (quoteSourceEntity != null && quoteSourceEntity.getQuoteSourceType() == QuoteSourceType.MT5 && quoteSourceEntity.getStatus() == UsableStatus.ENABLE) {
+				String confInfo = quoteSourceEntity.getConfInfo();
+				if (JSON.isValidObject(confInfo)) {
+					JSONObject jsonConf = JSON.parseObject(confInfo);
+					connect = new Mt5ConnectInfo();
+					connect.setId(quoteSourceEntity.getId());
+					connect.setQuoteSourceCode(quoteSourceEntity.getCode());
+					connect.setHost(jsonConf.getString("host"));
+					connect.setPort(jsonConf.getInteger("port"));
+					connect.setUser(jsonConf.getLong("login"));
+					connect.setPassword(jsonConf.getString("password"));
 				}
-				try { Thread.sleep(1000); } catch (InterruptedException e) { }
-			} while (StaticCacheInfo.quoteSourceConfigMap == null);
+			}
 		}
 		return connect;
 	}
@@ -110,15 +110,23 @@ public class Mt5MarketServiceImpl implements IQuoteSourceMarketService {
 	 */
 	@Override
 	public void reConnect(String quoteSource) {
-		// 记录连接时间
-		Mt5ConnectInfo connectInfo = Mt5ConnectStart.infoMap.get(quoteSource);
-		if (connectInfo != null) marketService.saveLastConnectTime(connectInfo.getId());
+		Mt5ConnectInfo mt5ConnectInfo = Mt5ConnectStart.infoMap.get(quoteSource);
+		if (mt5ConnectInfo == null) {
+			mt5ConnectInfo = getQuoteSourceCodeConf(quoteSource);
+		}
+		if (mt5ConnectInfo == null) {
+			log.warn("MT5 重连跳过：未找到行情源配置 quoteSource={}", quoteSource);
+			return;
+		}
+		marketService.saveLastConnectTime(mt5ConnectInfo.getId());
 
 		log.info("---------------------------------------------- {} 重新启动连接 ----------------------------------------------", quoteSource);
-		Mt5ConnectInfo mt5ConnectInfo = Mt5ConnectStart.infoMap.get(quoteSource);
 		MT5API api = Mt5ConnectStart.getInstanceApi(mt5ConnectInfo);
-		if (api != null)
+		if (api != null) {
+			OnQuote previous = quoteListeners.remove(quoteSource);
+			if (previous != null) api.OnQuote.removeListener(previous);
 			if (api.Connected()) api.Disconnect();
+		}
 		api = Mt5ConnectStart.getReInstanceApi(mt5ConnectInfo);
 		if (api != null) startConnect(mt5ConnectInfo.getQuoteSourceCode());
 	}
@@ -130,7 +138,12 @@ public class Mt5MarketServiceImpl implements IQuoteSourceMarketService {
 	@Override
 	public void closeConnect(String quoteSource) {
 		log.info("---------------------------------------------- 关闭 {} MT5 连接 ----------------------------------------------", quoteSource);
-		if (Mt5ConnectStart.marketMap.get(quoteSource) != null) Mt5ConnectStart.marketMap.get(quoteSource).Disconnect();		// 断开连接
+		MT5API existingApi = Mt5ConnectStart.marketMap.get(quoteSource);
+		OnQuote previous = quoteListeners.remove(quoteSource);
+		if (existingApi != null) {
+			if (previous != null) existingApi.OnQuote.removeListener(previous);
+			existingApi.Disconnect();		// 断开连接
+		}
 		// 删除连接信息
 		Mt5ConnectStart.marketMap.remove(quoteSource);
 		Mt5ConnectStart.infoMap.remove(quoteSource);
@@ -256,7 +269,7 @@ public class Mt5MarketServiceImpl implements IQuoteSourceMarketService {
 				}
 				var quoteZone = quoteSource.equals(historyQuoteSource) && historyTimestampZone != null && !historyTimestampZone.isBlank()
 					? org.trade.market.utils.BrokerZone.resolve(historyTimestampZone) : ZoneOffset.ofHours(8);
-				api.OnQuote.addListener(new OnQuote() {
+				OnQuote listener = new OnQuote() {
 					@Override
 					public void invoke(MT5API sender, Quote quote) {
 						Mt5ReconnectCron.syncTimeMap.put(quoteSource, System.currentTimeMillis());
@@ -278,7 +291,12 @@ public class Mt5MarketServiceImpl implements IQuoteSourceMarketService {
 							}
 						}
 					}
-				});
+				};
+				OnQuote previous = quoteListeners.put(quoteSource, listener);
+				if (previous != null) {
+					api.OnQuote.removeListener(previous);
+				}
+				api.OnQuote.addListener(listener);
 			}
 			return api != null;
 		} catch (Exception e) {

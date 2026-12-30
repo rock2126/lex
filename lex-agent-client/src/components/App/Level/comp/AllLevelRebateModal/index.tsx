@@ -38,7 +38,7 @@ function AllLevelRebateModal({ trigger }: IProps, ref: any) {
       }}
       styles={{
         header: {
-          background: 'linear-gradient(180deg, #161617 0%, #313131 100%)',
+          background: 'linear-gradient(155deg, #152d47 0%, #0f172a 100%)',
           backgroundSize: '100% 100%'
         }
       }}
@@ -79,14 +79,17 @@ function AllLevelRebateModal({ trigger }: IProps, ref: any) {
           tabBarGutter={intl.locale === 'zh-TW' ? 68 : 38}
         />
         <div className="w-full -mt-[58px]">
-          <div className=" text-[#051c2c] text-base font-medium mt-7 ml-2">
+          <div className="text-[var(--color-text-primary)] text-base font-medium mt-7 ml-2">
             <FormattedMessage id="a.zigeyaoqiu" />
           </div>
-          <div className="grid grid-cols-4 gap-2 mt-[18px] ">
+          <div className="grid grid-cols-4 gap-2 mt-[18px]">
             {zige.map((item) => (
-              <div className="flex flex-col items-center justify-center gap-0.5 bg-gray-125 rounded-2xl h-[72px] w-full" key={item.key}>
-                <div className="text-lg text-[#051c2c] font-medium ">{item.value}</div>
-                <div className="text-xs text-[#051c2c] text-center ">{item.label}</div>
+              <div
+                className="flex flex-col items-center justify-center gap-0.5 bg-[var(--agent-surface-subtle)] border border-[var(--agent-border)] rounded-2xl h-[72px] w-full"
+                key={item.key}
+              >
+                <div className="text-lg text-[var(--color-text-primary)] font-medium">{item.value}</div>
+                <div className="text-xs text-[var(--color-text-secondary)] text-center">{item.label}</div>
               </div>
             ))}
           </div>

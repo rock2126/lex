@@ -1,112 +1,138 @@
 /* eslint-disable simple-import-sort/imports */
+import {
+  ArrowRightOutlined,
+  BankOutlined,
+  CustomerServiceOutlined,
+  LockOutlined,
+  MailOutlined,
+  SwapOutlined,
+  TeamOutlined
+} from '@ant-design/icons'
 import { LoginForm, ProFormText } from '@ant-design/pro-components'
-import { useEmotionCss } from '@ant-design/use-emotion-css'
-import { FormattedMessage, useIntl, useLocation, useModel } from '@umijs/max'
+import { FormattedMessage, useIntl, useModel } from '@umijs/max'
 import { Form, Tooltip } from 'antd'
-import classNames from 'classnames'
 import { md5 } from 'js-md5'
+import { observer } from 'mobx-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import PhoneSelectFormItem from '@/components/Admin/Form/PhoneSelectFormItem'
-import { ADMIN_HOME_PAGE, DEFAULT_AREA_CODE, WEB_HOME_PAGE } from '@/constants'
-import { login, registerSubmitEmail, registerSubmitPhone } from '@/services/api/user'
-import { goKefu, push } from '@/utils/navigator'
-import { setLocalUserInfo } from '@/utils/storage'
-
-import Logo from '@/components/Admin/Header/Logo'
-import Iconfont from '@/components/Base/Iconfont'
 import Loading from '@/components/Base/Lottie/Loading'
 import SwitchLanguage from '@/components/SwitchLanguage'
-import { useLang } from '@/context/languageProvider'
+import { ADMIN_HOME_PAGE, DEFAULT_AREA_CODE, WEB_HOME_PAGE } from '@/constants'
 import { useStores } from '@/context/mobxProvider'
 import { useTheme } from '@/context/themeProvider'
 import { getEnv } from '@/env'
+import { login, registerSubmitEmail, registerSubmitPhone } from '@/services/api/user'
 import { regEmail, regPassword } from '@/utils'
 import { message } from '@/utils/message'
-import { observer } from 'mobx-react'
+import { goKefu, push } from '@/utils/navigator'
+import { setLocalUserInfo } from '@/utils/storage'
+
 import RegisterValidateCode, { IValidateCodeType } from '../comp/RegisterValidateCode'
+import styles from './login.module.less'
 
 type ITabType = 'LOGIN' | 'REGISTER'
+
+function SunIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="4.6" />
+      <path d="M12 1.8v2.4M12 19.8v2.4M4.79 4.79l1.7 1.7M17.51 17.51l1.7 1.7M1.8 12h2.4M19.8 12h2.4M4.79 19.21l1.7-1.7M17.51 6.49l1.7-1.7" />
+    </svg>
+  )
+}
+
+function MoonIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />
+    </svg>
+  )
+}
+
+function getHeroCopy(locale: string) {
+  if (locale.startsWith('vi')) {
+    return {
+      eyebrow: 'PARTNER PORTAL',
+      title: 'Mạng lưới đại lý toàn cầu,',
+      accent: 'hoa hồng minh bạch theo thời gian thực',
+      description:
+        'Quản lý khách hàng, theo dõi khối lượng giao dịch, thiết lập tỷ lệ hoàn phí và rút hoa hồng trong một không gian thống nhất.',
+      badge: 'Cổng đối tác đại lý',
+      footerItems: ['Quản lý khách hàng', 'Chi tiết hoa hồng', 'Rút hoa hồng'],
+      hint: 'Dành riêng cho đối tác đại lý được ủy quyền'
+    }
+  }
+  if (locale.startsWith('en')) {
+    return {
+      eyebrow: 'PARTNER PORTAL',
+      title: 'Global partner network,',
+      accent: 'transparent rebates in real time',
+      description:
+        'Manage invited clients, track trading volume, configure multi-tier rebate rules, and settle commissions from one unified workspace.',
+      badge: 'Connected Agent Portal',
+      footerItems: ['Client Network', 'Rebate Ledger', 'Commission Payouts'],
+      hint: 'Authorized LEX partner access only'
+    }
+  }
+  return {
+    eyebrow: 'PARTNER PORTAL',
+    title: '全球代理協作網絡，',
+    accent: '返佣結算實時透明',
+    description: '集中管理直屬客戶與下級團隊、靈活配置多層級返佣標準，隨時掌握業績走勢與佣金提現進度。',
+    badge: '代理合作工作台',
+    footerItems: ['客戶與團隊', '返佣明細', '佣金提現'],
+    hint: '僅限已開通代理權限的合作夥伴登錄'
+  }
+}
 
 function Content() {
   const intl = useIntl()
   const { global } = useStores()
   const { initialState, setInitialState } = useModel('@@initialState')
-  const [tabActiveKey, setTabActiveKey] = useState<ITabType>('LOGIN') // 登录、注册
+  const [tabActiveKey, setTabActiveKey] = useState<ITabType>('LOGIN')
   const [form] = Form.useForm()
   const ENV = getEnv()
+  const brandName = global.env?.name || ENV.name || 'LEX'
 
-  const [isEmailTab, setIsEmailTab] = useState(true) // 邮箱和手机选项切换
+  const [isEmailTab, setIsEmailTab] = useState(true)
   const [loading, setLoading] = useState(false)
-  const [showValidateCodeInput, setShowValidateCodeInput] = useState(false) // 打开验证码输入框
-  const [validateCodeType, setValidateCodeType] = useState<IValidateCodeType>('REGISTER') // 验证码类型 忘记密码、注册
+  const [showValidateCodeInput, setShowValidateCodeInput] = useState(false)
+  const [validateCodeType, setValidateCodeType] = useState<IValidateCodeType>('REGISTER')
 
   const isLoginTab = tabActiveKey === 'LOGIN'
   const registerWay = global.registerWay
 
   const username = Form.useWatch('username', form)
   const password = Form.useWatch('password', form)
-  const phoneAreaCode = Form.useWatch('phoneAreaCode', form) || `+${DEFAULT_AREA_CODE}` // 默认香港区号
+  const phoneAreaCode = Form.useWatch('phoneAreaCode', form) || `+${DEFAULT_AREA_CODE}`
 
-  const validateCodeRef = useRef<any>() // 注册、重置密码验证码
+  const validateCodeRef = useRef<any>()
   const pwdTipsRef = useRef<any>()
 
-  const [captchaInfo, setCaptchaInfo] = useState({} as User.Captcha)
-
-  const handleCaptcha = async () => {
-    // const res = await getCaptcha()
-    // setCaptchaInfo(res)
-  }
+  const { list } = useModel('areaList')
+  const defaultAreaCode = list?.find((item) => item.areaCode === DEFAULT_AREA_CODE)
 
   useEffect(() => {
-    handleCaptcha()
-  }, [])
-
-  useEffect(() => {
-    // 确定用哪种方式登录或注册
     setIsEmailTab(registerWay === 'EMAIL')
   }, [registerWay])
-
-  const className = useEmotionCss(({ token }) => {
-    return {
-      position: 'relative',
-      '.ant-form-item': {
-        marginBottom: 26
-      }
-    }
-  })
-
-  const rootClassName = useEmotionCss(({ token }) => {
-    return {
-      '.ant-pro-form-login-main': {
-        position: 'relative',
-        '&::after': {
-          position: 'absolute',
-          right: 0,
-          left: 0,
-          top: 58,
-          borderBottom: '1px solid #f0f0f0',
-          content: "''"
-        }
-      },
-      '.ant-input-affix-wrapper-lg': {
-        paddingTop: '13px !important',
-        paddingBottom: '13px !important'
-      },
-      '.ant-tabs': {
-        marginBottom: 24
-      },
-      '.ant-form-item .ant-form-item-label >label': {
-        fontSize: 14,
-        color: '#9c9c9c',
-        width: '100%'
-      },
-      '.ant-btn-primary:disabled': {
-        background: 'rgba(156, 156, 156, .5) !important'
-      }
-    }
-  })
 
   const fetchUserInfo = async () => {
     const userInfo = await initialState?.fetchUserInfo?.()
@@ -121,7 +147,6 @@ function Content() {
     return userInfo
   }
 
-  // 登录
   const handleSubmitLogin = async (values: User.LoginParams) => {
     try {
       setLoading(true)
@@ -131,30 +156,18 @@ function Content() {
         phoneAreaCode,
         tenanId: '000000',
         type: 'account',
-        // grant_type: 'captcha',
         grant_type: 'password',
         scope: 'all'
       })
 
       if (result?.success) {
-        // 缓存用户信息
         setLocalUserInfo(result as User.UserInfo)
-
-        // 重新获取用户信息
-        // @ts-ignore
-        // const hasAccount = currentUser?.accountList?.filter((item) => !item.isSimulate)?.length > 0
-        // const jumpPath = hasAccount ? WEB_HOME_PAGE : ADMIN_HOME_PAGE
-        // const jumpPath = ADMIN_HOME_PAGE // 直接跳转到个人中心
         setTimeout(() => {
           setLoading(false)
-          // push(jumpPath)
           push(WEB_HOME_PAGE)
-        }, 2000)
-
+        }, 600)
         return
       } else {
-        // 刷新验证码
-        handleCaptcha()
         setLoading(false)
       }
     } catch (error: any) {
@@ -163,7 +176,6 @@ function Content() {
     }
   }
 
-  // 获取六位数验证码
   const handleSendValidateCode = async () => {
     setShowValidateCodeInput(true)
     setValidateCodeType('REGISTER')
@@ -175,16 +187,14 @@ function Content() {
     }, 300)
   }
 
-  // 注册-输入验证码后回退调用
   const handleSubmitRegister = async () => {
     setLoading(true)
-    const formData = form.getFieldsValue() // 注册表单数据
-    const validateCodeFormData = validateCodeRef.current?.form?.getFieldsValue?.() || {} // 验证码表单数据
+    const formData = form.getFieldsValue()
+    const validateCodeFormData = validateCodeRef.current?.form?.getFieldsValue?.() || {}
     const values = {
       ...formData,
       ...validateCodeFormData
     }
-    // console.log('values===', values)
     const reqFn = isEmailTab ? registerSubmitEmail : registerSubmitPhone
     const params = {
       emailOrPhone: username,
@@ -201,12 +211,10 @@ function Content() {
     const res = await reqFn(params)
     setLoading(false)
     if (res.success) {
-      // 关闭定时器
       validateCodeRef.current?.stopCountDown?.()
       setTabActiveKey('LOGIN')
       message.info(intl.formatMessage({ id: 'mt.zhucechenggong' }))
 
-      // 自动登录(无需验证码方式)
       const result = await login({
         username,
         password: md5(values.password as string),
@@ -218,209 +226,164 @@ function Content() {
       })
 
       if (result?.success) {
-        // 缓存用户信息
         setLocalUserInfo(result)
-
-        // 重新获取用户信息
         const currentUser = await fetchUserInfo()
         // @ts-ignore
         const hasAccount = currentUser?.accountList?.filter((item) => !item.isSimulate)?.length > 0
         const jumpPath = hasAccount ? WEB_HOME_PAGE : ADMIN_HOME_PAGE
         push(jumpPath)
-        // 直接跳转到账户选择页面
-        // push(ADMIN_HOME_PAGE)
       }
     }
   }
 
-  const renderLoginContent = () => {
-    const { list, run } = useModel('areaList')
-    const { lng } = useLang()
+  const hero = getHeroCopy(intl.locale)
 
-    const defaultAreaCode = list?.find((item) => item.areaCode === DEFAULT_AREA_CODE)
-
-    return (
-      <div
-        className={classNames('flex items-center justify-center flex-1 h-full', rootClassName)}
-        style={{ display: showValidateCodeInput || validateCodeType === 'RESET_PWD' ? 'none' : 'flex' }}
-      >
+  return (
+    <>
+      <div className={styles.form} style={{ display: showValidateCodeInput || validateCodeType === 'RESET_PWD' ? 'none' : 'block' }}>
         {!loading && (
-          <LoginForm
-            // title={
-            //   <div className="mb-8 cursor-pointer" onClick={goHome}>
-            //     <img src="/platform/img/pc-logo.svg" alt="logo" className="h-[68px] w-[242px]" />
-            //   </div>
-            // }
-            rootClassName={className}
-            containerStyle={{
-              padding: 0
-            }}
-            contentStyle={{
-              width: 530,
-              height: 554,
-              padding: '48px 50px 56px 50px',
-              borderRadius: 8,
-              margin: 'auto',
-              background: '#fff'
-            }}
-            submitter={{
-              searchConfig: {
-                submitText: isLoginTab ? intl.formatMessage({ id: 'mt.denglu' }) : <span>{intl.formatMessage({ id: 'mt.lijizhuce' })}</span>
-              },
-              submitButtonProps: {
-                style: { height: 48, width: '100%' },
-                disabled: !username || !password
-              }
-            }}
-            onFinish={async (values) => {
-              if (isLoginTab) {
-                handleSubmitLogin(values as User.LoginParams)
-              } else {
-                handleSendValidateCode()
-              }
-            }}
-            form={form}
-            initialValues={{
-              phoneAreaCode: `+${DEFAULT_AREA_CODE}`,
-              country: defaultAreaCode?.abbr || ''
-            }}
-          >
-            <Logo />
-            <div className="text-[38px] leading-[44px] font-extrabold text-[#051c2c] mt-6">
-              <FormattedMessage id="a.welcomeback" values={{ value: global.env?.name || ENV.name || 'LEX' }} />
+          <>
+            <div className={styles.intro}>
+              <div className={styles.formEyebrow}>{brandName} AGENT</div>
+              <h1>
+                <FormattedMessage id="a.welcomeback" values={{ value: brandName }} />
+              </h1>
+              <p>
+                <FormattedMessage id="a.logintotheenterprise" />
+              </p>
             </div>
-
-            <div className="text-lg leading-[26px] text-[#5c5c5c] mt-2">
-              <FormattedMessage id="a.logintotheenterprise" />
-            </div>
-
-            <div className="h-[30px]"></div>
-
-            {/* 电子邮箱 */}
-            {isEmailTab && (
-              <ProFormText
-                name="username"
-                fieldProps={{
-                  size: 'large'
-                }}
-                placeholder={intl.formatMessage({ id: 'mt.shurudianziyouxiang' })}
-                required={false}
-                label={<FormattedMessage id="common.dianziyouxiang" />}
-                rules={[
-                  {
-                    required: true,
-                    message: intl.formatMessage({ id: 'mt.youxianggeshibuzhengque' }),
-                    pattern: regEmail
-                  }
-                ]}
-              />
-            )}
-
-            {/* 手机号码 */}
-            {!isEmailTab && (
-              <PhoneSelectFormItem
-                names={['username', 'phoneAreaCode', 'country']}
-                form={form}
-                label={<FormattedMessage id="common.shoujihaoma" />}
-                // required={false}
-              />
-            )}
-            <ProFormText.Password
-              name="password"
-              required={false}
-              label={intl.formatMessage({ id: 'common.mima' })}
-              placeholder={intl.formatMessage({ id: 'mt.shurumima' })}
-              fieldProps={{
-                size: 'large',
-                onFocus: () => {
-                  pwdTipsRef?.current?.show()
+            <LoginForm
+              layout="vertical"
+              containerStyle={{ padding: 0 }}
+              contentStyle={{ width: '100%', minWidth: 0 }}
+              submitter={{
+                searchConfig: {
+                  submitText: isLoginTab ? (
+                    intl.formatMessage({ id: 'mt.denglu' })
+                  ) : (
+                    <span>{intl.formatMessage({ id: 'mt.lijizhuce' })}</span>
+                  )
                 },
-                onBlur: () => {
-                  pwdTipsRef?.current?.hide()
+                submitButtonProps: {
+                  block: true,
+                  size: 'large',
+                  className: styles.submitButton,
+                  icon: <ArrowRightOutlined />,
+                  iconPosition: 'end',
+                  disabled: !username || !password
                 }
               }}
-              rules={[
-                {
-                  required: true,
-                  message: isLoginTab
-                    ? intl.formatMessage({ id: 'mt.qingshurumima' })
-                    : intl.formatMessage({ id: 'mt.pleaseInputPwdPlaceholder' }),
-                  pattern: isLoginTab ? undefined : regPassword
+              onFinish={async (values) => {
+                if (isLoginTab) {
+                  handleSubmitLogin(values as User.LoginParams)
+                } else {
+                  handleSendValidateCode()
                 }
-              ]}
-            />
-
-            {ENV.FORGOT_PASSWORD_MODULE && (
-              <div className="text-gray-500 text-sm  cursor-pointer -mt-[14px] mb-[22px]">
-                <FormattedMessage id="a.wangjimima" />
-                <span
-                  className="text-primary"
-                  onClick={() => {
-                    push('/user/reset')
-                  }}
-                >
-                  <FormattedMessage id="a.zhaohuimima" />
-                </span>
-              </div>
-            )}
-            {/* {isLoginTab && (
-              <div className="flex items-center gap-2">
+              }}
+              form={form}
+              initialValues={{
+                phoneAreaCode: `+${DEFAULT_AREA_CODE}`,
+                country: defaultAreaCode?.abbr || ''
+              }}
+            >
+              {isEmailTab && (
                 <ProFormText
-                  name="captchaCode"
+                  name="username"
                   fieldProps={{
-                    size: 'large'
+                    size: 'large',
+                    prefix: <MailOutlined />,
+                    autoComplete: 'username'
                   }}
-                  label={intl.formatMessage({ id: 'mt.tuxingyanzhengma' })}
-                  placeholder={intl.formatMessage({ id: 'mt.shuruyanzhengma' })}
+                  placeholder={intl.formatMessage({ id: 'mt.shurudianziyouxiang' })}
                   required={false}
+                  label={<FormattedMessage id="common.dianziyouxiang" />}
                   rules={[
                     {
                       required: true,
-                      message: intl.formatMessage({ id: 'mt.shuruyanzhengma' })
+                      message: intl.formatMessage({ id: 'mt.youxianggeshibuzhengque' }),
+                      pattern: regEmail
                     }
                   ]}
-                  formItemProps={{ style: { width: '100%' } }}
                 />
-                <div className="border-gray-220 border rounded-lg cursor-pointer w-auto overflow-hidden h-[49px]" onClick={handleCaptcha}>
-                  <img src={captchaInfo.image} className="w-full h-full" />
+              )}
+
+              {!isEmailTab && (
+                <PhoneSelectFormItem
+                  names={['username', 'phoneAreaCode', 'country']}
+                  form={form}
+                  height={46}
+                  label={<FormattedMessage id="common.shoujihaoma" />}
+                />
+              )}
+
+              <ProFormText.Password
+                name="password"
+                required={false}
+                label={intl.formatMessage({ id: 'common.mima' })}
+                placeholder={intl.formatMessage({ id: 'mt.shurumima' })}
+                fieldProps={{
+                  size: 'large',
+                  prefix: <LockOutlined />,
+                  autoComplete: 'current-password',
+                  onFocus: () => {
+                    pwdTipsRef?.current?.show()
+                  },
+                  onBlur: () => {
+                    pwdTipsRef?.current?.hide()
+                  }
+                }}
+                rules={[
+                  {
+                    required: true,
+                    message: isLoginTab
+                      ? intl.formatMessage({ id: 'mt.qingshurumima' })
+                      : intl.formatMessage({ id: 'mt.pleaseInputPwdPlaceholder' }),
+                    pattern: isLoginTab ? undefined : regPassword
+                  }
+                ]}
+              />
+
+              {ENV.FORGOT_PASSWORD_MODULE && (
+                <div className="text-[var(--color-text-weak)] text-sm cursor-pointer -mt-2 mb-5">
+                  <FormattedMessage id="a.wangjimima" />
+                  <span
+                    className="text-[var(--color-brand-primary)] ml-1 font-medium"
+                    onClick={() => {
+                      push('/user/reset')
+                    }}
+                  >
+                    <FormattedMessage id="a.zhaohuimima" />
+                  </span>
                 </div>
-              </div>
-            )} */}
-          </LoginForm>
+              )}
+            </LoginForm>
+            <p className={styles.accessHint}>
+              <LockOutlined />
+              {hero.hint}
+            </p>
+          </>
         )}
 
         {loading && (
-          <div className="bg-white rounded-lg w-[490px] h-[520px] flex items-center self-center justify-center flex-col">
-            <div>
-              <Loading />
-            </div>
-            <div className="flex flex-col items-center justify-center relative -top-5 px-6">
-              <div className="text-lg text-primary font-semibold">
+          <div className={styles.loadingBox}>
+            <Loading width={140} height={140} />
+            <div className="flex flex-col items-center justify-center mt-5 px-6">
+              <div className="text-base text-[var(--color-text-primary)] font-semibold">
                 <FormattedMessage id="mt.dengluzhong" />
               </div>
-              <div className="pt-4 text-sm text-secondary">{/* <FormattedMessage id="mt.loginTips" /> */}</div>
             </div>
           </div>
         )}
       </div>
-    )
-  }
 
-  return (
-    <>
-      {/* 登录、注册切换 */}
-      {renderLoginContent()}
-      {/* 发送注册验证码组件、忘记密码 */}
       <RegisterValidateCode
         sendType={isEmailTab ? 'EMIAL' : 'PHONE'}
         ref={validateCodeRef}
         onConfirm={handleSubmitRegister}
         onBack={() => {
-          // 返回重置
           setValidateCodeType('REGISTER')
           setShowValidateCodeInput(false)
         }}
-        // 注册验证码、重置密码
         type={validateCodeType}
         open={showValidateCodeInput}
       />
@@ -429,52 +392,138 @@ function Content() {
 }
 
 function Login() {
-  const { pathname } = useLocation()
-  const { setMode } = useTheme()
+  const intl = useIntl()
   const { global } = useStores()
+  const { theme, toggleTheme } = useTheme()
   const ENV = getEnv()
   const brandName = global.env?.name || ENV.name || 'LEX'
-
-  // @TODO 临时设置切换主题，后面删除
-  useEffect(() => {
-    if (pathname !== '/trade') {
-      setMode('light')
-    }
-  }, [pathname])
-
-  const { theme } = useTheme()
+  const isDark = theme.isDark
+  const hero = getHeroCopy(intl.locale)
 
   return (
-    <div className="flex flex-col bg-[url(/img/agent/bg-p.png)] bg-no-repeat bg-[size:100%_100%] h-full overflow-hidden bg-gray-50">
-      <div className="flex gap-x-4 justify-between items-center px-8 pt-6">
-        <Logo />
-        <div className="flex gap-x-4 items-center">
-          <SwitchLanguage isAdmin={false} />
-          <Tooltip title={<FormattedMessage id="mt.zaixiankefu" />} placement="bottom">
-            <div className=" cursor-pointer md:bg-gray-bg2 md:h-[52px] md:w-[52px] flex items-center justify-center rounded-full hover:bg-white">
-              <Iconfont name="kefu" width={32} height={32} color={theme} onClick={goKefu} />
+    <main className={styles.page} lang={intl.locale}>
+      <div className={styles.shell}>
+        <aside className={styles.brandPanel}>
+          <div className={styles.brandHeader}>
+            <img src="/platform/img/pc-logo-dark.svg" alt={brandName} />
+            <span>AGENT</span>
+          </div>
+          <div className={styles.brandContent}>
+            <div className={styles.eyebrow}>{hero.eyebrow}</div>
+            <h2>
+              {hero.title}
+              <span>{hero.accent}</span>
+            </h2>
+            <p>{hero.description}</p>
+            <div className={styles.workspaceArt} aria-hidden="true">
+              <div className={styles.artHeader}>
+                <span className={styles.artDots}>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span>{brandName} AGENT WORKSPACE</span>
+                <span className={styles.artDot} />
+              </div>
+              <div className={styles.artBody}>
+                <div className={styles.artRail}>
+                  <span className={styles.artRailActive}>
+                    <TeamOutlined />
+                  </span>
+                  <span>
+                    <SwapOutlined />
+                  </span>
+                  <span>
+                    <BankOutlined />
+                  </span>
+                  <span className={styles.artRailLine} />
+                  <span className={styles.artAvatar} />
+                </div>
+                <div className={styles.artCanvas}>
+                  <div className={styles.artSummary}>
+                    <span />
+                    <span />
+                  </div>
+                  <div className={styles.artCards}>
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                  <div className={styles.artChart}>
+                    <svg viewBox="0 0 300 96" fill="none" preserveAspectRatio="none">
+                      <defs>
+                        <linearGradient id="agent-login-chart-fill" x1="0" y1="0" x2="0" y2="1">
+                          <stop stopColor="#77aaff" stopOpacity=".24" />
+                          <stop offset="1" stopColor="#77aaff" stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        d="M0 82 L34 68 L67 72 L100 46 L134 52 L167 28 L200 36 L233 18 L266 22 L300 6 V96 H0Z"
+                        fill="url(#agent-login-chart-fill)"
+                      />
+                      <path
+                        d="M0 82 L34 68 L67 72 L100 46 L134 52 L167 28 L200 36 L233 18 L266 22 L300 6"
+                        stroke="#89b4ff"
+                        strokeWidth="2.5"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
+                  <div className={styles.artRows}>
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                </div>
+              </div>
+              <div className={styles.artBadge}>
+                <TeamOutlined />
+                {hero.badge}
+              </div>
             </div>
-          </Tooltip>
-        </div>
-        {/* <div className="cursor-pointer relative -top-[1px]" onClick={goKefu}>
-          <img src="/img/uc/kefu.png" width={28} height={28} />
-        </div> */}
-      </div>
-      <div className="flex-1 flex flex-col">
-        <Content />
-      </div>
-      <div className="flex mb-7 justify-center">
-        <div className="md:w-[1200px] flex flex-col items-center justify-center">
-          {/* <div className="mb-5">
-            {links.map((item, idx) => {
-              return (
-                <a target="_blank" key={idx} className="inline-block p-4 mr-5">
-                  <img src={item.icon} width={28} height={28} />
-                </a>
-              )
-            })}
-          </div> */}
-          <div className="text-center text-xs mb-2 text-gray-380">
+          </div>
+          <div className={styles.brandFooter}>
+            <span>
+              <TeamOutlined />
+              {hero.footerItems[0]}
+            </span>
+            <span>
+              <SwapOutlined />
+              {hero.footerItems[1]}
+            </span>
+            <span>
+              <BankOutlined />
+              {hero.footerItems[2]}
+            </span>
+          </div>
+        </aside>
+
+        <section className={styles.panel}>
+          <header className={styles.toolbar}>
+            <img
+              className={styles.compactLogo}
+              src={isDark ? '/platform/img/pc-logo-dark.svg' : '/platform/img/pc-logo.svg'}
+              alt={brandName}
+            />
+            <button
+              type="button"
+              className={styles.toolbarIconBtn}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={toggleTheme}
+            >
+              {isDark ? <SunIcon /> : <MoonIcon />}
+            </button>
+            <SwitchLanguage isAdmin={false} />
+            <Tooltip title={<FormattedMessage id="mt.zaixiankefu" />} placement="bottom">
+              <button type="button" className={styles.toolbarIconBtn} onClick={goKefu} aria-label="Customer support">
+                <CustomerServiceOutlined />
+              </button>
+            </Tooltip>
+          </header>
+
+          <Content />
+
+          <footer className={styles.footer}>
             <FormattedMessage id="mt.fengxianjinggao" />
             <span> · </span>
             <FormattedMessage id="ui.risk" />
@@ -482,10 +531,10 @@ function Login() {
             <span>
               {brandName} © {new Date().getFullYear()} <FormattedMessage id="ui.cookies" />
             </span>
-          </div>
-        </div>
+          </footer>
+        </section>
       </div>
-    </div>
+    </main>
   )
 }
 

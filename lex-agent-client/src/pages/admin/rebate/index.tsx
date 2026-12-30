@@ -368,7 +368,7 @@ export default function userDataStatistics() {
               return (
                 <div className="flex flex-col gap-[6px]">
                   {StatisticCardDOM}
-                  <div className="flex flex-row justify-between items-end border-b border-[#ececec]">
+                  <div className="flex flex-row justify-between items-end border-b border-[var(--agent-border)]">
                     <Tabs
                       tabList={mode}
                       activeKey={modeKey}
@@ -414,7 +414,7 @@ export default function userDataStatistics() {
         wapComponent={
           <div className="mt-2 mb-20">
             <div className="flex justify-between items-center">
-              <span className=" text-[#051c2c] text-base font-medium">
+              <span className="text-[var(--color-text-primary)] text-base font-medium">
                 <FormattedMessage id="menu.rebate" />
               </span>
 

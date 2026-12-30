@@ -39,6 +39,7 @@ import org.trade.crm.enums.RegisterWay;
 import org.trade.crm.service.*;
 import org.trade.crm.serviceUtils.ISendEmailService;
 import org.trade.crm.serviceUtils.ISendSmsService;
+import org.trade.crm.util.OtpGuard;
 import org.trade.crm.vo.save.*;
 
 import jakarta.validation.Valid;
@@ -100,6 +101,19 @@ public class ClientRegisterApiController extends BladeController {
 	}
 
 
+	private static final String CLIENT_ROLE_ID = "1792377441658871810";
+
+	private boolean isClientOnlyUser(User user) {
+		if (user == null || user.getId() == null) {
+			return false;
+		}
+		if (clientService.getById(user.getId()) == null) {
+			return false;
+		}
+		String roleId = user.getRoleId();
+		return roleId == null || roleId.isBlank() || CLIENT_ROLE_ID.equals(roleId.trim());
+	}
+
 	/**
 	 * 客户用户-邮箱注册
 	 */
@@ -108,9 +122,11 @@ public class ClientRegisterApiController extends BladeController {
 	@Operation(summary = "客户用户-邮箱注册", description = "传入")
 	public R<Boolean> submitEmail(@Valid @RequestBody ClientRegusterSubmitVO clientRegusterSubmitVO) {
 		ClientGroupEntity clientGroup = registrationGroup(clientRegusterSubmitVO.getCode(), RegisterWay.EMAIL);
-		// 校验邮箱验证码
-		Integer validateCode = (Integer) redisTemplate.opsForValue().get(KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + clientRegusterSubmitVO.getEmailOrPhone());
-		userService.checkEmailValidateCode(clientRegusterSubmitVO.getValidateCode(), validateCode);
+		// 校验邮箱验证码（单次消费 + 失败锁定）
+		String dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + clientRegusterSubmitVO.getEmailOrPhone();
+		Integer validateCode = (Integer) redisTemplate.opsForValue().get(dataKey);
+		OtpGuard.verifyAndConsume(redisTemplate, dataKey,
+			() -> userService.checkEmailValidateCode(clientRegusterSubmitVO.getValidateCode(), validateCode));
 
 		ClientSaveVO clientSave = new ClientSaveVO();
 		clientSave.setClientGroupId(clientGroup.getId());
@@ -136,10 +152,11 @@ public class ClientRegisterApiController extends BladeController {
 	@Operation(summary = "客户用户-手机注册", description = "传入")
 	public R<Boolean> submitPhone(@Valid @RequestBody ClientRegusterSubmitVO clientRegusterSubmitVO) {
 		ClientGroupEntity clientGroup = registrationGroup(clientRegusterSubmitVO.getCode(), RegisterWay.PHONE);
-		// 验证码校验
+		// 验证码校验（单次消费 + 失败锁定）
 		String dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + clientRegusterSubmitVO.getEmailOrPhone();
 		Integer validateCode = (Integer) redisTemplate.opsForValue().get(dataKey);
-		userService.checkPhoneValidateCode(clientRegusterSubmitVO.getValidateCode(), validateCode);
+		OtpGuard.verifyAndConsume(redisTemplate, dataKey,
+			() -> userService.checkPhoneValidateCode(clientRegusterSubmitVO.getValidateCode(), validateCode));
 		ClientSaveVO clientSave = new ClientSaveVO();
 		clientSave.setClientGroupId(clientGroup.getId());
 		clientSave.setRegistrationSource(registrationSource());
@@ -166,9 +183,11 @@ public class ClientRegisterApiController extends BladeController {
 	@ApiOperationSupport(order = 20)
 	@Operation(summary = "客户用户-忘记密码【邮箱】", description = "传入")
 	public R<Boolean> forgetPasswordEmail(@Valid @RequestBody ClientForgePasswordVO clientForgePasswordVO) {
-		// 校验邮箱验证码
-		Integer validateCode = (Integer) redisTemplate.opsForValue().get(KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + clientForgePasswordVO.getEmailOrPhone());
-		userService.checkEmailValidateCode(clientForgePasswordVO.getValidateCode(), validateCode);
+		// 校验邮箱验证码（单次消费 + 失败锁定）
+		String dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + clientForgePasswordVO.getEmailOrPhone();
+		Integer validateCode = (Integer) redisTemplate.opsForValue().get(dataKey);
+		OtpGuard.verifyAndConsume(redisTemplate, dataKey,
+			() -> userService.checkEmailValidateCode(clientForgePasswordVO.getValidateCode(), validateCode));
 
 		// 查询用户
 		R<List<String>> accountListR = userSearchClient.selectUserAccount(new SelectUserAccountVO(clientForgePasswordVO.getEmailOrPhone(), null));
@@ -176,6 +195,7 @@ public class ClientRegisterApiController extends BladeController {
 		R<User> userR = userClient.userByAccount("000000", accountListR.getData().get(0));
 		Assert.isTrue(userR.isSuccess() && userR.getData() != null, I18nUtil.language("validate.not_null", "userR"));
 		User user = userR.getData();
+		Assert.isTrue(isClientOnlyUser(user), I18nUtil.language("not_user"));
 
 		Boolean editPassword = userService.editPwd(user, clientForgePasswordVO.getNewPassword());
 		return R.data(editPassword);
@@ -188,11 +208,11 @@ public class ClientRegisterApiController extends BladeController {
 	@ApiOperationSupport(order = 21)
 	@Operation(summary = "客户用户-忘记密码【手机】", description = "传入")
 	public R<Boolean> forgetPasswordPhone(@Valid @RequestBody ClientForgePasswordVO clientForgePasswordVO) {
-		// 校验手机验证码
-		String emailOrPhone = clientForgePasswordVO.getEmailOrPhone();
+		// 校验手机验证码（单次消费 + 失败锁定）
 		String dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + clientForgePasswordVO.getEmailOrPhone();
 		Integer validateCode = (Integer) redisTemplate.opsForValue().get(dataKey);
-		userService.checkPhoneValidateCode(clientForgePasswordVO.getValidateCode(), validateCode);
+		OtpGuard.verifyAndConsume(redisTemplate, dataKey,
+			() -> userService.checkPhoneValidateCode(clientForgePasswordVO.getValidateCode(), validateCode));
 
 		// 查询用户
 		R<List<String>> accountListR = userSearchClient.selectUserAccount(new SelectUserAccountVO(clientForgePasswordVO.getEmailOrPhone(), null));
@@ -200,6 +220,7 @@ public class ClientRegisterApiController extends BladeController {
 		R<User> userR = userClient.userByAccount("000000", accountListR.getData().get(0));
 		Assert.isTrue(userR.isSuccess() && userR.getData() != null, I18nUtil.language("not_user"));
 		User user = userR.getData();
+		Assert.isTrue(isClientOnlyUser(user), I18nUtil.language("not_user"));
 
 		Boolean editPassword = userService.editPwd(user, clientForgePasswordVO.getNewPassword());
 		return R.data(editPassword);

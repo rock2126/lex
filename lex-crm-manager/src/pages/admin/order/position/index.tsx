@@ -21,6 +21,7 @@ import { push } from '@/utils/navigator'
 import AccountGroupSidebar from '../comp/AccountGroupSidebar'
 import OrderContextMenu, { type ContextMenuPosition } from '../comp/OrderContextMenu'
 import { buildDisplayedColumnsCsv, type DisplayedColumnDescriptor, formatMsTimestamp, triggerCsvDownload } from '../model'
+import { buildPositionSlTpPayload } from '../quickModify'
 import { positionProfit, priceValue, totalPnl } from '../tradeDisplay'
 import { useOrderGroupFilter } from '../useOrderGroupFilter'
 import { getColumns } from './tableConfig'
@@ -116,11 +117,7 @@ function PositionList() {
       let succeeded = 0
       let failed = 0
       for (const pos of modifyTargets) {
-        const res = await modifyStopProfitLoss({
-          bagOrderId: String(pos.id),
-          stopLoss: values.stopLoss?.trim() || undefined,
-          takeProfit: values.takeProfit?.trim() || undefined
-        })
+        const res = await modifyStopProfitLoss(buildPositionSlTpPayload(pos, values))
         if (res?.success) succeeded += 1
         else failed += 1
       }
@@ -344,10 +341,10 @@ function PositionList() {
       >
         <Form form={modifyForm} layout="vertical">
           <Form.Item label={t('止损价格 (SL)', 'Stop Loss')} name="stopLoss">
-            <Input placeholder={t('留空表示不修改或清空', 'Leave blank to skip/clear')} />
+            <Input placeholder={t('留空保持原值，输入 0 清空', 'Leave blank to keep existing, enter 0 to clear')} />
           </Form.Item>
           <Form.Item label={t('止盈价格 (TP)', 'Take Profit')} name="takeProfit">
-            <Input placeholder={t('留空表示不修改或清空', 'Leave blank to skip/clear')} />
+            <Input placeholder={t('留空保持原值，输入 0 清空', 'Leave blank to keep existing, enter 0 to clear')} />
           </Form.Item>
         </Form>
       </Modal>

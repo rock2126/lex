@@ -141,6 +141,7 @@ public class BagOrderServiceImpl extends ServiceImpl<BagOrderMapper, BagOrderEnt
 	@Override
 	@RedisLock(value = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT, type = LockType.FAIR, param = "#tradeAccountId")
 	public Boolean addMarginLock(Long bagOrderId, Long tradeAccountId, BigDecimal addMargin) {
+		Assert.isTrue(addMargin != null && addMargin.signum() > 0, I18nUtil.language("return.operation_fail"));
 		BagOrderEntity bagOrder = super.getById(bagOrderId);
 		Assert.notNull(bagOrder, I18nUtil.language("validate.not_null", "bagOrder"));
 		editMargin(bagOrder, addMargin);
@@ -158,6 +159,7 @@ public class BagOrderServiceImpl extends ServiceImpl<BagOrderMapper, BagOrderEnt
 	@Override
 	@RedisLock(value = RedisLockConstant.LOCK_CORE_TRADE_ACCOUNT, type = LockType.FAIR, param = "#tradeAccountId")
 	public Boolean extractMarginLock(Long bagOrderId, Long tradeAccountId, BigDecimal extractMargin) {
+		Assert.isTrue(extractMargin != null && extractMargin.signum() > 0, I18nUtil.language("return.operation_fail"));
 		BagOrderEntity bagOrder = super.getById(bagOrderId);
 		Assert.notNull(bagOrder, I18nUtil.language("validate.not_null", "bagOrder"));
 		// 计算订单最低保证金要求，判断是否可以扣除

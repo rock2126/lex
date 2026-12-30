@@ -84,6 +84,22 @@ public class OrderServiceImpl implements IOrderService {
 	@Autowired
 	private ISendMessageService sendMessageService;
 
+	static final long STOP_OUT_COOLDOWN_MS = 15_000L;
+	private final ConcurrentHashMap<Long, Long> stopOutInFlightUntil = new ConcurrentHashMap<>();
+
+	boolean tryAcquireStopOutSlot(Long bagOrderId, long nowMs) {
+		if (bagOrderId == null) return false;
+		final boolean[] acquired = {false};
+		stopOutInFlightUntil.compute(bagOrderId, (id, until) -> {
+			if (until != null && nowMs < until) {
+				return until;
+			}
+			acquired[0] = true;
+			return nowMs + STOP_OUT_COOLDOWN_MS;
+		});
+		return acquired[0];
+	}
+
 	/**
 	 * 计算盈亏
 	 * @param id
@@ -195,20 +211,28 @@ public class OrderServiceImpl implements IOrderService {
 			BigDecimal accountCrossProfit = getAccountCrossProfit(accountId);
 			// 获取用户信息
 			AccountEntity account = getAccount(accountId);
+			if (account == null) return;
 			// 获取用户组信息
 			AccountGroupEntity accountGroup = getAccountGroup(account.getAccountGroupId());
+			if (accountGroup == null) return;
 
 			// 净值 = 余额 - 逐仓占用保证金 + 用户盈亏
 			BigDecimal netValue = account.getMoney().subtract(account.getIsolatedMargin()).add(accountCrossProfit);
 			// 可用保证金 = 净值 - 逐仓占用保证金
 			// 保证金比例 = (净值 / 全仓已用保证金) * 100
+			boolean hasMargin = account.getMargin() != null && account.getMargin().compareTo(BigDecimal.ZERO) > 0;
 			BigDecimal marginRatio = BigDecimal.ZERO;
-			if (account.getMargin().compareTo(BigDecimal.ZERO) > 0)
+			if (hasMargin)
 				marginRatio = netValue.divide(account.getMargin(), 8, BigDecimal.ROUND_DOWN).multiply(new BigDecimal(100));
 
 			log.info("【全仓】账号ID：{}，盈亏：{}，净值：{}，基础保证金：{}，保证金比例：{}，强平比例：{}", accountId, accountCrossProfit, netValue, account.getMargin(), marginRatio, accountGroup.getCompelCloseRatio());
 			// 1、达到强制平仓条件的进行强制平仓处理。 2、达到低风险的转入低风险存储
-			if (marginRatio.compareTo(BigDecimal.ZERO) != 0 && marginRatio.compareTo(new BigDecimal(accountGroup.getCompelCloseRatio())) < 0) {
+			boolean shouldStopOut = hasMargin
+				? marginRatio.compareTo(new BigDecimal(accountGroup.getCompelCloseRatio())) < 0
+				: netValue.compareTo(BigDecimal.ZERO) <= 0;
+			boolean shouldWarn = hasMargin
+				&& marginRatio.compareTo(new BigDecimal(accountGroup.getAddAdvanceCharge())) < 0;
+			if (shouldStopOut) {
 				ConcurrentHashMap<Object, Object> crossEntries = StaticCache.accountCrossProfitMap.get(RedisKey.BAG_ORDER_CROSS + ":" + accountId);
 				if (crossEntries != null && crossEntries.size() > 0 && crossEntries.values().size() > 0) {
 					// 达到强制平仓条件的进行强制平仓处理，强制平仓亏损最大的订单
@@ -228,6 +252,9 @@ public class OrderServiceImpl implements IOrderService {
 							BagOrderEntity bagOrder = StaticCache.getBagOrder(
 								RedisKey.BAG_ORDER_ORDERS + ":" + bagOrderSplit[0] + ":" + bagOrderSplit[1], bagOrderSplit[2]);
 							if (bagOrder != null) {
+								if (!tryAcquireStopOutSlot(bagOrder.getId(), System.currentTimeMillis())) {
+									return;
+								}
 								// 查询订单信息，创建反方向订单强制平仓
 								BagOrderStopOutDTO bagOrderStopOutDTO = new BagOrderStopOutDTO();
 								BeanUtils.copyProperties(bagOrder, bagOrderStopOutDTO);
@@ -235,7 +262,7 @@ public class OrderServiceImpl implements IOrderService {
 								bagOrderStopOutDTO.setType(OrderType.MARKET_ORDER);
 								bagOrderStopOutDTO.setCreateReason(OrderCreateReason.STOP_OUT);
 								bagOrderStopOutDTO.setBuySell(bagOrderStopOutDTO.getBuySell() == TradeDirection.BUY ? TradeDirection.SELL : TradeDirection.BUY);
-								// 发送消息队列(爆仓)
+								// 发送消息队列(爆仓)；不立即删除本地缓存，交由 trade-core 成交后的缓存同步移除，避免瞬时失败永久漏强平
 								rabbitTemplate.convertAndSend(RabbitMqConstant.CORE_CREATE_ORDER_QUEUE, JSON.toJSONString(bagOrderStopOutDTO));
 								MarginListenerParams marginListenerParams=new MarginListenerParams();
 								marginListenerParams.setOrderType(bagOrderStopOutDTO.getBuySell() == TradeDirection.BUY ? TradeDirection.SELL.getName() : TradeDirection.BUY.getName());
@@ -247,22 +274,19 @@ public class OrderServiceImpl implements IOrderService {
 								marginListenerParams.setPrice(bagOrder.getClosePrice());
 								// 发送强制平仓消息提醒
 								sendMessageService.msgMarginListenerPush(marginListenerParams);
-								// 移除本地缓存
-								StaticCache.removeBagOrder(RedisKey.BAG_ORDER_ORDERS + ":" + bagOrderSplit[0] + ":" + bagOrderSplit[1],
-									bagOrderSplit[2], bagOrder.getMarginType(), bagOrder.getTradeAccountId());
 							} else {
 								log.error("异常订单：{}, {}", RedisKey.BAG_ORDER_CROSS + ":" + accountId, bagOrderInfo);
 							}
 						}
 					}
 				}
-			} else if (marginRatio.compareTo(new BigDecimal(accountGroup.getAddAdvanceCharge())) < 0) {
+			} else if (shouldWarn) {
 				// 发送消息提醒用户追加预付款
 				sendMessageService.msgMarginPush(marginRatio, account.getClientId(),accountId);
 				// 保证金比例低于追加预付款比例，存储高危
 				StaticCache.accountCrossHighMap.put(accountId, marginRatio);
-			} else if (marginRatio.compareTo(new BigDecimal(accountGroup.getAddAdvanceCharge())) >= 0) {
-				// 保证金比例高于追加预付款比例，移出高危
+			} else {
+				// 保证金比例高于追加预付款比例（或无保证金占用且净值为正），移出高危
 				StaticCache.accountCrossHighMap.remove(accountId);
 			}
 		} catch (Exception e) {
@@ -287,6 +311,7 @@ public class OrderServiceImpl implements IOrderService {
 				if (isolatedBagOrder != null) {
 					// 获取用户组信息
 					AccountGroupEntity accountGroup = getAccountGroup(isolatedBagOrder.getAccountGroupId());
+					if (accountGroup == null) return;
 
 					// 订单占用保证金 (余额)
 					BigDecimal occupyMargin = isolatedBagOrder.getOrderMargin();
@@ -296,13 +321,22 @@ public class OrderServiceImpl implements IOrderService {
 					BigDecimal netValue = occupyMargin.add(orderIsolatedProfit);
 					// 可用保证金 = 净值 - 占用保证金
 					// 保证金比例 = (净值 / 订单基础保证金) * 100
+					boolean hasMargin = orderMargin != null && orderMargin.compareTo(BigDecimal.ZERO) > 0;
 					BigDecimal marginRatio = BigDecimal.ZERO;
-					if (orderMargin.compareTo(BigDecimal.ZERO) > 0)
+					if (hasMargin)
 						marginRatio = netValue.divide(orderMargin, 8, BigDecimal.ROUND_DOWN).multiply(new BigDecimal(100));
 
 					log.info("【逐仓】{}，盈亏：{}，净值：{}，基础保证金：{}，保证金比例：{}，强平比例：{}", redisHashKey, orderIsolatedProfit, netValue, orderMargin, marginRatio, accountGroup.getCompelCloseRatio());
 					// 1、达到强制平仓条件的进行强制平仓处理。 2、达到低风险的提示
-					if (marginRatio.compareTo(new BigDecimal(accountGroup.getCompelCloseRatio())) < 0) {
+					boolean shouldStopOut = hasMargin
+						? marginRatio.compareTo(new BigDecimal(accountGroup.getCompelCloseRatio())) < 0
+						: netValue.compareTo(BigDecimal.ZERO) <= 0;
+					boolean shouldWarn = hasMargin
+						&& marginRatio.compareTo(new BigDecimal(accountGroup.getAddAdvanceCharge())) < 0;
+					if (shouldStopOut) {
+						if (!tryAcquireStopOutSlot(isolatedBagOrder.getId(), System.currentTimeMillis())) {
+							return;
+						}
 						log.warn("爆仓：{}, 【逐仓】订单ID：{}，盈亏：{}，净值：{}，基础保证金：{}，保证金比例：{}", redisHashKey, redisHashKey, orderIsolatedProfit, netValue, orderMargin, marginRatio);
 						// 查询订单信息，创建反方向订单强制平仓
 						BagOrderStopOutDTO bagOrderStopOutDTO = new BagOrderStopOutDTO();
@@ -311,27 +345,24 @@ public class OrderServiceImpl implements IOrderService {
 						bagOrderStopOutDTO.setType(OrderType.MARKET_ORDER);
 						bagOrderStopOutDTO.setCreateReason(OrderCreateReason.STOP_OUT);
 						bagOrderStopOutDTO.setBuySell(bagOrderStopOutDTO.getBuySell() == TradeDirection.BUY ? TradeDirection.SELL : TradeDirection.BUY);
-						// 发送消息队列(爆仓)
+						// 发送消息队列(爆仓)；不立即删除本地缓存，避免瞬时失败永久漏强平
 						rabbitTemplate.convertAndSend(RabbitMqConstant.CORE_CREATE_ORDER_QUEUE, JSON.toJSONString(bagOrderStopOutDTO));
 						// 发送强制平仓消息提醒
 						MarginListenerParams marginListenerParams=new MarginListenerParams();
 						marginListenerParams.setOrderType(bagOrderStopOutDTO.getBuySell() == TradeDirection.BUY ? TradeDirection.SELL.getName() : TradeDirection.BUY.getName());
 						marginListenerParams.setAccountId(accountId);
-						marginListenerParams.setClientId(null);
+						marginListenerParams.setClientId(isolatedBagOrder.getUserId());
 						marginListenerParams.setOrderId(isolatedBagOrder.getId());
 						marginListenerParams.setTradeAccountId(isolatedBagOrder.getTradeAccountId());
 						marginListenerParams.setTradeVolume(isolatedBagOrder.getOrderVolume());
 						marginListenerParams.setPrice(isolatedBagOrder.getClosePrice());
 						sendMessageService.msgMarginListenerPush(marginListenerParams);
-						// 移除本地缓存
-						StaticCache.removeBagOrder(RedisKey.BAG_ORDER_ORDERS + ":" + bagOrderSplit[0] + ":" + bagOrderSplit[1],
-							bagOrderSplit[2], isolatedBagOrder.getMarginType(), isolatedBagOrder.getTradeAccountId());
-					} else if (marginRatio.compareTo(new BigDecimal(accountGroup.getAddAdvanceCharge())) < 0) {
+					} else if (shouldWarn) {
 						// 发送消息提醒用户追加预付款
 						sendMessageService.msgMarginOrderPush(marginRatio,accountId, isolatedBagOrder.getTradeAccountId(), isolatedBagOrder.getId());
 						// 保证金比例低于追加预付款比例，存储高危
 						StaticCache.accountIsolatedHighMap.put(isolatedBagOrder.getId(), marginRatio);
-					} else if (marginRatio.compareTo(new BigDecimal(accountGroup.getAddAdvanceCharge())) >= 0) {
+					} else {
 						// 保证金比例高于追加预付款比例，移出高危
 						StaticCache.accountIsolatedHighMap.remove(isolatedBagOrder.getId());
 					}

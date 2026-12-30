@@ -135,6 +135,8 @@ public class DepositFillOrderServiceImpl extends ServiceImpl<DepositFillOrderMap
 	@RedisLock(value = PaymentLockConstant.CREATE_CHANNEL, param = "#depositFillOrderAddDTO.userOrderNo")
 	public Boolean saveDepositFillOrder(DepositFillOrderAddDTO depositFillOrderAddDTO) {
 		log.info("提交补单 orderNo={}", depositFillOrderAddDTO.getUserOrderNo());
+		Assert.isTrue(depositFillOrderAddDTO.getActualAmount() != null && depositFillOrderAddDTO.getActualAmount().signum() > 0,
+			"补单实收金额必须大于零");
 
 		//校验是否存在补单记录
 		QueryWrapper<DepositFillOrderEntity> queryWrapperOrder = new QueryWrapper<>();
@@ -143,8 +145,10 @@ public class DepositFillOrderServiceImpl extends ServiceImpl<DepositFillOrderMap
 		Assert.isTrue(null == depositFillOrderEntityQuery, I18nUtil.language("payment.deposit_order_error"));
 		QueryWrapper<DepositOrderEntity> queryWrapper = new QueryWrapper<>();
 		queryWrapper.eq("order_no", depositFillOrderAddDTO.getUserOrderNo());
+		queryWrapper.last("FOR UPDATE");
 		DepositOrderEntity depositOrderEntity = depositOrderService.getOne(queryWrapper);
 		Assert.notNull(depositOrderEntity, I18nUtil.language("payment.deposit_order_error"));
+		Assert.isTrue(depositOrderEntity.getStatus() != DOrdrderSatusEnum.SUCCESS, "原入金订单已成功，禁止重复补单");
 		//从原订单表拷贝数据到补单
 		DepositFillOrderEntity depositFillOrderEntity = new DepositFillOrderEntity();
 		BeanUtils.copyProperties(depositFillOrderAddDTO, depositFillOrderEntity);

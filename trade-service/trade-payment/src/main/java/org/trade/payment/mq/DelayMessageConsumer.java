@@ -67,14 +67,17 @@ public class DelayMessageConsumer {
 				updateOrderData(depositOrderEntity);
 			} else if (depositOrderEntity.getPaymentType().equals(ChanelPaymentTypeEnum.OTC) && depositOrderEntity.getReleaseStatus().intValue() == 1) {
 				//释放收款资源
-				if (depositOrderEntity.getCertificateStatus().getStatus().equals(CertificateSatusEnum.NOSUBMIT.getStatus())) {
+				if (depositOrderEntity.getCertificateStatus() != null
+					&& depositOrderEntity.getCertificateStatus().getStatus().equals(CertificateSatusEnum.NOSUBMIT.getStatus())) {
 					QueryWrapper<ReceiveResource> receiveResourceQueryWrapper = new QueryWrapper<>();
 					receiveResourceQueryWrapper.eq("channel_id", depositOrderEntity.getChannelId());
 					receiveResourceQueryWrapper.eq("account", depositOrderEntity.getAddress());
 					ReceiveResource receiveResource = receiveResourceService.getOne(receiveResourceQueryWrapper);
-					receiveResource.setStatus(ReceiveEnum.IDLE);
-					log.debug("收款资源状态已更新 id={}", receiveResource.getId());
-					receiveResourceService.saveOrUpdate(receiveResource);
+					if (receiveResource != null) {
+						receiveResource.setStatus(ReceiveEnum.IDLE);
+						log.debug("收款资源状态已更新 id={}", receiveResource.getId());
+						receiveResourceService.saveOrUpdate(receiveResource);
+					}
 					depositOrderEntity.setReleaseStatus(2);
 					depositOrderService.saveOrUpdate(depositOrderEntity);
 				}
@@ -95,8 +98,10 @@ public class DelayMessageConsumer {
 		queryWrapperAddress.eq("channel_no", depositOrderEntity.getChannelNo());
 		queryWrapperAddress.eq("status", 1);
 		RechargeAddressEntity rechargeAddressEntity = rechargeAddressService.getOne(queryWrapperAddress);
-		rechargeAddressEntity.setStatus(0);
-		rechargeAddressService.updateById(rechargeAddressEntity);
+		if (rechargeAddressEntity != null) {
+			rechargeAddressEntity.setStatus(0);
+			rechargeAddressService.updateById(rechargeAddressEntity);
+		}
 		depositOrderEntity.setStatus(DOrdrderSatusEnum.FAIL);
 		//钱包地址释放
 		depositOrderEntity.setReleaseStatus(2);

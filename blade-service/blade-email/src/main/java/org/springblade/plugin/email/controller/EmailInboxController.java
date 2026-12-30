@@ -25,7 +25,9 @@ import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.constant.RoleConstant;
 import org.springblade.core.tool.utils.Func;
 import org.springblade.plugin.email.entity.EmailInbox;
 import org.springblade.plugin.email.service.IEmailInboxService;
@@ -45,6 +47,7 @@ import jakarta.validation.Valid;
 @AllArgsConstructor
 @RequestMapping("/inbox")
 @Tag(name = "收件箱接口")
+@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 public class EmailInboxController extends BladeController {
 
 	private final IEmailInboxService emailInboxService;

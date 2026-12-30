@@ -67,7 +67,9 @@ class QuoteStream {
   Stream<QuoteTick> get ticks => _ticks.stream;
 
   Future<void> connect(String topic,
-      {String? accountId, void Function(String)? onTrade}) async {
+      {String? accountId,
+      void Function(String)? onTrade,
+      void Function()? onDisconnect}) async {
     await close();
     if (_disposed) return;
     final uri = Uri.parse(_url
@@ -110,28 +112,51 @@ class QuoteStream {
             if (decoded is Map &&
                 const {'symbol', 'tick'}
                     .contains(decoded['header']?['msgId'])) {
-              _ticks.add(QuoteTick.fromMessage(decoded));
+              if (!_ticks.isClosed) {
+                _ticks.add(QuoteTick.fromMessage(decoded));
+              }
             }
           } catch (_) {
             // Invalid upstream frames are ignored so one frame cannot terminate the stream.
           }
         },
-        onError: _ticks.addError,
+        onError: (Object error, StackTrace stackTrace) {
+          if (_channel == channel) {
+            _heartbeat?.cancel();
+            _heartbeat = null;
+            _subscription = null;
+            _channel = null;
+          }
+          if (!_ticks.isClosed) _ticks.addError(error, stackTrace);
+          onDisconnect?.call();
+        },
         onDone: () {
-          if (_channel == channel && !_ticks.isClosed) _ticks.close();
+          if (_channel == channel) {
+            _heartbeat?.cancel();
+            _heartbeat = null;
+            _subscription = null;
+            _channel = null;
+            onDisconnect?.call();
+          }
         });
   }
 
   void _send(String msgId, Map<String, dynamic> body) {
-    _channel?.sink.add(jsonEncode({
-      'header': {
-        'tenantId': LexApiClient.tenantId,
-        'userId': _userId,
-        'msgId': msgId,
-        'flowId': ++_flow
-      },
-      'body': body
-    }));
+    final channel = _channel;
+    if (channel == null) return;
+    try {
+      channel.sink.add(jsonEncode({
+        'header': {
+          'tenantId': LexApiClient.tenantId,
+          'userId': _userId,
+          'msgId': msgId,
+          'flowId': ++_flow
+        },
+        'body': body
+      }));
+    } catch (_) {
+      // Ignore sends against an already closing socket.
+    }
   }
 
   Future<void> close() async {

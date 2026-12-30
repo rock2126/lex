@@ -29,6 +29,7 @@ import org.springblade.core.log.annotation.ApiLog;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.secure.BladeUser;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.constant.BladeConstant;
 import org.springblade.core.tool.utils.DateUtil;
@@ -56,6 +57,7 @@ import java.util.Map;
 @AllArgsConstructor
 @RequestMapping("paymentApi/exchangeRateLog")
 @Tag(name = "汇率历史日志")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class ExchangeRateLogApiController extends BladeController {
 
 	private final IExchangeRateLogService exchangeRateLogService;

@@ -158,12 +158,15 @@ public class WithdrawalRecordServiceImpl extends ServiceImpl<WithdrawalRecordMap
 			withdrawalRecordEntity.setStatus(WithdrawalRecordSatusEnum.FAIL);
 			withdrawalRecordEntity.setRemark(withdrawalRecordAuditDTO.getRemark());
 			withdrawalRecordEntity.setRemainingBalance(balanceAfterRefund);
-			// 归还可用余额并释放冻结余额（兼容等待审核期间新结算入账的佣金，E-06）
-			MoneyChangeDTO moneyChangeDTO = new MoneyChangeDTO();
-			moneyChangeDTO.setId(usersEntity.getId());
-			moneyChangeDTO.setMoney(refundAmount);
-			usersService.moneyChange(moneyChangeDTO);
-			releaseFrozenBalance(usersEntity.getId(), refundAmount);
+			// 原子归还可用余额并释放冻结余额，避免并发算佣丢失更新（E-06）
+			Boolean atomicAdjusted = usersService.adjustBalanceAtomic(usersEntity.getId(), refundAmount, refundAmount.negate(), null);
+			if (!Boolean.TRUE.equals(atomicAdjusted)) {
+				MoneyChangeDTO moneyChangeDTO = new MoneyChangeDTO();
+				moneyChangeDTO.setId(usersEntity.getId());
+				moneyChangeDTO.setMoney(refundAmount);
+				usersService.moneyChange(moneyChangeDTO);
+				releaseFrozenBalance(usersEntity.getId(), refundAmount);
+			}
 			super.saveOrUpdate(withdrawalRecordEntity);
 		}
 		log.info("提现审核成功结果={}", JSON.toJSON(withdrawalRecordEntity));
@@ -172,6 +175,10 @@ public class WithdrawalRecordServiceImpl extends ServiceImpl<WithdrawalRecordMap
 
 	private void releaseFrozenBalance(Long agentId, BigDecimal amount) {
 		if (agentId == null || amount == null) {
+			return;
+		}
+		Boolean atomicAdjusted = usersService.adjustBalanceAtomic(agentId, BigDecimal.ZERO, amount.negate(), null);
+		if (Boolean.TRUE.equals(atomicAdjusted)) {
 			return;
 		}
 		UsersEntity user = usersService.getById(agentId);
@@ -195,7 +202,7 @@ public class WithdrawalRecordServiceImpl extends ServiceImpl<WithdrawalRecordMap
 
 	@Override
 	@Transactional(rollbackFor = Exception.class)
-	@RedisLock(value = KeyConstant.LOCK_ACCOUNT_W, param = "#withdrawalRequestDTO.userId")
+	@RedisLock(value = KeyConstant.LOCK_ACCOUNT_OPERATION, param = "#withdrawalRequestDTO.userId")
 	public Boolean submitWithdrawal(WithdrawalRequestDTO withdrawalRequestDTO) {
 		log.info("提现入参={}", JSON.toJSON(withdrawalRequestDTO));
 		// 先判空再取首条配置，避免 IndexOutOfBoundsException
@@ -270,16 +277,20 @@ public class WithdrawalRecordServiceImpl extends ServiceImpl<WithdrawalRecordMap
 			withdrawalRecordEntity.setReviewMethod(ReviewMethodEnum.MANUAL);
 			withdrawalRecordEntity.setStatus(WithdrawalRecordSatusEnum.WAIT);
 			super.saveOrUpdate(withdrawalRecordEntity);
-			MoneyChangeDTO moneyChangeDTO = new MoneyChangeDTO();
-			moneyChangeDTO.setId(withdrawalRecordEntity.getAgentId());
-			moneyChangeDTO.setMoney(availableMoney.negate());
-			usersService.moneyChange(moneyChangeDTO);
-			// 可用转冻结，保障四元资金守恒
-			UsersEntity refreshed = usersService.getById(withdrawalRecordEntity.getAgentId());
-			if (refreshed != null) {
-				BigDecimal curFrozen = refreshed.getFrozenMoney() != null ? refreshed.getFrozenMoney() : BigDecimal.ZERO;
-				refreshed.setFrozenMoney(curFrozen.add(availableMoney));
-				usersService.updateById(refreshed);
+			// 原子扣减可用余额并增加冻结余额，保障并发算佣下四元资金守恒
+			Boolean atomicAdjusted = usersService.adjustBalanceAtomic(
+				withdrawalRecordEntity.getAgentId(), availableMoney.negate(), availableMoney, availableMoney);
+			if (!Boolean.TRUE.equals(atomicAdjusted)) {
+				MoneyChangeDTO moneyChangeDTO = new MoneyChangeDTO();
+				moneyChangeDTO.setId(withdrawalRecordEntity.getAgentId());
+				moneyChangeDTO.setMoney(availableMoney.negate());
+				usersService.moneyChange(moneyChangeDTO);
+				UsersEntity refreshed = usersService.getById(withdrawalRecordEntity.getAgentId());
+				if (refreshed != null) {
+					BigDecimal curFrozen = refreshed.getFrozenMoney() != null ? refreshed.getFrozenMoney() : BigDecimal.ZERO;
+					refreshed.setFrozenMoney(curFrozen.add(availableMoney));
+					usersService.updateById(refreshed);
+				}
 			}
 		}
 		log.info("提现结果={}", Boolean.TRUE);

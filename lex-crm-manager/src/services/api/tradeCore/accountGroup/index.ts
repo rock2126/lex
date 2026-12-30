@@ -28,7 +28,11 @@ export async function getAccountGroupDetail(params?: API.IdParam) {
       const synopsis = res.data.synopsis
       if (synopsis && typeof synopsis === 'string') {
         // 解析账户介绍内容回显
-        res.data.synopsis = JSON.parse(synopsis)
+        try {
+          res.data.synopsis = JSON.parse(synopsis)
+        } catch {
+          res.data.synopsis = []
+        }
         if (!Array.isArray(res.data.synopsis)) {
           // 默认创建一条
           res.data.synopsis = [

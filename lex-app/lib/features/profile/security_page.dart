@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/network/lex_api_client.dart';
@@ -13,6 +16,7 @@ class SecurityPage extends StatefulWidget {
 
 class _SecurityPageState extends State<SecurityPage> {
   final _contact = TextEditingController();
+  final _areaCode = TextEditingController(text: '+86');
   final _code = TextEditingController();
   final _password = TextEditingController();
   var _phone = false;
@@ -20,8 +24,11 @@ class _SecurityPageState extends State<SecurityPage> {
   String? _message;
 
   Future<void> _bindContact() async {
-    if (_contact.text.trim().isEmpty || _code.text.trim().isEmpty) {
-      setState(() => _message = '请填写联系方式和验证码');
+    final code = int.tryParse(_code.text.trim());
+    if (_contact.text.trim().isEmpty ||
+        code == null ||
+        (_phone && _areaCode.text.trim().isEmpty)) {
+      setState(() => _message = '请填写联系方式和有效验证码');
       return;
     }
     setState(() {
@@ -30,10 +37,17 @@ class _SecurityPageState extends State<SecurityPage> {
     });
     try {
       await widget.api.postJson(
-          '/api/trade-crm/crmClient/user/bind${_phone ? 'Phone' : 'Email'}', {
-        (_phone ? 'phone' : 'email'): _contact.text.trim(),
-        'validateCode': int.tryParse(_code.text)
-      });
+          '/api/trade-crm/crmClient/user/bind${_phone ? 'Phone' : 'Email'}',
+          _phone
+              ? {
+                  'phone': _contact.text.trim(),
+                  'phoneAreaCode': _areaCode.text.trim(),
+                  'phoneCode': code,
+                }
+              : {
+                  'email': _contact.text.trim(),
+                  'emailCode': code,
+                });
       if (mounted) setState(() => _message = '联系方式绑定成功');
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
@@ -43,8 +57,9 @@ class _SecurityPageState extends State<SecurityPage> {
   }
 
   Future<void> _changePassword() async {
-    if (_password.text.length < 6 || _code.text.trim().isEmpty) {
-      setState(() => _message = '请输入新密码和验证码');
+    final code = int.tryParse(_code.text.trim());
+    if (_password.text.length < 6 || code == null) {
+      setState(() => _message = '请输入新密码和有效验证码');
       return;
     }
     setState(() {
@@ -55,8 +70,8 @@ class _SecurityPageState extends State<SecurityPage> {
       await widget.api.postJson(
           '/api/trade-crm/crmClient/user/editPassword${_phone ? 'Phone' : 'Email'}',
           {
-            'newPassword': _password.text,
-            'validateCode': int.tryParse(_code.text)
+            'newPassword': md5.convert(utf8.encode(_password.text)).toString(),
+            'validateCode': code
           });
       if (mounted) setState(() => _message = '密码修改成功');
     } catch (error) {
@@ -69,6 +84,7 @@ class _SecurityPageState extends State<SecurityPage> {
   @override
   void dispose() {
     _contact.dispose();
+    _areaCode.dispose();
     _code.dispose();
     _password.dispose();
     super.dispose();
@@ -89,6 +105,12 @@ class _SecurityPageState extends State<SecurityPage> {
               onSelectionChanged: (value) =>
                   setState(() => _phone = value.first)),
           const SizedBox(height: 12),
+          if (_phone) ...[
+            TextField(
+                controller: _areaCode,
+                decoration: const InputDecoration(labelText: '区号（如 +86）')),
+            const SizedBox(height: 12),
+          ],
           TextField(
               controller: _contact,
               decoration: InputDecoration(labelText: _phone ? '手机号' : '邮箱')),

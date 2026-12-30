@@ -49,7 +49,7 @@ function Level() {
       className="aspect-auto md:aspect-[416/834] md:rounded-[28px] rounded-[16px]"
       style={{
         height: '100%',
-        background: 'linear-gradient(180deg, #161617 0%, #5b5b5b 100%)',
+        background: 'linear-gradient(155deg, #152d47 0%, #0f172a 100%)',
         backgroundSize: '100% 100%',
         aspectRatio: 416 / 834,
         paddingTop: 30,
@@ -266,66 +266,66 @@ function Level() {
             <Iconfont name="a-bianzu25" color="primary" size={22} />
           </span>
         </div>
-        <span className=" mt-4 text-[4a4a4a]">
+        <span className="mt-4 text-[var(--color-text-secondary)]">
           <FormattedMessage id="a.yaoqingdaililianjie" values={{ value: 10 }} />
         </span>
         {agent.agentLink.map((item) => (
           <div
             key={item.id}
-            className=" mt-2.5 text-primary h-[44px] text-sm leading-5 rounded-lg bg-[#f7f7f8] border border-[#efefef] pr-2 pl-3  flex items-center justify-between"
+            className="mt-2.5 text-[var(--color-text-primary)] h-[44px] text-sm leading-5 rounded-lg bg-[var(--agent-surface-subtle)] border border-[var(--agent-border)] pr-2 pl-3 flex items-center justify-between"
           >
             <span className="text-nowrap text-ellipsis overflow-hidden flex-shrink">
               {intl.formatMessage({ id: 'a.daili' })}:&nbsp;
-              <span className=" text-secondary ">{`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`}</span>
+              <span className="text-[var(--color-text-secondary)]">{`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`}</span>
             </span>
             <span
-              className=" flex items-center cursor-pointer flex-1 flex-shrink-0 text-nowrap"
+              className="flex items-center cursor-pointer flex-1 flex-shrink-0 text-nowrap"
               onClick={() => copyToClipboard(`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`)}
             >
               <span
                 style={{
-                  background: 'black',
+                  background: 'var(--divider-line-color)',
                   width: 1,
-                  height: 9,
+                  height: 12,
                   marginRight: 8
                 }}
               ></span>
-              <span className=" text-sm ">
+              <span className="text-sm text-[var(--color-text-primary)]">
                 <FormattedMessage id="a.fuzhilianjie" />
               </span>
-              <Iconfont name="fuzhi" color="black" size={30} />
+              <Iconfont name="fuzhi" color="var(--color-text-primary)" size={30} />
             </span>
           </div>
         ))}
 
-        <span className=" mt-4 text-[4a4a4a]">
+        <span className="mt-4 text-[var(--color-text-secondary)]">
           <FormattedMessage id="a.yaoqingputongyonghu" values={{ value: 10 }} />
         </span>
         {agent.userLink.map((item) => (
           <div
             key={item.id}
-            className=" mt-2.5 text-primary h-[44px] text-sm leading-5 rounded-lg bg-[#f7f7f8] border border-[#efefef] pr-2 pl-3  flex items-center justify-between"
+            className="mt-2.5 text-[var(--color-text-primary)] h-[44px] text-sm leading-5 rounded-lg bg-[var(--agent-surface-subtle)] border border-[var(--agent-border)] pr-2 pl-3 flex items-center justify-between"
           >
             <span className="text-nowrap text-ellipsis overflow-hidden flex-shrink">
               {item.accountGroupName}:&nbsp;
-              <span className=" text-secondary">{`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`}</span>
+              <span className="text-[var(--color-text-secondary)]">{`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`}</span>
             </span>
             <span
-              className=" flex items-center cursor-pointer flex-1 flex-shrink-0 text-nowrap"
+              className="flex items-center cursor-pointer flex-1 flex-shrink-0 text-nowrap"
               onClick={() => copyToClipboard(`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`)}
             >
               <span
                 style={{
-                  background: 'black',
+                  background: 'var(--divider-line-color)',
                   width: 1,
-                  height: 9,
+                  height: 12,
                   marginRight: 8
                 }}
               ></span>
-              <span className=" text-sm ">
+              <span className="text-sm text-[var(--color-text-primary)]">
                 <FormattedMessage id="a.fuzhilianjie" />
               </span>
-              <Iconfont name="fuzhi" color="black" size={30} />
+              <Iconfont name="fuzhi" color="var(--color-text-primary)" size={30} />
             </span>
           </div>
         ))}

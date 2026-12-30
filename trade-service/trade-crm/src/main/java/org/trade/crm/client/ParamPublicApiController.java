@@ -105,7 +105,7 @@ public class ParamPublicApiController {
 	@ApiOperationSupport(order = 30)
 	@Operation(summary = "获取参数配置", description = "传入")
 	public R<String> param(@PathVariable("code") String code) {
-		Assert.isTrue(code.substring(0, 5).equals("trade"), I18nUtil.language("param.not_null"));
+		Assert.isTrue(code != null && code.startsWith("trade"), I18nUtil.language("param.not_null"));
 		R<String> paramValue = sysClient.getParamValue(code);
 		return paramValue;
 	}

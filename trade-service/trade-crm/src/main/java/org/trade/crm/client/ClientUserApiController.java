@@ -40,6 +40,7 @@ import org.trade.crm.entity.KycAuthEntity;
 import org.trade.crm.enums.ExamineStatus;
 import org.trade.crm.enums.IdentificationType;
 import org.trade.crm.service.*;
+import org.trade.crm.util.OtpGuard;
 import org.trade.crm.vo.detail.ClientDetailVO;
 import org.trade.crm.vo.detail.ClientUserVO;
 import org.trade.crm.vo.save.*;
@@ -89,10 +90,11 @@ public class ClientUserApiController extends BladeController {
 	public R<Boolean> editPasswordEmail(@Valid @RequestBody ClientPasswordEditVO clientPasswordEditVO) {
 		ClientUserVO clientUser = clientService.clientUser(AuthUtil.getUserId());
 		String email = clientUser.getUserInfo().getEmail();
-		// 校验邮箱验证码
-		Integer validateCode = (Integer) redisTemplate.opsForValue().get(KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + email);
-
-		userService.checkEmailValidateCode(clientPasswordEditVO.getValidateCode(),validateCode);
+		// 校验邮箱验证码（单次消费 + 失败锁定）
+		String dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + email;
+		Integer validateCode = (Integer) redisTemplate.opsForValue().get(dataKey);
+		OtpGuard.verifyAndConsume(redisTemplate, dataKey,
+			() -> userService.checkEmailValidateCode(clientPasswordEditVO.getValidateCode(), validateCode));
 
 		Boolean editPassword = userService.editPwd(clientUser.getUserInfo(), clientPasswordEditVO.getNewPassword());
 		return R.data(editPassword);
@@ -111,8 +113,9 @@ public class ClientUserApiController extends BladeController {
 		String phone = clientUser.getUserInfo().getPhone();
 		String dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + phone;
 		Integer validateCode = (Integer) redisTemplate.opsForValue().get(dataKey);
-		//校验验证码
-		userService.checkPhoneValidateCode(clientPasswordEditVO.getValidateCode(),validateCode);
+		//校验验证码（单次消费 + 失败锁定）
+		OtpGuard.verifyAndConsume(redisTemplate, dataKey,
+			() -> userService.checkPhoneValidateCode(clientPasswordEditVO.getValidateCode(), validateCode));
 		Boolean editPassword = userService.editPwd(clientUser.getUserInfo(), clientPasswordEditVO.getNewPassword());
 		return R.data(editPassword);
 	}

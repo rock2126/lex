@@ -46,6 +46,10 @@ const LineChat = ({
     return result
   }
 
+  const lineColor = theme.isDark ? '#60a5fa' : '#2563eb'
+  const axisLabelColor = theme.isDark ? '#94a3b8' : '#64748b'
+  const gridLineColor = theme.isDark ? '#1e293b' : '#e2e8f0'
+
   const config = {
     data: list,
     height: breakPoint === 'xs' ? 200 : breakPoint === 'xl' ? 240 : 325,
@@ -56,9 +60,9 @@ const LineChat = ({
       size: 4,
       shape: 'circle',
       style: {
-        fill: 'white',
-        stroke: theme.colors.colorBrandPrimary,
-        lineWidth: 1
+        fill: theme.isDark ? '#111827' : '#ffffff',
+        stroke: lineColor,
+        lineWidth: 2
       }
     },
     tooltip: {
@@ -67,50 +71,41 @@ const LineChat = ({
         return { name, value: d.value }
       }
     },
-    // padding: [40, 0, 40, 40],
     padding: 'auto',
-    // 是否为平滑曲线
     smooth: false,
-    // 设置折线的单一色，如果有多条折线则数组表示
-    color: '#6A7073',
+    color: lineColor,
     xAxis: {
       line: { style: { stroke: '' } },
       label: {
         style: {
-          stroke: '#6A7073',
+          fill: axisLabelColor,
           fontSize: 12,
-          fontWeight: 300
+          fontWeight: 400
         }
       },
-      tickCount: isMobile ? 5 : 12, // x轴刻度一行展示12个
+      tickCount: isMobile ? 5 : 12,
       grid: {
         line: {
           style: {
-            stroke: '#efefef',
+            stroke: gridLineColor,
             lineDash: [4, 5]
           }
         }
       }
     },
     yAxis: {
-      // min: 0,
-      // max: 100,  // min 和 max 设置Y轴最大值和最小值，然后自动分配
-      line: { style: { stroke: '' } }, // 配上这条数据才会显示y轴 stroke等同css color
-      // label 配置y轴文字的样式
+      line: { style: { stroke: '' } },
       label: {
-        // formatter 对y轴文字进一步处理
-        //formatter: (v) => `${v}`.replace(/\d{1,3}(?=(\d{3})+$)/g, (s) => `${s},`),
         style: {
-          stroke: '#6A7073',
+          fill: axisLabelColor,
           fontSize: 12,
-          fontWeight: 300
+          fontWeight: 400
         }
       },
-      // grid 配置水平线的样式 下面配置为虚线如果要为实线，不用配置
       grid: {
         line: {
           style: {
-            stroke: '#efefef',
+            stroke: gridLineColor,
             lineDash: [4, 5]
           }
         }

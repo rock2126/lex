@@ -140,6 +140,13 @@ public interface IAccountService extends IService<AccountEntity> {
 	AccountEntity accountChangeLock(Long accountId, MoneyRecordsType moneyRecordsType, BigDecimal money, String remark, String operationUser,String orderNo);
 
 	/**
+	 * 模拟账户每日限次入金（计数校验与加款在同一账户锁及事务内完成）
+	 */
+	default AccountEntity rechargeSimulateLock(Long accountId, BigDecimal money, String remark, String operationUser) {
+		return accountChangeLock(accountId, MoneyRecordsType.DEPOSIT_SIMULATE, money, remark, operationUser, null);
+	}
+
+	/**
 	 * 账户统计
 	 * @param accountId
 	 * @param clientId

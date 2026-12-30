@@ -83,7 +83,7 @@ function BaseLevelRebateModal({ trigger, item }: IProps, ref: any) {
       contentStyle={{ padding: '0 0 14px 0' }}
       styles={{
         header: {
-          background: 'linear-gradient(180deg, #161617 0%, #313131 100%)',
+          background: 'linear-gradient(155deg, #152d47 0%, #0f172a 100%)',
           backgroundSize: '100% 100%'
         }
       }}
@@ -113,7 +113,7 @@ function BaseLevelRebateModal({ trigger, item }: IProps, ref: any) {
                 disabled
                 onChange={(value) => setCustomerType(value as Agent.UserType)}
               /> */}
-              <div className=" bg-white rounded py-0.5 px-2.5 text-sm text-[#110e23]">
+              <div className="bg-white/15 border border-white/25 rounded py-0.5 px-2.5 text-sm text-white">
                 {customerType === 'USER' ? <FormattedMessage id="a.putongyonghu" /> : <FormattedMessage id="a.jigouyonghu" />}
               </div>
             </div>
@@ -131,7 +131,7 @@ function BaseLevelRebateModal({ trigger, item }: IProps, ref: any) {
         {/* <Tabs className="reverse-tabs" defaultActiveKey="1" items={tabList} onChange={setTabKey} tabBarGutter={68} /> */}
 
         <div className="w-full ">
-          <div className=" text-[#051c2c] text-base font-medium mt-3 ml-[14px]">
+          <div className="text-[var(--color-text-primary)] text-base font-medium mt-3 ml-[14px]">
             <FormattedMessage id="a.duoengjimoshi" />
           </div>
           {/* <Table columns={getColumns()} dataSource={dataSource} pagination={false} /> */}

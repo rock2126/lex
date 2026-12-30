@@ -64,10 +64,10 @@ function EditModal({ onSuccess, record }: IProps, ref: any) {
     >
       <div className="flex flex-col gap-[22px]">
         <div>
-          <div className=" text-[#051c2c] text-base font-medium mt-1">
+          <div className="text-[var(--color-text-primary)] text-base font-medium mt-1">
             <FormattedMessage id="a.ninkeyitianjiabeizhu" />
           </div>
-          <div className="text-sm text-[#4a4a4a] font-medium mt-[22px] mb-3 w-full flex justify-between">
+          <div className="text-sm text-[var(--color-text-secondary)] font-medium mt-[22px] mb-3 w-full flex justify-between">
             <span>
               <FormattedMessage id="a.tianjiabeizhu" />
             </span>

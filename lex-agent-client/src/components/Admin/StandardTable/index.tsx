@@ -428,18 +428,16 @@ export default <T extends Record<string, any>, U extends ParamsType = ParamsType
         },
         '&::-webkit-scrollbar-thumb': {
           borderRadius: 5,
-          backgroundColor: `${isDark ? '#17171c' : '#f7f7f7'} !important`,
-          background: 'none !important'
+          backgroundColor: 'rgba(148, 163, 184, 0.45) !important'
         },
         '&::-webkit-scrollbar-track': {
           boxShadow: 'none',
           borderRadius: 0,
-          background: `${isDark ? '#17171c' : '#fff'}  !important`
+          background: 'transparent !important'
         },
         '&::-webkit-scrollbar-thumb:hover': {
-          background: 'rgba(0, 0, 0, 0.4) !important',
-          borderRadius: 5,
-          boxShadow: 'inset 0 0 5px rgba(239, 239, 239, 1)'
+          background: 'rgba(100, 116, 139, 0.7) !important',
+          borderRadius: 5
         }
       },
       '.ant-table .ant-table-content': {
@@ -450,7 +448,7 @@ export default <T extends Record<string, any>, U extends ParamsType = ParamsType
         scrollbarColor: 'var(--scrollbar-hover-color)'
       },
       '.ant-form': {
-        background: `${searchFormBgColor || 'rgb(248, 248, 248)'} !important`
+        background: `${searchFormBgColor || 'var(--agent-surface-subtle)'} !important`
       },
       // 设置表头圆角样式
       '.ant-table-container table > thead > tr:first-child > *:first-child': {
@@ -475,7 +473,7 @@ export default <T extends Record<string, any>, U extends ParamsType = ParamsType
         marginRight: '0 !important',
         marginTop: '0 !important',
         paddingTop: 16,
-        background: 'var(--bg-primary)',
+        background: 'var(--agent-surface)',
         paddingRight: '10px'
       }
     }
@@ -494,7 +492,7 @@ export default <T extends Record<string, any>, U extends ParamsType = ParamsType
   })
 
   return (
-    <div className={cn(wrapper ? 'rounded-[28px] p-[28px] bg-white flex flex-col gap-5' : '')}>
+    <div className={cn(wrapper ? 'rounded-[20px] p-[24px] bg-white border border-[var(--agent-border)] flex flex-col gap-5' : '')}>
       {res.title && <div className="text-xl leading-[22px] font-semibold">{res.title([])}</div>}
       <ProTable<T, U>
         tableStyle={{

@@ -22,13 +22,15 @@ export function AttachmentView({
   const [sttError, setSttError] = useState('')
   const sttGeneration = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout>>()
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    setTranscribing(false)
+    setTranscript('')
+    setSttError('')
+    return () => {
       sttGeneration.current++
       clearTimeout(timer.current)
-    },
-    [path, scope, received]
-  )
+    }
+  }, [path, scope, received])
   function convert() {
     const generation = ++sttGeneration.current
     setTranscribing(true)
@@ -61,13 +63,18 @@ export function AttachmentView({
   const [busy, setBusy] = useState(false)
   const localUrl = useRef('')
   const controller = useRef<AbortController>()
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    setPreview('')
+    setError('')
+    setBusy(false)
+    return () => {
       controller.current?.abort()
-      if (localUrl.current) URL.revokeObjectURL(localUrl.current)
-    },
-    [path, scope]
-  )
+      if (localUrl.current) {
+        URL.revokeObjectURL(localUrl.current)
+        localUrl.current = ''
+      }
+    }
+  }, [path, scope])
   async function open(download: boolean) {
     if (busy) return
     const abort = new AbortController()

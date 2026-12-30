@@ -6,7 +6,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.boot.ctrl.BladeController;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.constant.RoleConstant;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,11 +24,12 @@ import org.trade.market.vo.HedgeOrderVO;
 import java.util.List;
 
 /**
- * A-Book 对冲订单接口（内部 Feign 调用，不需要权限拦截）
+ * A-Book 对冲订单接口（仅限内部 Feign / 平台管理员调用；网关 AuthFilter 同时对外封锁此路径）
  */
 @Slf4j
 @RestController
 @AllArgsConstructor
+@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 @RequestMapping("tradeMarket/hedge")
 @Tag(name = "A-Book 对冲订单")
 public class LpApiController extends BladeController {

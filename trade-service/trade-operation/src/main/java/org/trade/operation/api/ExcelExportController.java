@@ -13,6 +13,7 @@ import org.springblade.common.utils.I18nUtil;
 import org.springblade.common.utils.OrderByUtil;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.utils.BeanUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +53,7 @@ import java.util.Map;
 @AllArgsConstructor
 @RequestMapping("operationApi/excelExport")
 @Tag(name = "导出excel")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class ExcelExportController {
 
 	@Autowired

@@ -151,7 +151,11 @@ public class HedgeFillLedger {
         }
         if (next!=2 && next!=3 && next!=4 && next!=6 && next!=8) return false;
         BigDecimal qty=(BigDecimal)leg.get("lots"), previous=(BigDecimal)leg.get("filled"), filled=report.getCumulativeQty();
-        if (filled!=null && report.isBaseUnits()) filled=filled.divide(BigDecimal.valueOf(((Number)leg.get("contract_size")).longValue()),10,java.math.RoundingMode.UNNECESSARY);
+        if (filled!=null && report.isBaseUnits()) {
+            Number csNum = (Number) leg.get("contract_size");
+            if (csNum == null || csNum.longValue() <= 0) return false;
+            filled = filled.divide(BigDecimal.valueOf(csNum.longValue()), 10, java.math.RoundingMode.HALF_UP);
+        }
         if (filled==null || filled.signum()<0 || filled.compareTo(qty)>0 || (next==2 && filled.compareTo(qty)!=0)) return false;
         if (filled.compareTo(previous)<0) return next==4;
         db.update("UPDATE trade_hedge_leg SET state=?,filled=?,lp_order_id=COALESCE(?,lp_order_id),exec_price=COALESCE(?,exec_price),raw_report=? WHERE id=?",

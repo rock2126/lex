@@ -20,11 +20,19 @@ public class KlineSchemaVerifier {
             jdbc.execute("SELECT symbol FROM market_kline_write_lock WHERE 1=0");
             jdbc.execute("SELECT symbol,file_hour,file_size,modified_time,closed_until,checked_at FROM market_kline_archive_receipt WHERE 1=0");
             jdbc.execute("SELECT symbol,backward_cursor,forward_cursor,next_recheck FROM market_kline_rebuild_progress WHERE 1=0");
-            Integer oldBuckets = jdbc.queryForObject("SELECT COUNT(*) FROM market_symbol_kline k "
-                + "LEFT JOIN market_kline_history_progress p ON p.symbol=k.symbol "
-                + "WHERE p.symbol IS NULL AND k.kline_type IN ('1week','1mon') AND MOD(k.kline_time,86400000)=0", Integer.class);
-            if (oldBuckets != null && oldBuckets > 0)
-                throw new IllegalStateException("KLINE_CALENDAR_MIGRATION_REQUIRED: legacy UTC week/month buckets found; check the trading calendar before starting trade-market");
+            var migratedSymbols = new java.util.HashSet<>(jdbc.queryForList(
+                "SELECT symbol FROM market_kline_history_progress", String.class));
+            for (String symbol : jdbc.queryForList("SELECT DISTINCT symbol FROM market_symbol_kline", String.class)) {
+                if (symbol == null || migratedSymbols.contains(symbol)) {
+                    continue;
+                }
+                var oldBuckets = jdbc.queryForList(
+                    "SELECT 1 FROM market_symbol_kline WHERE symbol = ? AND kline_type IN ('1week','1mon') AND MOD(kline_time,86400000)=0 LIMIT 1",
+                    Integer.class, symbol);
+                if (!oldBuckets.isEmpty()) {
+                    throw new IllegalStateException("KLINE_CALENDAR_MIGRATION_REQUIRED: legacy UTC week/month buckets found; check the trading calendar before starting trade-market");
+                }
+            }
         } catch (DataAccessException failure) {
             throw new IllegalStateException("KLINE_SCHEMA_NOT_READY: verify the database against deploy/database/baseline before starting trade-market", failure);
         }

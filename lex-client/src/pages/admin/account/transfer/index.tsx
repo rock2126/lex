@@ -3,7 +3,7 @@ import { ProForm } from '@ant-design/pro-components'
 import { FormattedMessage, useIntl, useModel, useSearchParams } from '@umijs/max'
 import { Button, Form } from 'antd'
 import { observer } from 'mobx-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import ProFormDigit from '@/components/Admin/Form/ProFormDigit'
 import PageContainer from '@/components/Admin/PageContainer'
@@ -27,6 +27,7 @@ function TransferAccount() {
   const { trade } = useStores()
   const [form] = Form.useForm()
   const [loading, setLoading] = useState(false)
+  const transferInFlight = useRef(false)
   const [step, setStep] = useState<'ONE' | 'TWO' | 'THREE'>('ONE') // 步骤
 
   const currentUser = initialState?.currentUser
@@ -44,17 +45,23 @@ function TransferAccount() {
   const availableMoney = Number(toFixed(Number(fromAccountInfo?.money || 0) - occupyMargin))
 
   const handleSubmit = async () => {
-    const values = form.getFieldsValue()
+    if (transferInFlight.current) return
+    transferInFlight.current = true
     setLoading(true)
-    const res = await transferAccount(values)
-    setLoading(false)
+    try {
+      const values = form.getFieldsValue()
+      const res = await transferAccount(values)
 
-    if (res.success) {
-      setStep('THREE')
-      message.success(intl.formatMessage({ id: 'common.opSuccess' }))
+      if (res.success) {
+        setStep('THREE')
+        message.success(intl.formatMessage({ id: 'common.opSuccess' }))
 
-      // 刷新用户信息
-      fetchUserInfo(false)
+        // 刷新用户信息
+        fetchUserInfo(false)
+      }
+    } finally {
+      transferInFlight.current = false
+      setLoading(false)
     }
   }
 

@@ -21,8 +21,8 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
   late final Future<List<Map<String, dynamic>>> _future = _load();
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final data = await widget.api.getJson('/api/trade-crm/crmApi/client/detail',
-        query: {'id': widget.userId});
+    final data =
+        await widget.api.getJson('/api/trade-crm/crmClient/user/detail');
     final values = data['accountList'];
     return values is List
         ? values

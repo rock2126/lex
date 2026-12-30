@@ -38,12 +38,8 @@ function MultiLevelRebateModal({ trigger }: IProps, ref: any) {
       // title={<FormattedMessage id="a.duocengjimoshifanyong" />}
       contentStyle={{ padding: '0 0 14px 0' }}
       renderTitle={() => (
-        <div className="w-64 relative pt-2">
-          <div className=" top-2 left-0 absolute z-10">
-            <div className="  text-lg font-medium">
-              <FormattedMessage id="a.duocengjimoshifanyong" />
-            </div>
-          </div>
+        <div className="text-lg font-medium text-[var(--color-text-primary)]">
+          <FormattedMessage id="a.duocengjimoshifanyong" />
         </div>
       )}
       trigger={trigger}
@@ -64,7 +60,7 @@ function MultiLevelRebateModal({ trigger }: IProps, ref: any) {
             rowKey="dataIndex"
             cardProps={{
               className: '!rounded-0 border-0',
-              bodyStyle: { padding: '0 14px 14px 14pxs' }
+              bodyStyle: { padding: '0 14px 14px 14px' }
             }}
             recordCreatorProps={{
               hidden: true,

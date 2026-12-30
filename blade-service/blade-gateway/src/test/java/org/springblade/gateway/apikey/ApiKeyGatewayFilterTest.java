@@ -615,6 +615,42 @@ class ApiKeyGatewayFilterTest {
 		assertEquals(HttpStatus.FORBIDDEN, rechargeEx.getResponse().getStatusCode());
 	}
 
+	@Test
+	void blocksHttpParameterPollutionInQueryParamsForAccountScope() throws Exception {
+		ApiKeyAuthSpec trading = ApiKeyAuthSpec.builder()
+			.keyId("200003")
+			.tenantId("000000")
+			.name("Scoped Query Bot")
+			.keyType("TRADING")
+			.status("ENABLED")
+			.allowTradeRequest(true)
+			.allowedAccountIds(List.of("10001"))
+			.excludedAccountIds(List.of("99999"))
+			.tradeInstructions(List.of("OPEN", "CLOSE"))
+			.orderTypes(List.of("BUY", "SELL"))
+			.build();
+		ApiKeyGatewayFilter filter = filterWithSpecs(Map.of(TRADING_RAW_KEY, trading), null);
+
+		// Duplicate parameter carrying allowed + excluded/unauthorized account ID must be rejected
+		assertForbidden(filter, HttpMethod.GET,
+			"/trade-core/coreApi/orders/orderPage?accountId=10001&accountId=99999",
+			TRADING_RAW_KEY, null);
+		assertForbidden(filter, HttpMethod.GET,
+			"/trade-core/coreApi/orders/orderPage?tradeAccountId=10001&tradeAccountId=20000",
+			TRADING_RAW_KEY, null);
+		assertForbidden(filter, HttpMethod.GET,
+			"/trade-core/coreApi/orders/orderPage?accountId=&accountId=99999",
+			TRADING_RAW_KEY, null);
+		assertForbidden(filter, HttpMethod.GET,
+			"/trade-core/coreApi/orders/orderPage?accountId=10001&accountid=99999",
+			TRADING_RAW_KEY, null);
+
+		// Duplicate parameter with only allowed account ID still passes
+		assertAllowed(filter, HttpMethod.GET,
+			"/trade-core/coreApi/orders/orderPage?accountId=10001&accountId=10001",
+			TRADING_RAW_KEY, null);
+	}
+
 	private static MockServerWebExchange buildJsonPostExchange(String originalPathWithQuery, String rawKey, String jsonBody) {
 		String[] split = originalPathWithQuery.split("\\?", 2);
 		String originalPath = split[0];

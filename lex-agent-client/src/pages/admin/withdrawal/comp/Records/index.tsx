@@ -78,7 +78,11 @@ function RebatesRecords({
                   weight="medium"
                   color={item?.amount && Number(item.amount) > 0 ? 'green' : item?.amount && Number(item.amount) < 0 ? 'red' : 'primary'}
                 >
-                  {item.amount && Number(item.amount) > 0 ? `+ ${item.amount}` : 0}
+                  {item.amount && Number(item.amount) > 0
+                    ? `+ ${item.amount}`
+                    : item.amount && Number(item.amount) < 0
+                    ? `${item.amount}`
+                    : 0}
                 </Text>
               </View>
               <View className={cn('flex flex-row justify-between items-start mt-1')}>
@@ -135,7 +139,7 @@ function RebatesRecords({
       style={{
         height: '100%',
         flex: 1,
-        backgroundColor: colorWhite,
+        backgroundColor: 'var(--agent-surface)',
         // aspectRatio: 505 / 270,
         padding: 14,
         display: 'flex',

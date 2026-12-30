@@ -82,7 +82,7 @@ export default function PageContainer({
     .join('/')
 
   useEffect(() => {
-    setPageBgColor(pageBgColorMode === 'white' ? 'var(--color-white)' : 'var(--bg-base-gray)')
+    setPageBgColor(pageBgColorMode === 'white' ? 'var(--agent-surface)' : 'var(--bg-base-gray)')
   }, [pageBgColorMode])
 
   useEffect(() => {
@@ -110,14 +110,13 @@ export default function PageContainer({
         <div
           style={{
             overflow: 'hidden',
-            background: '#fff',
+            background: 'var(--agent-surface)',
             height: 70,
-            borderBottom: '1px solid rgba(218, 218, 218, .3)',
+            borderBottom: '1px solid var(--agent-border)',
             ...headerStyle
-            // paddingInline: '9.5%'
           }}
           className={cn('flex items-center justify-center', {
-            'sticky top-[66px] z-[99]': fixedHeader
+            'sticky top-[56px] z-[99]': fixedHeader
           })}
         >
           <div className={cn('xl:w-1300 w-1120 mx-4', !fluidWidth ? 'm-auto' : '')}>
@@ -144,8 +143,8 @@ export default function PageContainer({
       {/* 返回按钮 */}
       {backTitle && backPath && (
         <div
-          className={cn('pt-4 md:pt-7 pb-2 md:pb-0 flex items-center px-5 md:px-6 justify-center sticky top-[66px] z-10')}
-          style={{ background: pageBgColorMode === 'white' ? '#fff' : 'var(--bg-base-gray)', ...backStyle }}
+          className={cn('pt-4 md:pt-7 pb-2 md:pb-0 flex items-center px-5 md:px-6 justify-center sticky top-[56px] z-10')}
+          style={{ background: pageBgColorMode === 'white' ? 'var(--agent-surface)' : 'var(--bg-base-gray)', ...backStyle }}
         >
           <div className="flex items-center relative -left-2 xl:w-1300 w-1120 mx-0 md:mx-4">
             <div
@@ -163,7 +162,10 @@ export default function PageContainer({
 
       {/* 内容区域 */}
       {/* <div style={contentStyle} className={cn('md:py-7 flex items-center justify-center md:pl-6 md:pr-8  py-5 pl-3 pr-3')}> */}
-      <div style={contentStyle} className={cn('flex items-center justify-center md:pl-6 md:pr-8  pl-3 pr-3', contentClassNames)}>
+      <div
+        style={contentStyle}
+        className={cn('flex items-center justify-center md:py-6 md:pl-6 md:pr-8 py-4 pl-3 pr-3', contentClassNames)}
+      >
         {isMobileOrIpad ? children : <div className="max-w-full">{children}</div>}
       </div>
     </div>

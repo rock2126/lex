@@ -1,6 +1,7 @@
 import { Provider } from '@/context'
 import { SupportOverlay } from '@/im/ChatWindow'
 import { pcCssVars } from '@/theme/theme.config'
+import { workspace, workspaceDark } from '@/theme/workspace'
 import { Settings as LayoutSettings } from '@ant-design/pro-components'
 import { history, Link, Navigate, RunTimeLayoutConfig, useLocation, useModel } from '@umijs/max'
 import 'animate.css'
@@ -78,58 +79,49 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
   const { lng, count } = useLang()
   const [showMenuExtra, setShowMenuExtra] = useState(false)
   const { pageBgColor } = useModel('global')
-  const { pathname } = useLocation()
-  const { setMode } = useTheme()
-
-  // @TODO 临时设置切换主题，后面删除
-  useEffect(() => {
-    if (pathname !== '/trade') {
-      setMode('light')
-    }
-  }, [pathname])
-
-  const heightLayoutHeader = 99
+  const { theme } = useTheme()
+  const isDark = theme.isDark
+  const activePalette = isDark ? workspaceDark : workspace
 
   return {
     ...initialState?.settings,
-    // title: '测试',// layout 的左上角 的 title
-    // logo: '', // layout 的左上角 logo 的 url，可以动态修改
-    // loading: false, // layout 的加载态
-    // 渲染 logo 和 title, 优先级比 headerTitleRender 更高
-    // headerTitleRender: () => <div>headerTitleRender</div>,
-    // 在 layout 底部渲染一个块
-    // menuFooterRender: () => <div>菜单底部区域</div>,
-    logo: <Logo />,
+    navTheme: isDark ? 'realDark' : 'light',
+    colorPrimary: activePalette.textSelected,
+    headerHeight: workspace.headerHeight,
+    className: 'agent-layout',
+    token: {
+      header: {
+        heightLayoutHeader: workspace.headerHeight,
+        colorBgHeader: activePalette.header,
+        colorHeaderTitle: '#ffffff',
+        colorTextMenu: '#cbd5e1',
+        colorTextMenuSelected: '#ffffff',
+        colorTextMenuActive: '#ffffff',
+        colorBgMenuItemSelected: activePalette.headerSelected,
+        colorBgMenuItemHover: activePalette.headerHover,
+        colorTextRightActionsItem: '#e2e8f0',
+        colorBgRightActionsItemHover: activePalette.headerHover
+      },
+      sider: {
+        colorMenuBackground: activePalette.sider,
+        colorTextMenu: activePalette.text,
+        colorTextMenuSelected: activePalette.textSelected,
+        colorTextSubMenuSelected: activePalette.textSelected,
+        colorBgMenuItemSelected: activePalette.siderSelected,
+        colorBgMenuItemHover: activePalette.siderHover
+      }
+    },
+    logo: <Logo variant="header" />,
     title: '',
-    // layout 的内容区 style
     contentStyle: {
       background: pageBgColor,
-      minHeight: '100vh',
+      minHeight: `calc(100vh - ${workspace.headerHeight}px)`,
       paddingLeft: 0,
       paddingRight: 0,
       paddingTop: 0
     },
-    // pure: isMobileOrIpad ? true : false, // 是否删除掉所有的自带界面
-    // actionsRender: () => [],
     actionsRender: () => [<HeaderRightContent key="content" isAdmin />],
-    // avatarProps: {
-    //   src: initialState?.currentUser?.avatar || '/img/logo.png',
-    //   title: <AvatarName />,
-    //   render: (_, avatarChildren) => {
-    //     return <AvatarDropdown>{avatarChildren}</AvatarDropdown>
-    //   }
-    // },
-    // 是否固定 header 到顶部
-    // fixedHeader: true,
-    // waterMarkProps: {
-    //   content: initialState?.currentUser?.name
-    // },
-    // onMenuHeaderClick: () => {
-    //   history.push('/')
-    // }, // 点击跳转到首页，移动端不支持点击
-    // headerRender: () => <p>123</p>, // 自定义顶部头
-    // footerRender: () => <Footer />, // 自定义页脚的 render 方法
-    siderWidth: isMobileOrIpad ? 0 : 286, // 侧边菜单宽度默认	208
+    siderWidth: isMobileOrIpad ? 0 : workspace.siderWidth,
     collapsed: isMobileOrIpad ? true : false,
     onCollapse: (collapsed: boolean) => {
       // 不关闭侧边栏

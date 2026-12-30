@@ -12,7 +12,9 @@ import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.cache.utils.CacheUtil;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.constant.RoleConstant;
 import org.springblade.plugin.email.dto.EmailTemplateDTO;
 import org.springblade.plugin.email.entity.EmailTemplate;
 import org.springblade.plugin.email.service.IEmailTemplateService;
@@ -36,6 +38,7 @@ import static org.springblade.plugin.email.constant.EmailConstant.EMAIL_CACHE;
 @AllArgsConstructor
 @RequestMapping("/template")
 @Tag(name = "邮件内容模版接口")
+@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 public class EmailTemplateController extends BladeController {
 
 	private IEmailTemplateService templateService;

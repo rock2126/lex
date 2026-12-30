@@ -57,22 +57,24 @@ export default function PhoneSelectFormItem({
       },
       '.ant-input-wrapper': {
         height,
-        border: '1px solid #efefef',
-        borderRadius: 7,
+        border: '1px solid var(--input-border)',
+        borderRadius: 8,
+        backgroundColor: 'var(--input-bg)',
         '&:hover': {
-          borderColor: '#6a7073'
+          borderColor: 'var(--input-border-hover)'
         },
         '.ant-input': {
-          // height,
-          height: 40,
+          height: height - 2,
           border: 'none !important',
+          backgroundColor: 'transparent !important',
+          color: 'var(--color-text-primary)',
           '&:focus-within': {
             boxShadow: 'none !important'
           }
         }
       },
       '.ant-input-group .ant-input-group-addon': {
-        backgroundColor: '#fff !important',
+        backgroundColor: 'transparent !important',
         border: 'none !important'
       }
     }
@@ -142,7 +144,7 @@ export default function PhoneSelectFormItem({
               fieldProps: {
                 allowClear: false,
                 bordered: false,
-                style: { height: 30, width: 'auto', textAlign: 'left', paddingRight: 10, backgroundColor: '#fff', borderRadius: 12 },
+                style: { height: 30, width: 'auto', textAlign: 'left', paddingRight: 10, backgroundColor: 'transparent', borderRadius: 12 },
                 dropdownStyle: { width: dropdownWidth }
               },
               showSearch: true,

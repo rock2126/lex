@@ -220,6 +220,8 @@ public class OrdersApiController extends BladeController {
 	@PreAuth("hasPermission('core:orders:newOrderMargin')")
 	@Operation(summary = "委托订单-计算新订单保证金", description = "传入")
 	public R<String> newOrderMargin(@Valid @RequestBody OrderCreateVO orderCreate) {
+		Assert.isTrue(Boolean.TRUE.equals(commonService.operateAccountAuth(orderCreate.getTradeAccountId())),
+			I18nUtil.language("validate.no_data_permission"));
 		BigDecimal newOrderMargin = ordersService.newOrderMargin(orderCreate);
 		return R.data(newOrderMargin==null ? null : newOrderMargin.stripTrailingZeros().toPlainString());
 	}
@@ -270,6 +272,20 @@ public class OrdersApiController extends BladeController {
 	@Operation(summary = "持仓订单-报价&盈亏", description = "传入bagOrder")
 	public R<JSONObject> bgaOrderPriceProfit(@Parameter(description = "交易账户ID-交易品种-账户组ID-持仓单ID（多个用','隔开）", required = true)
 												 @RequestParam(name = "asgoArrayStr",required = true) String asgoArrayStr) {
+		for (String asgo : asgoArrayStr.split(",")) {
+			String trimmed = asgo.trim();
+			if (trimmed.isEmpty()) continue;
+			String[] parts = trimmed.split("-");
+			Assert.isTrue(parts.length == 4, I18nUtil.language("validate.no_data_permission"));
+			Long accountId;
+			try {
+				accountId = Long.valueOf(parts[0]);
+			} catch (NumberFormatException ex) {
+				throw new IllegalArgumentException(I18nUtil.language("validate.no_data_permission"));
+			}
+			Assert.isTrue(Boolean.TRUE.equals(commonService.operateAccountAuth(accountId)),
+				I18nUtil.language("validate.no_data_permission"));
+		}
 		JSONObject bgaOrderPriceProfit = profitService.bgaOrderPriceProfit(asgoArrayStr);
 		return R.data(bgaOrderPriceProfit);
 	}

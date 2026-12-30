@@ -774,7 +774,32 @@ describe("lex-insights-worker", () => {
 		expect(await verifyAdminToken(missingReq, "expected-admin-token")).toBe(false);
 		expect(await verifyAdminToken(wrongReq, "expected-admin-token")).toBe(false);
 		expect(await verifyAdminToken(validReq, "expected-admin-token")).toBe(true);
-		expect(await verifyAdminToken(missingReq, "")).toBe(true);
+		expect(await verifyAdminToken(missingReq, "")).toBe(false);
+		expect(await verifyAdminToken(missingReq, undefined)).toBe(false);
+		expect(await verifyAdminToken(validReq, "   ")).toBe(false);
+
+		const statusUnconfigured = await exports.default.fetch("https://example.com/api/v1/status");
+		expect(statusUnconfigured.status).toBe(401);
+
+		const ingestUnconfigured = await exports.default.fetch(
+			"https://example.com/api/v1/ingest/run",
+			{ method: "POST" },
+		);
+		expect(ingestUnconfigured.status).toBe(401);
+
+		const badNewsId = await exports.default.fetch(
+			"https://example.com/api/v1/news/articles/%E0%A4%A",
+		);
+		expect(badNewsId.status).toBe(400);
+		const badNewsBody = (await badNewsId.json()) as { errorCode: string };
+		expect(badNewsBody.errorCode).toBe("BAD_REQUEST");
+
+		const badCalId = await exports.default.fetch(
+			"https://example.com/api/v1/calendar/events/%E0%A4%A/detail",
+		);
+		expect(badCalId.status).toBe(400);
+		const badCalBody = (await badCalId.json()) as { errorCode: string };
+		expect(badCalBody.errorCode).toBe("BAD_REQUEST");
 
 		const response = await exports.default.fetch("https://example.com/api/v1/unknown", {
 			headers: { "cf-ray": "9999abcdef012345-SIN" },

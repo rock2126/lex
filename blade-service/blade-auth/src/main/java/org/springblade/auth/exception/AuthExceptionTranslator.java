@@ -7,6 +7,7 @@ import org.springblade.core.tool.utils.Func;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -27,5 +28,13 @@ public class AuthExceptionTranslator {
 		String message = Func.isNotBlank(ex.getMessage()) ? ex.getMessage() : ResultCode.UN_AUTHORIZED.getMessage();
 		log.warn("Authentication rejected [{}]: {}", ex.getClass().getSimpleName(), message);
 		return R.fail(ResultCode.FAILURE, message);
+	}
+
+	@ExceptionHandler(AccessDeniedException.class)
+	@ResponseStatus(HttpStatus.FORBIDDEN)
+	public R<Void> handleAccessDeniedException(AccessDeniedException ex) {
+		String message = Func.isNotBlank(ex.getMessage()) ? ex.getMessage() : ResultCode.REQ_REJECT.getMessage();
+		log.warn("Access denied [{}]: {}", ex.getClass().getSimpleName(), message);
+		return R.fail(ResultCode.REQ_REJECT, message);
 	}
 }

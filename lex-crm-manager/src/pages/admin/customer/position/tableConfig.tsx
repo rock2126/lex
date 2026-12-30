@@ -1,9 +1,8 @@
 import { ProColumns } from '@ant-design/pro-components'
 import { FormattedMessage, getIntl, useIntl } from '@umijs/max'
-import classNames from 'classnames'
 
 import { getEnum } from '@/constants/enum'
-import { formatNum, toFixed } from '@/utils'
+import { displayPrice, positionProfit, renderTradeAmount } from '@/pages/admin/order/tradeDisplay'
 
 export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
   return [
@@ -121,9 +120,7 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
         label: '' // 去掉form label
       },
       width: 150,
-      renderText(text, record, index, action) {
-        return text ? formatNum(text, { precision: record.symbolDecimal }) : '‑‑'
-      }
+      renderText: displayPrice
     },
     {
       title: <FormattedMessage id="common.status" />,
@@ -169,26 +166,8 @@ export const getColumns = (): ProColumns<Order.BgaOrderPageListItem>[] => {
         label: '' // 去掉form label
       },
       width: 150,
-      renderText(text, record, index, action) {
-        let profit: any = 0
-        // if (record.status === 'BAG') {
-        //   // 计算持仓中的浮动盈亏
-        //   profit = covertProfit(record, {
-        //     symbol: record.quoteSourceSymbol,
-        //     quoteSourceCode: record.quoteSourceCode,
-        //     currentQuote: record.currentQuote
-        //   })
-        // } else {
-        //   // 持仓完成不用计算
-        //   profit = toFixed(record.profit)
-        // }
-        profit = toFixed(record.profit)
-        const flag = Number(profit) > 0
-        return profit ? (
-          <span className={classNames('!font-dingpro-medium', flag ? 'text-green' : 'text-red')}>{flag ? `+${profit}` : profit}</span>
-        ) : (
-          '‑‑'
-        )
+      renderText(_, record) {
+        return renderTradeAmount(positionProfit(record), 2)
       },
       align: 'right',
       fixed: 'right'

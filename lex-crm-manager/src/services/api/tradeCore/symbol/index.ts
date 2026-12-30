@@ -130,11 +130,10 @@ export async function copySymbol(body: Symbol.CopySymbolParams): Promise<API.Res
 
 // 交易品种-移动到目标目录（组合真实接口 getSymbolDetail + updateSymbol）
 export async function moveSymbols(body: Symbol.MoveSymbolsParams): Promise<API.Response<Symbol.BatchUpdateResult>> {
-  const numericGroupId = Number(body.targetSymbolGroupId)
-  const targetGroupId = Number.isNaN(numericGroupId) ? body.targetSymbolGroupId : numericGroupId
+  const targetGroupId = String(body.targetSymbolGroupId ?? '').trim()
   return batchUpdateSymbols({
     ids: body.ids,
-    patch: { symbolGroupId: targetGroupId as number }
+    patch: { symbolGroupId: targetGroupId }
   })
 }
 

@@ -26,8 +26,10 @@ import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.cache.utils.CacheUtil;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.tool.api.R;
+import org.springblade.core.tool.constant.RoleConstant;
 import org.springblade.core.tool.utils.Func;
 import org.springblade.plugin.email.entity.EmailConfig;
 import org.springblade.plugin.email.service.IEmailConfigService;
@@ -49,6 +51,7 @@ import static org.springblade.plugin.email.constant.EmailConstant.EMAIL_CACHE;
 @AllArgsConstructor
 @RequestMapping("/config")
 @Tag(name = "我的邮箱配置接口")
+@PreAuth(RoleConstant.HAS_ROLE_ADMIN)
 public class EmailConfigController extends BladeController {
 
 	private final IEmailConfigService emailConfigService;

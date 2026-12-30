@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.redis.lock.LockType;
 import org.springblade.core.redis.lock.RedisLock;
+import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.tool.api.R;
 import org.springblade.system.entity.User;
 import org.springblade.system.feign.IUserClient;
@@ -44,6 +45,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -80,15 +82,17 @@ public class FirstDepositOrderServiceImpl extends ServiceImpl<FirstDepositOrderM
 			return new Page<FirstDepositOrderVO>();
 		}
 		List<Long> userIdList = firstDepositOrderVOList.stream().map(FirstDepositOrderVO::getUserId).distinct().collect(Collectors.toList());
-		List<User> userList = userClient.userInfoByIdList(userIdList).getData();
-		Map<Long, List<User>> userMap = userList.stream().collect(Collectors.groupingBy(User::getId));
+		R<List<User>> userResponse = userClient.userInfoByIdList(userIdList);
+		List<User> userList = userResponse != null ? userResponse.getData() : null;
+		Map<Long, User> userMap = CollectionUtils.isEmpty(userList)
+			? Map.of()
+			: userList.stream().filter(u -> u != null && u.getId() != null)
+				.collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a));
 		firstDepositOrderVOList.forEach(firstDepositOrderVO -> {
-			try {
-				User user = (User) userMap.get(firstDepositOrderVO.getUserId());
+			User user = userMap.get(firstDepositOrderVO.getUserId());
+			if (user != null) {
 				firstDepositOrderVO.setEmail(user.getEmail());
 				firstDepositOrderVO.setPhone(user.getPhone());
-			} catch (Exception e) {
-				log.info(e.getMessage());
 			}
 		});
 		return firstDepositOrderVOIPage;
@@ -102,7 +106,9 @@ public class FirstDepositOrderServiceImpl extends ServiceImpl<FirstDepositOrderM
 
 	@Override
 	public IPage<MyActivityListVO> myActivityPage(IPage<MyActivityListVO> page, MyActivityListDTO myActivityListDTO) {
-		myActivityListDTO.setUserId(1919561012556390401l);
+		Long currentUserId = AuthUtil.getUserId();
+		Assert.isTrue(currentUserId != null && currentUserId > 0, "未授权");
+		myActivityListDTO.setUserId(currentUserId);
 		myActivityListDTO.setEndTime(new Date());
 		IPage<MyActivityListVO> myActivityPage = firstDepositOrderMapper.myActivityPage(page, myActivityListDTO);
 		List<MyActivityListVO> myActivityListVOList = myActivityPage.getRecords();

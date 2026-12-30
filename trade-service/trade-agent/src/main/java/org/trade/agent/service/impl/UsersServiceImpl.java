@@ -484,21 +484,41 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, UsersEntity> impl
 	}
 
 	/**
-	 * 操作余额上锁防并发，正确处理初始余额为 null 的首笔入账
+	 * 操作余额上锁防并发，原子更新 money，正确处理初始余额为 null 的首笔入账
 	 */
 	@Override
 	@RedisLock(value = KeyConstant.LOCK_ACCOUNT_OPERATION, type = LockType.REENTRANT, param = "#moneyChangeDTO.id")
 	public Boolean moneyChange(MoneyChangeDTO moneyChangeDTO) {
 		log.info("更新代理商账户余额入参={}", JSON.toJSON(moneyChangeDTO));
+		BigDecimal delta = moneyChangeDTO.getMoney() != null ? moneyChangeDTO.getMoney() : BigDecimal.ZERO;
+		BigDecimal minRequired = delta.signum() < 0 ? delta.abs() : null;
+		int updated = baseMapper.adjustBalanceAtomic(moneyChangeDTO.getId(), delta, BigDecimal.ZERO, minRequired);
+		if (updated > 0) {
+			return Boolean.TRUE;
+		}
 		UsersEntity usersEntity = this.getById(moneyChangeDTO.getId());
 		if (usersEntity == null) {
 			throw new IllegalArgumentException("代理商用户不存在");
 		}
 		BigDecimal current = usersEntity.getMoney() != null ? usersEntity.getMoney() : BigDecimal.ZERO;
-		BigDecimal delta = moneyChangeDTO.getMoney() != null ? moneyChangeDTO.getMoney() : BigDecimal.ZERO;
+		if (minRequired != null && current.compareTo(minRequired) < 0) {
+			throw new IllegalArgumentException("余额不足");
+		}
 		usersEntity.setMoney(current.add(delta));
 		log.info("更新代理商账户余额结果={}", JSON.toJSON(usersEntity));
 		return super.saveOrUpdate(usersEntity);
+	}
+
+	@Override
+	@RedisLock(value = KeyConstant.LOCK_ACCOUNT_OPERATION, type = LockType.REENTRANT, param = "#userId")
+	public Boolean adjustBalanceAtomic(Long userId, BigDecimal moneyDelta, BigDecimal frozenDelta, BigDecimal minRequiredMoney) {
+		BigDecimal safeMoneyDelta = moneyDelta != null ? moneyDelta : BigDecimal.ZERO;
+		BigDecimal safeFrozenDelta = frozenDelta != null ? frozenDelta : BigDecimal.ZERO;
+		int updated = baseMapper.adjustBalanceAtomic(userId, safeMoneyDelta, safeFrozenDelta, minRequiredMoney);
+		if (updated <= 0) {
+			throw new IllegalArgumentException(minRequiredMoney != null ? "余额不足" : "代理商用户不存在");
+		}
+		return Boolean.TRUE;
 	}
 
 	@Override
@@ -690,20 +710,45 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, UsersEntity> impl
 		log.info("代理商注册绑定成功", JSON.toJSON(closureRecords));
 	}
 
+	private static final int MAX_CHECK_CODE_SEND_PER_HOUR = 10;
+	private static final int MAX_CHECK_CODE_VERIFY_FAILURES = 5;
+
 	@Override
 	public Boolean sendCheckCode(SendCheckCodeDTO sendCheckCodeDTO) {
 		log.info("注册验证码入参={}", JSON.toJSON(sendCheckCodeDTO));
+		if (sendCheckCodeDTO == null || StringUtils.isBlank(sendCheckCodeDTO.getEmailOrPhone())) {
+			throw new IllegalArgumentException("账号不能为空");
+		}
+		String target = sendCheckCodeDTO.getEmailOrPhone().trim();
 		String dataKey = null;
 		if (registerType.equals(RegTypeEnum.EMAIL.getStatus())) {
-			dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + sendCheckCodeDTO.getEmailOrPhone();
+			dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_EMAIL + target;
 		}
 		if (registerType.equals(RegTypeEnum.PHONE.getStatus())) {
-			dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + sendCheckCodeDTO.getEmailOrPhone();
+			dataKey = KeyConstant.CODE_KEY_PREFIX + KeyConstant.VALIDATE_CODE_PHONE + target;
 		}
-		// 生成验证码， 并存储reids
+		if (dataKey == null) {
+			throw new IllegalArgumentException("不支持的验证码类型");
+		}
+		// 限频保护：单目标 60 秒冷却 + 每小时最多 10 次
+		String cooldownKey = dataKey + ":cooldown";
+		if (Boolean.TRUE.equals(redisTemplate.hasKey(cooldownKey))) {
+			throw new IllegalArgumentException("验证码发送过于频繁，请稍后再试");
+		}
+		String rateKey = dataKey + ":rate";
+		Long sentCount = redisTemplate.opsForValue().increment(rateKey, 1L);
+		if (sentCount != null && sentCount == 1L) {
+			redisTemplate.expire(rateKey, 3600, TimeUnit.SECONDS);
+		}
+		if (sentCount != null && sentCount > MAX_CHECK_CODE_SEND_PER_HOUR) {
+			throw new IllegalArgumentException("验证码发送过于频繁，请稍后再试");
+		}
+		// 生成验证码，并存储 Redis
 		int max = 999999, min = 100000;
 		int code = (int) (Math.random() * (max - min) + min);
 		redisTemplate.opsForValue().set(dataKey, code, 600, TimeUnit.SECONDS);
+		redisTemplate.opsForValue().set(cooldownKey, "1", 60, TimeUnit.SECONDS);
+		redisTemplate.delete(dataKey + ":fail");
 		return Boolean.TRUE;
 	}
 
@@ -784,7 +829,11 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, UsersEntity> impl
 		verifyCheckCode(dataKey, modifyPwdDTO.getCheckCode());
 		ClientSaveReqVO clientSaveReqVO = new ClientSaveReqVO();
 		clientSaveReqVO.setPassword(modifyPwdDTO.getPassword());
-		clientSaveReqVO.setPhone(modifyPwdDTO.getEmailOrPhone());
+		if (registerType.equals(RegTypeEnum.EMAIL.getStatus())) {
+			clientSaveReqVO.setEmail(modifyPwdDTO.getEmailOrPhone());
+		} else {
+			clientSaveReqVO.setPhone(modifyPwdDTO.getEmailOrPhone());
+		}
 		R<String> result = clientServie.modifyPwd(clientSaveReqVO);
 		log.info("修改密码结果={}", JSON.toJSON(result));
 		if (!result.isSuccess()) {
@@ -836,9 +885,11 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, UsersEntity> impl
 		if (StringUtils.isBlank(inputCode)) {
 			throw new IllegalArgumentException("验证码不能为空");
 		}
+		String failKey = dataKey != null ? dataKey + ":fail" : null;
 		if (testUniversalCodeEnabled && StringUtils.isNotBlank(testUniversalCode) && testUniversalCode.equals(inputCode)) {
 			if (dataKey != null && redisTemplate != null) {
 				redisTemplate.delete(dataKey);
+				redisTemplate.delete(failKey);
 			}
 			return;
 		}
@@ -847,9 +898,22 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, UsersEntity> impl
 			throw new IllegalArgumentException("验证码已过期");
 		}
 		if (!String.valueOf(storedCode).equals(inputCode)) {
+			if (failKey != null && redisTemplate != null) {
+				Long failures = redisTemplate.opsForValue().increment(failKey, 1L);
+				if (failures != null && failures == 1L) {
+					redisTemplate.expire(failKey, 600, TimeUnit.SECONDS);
+				}
+				if (failures != null && failures >= MAX_CHECK_CODE_VERIFY_FAILURES) {
+					redisTemplate.delete(dataKey);
+					redisTemplate.delete(failKey);
+				}
+			}
 			throw new IllegalArgumentException("验证码输入不正确");
 		}
 		redisTemplate.delete(dataKey);
+		if (failKey != null) {
+			redisTemplate.delete(failKey);
+		}
 	}
 
 	@Override

@@ -109,7 +109,9 @@ public class WebSocketTextMessageHandler extends SimpleChannelInboundHandler<Tex
 			return;
 		}
 		header.setUserId(session.getUserId());
-		boolean adminCommand = AppConst.MESSAGE_ID_MONITOR.equals(header.getMsgId()) || AppConst.MESSAGE_ID_BIG_SCREEN.equals(header.getMsgId());
+		boolean adminCommand = AppConst.MESSAGE_ID_MONITOR.equals(header.getMsgId())
+			|| AppConst.MESSAGE_ID_BIG_SCREEN.equals(header.getMsgId())
+			|| AppConst.MESSAGE_ID_P2P.equals(header.getMsgId());
 		boolean guestCommand = AppConst.MESSAGE_ID_HEARTBEAT.equals(header.getMsgId()) || AppConst.MESSAGE_ID_SUBSCRIBE.equals(header.getMsgId());
 		if ((!session.isAuthenticated() && !guestCommand) || (adminCommand && !session.canMonitorTenant())) {
 			SocketUtil.sendMessage(vo.getChannel(), new ServerRespVO(header.getMsgId(), header.getFlowId(), ServerRespVO.msg_error));

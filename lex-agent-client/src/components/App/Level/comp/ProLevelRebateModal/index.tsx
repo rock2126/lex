@@ -62,7 +62,7 @@ function ProLevelRebateModal({ trigger }: IProps, ref: any) {
       okText={intl.formatMessage({ id: 'common.confirm' })}
       styles={{
         header: {
-          background: 'linear-gradient(180deg, #161617 0%, #313131 100%)',
+          background: 'linear-gradient(155deg, #152d47 0%, #0f172a 100%)',
           backgroundSize: '100% 100%'
         }
       }}

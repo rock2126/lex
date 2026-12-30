@@ -21,6 +21,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.springblade.core.tool.api.R;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -176,7 +177,8 @@ public class FollowerServiceImpl extends ServiceImpl<FollowerMapper, FollowerEnt
 		accountUnsealFollowVO.setTakeProfit(takeProfitUsd);
 		accountUnsealFollowVO.setStopLoss(stopLossUsd);
 		accountUnsealFollowVO.setProfit(BigDecimal.ZERO);
-		accountClient.unsealFollow(accountUnsealFollowVO);
+		R<?> unsealResult = accountClient.unsealFollow(accountUnsealFollowVO);
+		AssertUtils.assertTrue(unsealResult != null && unsealResult.isSuccess(), "开启跟单状态同步失败");
 		return followerEntity.getId();
 	}
 
@@ -214,7 +216,8 @@ public class FollowerServiceImpl extends ServiceImpl<FollowerMapper, FollowerEnt
 		updateWrapper.eq("id", id);
 		update(updateWrapper);
 
-		accountClient.closeFollow(followerEntity.getTradeAccountId());
+		R<?> closeResult = accountClient.closeFollow(followerEntity.getTradeAccountId());
+		AssertUtils.assertTrue(closeResult != null && closeResult.isSuccess(), "关闭跟单状态同步失败");
 
 		followerRecordService.save(FollowerRecordEntity.init(getById(followerEntity.getId()), null));
 		return true;

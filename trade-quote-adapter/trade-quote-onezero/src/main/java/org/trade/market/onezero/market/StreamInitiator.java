@@ -57,6 +57,15 @@ public class StreamInitiator extends MessageCracker implements Application {
     /** Symbols permanently denied by OZ (insufficient permissions) — skipped for re-subscription this session */
     private final Set<String> denied = ConcurrentHashMap.newKeySet();
 
+    /** Session-isolated order books (avoid cross-session clobbering across multiple OneZero sources). */
+    final ConcurrentHashMap<String, ConcurrentHashMap<String, DepthDataDTO>> bidBookMap = new ConcurrentHashMap<>();
+    final ConcurrentHashMap<String, ConcurrentHashMap<String, DepthDataDTO>> askBookMap = new ConcurrentHashMap<>();
+
+    public void clearOrderBooks() {
+        bidBookMap.clear();
+        askBookMap.clear();
+    }
+
 	/** A-Book: ClOrdID sequence counter */
 	private final AtomicLong clOrdSeq = new AtomicLong(System.currentTimeMillis());
 	/** A-Book: map clOrdId → trade-core orderId (for ExecutionReport callback) */
@@ -227,9 +236,8 @@ public class StreamInitiator extends MessageCracker implements Application {
         try {
             int cancelType = message.isSetQuoteCancelType() ? message.getQuoteCancelType().getValue() : -1;
             if (cancelType == 4) {
-                // Cancel All — clear entire order book
-                MarketBookInfo.bidBookMap.clear();
-                MarketBookInfo.askBookMap.clear();
+                // Cancel All — clear only this session's order book
+                clearOrderBooks();
                 log.warn("OneZero [{}] QuoteCancel (35=Z): CancelAll — book cleared", quoteSourceCode);
             } else if (cancelType == 1) {
                 // Cancel By Symbol
@@ -237,8 +245,8 @@ public class StreamInitiator extends MessageCracker implements Application {
                 for (Group g : entries) {
                     if (g.isSetField(Symbol.FIELD)) {
                         String sym = g.getString(Symbol.FIELD);
-                        MarketBookInfo.bidBookMap.remove(sym);
-                        MarketBookInfo.askBookMap.remove(sym);
+                        bidBookMap.remove(sym);
+                        askBookMap.remove(sym);
                         log.warn("OneZero [{}] QuoteCancel (35=Z): cleared book for {}", quoteSourceCode, sym);
                     }
                 }
@@ -290,9 +298,9 @@ public class StreamInitiator extends MessageCracker implements Application {
                 }
             }
 
-            // Full replacement of the book for this symbol
-            MarketBookInfo.bidBookMap.put(symbol, newBids);
-            MarketBookInfo.askBookMap.put(symbol, newAsks);
+            // Full replacement of the book for this session + symbol
+            bidBookMap.put(symbol, newBids);
+            askBookMap.put(symbol, newAsks);
             // Also refresh syncTimeMap — spec: OZ may send W periodically even in incremental mode
             OnezeroReconnectCron.syncTimeMap.put(quoteSourceCode, System.currentTimeMillis());
             if (!newBids.isEmpty() || !newAsks.isEmpty()) {
@@ -342,7 +350,7 @@ public class StreamInitiator extends MessageCracker implements Application {
                     if (entryType != MDEntryType.BID && entryType != MDEntryType.OFFER) continue;
 
                     ConcurrentHashMap<String, ConcurrentHashMap<String, DepthDataDTO>> bookMap =
-                        (entryType == MDEntryType.BID) ? MarketBookInfo.bidBookMap : MarketBookInfo.askBookMap;
+                        (entryType == MDEntryType.BID) ? bidBookMap : askBookMap;
 
                     if (updateAction == MDUpdateAction.NEW || updateAction == MDUpdateAction.CHANGE) { // New or Change
                         BigDecimal price = group.isSetField(270) ? group.getDecimal(270) : null;
@@ -377,8 +385,8 @@ public class StreamInitiator extends MessageCracker implements Application {
 
     /** Build sorted Bids/Asks and push to MQTT */
     private void sendSymbolDepthForSymbol(String symbol, LocalDateTime sendingTime) {
-        ConcurrentHashMap<String, DepthDataDTO> bidBook = MarketBookInfo.bidBookMap.get(symbol);
-        ConcurrentHashMap<String, DepthDataDTO> askBook = MarketBookInfo.askBookMap.get(symbol);
+        ConcurrentHashMap<String, DepthDataDTO> bidBook = bidBookMap.get(symbol);
+        ConcurrentHashMap<String, DepthDataDTO> askBook = askBookMap.get(symbol);
         if (bidBook == null || askBook == null) return;
 
         // Bids: high to low
@@ -395,8 +403,8 @@ public class StreamInitiator extends MessageCracker implements Application {
 
         if (!sortedBids.isEmpty() && !sortedAsks.isEmpty()) {
             sendSymbolDepth(quoteSourceCode, symbol, sendingTime, sortedBids, sortedAsks);
-            MarketBookInfo.marketMapOld.put(symbol + "-0", JSON.toJSONString(sortedBids));
-            MarketBookInfo.marketMapOld.put(symbol + "-1", JSON.toJSONString(sortedAsks));
+            MarketBookInfo.marketMapOld.put(quoteSourceCode + ":" + symbol + "-0", JSON.toJSONString(sortedBids));
+            MarketBookInfo.marketMapOld.put(quoteSourceCode + ":" + symbol + "-1", JSON.toJSONString(sortedAsks));
         }
     }
 

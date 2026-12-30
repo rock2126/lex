@@ -24,6 +24,7 @@ import lombok.AllArgsConstructor;
 import jakarta.validation.Valid;
 
 import org.springblade.core.secure.BladeUser;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.tool.api.R;
@@ -53,6 +54,7 @@ import jakarta.servlet.http.HttpServletResponse;
 @AllArgsConstructor
 @RequestMapping("lex/website")
 @Tag(name = "LEX网站内容接口")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class WebsiteController extends BladeController {
 
 	private final IWebsiteService websiteService;

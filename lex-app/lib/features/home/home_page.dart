@@ -102,9 +102,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final privacy = _loading || _selected == null
           ? _readPreference('$_key.hidden', onError: 'true')
           : null;
-      final data = await widget.api.getJson(
-          '/api/trade-crm/crmApi/client/detail',
-          query: {'id': widget.userId});
+      final data =
+          await widget.api.getJson('/api/trade-crm/crmClient/user/detail');
       final raw = data['accountList'];
       if (raw is! List) throw const FormatException();
       final accounts = raw

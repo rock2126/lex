@@ -114,16 +114,25 @@ function Balance({ style }: { style?: React.CSSProperties }) {
       </span>
       <PopupSelect ref={popupSelectRef} items={accountList} />
       <Button
-        className="text-white w-full "
+        className="w-full"
         height={isMobileOrIpad ? 42 : 46}
         size={isMobileOrIpad ? 'large' : 'middle'}
         disabled={Number(agent?.info?.money) <= 0}
         style={{
-          borderRadius: isMobileOrIpad ? 14 : 4
+          borderRadius: isMobileOrIpad ? 14 : 8,
+          ...(Number(agent?.info?.money) <= 0
+            ? {
+                background: 'rgba(255, 255, 255, 0.14)',
+                borderColor: 'rgba(255, 255, 255, 0.24)',
+                color: 'rgba(255, 255, 255, 0.78)'
+              }
+            : {
+                color: '#ffffff'
+              })
         }}
         onClick={onWithdraw}
       >
-        <span className=" text-base font-medium ">
+        <span className="text-base font-medium">
           <FormattedMessage id="a.quanutiquan" />
         </span>
       </Button>

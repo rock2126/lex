@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/lex_api_client.dart';
+import 'funding_page.dart';
 
 class WalletPage extends StatefulWidget {
   const WalletPage({required this.api, required this.accountId, super.key});
@@ -19,21 +20,37 @@ class _WalletPageState extends State<WalletPage> {
       widget.api.getJson('/api/trade-core/coreApi/account/detail',
           query: {'id': widget.accountId});
 
+  Future<void> _openFunding({required bool withdraw}) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => FundingPage(
+            api: widget.api, accountId: widget.accountId, withdraw: withdraw)));
+    if (mounted) setState(() => _future = _load());
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('资产账户')),
         body: RefreshIndicator(
           onRefresh: () async => setState(() => _future = _load()),
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            FutureBuilder<Map<String, dynamic>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) return Text('加载失败：${snapshot.error}');
-                final data = snapshot.data ?? const <String, dynamic>{};
-                return Card(
+          child: FutureBuilder<Map<String, dynamic>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: const [
+                      Center(child: CircularProgressIndicator())
+                    ]);
+              }
+              if (snapshot.hasError) {
+                return ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [Text('加载失败：${snapshot.error}')]);
+              }
+              final data = snapshot.data ?? const <String, dynamic>{};
+              final isSimulate = data['isSimulate'] == true;
+              return ListView(padding: const EdgeInsets.all(16), children: [
+                Card(
                     child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -53,19 +70,21 @@ class _WalletPageState extends State<WalletPage> {
                               _Metric(
                                   label: '盈亏',
                                   value: '${data['profit'] ?? '—'}'),
-                            ])));
-              },
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.add),
-                label: const Text('入金')),
-            OutlinedButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.arrow_upward),
-                label: const Text('出金')),
-          ]),
+                            ]))),
+                if (!isSimulate) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                      onPressed: () => _openFunding(withdraw: false),
+                      icon: const Icon(Icons.add),
+                      label: const Text('入金')),
+                  OutlinedButton.icon(
+                      onPressed: () => _openFunding(withdraw: true),
+                      icon: const Icon(Icons.arrow_upward),
+                      label: const Text('出金')),
+                ]
+              ]);
+            },
+          ),
         ),
       );
 }

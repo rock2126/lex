@@ -26,6 +26,7 @@ import org.springblade.core.log.annotation.ApiLog;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
 import org.springblade.core.secure.utils.AuthUtil;
+import org.springblade.core.secure.annotation.PreAuth;
 import org.springblade.core.tool.api.R;
 import org.springframework.web.bind.annotation.*;
 import org.trade.payment.dto.ReceiveResourceAddDTO;
@@ -47,6 +48,7 @@ import java.util.List;
 @AllArgsConstructor
 @RequestMapping("paymentApi/receive")
 @Tag(name = "收款资源管理")
+@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 public class ReceiveResourceApiController extends BladeController {
 
 	private final IReceiveResourceService receiveResourceService;

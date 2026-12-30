@@ -346,7 +346,7 @@ class MarketsPageState extends State<MarketsPage> with WidgetsBindingObserver {
     try {
       await stream.connect(topics, accountId: widget.accountId, onTrade: (_) {
         if (mounted && _stream == stream) _changed();
-      });
+      }, onDisconnect: retry);
       if (!mounted || _stream != stream) return;
       _book.connection(retry: false);
       if (reconnecting) _changed();

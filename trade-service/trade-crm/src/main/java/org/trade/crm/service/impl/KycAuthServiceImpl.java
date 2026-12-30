@@ -34,6 +34,7 @@ import org.springblade.resource.feign.IUploadClient;
 import org.springblade.system.entity.User;
 import org.springblade.system.feign.IUserClient;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -95,6 +96,10 @@ public class KycAuthServiceImpl extends ServiceImpl<KycAuthMapper, KycAuthEntity
 
 	@Resource
 	private IUploadClient uploadFile;
+
+	@Autowired
+	@Lazy
+	private IKycAuthService self;
 
 	/**
 	 * 审核
@@ -192,13 +197,16 @@ public class KycAuthServiceImpl extends ServiceImpl<KycAuthMapper, KycAuthEntity
 		//查询所有通过基础认证的数据
 		QueryWrapper<ClientEntity> queryWrapper = new QueryWrapper<>();
 		queryWrapper.eq("is_base_auth", 1)
-			.eq("is_kyc_auth", 0);
+			.eq("is_kyc_auth", 0)
+			.isNotNull("biz_token")
+			.ne("biz_token", "");
 		List<ClientEntity> clientEntityList = clientService.getBaseMapper().selectList(queryWrapper);
 		if (!CollectionUtils.isEmpty(clientEntityList)) {
+			IKycAuthService target = self != null ? self : this;
 			clientEntityList.forEach(clientEntity -> {
-				FaceAuthUpdateDTO faceAuthUpdateDTO = new FaceAuthUpdateDTO();
-				faceAuthUpdateDTO.setBizToken(clientEntity.getBizToken());
-				updateFaceResult(faceAuthUpdateDTO);
+				if (clientEntity != null && clientEntity.getId() != null && StringUtils.hasText(clientEntity.getBizToken())) {
+					target.updateFaceResultForClient(clientEntity.getId(), clientEntity.getBizToken(), 0L);
+				}
 			});
 		}
 	}
@@ -225,64 +233,82 @@ public class KycAuthServiceImpl extends ServiceImpl<KycAuthMapper, KycAuthEntity
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public Boolean updateFaceResult(FaceAuthUpdateDTO faceAuthDTO) {
-		if (StringUtils.isEmpty(faceAuthDTO.getBizToken())) {
+		if (faceAuthDTO == null || !StringUtils.hasText(faceAuthDTO.getBizToken())) {
+			return Boolean.FALSE;
+		}
+		Long userId = AuthUtil.getUserId();
+		if (userId == null) {
+			return Boolean.FALSE;
+		}
+		return updateFaceResultForClient(userId, faceAuthDTO.getBizToken(), userId);
+	}
+
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public Boolean updateFaceResultForClient(Long clientId, String bizToken, Long auditUserId) {
+		if (clientId == null || !StringUtils.hasText(bizToken)) {
 			return Boolean.FALSE;
 		}
 		try {
-			GetDetectInfoEnhancedResponse getDetectInfoEnhancedResponse = queryFaceIdResult(faceAuthDTO.getBizToken());
-			DetectInfoText detectInfoText = getDetectInfoEnhancedResponse.getText();
-			if (detectInfoText.getErrCode().intValue() != 0) {
+			ClientEntity client = clientService.getById(clientId);
+			if (client == null || !Boolean.TRUE.equals(client.getIsBaseAuth())) {
 				return Boolean.FALSE;
 			}
-			if (detectInfoText.getErrCode().intValue() == 0) {
-				String baseFrame = getDetectInfoEnhancedResponse.getBestFrame().getBestFrame();
-				String authImage = uploadImage(baseFrame);
-				//人脸识别成功
-				Long userId = AuthUtil.getUserId();
-				// 查询现在是否有审核中或者审核成功
-				QueryWrapper<KycAuthEntity> queryWrapper1 = new QueryWrapper<>();
-				queryWrapper1.eq("client_id", userId);
-				queryWrapper1.in("status", ExamineStatus.TODO.getCode(), ExamineStatus.SUCCESS.getCode());
-				// 查询基础认证
-				ClientEntity client = clientService.getById(userId);
-				if (this.count(queryWrapper1) > 0||!client.getIsBaseAuth()) {
-					return Boolean.TRUE;
-				}
-				// 生成KYC认证审核记录
-				KycAuthEntity kycAuth = new KycAuthEntity();
-				kycAuth.setCountry(client.getCountry());
-				kycAuth.setIdentificationType(client.getIdentificationType());
-				kycAuth.setIdentificationCode(client.getIdentificationCode());
-				kycAuth.setLastName(client.getLastName());
-				kycAuth.setFirstName(client.getFirstName());
-				//存储人脸相片
-				kycAuth.setAuthImgsUrl(authImage);
-				kycAuth.setStatus(ExamineStatus.SUCCESS);
-				kycAuth.setClientId(userId);// 客户提交记录客户ID
-				kycAuth.setAuditUserId(AuthUtil.getUserId());
-				kycAuth.setAuditTime(new Date());
-				kycAuth.setRemark("  ");
-				// 报错提交认证审核记录
-				saveOrUpdate(kycAuth);
-				// 修改客户信息
-				ClientEntity clientEntity = clientService.getById(kycAuth.getClientId());
-				clientEntity.setCountry(kycAuth.getCountry());
-				clientEntity.setIdentificationType(kycAuth.getIdentificationType());
-				clientEntity.setIdentificationCode(kycAuth.getIdentificationCode());
-				clientEntity.setLastName(kycAuth.getLastName());
-				clientEntity.setFirstName(kycAuth.getFirstName());
-				clientEntity.setIsKycAuth(true);
-				clientEntity.setKycAuthId(kycAuth.getId());
-				clientService.saveOrUpdate(clientEntity);
-				User user = new User();
-				user.setId(kycAuth.getClientId());
-				user.setRealName(kycAuth.getLastName() + "•" + kycAuth.getFirstName());
-				R<Boolean> booleanR = userClient.updateUserInfo(user);
-				Assert.isTrue(booleanR.isSuccess() && booleanR.getData(), I18nUtil.language("crm.edit_userinfo_fail"));
-				sendSmsService.sendKycAuthMsg(kycAuth);
+			// 严格校验 bizToken 必须属于当前目标客户，防止跨用户重放自批 KYC
+			if (!StringUtils.hasText(client.getBizToken()) || !client.getBizToken().equals(bizToken.trim())) {
+				log.warn("Rejected mismatched face auth bizToken for clientId={}", clientId);
+				return Boolean.FALSE;
 			}
+			QueryWrapper<KycAuthEntity> queryWrapper1 = new QueryWrapper<>();
+			queryWrapper1.eq("client_id", clientId);
+			queryWrapper1.in("status", ExamineStatus.TODO.getCode(), ExamineStatus.SUCCESS.getCode());
+			if (this.count(queryWrapper1) > 0) {
+				return Boolean.TRUE;
+			}
+
+			GetDetectInfoEnhancedResponse getDetectInfoEnhancedResponse = queryFaceIdResult(bizToken.trim());
+			DetectInfoText detectInfoText = getDetectInfoEnhancedResponse != null ? getDetectInfoEnhancedResponse.getText() : null;
+			if (detectInfoText == null || detectInfoText.getErrCode() == null || detectInfoText.getErrCode().intValue() != 0) {
+				return Boolean.FALSE;
+			}
+			if (StringUtils.hasText(detectInfoText.getIdCard()) && StringUtils.hasText(client.getIdentificationCode())
+				&& !client.getIdentificationCode().trim().equalsIgnoreCase(detectInfoText.getIdCard().trim())) {
+				log.warn("Face auth ID card mismatch for clientId={}", clientId);
+				return Boolean.FALSE;
+			}
+
+			String baseFrame = getDetectInfoEnhancedResponse.getBestFrame() != null
+				? getDetectInfoEnhancedResponse.getBestFrame().getBestFrame() : null;
+			String authImage = StringUtils.hasText(baseFrame) ? uploadImage(baseFrame) : null;
+			// 生成KYC认证审核记录
+			KycAuthEntity kycAuth = new KycAuthEntity();
+			kycAuth.setCountry(client.getCountry());
+			kycAuth.setIdentificationType(client.getIdentificationType());
+			kycAuth.setIdentificationCode(client.getIdentificationCode());
+			kycAuth.setLastName(client.getLastName());
+			kycAuth.setFirstName(client.getFirstName());
+			//存储人脸相片
+			kycAuth.setAuthImgsUrl(authImage);
+			kycAuth.setStatus(ExamineStatus.SUCCESS);
+			kycAuth.setClientId(clientId);
+			kycAuth.setAuditUserId(auditUserId);
+			kycAuth.setAuditTime(new Date());
+			kycAuth.setRemark("  ");
+			saveOrUpdate(kycAuth);
+			// 修改客户信息并清空 bizToken 防重放
+			client.setIsKycAuth(true);
+			client.setKycAuthId(kycAuth.getId());
+			client.setBizToken("");
+			clientService.saveOrUpdate(client);
+			User user = new User();
+			user.setId(kycAuth.getClientId());
+			user.setRealName(kycAuth.getLastName() + "•" + kycAuth.getFirstName());
+			R<Boolean> booleanR = userClient.updateUserInfo(user);
+			Assert.isTrue(booleanR.isSuccess() && booleanR.getData(), I18nUtil.language("crm.edit_userinfo_fail"));
+			sendSmsService.sendKycAuthMsg(kycAuth);
 			return Boolean.TRUE;
 		} catch (Exception e) {
+			log.error("Failed to update face auth result for clientId={}", clientId, e);
 			return Boolean.FALSE;
 		}
 	}

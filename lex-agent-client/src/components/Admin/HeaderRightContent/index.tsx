@@ -1,20 +1,55 @@
 /* eslint-disable simple-import-sort/imports */
-import { QuestionCircleOutlined } from '@ant-design/icons'
-import { FormattedMessage, SelectLang as UmiSelectLang, useLocation } from '@umijs/max'
-import { Tooltip } from 'antd'
+import { CustomerServiceOutlined, QuestionCircleOutlined } from '@ant-design/icons'
+import { FormattedMessage, SelectLang as UmiSelectLang, useIntl } from '@umijs/max'
+import { Button, Tooltip } from 'antd'
 import { observer } from 'mobx-react'
-import { useState } from 'react'
 
-import Iconfont from '@/components/Base/Iconfont'
 import SwitchLanguage from '@/components/SwitchLanguage'
-import SwitchTheme from '@/components/SwitchTheme'
 import { useEnv } from '@/context/envProvider'
+import { useTheme } from '@/context/themeProvider'
 import { goKefu } from '@/utils/navigator'
 
 import { HeaderTheme } from '../Header/types'
 import AccountDropdown from './AccountDropdown'
 
 export type SiderTheme = 'light' | 'dark'
+
+function SunIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="4.6" />
+      <path d="M12 1.8v2.4M12 19.8v2.4M4.79 4.79l1.7 1.7M17.51 17.51l1.7 1.7M1.8 12h2.4M19.8 12h2.4M4.79 19.21l1.7-1.7M17.51 6.49l1.7-1.7" />
+    </svg>
+  )
+}
+
+function MoonIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />
+    </svg>
+  )
+}
 
 export const SelectLang = () => {
   return (
@@ -77,56 +112,30 @@ type IHeaderRightProps = {
   /**主题 */
   theme?: HeaderTheme
 }
-export const HeaderRightContent = observer(({ isAdmin, isTrade, theme = 'black' }: IHeaderRightProps) => {
-  const [accountTabActiveKey, setAccountTabActiveKey] = useState<'REAL' | 'DEMO'>('REAL') //  真实账户、模拟账户
-
-  const { pathname } = useLocation()
-  const isTradePage = pathname.indexOf('/trade') !== -1
+export const HeaderRightContent = observer(({ isAdmin = true, isTrade, theme = 'black' }: IHeaderRightProps) => {
+  const { theme: appTheme, toggleTheme } = useTheme()
+  const intl = useIntl()
+  const isDark = appTheme.isDark
+  const zh = intl.locale.startsWith('zh')
+  const themeTooltip = isDark ? (zh ? '切换浅色模式' : 'Switch to light mode') : zh ? '切换深色模式' : 'Switch to dark mode'
 
   return (
-    <div className="flex items-center">
-      <div className="flex items-center md:gap-x-[14px] sm:gap-x-3 gap-x-[18px]">
-        {/* 个人中心账户信息下拉dropdown */}
-        {/* {!isMobileOrIpad && <UserCenterAccountDropdown theme={theme} />} */}
-        {/* 消息管理 */}
-
-        {/* <Message theme={theme} /> */}
-        {/* <Tooltip title={<FormattedMessage id="mt.gerenzhongxin" />} placement="bottom">
-              <Iconfont
-                name="quan"
-                width={36}
-                height={36}
-                color={theme}
-                className=" cursor-pointer rounded-lg"
-                hoverStyle={{
-                  background: theme === 'black' ? '#fbfbfb' : '#222222'
-                }}
-                onClick={() => {
-                  push('/account')
-                }}
-              />
-            </Tooltip> */}
-
-        <SwitchLanguage isAdmin={isAdmin} theme={theme} isTrade={isTrade} />
-        <Tooltip title={<FormattedMessage id="mt.zaixiankefu" />} placement="bottom">
-          <div className=" cursor-pointer md:bg-gray-bg2 md:h-[52px] md:w-[52px] flex items-center justify-center rounded-full hover:bg-white">
-            <Iconfont
-              name="kefu"
-              width={32}
-              height={32}
-              color={theme}
-              hoverStyle={{
-                background: theme === 'black' ? '#fbfbfb' : '#222222'
-              }}
-              onClick={goKefu}
-            />
-          </div>
-        </Tooltip>
-
-        {/* 账户信息下拉 */}
-        <AccountDropdown theme={theme} />
-      </div>
-      {isTradePage && <SwitchTheme />}
+    <div className="agent-header-actions">
+      <Tooltip title={themeTooltip} placement="bottom">
+        <Button
+          type="text"
+          shape="circle"
+          className="agent-header-icon-btn agent-theme-toggle"
+          icon={isDark ? <SunIcon /> : <MoonIcon />}
+          aria-label={themeTooltip}
+          onClick={toggleTheme}
+        />
+      </Tooltip>
+      <SwitchLanguage isAdmin={isAdmin} theme={theme} isTrade={isTrade} />
+      <Tooltip title={<FormattedMessage id="mt.zaixiankefu" />} placement="bottom">
+        <Button type="text" shape="circle" className="agent-header-icon-btn" icon={<CustomerServiceOutlined />} onClick={goKefu} />
+      </Tooltip>
+      <AccountDropdown theme={theme} />
     </div>
   )
 })

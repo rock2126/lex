@@ -67,9 +67,10 @@ public class OnezeroMarketServiceImpl implements IQuoteSourceMarketService {
 				connect.getSsl());
 			Stream onezeroStream = new Stream(streamSession);
 			log.info("---------------------------------------------- 启动 {} OneZero 连接 ----------------------------------------------", connect.getQuoteSourceCode());
-			Boolean isConnect = onezeroStream.connect();
-			OnezeroConnectStart.marketMap.put(connect.getQuoteSourceCode(), onezeroStream);
+			Stream existing = OnezeroConnectStart.marketMap.put(connect.getQuoteSourceCode(), onezeroStream);
+			if (existing != null) existing.disconnect();
 			OnezeroConnectStart.infoMap.put(connect.getQuoteSourceCode(), connect);
+			Boolean isConnect = onezeroStream.connect();
 			if (isConnect && isConnect(connect.getQuoteSourceCode())) {
 				log.info("---------------------------------------------- 订阅 {} OneZero 品种价格 ----------------------------------------------", connect.getQuoteSourceCode());
 				subAllSymbol(connect.getQuoteSourceCode());
@@ -85,30 +86,28 @@ public class OnezeroMarketServiceImpl implements IQuoteSourceMarketService {
 	private OnezeroConnectInfo getQuoteSourceCodeConf(String quoteSourceCode) {
 		OnezeroConnectInfo connect = null;
 		if (quoteSourceCode != null) {
-			do {
-				if (StaticCacheInfo.quoteSourceConfigMap != null) {
-					QuoteSourceEntity quoteSourceEntity = StaticCacheInfo.quoteSourceConfigMap.get(quoteSourceCode);
-					if (quoteSourceEntity != null && quoteSourceEntity.getQuoteSourceType() == QuoteSourceType.ONEZERO && quoteSourceEntity.getStatus() == UsableStatus.ENABLE) {
-						String confInfo = quoteSourceEntity.getConfInfo();
-						if (JSON.isValidObject(confInfo)) {
-							JSONObject jsonConf = JSON.parseObject(confInfo);
+			while (StaticCacheInfo.quoteSourceConfigMap == null) {
+				try { Thread.sleep(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
+			}
+			QuoteSourceEntity quoteSourceEntity = StaticCacheInfo.quoteSourceConfigMap.get(quoteSourceCode);
+			if (quoteSourceEntity != null && quoteSourceEntity.getQuoteSourceType() == QuoteSourceType.ONEZERO && quoteSourceEntity.getStatus() == UsableStatus.ENABLE) {
+				String confInfo = quoteSourceEntity.getConfInfo();
+				if (JSON.isValidObject(confInfo)) {
+					JSONObject jsonConf = JSON.parseObject(confInfo);
 
-							connect = new OnezeroConnectInfo();
-							connect.setId(quoteSourceEntity.getId());
-							connect.setQuoteSourceCode(quoteSourceEntity.getCode());
-							connect.setHost(jsonConf.getString("host"));
-							connect.setPort(jsonConf.getInteger("port"));
-							connect.setUsername(jsonConf.getString("username"));
-							connect.setPassword(jsonConf.getString("password"));
-							connect.setSenderCompId(jsonConf.getString("senderCompId"));
-							connect.setTargetCompId(jsonConf.getString("targetCompId"));
-							connect.setResetOnLogon("Y");
-							connect.setSsl("Y");
-						}
-					}
+					connect = new OnezeroConnectInfo();
+					connect.setId(quoteSourceEntity.getId());
+					connect.setQuoteSourceCode(quoteSourceEntity.getCode());
+					connect.setHost(jsonConf.getString("host"));
+					connect.setPort(jsonConf.getInteger("port"));
+					connect.setUsername(jsonConf.getString("username"));
+					connect.setPassword(jsonConf.getString("password"));
+					connect.setSenderCompId(jsonConf.getString("senderCompId"));
+					connect.setTargetCompId(jsonConf.getString("targetCompId"));
+					connect.setResetOnLogon("Y");
+					connect.setSsl("Y");
 				}
-				try { Thread.sleep(1000); } catch (InterruptedException e) { }
-			} while (StaticCacheInfo.quoteSourceConfigMap == null);
+			}
 		}
 		return connect;
 	}
@@ -122,9 +121,15 @@ public class OnezeroMarketServiceImpl implements IQuoteSourceMarketService {
 		OnezeroConnectInfo connectInfo = OnezeroConnectStart.infoMap.get(quoteSource);
 		if (connectInfo != null) marketService.saveLastConnectTime(connectInfo.getId());
 
-		OnezeroConnectStart.marketMap.get(quoteSource).disconnect();
-		Boolean isConnect = OnezeroConnectStart.marketMap.get(quoteSource).connect();
-		if (isConnect) subAllSymbol(quoteSource);
+		Stream stream = OnezeroConnectStart.marketMap.get(quoteSource);
+		if (stream == null) {
+			log.warn("OneZero 重连降级为冷启动：marketMap 不存在 quoteSource={}", quoteSource);
+			startConnect(quoteSource);
+			return;
+		}
+		stream.disconnect();
+		Boolean isConnect = stream.connect();
+		if (Boolean.TRUE.equals(isConnect)) subAllSymbol(quoteSource);
 	}
 
 	/**
@@ -213,13 +218,13 @@ public class OnezeroMarketServiceImpl implements IQuoteSourceMarketService {
 			Stream stream = OnezeroConnectStart.marketMap.get(quoteSource);
 			if (stream != null) {
 				StringBuilder subscribeStr = new StringBuilder();
+				String prefix = quoteSource + "-";
 				Enumeration<String> subKeys = StaticCacheInfo.subscribeSymbolMap.keys();
 				while (subKeys.hasMoreElements()) {
 					String subKey = subKeys.nextElement();
 					try {
-						String[] split = subKey.split("-");
-						if (split.length == 2 && split[0].equals(quoteSource)) {
-							String symbol = split[1];
+						if (subKey.startsWith(prefix)) {
+							String symbol = subKey.substring(prefix.length());
 							if (isSubscribe) stream.initiator.subscribe(symbol);
 							else stream.initiator.unsubscribe(symbol);
 							subscribeStr.append(symbol).append(", ");

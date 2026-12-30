@@ -57,7 +57,7 @@ public class Stream {
 	 * 建立连接
 	 */
     public Boolean connect() {
-		MarketBookInfo.clearAll();
+		if (initiator != null) initiator.clearOrderBooks();
 		try {
 			session.start();
 			waitSession();
@@ -72,8 +72,8 @@ public class Stream {
 	 * 断开连接
 	 */
     public void disconnect(){
-        if (session.isLoggedOn()) {
-			MarketBookInfo.clearAll();
+        if (session != null && session.isLoggedOn()) {
+			if (initiator != null) initiator.clearOrderBooks();
             session.stop();
         }
     }

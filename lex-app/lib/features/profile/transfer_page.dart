@@ -21,8 +21,8 @@ class _TransferPageState extends State<TransferPage> {
   var _busy = false;
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final data = await widget.api.getJson('/api/trade-crm/crmApi/client/detail',
-        query: {'id': widget.userId});
+    final data =
+        await widget.api.getJson('/api/trade-crm/crmClient/user/detail');
     final list = data['accountList'];
     return list is List
         ? list

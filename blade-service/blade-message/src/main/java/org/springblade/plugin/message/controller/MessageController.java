@@ -10,9 +10,12 @@ import lombok.AllArgsConstructor;
 import org.springblade.core.boot.ctrl.BladeController;
 import org.springblade.core.mp.support.Condition;
 import org.springblade.core.mp.support.Query;
+import org.springblade.core.secure.annotation.PreAuth;
+import org.springblade.core.secure.utils.AuthUtil;
 import org.springblade.core.secure.utils.SecureUtil;
 import org.springblade.core.tool.api.R;
 import org.springblade.core.tool.utils.Func;
+import org.springframework.util.Assert;
 import org.springblade.plugin.message.entity.Message;
 import org.springblade.plugin.message.entity.MessageLog;
 import org.springblade.plugin.message.enums.MessageGradeEnum;
@@ -78,6 +81,7 @@ public class MessageController extends BladeController {
 	 */
 	@GetMapping("/sendDetail")
 	@ApiOperationSupport(order = 4)
+	@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 	@Operation(summary = "发送消息详情", description = "传入messageLog")
 	public R<MessageLog> sendDetail(Long id) {
 		MessageLog detail = messageService.getSendDetail(id);
@@ -90,13 +94,16 @@ public class MessageController extends BladeController {
 	@GetMapping("/detail")
 	@Operation(summary = "接收消息详情", description = "传入message")
 	public R<Message> detail(Message message) {
-		Message detail = messageService.getOne(Condition.getQueryWrapper(message));
+		Long userId = AuthUtil.getUserId();
+		Assert.isTrue(userId != null && userId > 0, "未授权");
+		message.setReceiveUser(userId);
+		Message detail = messageService.getOne(Condition.getQueryWrapper(message).eq("receive_user", userId));
+		Assert.notNull(detail, "消息不存在或无权访问");
 		//查询过详情默认已读
-		if (detail.getIsRead().equals(MessageReadEnum.UNREAD)) {
+		if (MessageReadEnum.UNREAD.equals(detail.getIsRead())) {
 			detail.setIsRead(MessageReadEnum.READ);
 			messageService.updateById(detail);
 		}
-		//if (detail.getCreateUser() != null) detail.setCreateUserName(UserCache.getUser(detail.getCreateUser()).getName());
 		return R.data(detail);
 	}
 
@@ -105,6 +112,7 @@ public class MessageController extends BladeController {
 	 */
 	@PostMapping("/save")
 	@ApiOperationSupport(order = 6)
+	@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 	@Operation(summary = "发送消息", description = "传入message")
 	public R save(@Valid @RequestBody MessageParams messageParams) {
 		messageParams.setGrade(MessageGradeEnum.ORDINARY);
@@ -141,6 +149,7 @@ public class MessageController extends BladeController {
 	 */
 	@PostMapping("/remove")
 	@ApiOperationSupport(order = 9)
+	@PreAuth("hasAuth() && T(org.springblade.core.tool.utils.StringUtil).isNotBlank(T(org.springblade.core.secure.utils.AuthUtil).getUserRole()) && !hasAnyRole('client', 'agent')")
 	@Operation(summary = "逻辑删除消息", description = "传入ids")
 	public R remove(@Parameter(description = "主键集合", required = true) @RequestParam String ids) {
 		return R.status(messageService.deleteLogic(Func.toLongList(ids)));

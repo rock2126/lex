@@ -19,7 +19,7 @@ declare namespace Symbol {
     /**
      * 品种组ID
      */
-    symbolGroupId?: number
+    symbolGroupId?: number | string
   } & API.PagePara
   // 新增、修改交易品种
   type SubmitSymbolParams = {
@@ -182,7 +182,7 @@ declare namespace Symbol {
     /**
      * 品种组ID
      */
-    symbolGroupId: number
+    symbolGroupId: number | string
     /**
      * 交易-交易方向
      */
@@ -487,7 +487,7 @@ declare namespace Symbol {
     /**
      * 品种组ID
      */
-    symbolGroupId?: number
+    symbolGroupId?: number | string
   }
   /**
    * 交易品种配置

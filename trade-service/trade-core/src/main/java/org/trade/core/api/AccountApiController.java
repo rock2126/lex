@@ -207,6 +207,7 @@ public class AccountApiController extends BladeController {
 	@Operation(summary = "交易账户-充值", description = "传入id")
 	public R recharge(@Valid @RequestBody HandRechargeVO handRechargeVO) {
 		AccountEntity account = accountService.getAccount(handRechargeVO.getAccountId());
+		Assert.notNull(account, I18nUtil.language("validate.not_null", "account"));
 		Assert.isTrue(commonService.operateClientAuth(account.getClientId()), I18nUtil.language("validate.no_data_permission"));
 		Assert.isTrue(account.getStatus() == AccountStatus.ENABLE, I18nUtil.language("core.account_disable"));
 		Assert.isTrue(!Arrays.asList(AuthUtil.getUserRole().split(",")).contains("client"), I18nUtil.language("validate.no_data_permission"));
@@ -231,19 +232,15 @@ public class AccountApiController extends BladeController {
 	@Operation(summary = "交易账户-模拟入金", description = "传入id")
 	public R rechargeSimulate(@Valid @RequestBody HandRechargeVO handRechargeVO) {
 		Assert.isTrue(handRechargeVO.getType() == MoneyRecordsType.DEPOSIT_SIMULATE, I18nUtil.language("core.only_simulation_recharge"));
-		// 查看当天是否已模拟入金
-		QueryWrapper<MoneyRecordsEntity> queryWrapper = new QueryWrapper<>();
-		queryWrapper.eq("type", handRechargeVO.getType().getCode());
-		queryWrapper.eq("account_id", handRechargeVO.getAccountId());
-		queryWrapper.between("create_time", LocalDate.now().atStartOfDay(), LocalDateTime.now());
-		long count = moneyRecordsService.count(queryWrapper);
-		Assert.isTrue(count == 0, I18nUtil.language("core.simulated_deposit_today"));
+		Assert.isTrue(handRechargeVO.getMoney() != null && handRechargeVO.getMoney().signum() > 0, I18nUtil.language("return.operation_fail"));
 
 		AccountEntity account = accountService.getById(handRechargeVO.getAccountId());
+		Assert.notNull(account, I18nUtil.language("validate.not_null", "account"));
 		AccountGroupEntity accountGroup = accountGroupService.getById(account.getAccountGroupId());
-		Assert.isTrue(accountGroup.getIsSimulate(), I18nUtil.language("core.no_simulation_account"));
+		Assert.notNull(accountGroup, I18nUtil.language("validate.not_null", "accountGroup"));
+		Assert.isTrue(Boolean.TRUE.equals(accountGroup.getIsSimulate()), I18nUtil.language("core.no_simulation_account"));
 		Assert.isTrue(account.getClientId().equals(AuthUtil.getUserId()), I18nUtil.language("validate.no_data_permission"));
-		AccountEntity accountEntity = accountService.accountChangeLock(handRechargeVO.getAccountId(), handRechargeVO.getType(), handRechargeVO.getMoney(), handRechargeVO.getRemark(), AuthUtil.getUserAccount(),null);
+		AccountEntity accountEntity = accountService.rechargeSimulateLock(handRechargeVO.getAccountId(), handRechargeVO.getMoney(), handRechargeVO.getRemark(), AuthUtil.getUserAccount());
 
 		return R.status(accountEntity != null);
 	}
@@ -257,6 +254,7 @@ public class AccountApiController extends BladeController {
 	@Operation(summary = "交易账户-统计", description = "传入id")
 	public R<List<AccountCountVO>> count(@Parameter(description = "主键id", required = true) @NotNull(message = "{param.not_null}") @RequestParam Long accountId) {
 		AccountEntity account = accountService.getAccount(accountId);
+		Assert.notNull(account, I18nUtil.language("validate.not_null", "account"));
 		Assert.isTrue(commonService.operateClientAuth(account.getClientId()), I18nUtil.language("validate.no_data_permission"));
 		List<AccountCountVO> accountCountList = accountService.accountCount(accountId, null);
 		return R.data(accountCountList);
@@ -270,6 +268,10 @@ public class AccountApiController extends BladeController {
 	@PreAuth("hasPermission('core:account:tradeSymbolList')")
 	@Operation(summary = "交易账户-品种及配置List", description = "传入")
 	public R<List<SymbolsPageVO>> tradeSymbolList(@Valid AccountTradeSymbolListSearchVO accountTradeSymbolListSearch) {
+		if (accountTradeSymbolListSearch.getAccountId() != null) {
+			Assert.isTrue(Boolean.TRUE.equals(commonService.operateAccountAuth(accountTradeSymbolListSearch.getAccountId())),
+				I18nUtil.language("validate.no_data_permission"));
+		}
 		List<SymbolsPageVO> symbolsPage = accountService.accountTradeSymbolList(accountTradeSymbolListSearch.getAccountId(), accountTradeSymbolListSearch.getSymbol(),
 			accountTradeSymbolListSearch.getSymbolPath(), accountTradeSymbolListSearch.getClassify());
 		for (SymbolsPageVO symbolPage : symbolsPage) {
@@ -320,6 +322,9 @@ public class AccountApiController extends BladeController {
 		Assert.isTrue(toAccountDetail.getFundTransfer() == AccountFundTransfer.ALLOWABLE, I18nUtil.language("core.in_account_not_allowed_transfer"));
 		Assert.isTrue(!toAccountDetail.getIsSimulate(), I18nUtil.language("core.simulation_account_not_transfer"));
 		Assert.isTrue(fromAccountDetail.getClientId().equals(toAccountDetail.getClientId()), "");
+		String fromCurrency = fromAccountDetail.getCurrencyUnit() == null || fromAccountDetail.getCurrencyUnit().isBlank() ? "USD" : fromAccountDetail.getCurrencyUnit().trim();
+		String toCurrency = toAccountDetail.getCurrencyUnit() == null || toAccountDetail.getCurrencyUnit().isBlank() ? "USD" : toAccountDetail.getCurrencyUnit().trim();
+		Assert.isTrue(fromCurrency.equalsIgnoreCase(toCurrency), I18nUtil.language("return.operation_fail"));
 
 		Assert.isTrue(commonService.operateClientAuth(fromAccountDetail.getClientId()), I18nUtil.language("validate.no_data_permission"));
 		// 资金划转

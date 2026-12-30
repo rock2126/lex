@@ -8,19 +8,27 @@ type TransferMethod = {
 
 export function countHandingFee(value: number, method?: TransferMethod) {
   if (!method) return 0
-  const amount = Number(value) || 0
+  const amount = Number(value)
+  if (!Number.isFinite(amount) || amount <= 0) return 0
   const variable = amount * (method.userTradePercentageFee || 0) * 0.01
   return Math.max(method.userSingleLeastFee || 0, (variable + (method.userSingleFixedFee || 0)) || 0)
 }
 
+function resolvedExchangeRate(method?: TransferMethod) {
+  if (!method) return 0
+  if (method.exchangeRate === undefined || method.exchangeRate === null) return 1
+  const rate = Number(method.exchangeRate)
+  return Number.isFinite(rate) && rate > 0 ? rate : 0
+}
+
 export function depositExchangeRate(method?: TransferMethod) {
   if (!method) return 0
-  return (method.exchangeRate || 1) * (1 + (method.userExchangeDifferencePercentage || 0) * 0.01)
+  return resolvedExchangeRate(method) * (1 + (method.userExchangeDifferencePercentage || 0) * 0.01)
 }
 
 export function withdrawExchangeRate(method?: TransferMethod) {
   if (!method) return 0
-  return (method.exchangeRate || 1) * (1 - (method.userExchangeDifferencePercentage || 0) * 0.01)
+  return resolvedExchangeRate(method) * (1 - (method.userExchangeDifferencePercentage || 0) * 0.01)
 }
 
 export function createTransferPreview<T>(precision: number, formatAmount: (amount: number) => T) {
@@ -30,14 +38,16 @@ export function createTransferPreview<T>(precision: number, formatAmount: (amoun
 
   function depositTransferCurr(value: number, method?: TransferMethod) {
     if (!method) return 0
-    const amount = Number(value) || 0
+    const amount = Number(value)
+    if (!Number.isFinite(amount) || amount <= 0) return formatAmount(0)
     return formatAmount((amount + countHandingFee(amount, method)) * depositExchangeRate(method))
   }
 
   function withdrawCountTransferCurr(value: number, method?: TransferMethod) {
     if (!method) return 0
-    const amount = Number(value) || 0
-    const net = (amount - countHandingFee(amount, method)) * withdrawExchangeRate(method)
+    const amount = Number(value)
+    if (!Number.isFinite(amount) || amount <= 0) return 0
+    const net = Math.max(0, (amount - countHandingFee(amount, method)) * withdrawExchangeRate(method))
     return Number(net.toFixed(precision))
   }
 

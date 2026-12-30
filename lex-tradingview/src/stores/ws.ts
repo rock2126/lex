@@ -183,14 +183,18 @@ class WsStore {
       }
     })
     this.socket.addEventListener('close', (e) => {
+      this.stopHeartbeat()
+      this.socketState = 0
       console.log('socket close', e)
     })
     this.socket.addEventListener('error', () => {
-      // this.stopHeartbeat()
+      this.stopHeartbeat()
+      this.socketState = 0
     })
   }
   // 开始心跳
   startHeartbeat() {
+    this.stopHeartbeat()
     this.heartbeatInterval = setInterval(() => {
       this.send({}, { msgId: 'heartbeat' })
     }, this.heartbeatTimeout)
