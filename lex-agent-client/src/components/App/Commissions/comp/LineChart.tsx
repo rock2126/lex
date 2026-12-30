@@ -3,6 +3,7 @@ import { Line } from '@ant-design/charts'
 import Loading from '@/components/Base/Loading'
 import { useEnv } from '@/context/envProvider'
 import { useTheme } from '@/context/themeProvider'
+import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import { formatTime } from '@/utils'
 import { useState } from 'react'
 
@@ -18,13 +19,14 @@ const LineChat = ({
 }) => {
   const { breakPoint, isMobile } = useEnv()
   const { theme } = useTheme()
+  const { locale } = useI18n()
   // const { homeInfo, queryHomeInfo } = useModel('home')
   const [loading, setLoading] = useState(false)
 
   const list = datas
     .map((v) => ({
       ...v,
-      day: formatTime(v.date, 'MM/DD'),
+      day: formatTime(v.date, locale === 'vi-VN' ? 'DD/MM' : 'MM/DD'),
       value: v.value
     }))
     .reverse()

@@ -18,7 +18,7 @@ type IProps = {
 export default function Tabs({ onChange, items, activeKey, itemStyle, activeBg }: IProps) {
   const [current, setCurrent] = useState('')
   const { lng } = useLang()
-  const isZh = lng === 'zh-TW'
+  const isZh = lng.startsWith('zh')
 
   useEffect(() => {
     setCurrent(activeKey || items[0]?.key)

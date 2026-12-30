@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/models/insight_models.dart';
 import 'insights_repository.dart';
+
+String _timestamp(BuildContext context, int milliseconds) {
+  final date = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+  final format = MaterialLocalizations.of(context);
+  return '${format.formatShortDate(date)} ${format.formatTimeOfDay(TimeOfDay.fromDateTime(date), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}';
+}
 
 class CalendarTab extends StatefulWidget {
   const CalendarTab({required this.repository, super.key});
@@ -33,8 +40,9 @@ class _CalendarTabState extends State<CalendarTab> {
           padding: const EdgeInsets.all(16),
           children: [
             TextField(
-              decoration: const InputDecoration(
-                  labelText: '搜索事件', prefixIcon: Icon(Icons.search)),
+              decoration: InputDecoration(
+                  labelText: context.displayStrings.searchEvents,
+                  prefixIcon: const Icon(Icons.search)),
               onChanged: (value) => setState(() {
                 _keyword = value;
                 _reload();
@@ -42,11 +50,15 @@ class _CalendarTabState extends State<CalendarTab> {
             ),
             const SizedBox(height: 12),
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: '', label: Text('全部')),
-                ButtonSegment(value: '1', label: Text('低')),
-                ButtonSegment(value: '2', label: Text('中')),
-                ButtonSegment(value: '3', label: Text('高')),
+              segments: [
+                ButtonSegment(
+                    value: '', label: Text(context.displayStrings.all)),
+                ButtonSegment(
+                    value: '1', label: Text(context.displayStrings.low)),
+                ButtonSegment(
+                    value: '2', label: Text(context.displayStrings.medium)),
+                ButtonSegment(
+                    value: '3', label: Text(context.displayStrings.high)),
               ],
               selected: {_impact},
               onSelectionChanged: (value) => setState(() {
@@ -66,7 +78,9 @@ class _CalendarTabState extends State<CalendarTab> {
                       error: snapshot.error!, retry: () => setState(_reload));
                 }
                 final events = snapshot.data ?? const <CalendarEvent>[];
-                if (events.isEmpty) return const _EmptyCard(text: '暂无经济事件');
+                if (events.isEmpty) {
+                  return _EmptyCard(text: context.displayStrings.noEvents);
+                }
                 return Column(
                     children: events
                         .map((event) => _CalendarCard(
@@ -91,7 +105,7 @@ class _CalendarCard extends StatelessWidget {
         child: ListTile(
           title: Text(event.name),
           subtitle: Text(
-              '${DateTime.fromMillisecondsSinceEpoch(event.timestamp).toLocal()} · ${event.countryName ?? event.countryCode ?? '—'}'),
+              '${_timestamp(context, event.timestamp)} · ${event.countryName ?? event.countryCode ?? '—'}'),
           trailing: Text('★' * event.impact),
           onTap: () => showModalBottomSheet<void>(
             context: context,
@@ -117,7 +131,7 @@ class _CalendarDetail extends StatelessWidget {
           child: snapshot.connectionState == ConnectionState.waiting
               ? const Center(child: CircularProgressIndicator())
               : snapshot.hasError
-                  ? Text('加载失败：${snapshot.error}')
+                  ? Text(context.displayStrings.loadFailed(snapshot.error))
                   : ListView(
                       shrinkWrap: true,
                       children: [
@@ -125,10 +139,10 @@ class _CalendarDetail extends StatelessWidget {
                             style: Theme.of(context).textTheme.titleLarge),
                         const SizedBox(height: 12),
                         Text(
-                            '${snapshot.data?['description'] ?? event.description ?? '暂无说明'}'),
+                            '${snapshot.data?['description'] ?? event.description ?? context.displayStrings.noDescription}'),
                         const SizedBox(height: 12),
-                        Text(
-                            '历史数据：${(snapshot.data?['history'] as List?)?.length ?? 0} 条'),
+                        Text(context.displayStrings.historyCount(
+                            (snapshot.data?['history'] as List?)?.length ?? 0)),
                       ],
                     ),
         ),
@@ -162,19 +176,23 @@ class _NewsTabState extends State<NewsTab> {
           children: [
             Wrap(spacing: 8, children: [
               ChoiceChip(
-                  label: const Text('全部'),
+                  label: Text(context.displayStrings.all),
                   selected: _tier.isEmpty,
                   onSelected: (_) => setState(() {
                         _tier = '';
                         _page = 1;
                         _future = _load();
                       })),
-              for (final tier in ['official', 'wire', 'market'])
+              for (final tier in {
+                'official': context.displayStrings.officialNews,
+                'wire': context.displayStrings.wireNews,
+                'market': context.displayStrings.marketNews
+              }.entries)
                 ChoiceChip(
-                    label: Text(tier),
-                    selected: _tier == tier,
+                    label: Text(tier.value),
+                    selected: _tier == tier.key,
                     onSelected: (_) => setState(() {
-                          _tier = tier;
+                          _tier = tier.key;
                           _page = 1;
                           _future = _load();
                         })),
@@ -191,14 +209,16 @@ class _NewsTabState extends State<NewsTab> {
                 }
                 final page =
                     snapshot.data ?? const NewsPage(items: [], hasMore: false);
-                if (page.items.isEmpty) return const _EmptyCard(text: '暂无新闻');
+                if (page.items.isEmpty) {
+                  return _EmptyCard(text: context.displayStrings.noNews);
+                }
                 return Column(children: [
                   ...page.items.map((item) => Card(
                         margin: const EdgeInsets.only(bottom: 12),
                         child: ListTile(
                           title: Text(item.title),
                           subtitle: Text(
-                              '${item.author ?? item.sourceAdapter ?? '—'} · ${DateTime.fromMillisecondsSinceEpoch(item.publishedAt).toLocal()}'),
+                              '${item.author ?? item.sourceAdapter ?? '—'} · ${_timestamp(context, item.publishedAt)}'),
                           onTap: () => showModalBottomSheet<void>(
                               context: context,
                               isScrollControlled: true,
@@ -216,7 +236,7 @@ class _NewsTabState extends State<NewsTab> {
                                 });
                               }
                             : null,
-                        child: const Text('上一页')),
+                        child: Text(context.displayStrings.previousPage)),
                     Text('$_page'),
                     TextButton(
                         onPressed: page.hasMore
@@ -227,7 +247,7 @@ class _NewsTabState extends State<NewsTab> {
                                 });
                               }
                             : null,
-                        child: const Text('下一页')),
+                        child: Text(context.displayStrings.nextPage)),
                   ]),
                 ]);
               },
@@ -251,7 +271,7 @@ class _NewsDetail extends StatelessWidget {
           child: snapshot.connectionState == ConnectionState.waiting
               ? const Center(child: CircularProgressIndicator())
               : snapshot.hasError
-                  ? Text('加载失败：${snapshot.error}')
+                  ? Text(context.displayStrings.loadFailed(snapshot.error))
                   : ListView(shrinkWrap: true, children: [
                       Text(snapshot.data?.title ?? item.title,
                           style: Theme.of(context).textTheme.titleLarge),
@@ -259,7 +279,7 @@ class _NewsDetail extends StatelessWidget {
                       Text(snapshot.data?.content ??
                           item.content ??
                           item.summary ??
-                          '暂无正文')
+                          context.displayStrings.noContent)
                     ]),
         ),
       );
@@ -289,6 +309,7 @@ class _ErrorCard extends StatelessWidget {
           child: Column(children: [
             Text('$error'),
             const SizedBox(height: 8),
-            FilledButton(onPressed: retry, child: const Text('重试'))
+            FilledButton(
+                onPressed: retry, child: Text(context.displayStrings.retry))
           ])));
 }

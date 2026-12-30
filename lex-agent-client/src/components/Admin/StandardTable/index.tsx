@@ -24,7 +24,6 @@ import Button from '@/components/Base/Button'
 import DeleteConfirmModal from '@/components/Base/DeleteConfirmModal'
 import Empty from '@/components/Base/Empty'
 import SelectSuffixIcon from '@/components/Base/SelectSuffixIcon'
-import { useLang } from '@/context/languageProvider'
 
 import { IThemeMode, useTheme } from '@/context/themeProvider'
 import { formatNum, isTruthy } from '@/utils'
@@ -166,8 +165,6 @@ export default <T extends Record<string, any>, U extends ParamsType = ParamsType
   const [loading, setLoading] = useState(false)
   const formRef = useRef<ProFormInstance>()
   const [tableColumns, setTableColumns] = useState<ProColumns<T>[]>([])
-  const { lng } = useLang()
-  const isZh = lng === 'zh-TW'
   const actionRef = useRef<ActionType>(null)
   // 记录列表request请求结果
   const [requestResult, setRequestResult] = useState({} as { total: number; data: T[]; success: boolean })
@@ -256,7 +253,7 @@ export default <T extends Record<string, any>, U extends ParamsType = ParamsType
                   size="small"
                   style={{ paddingLeft: 10, height: 32, marginLeft: 10 }}
                 >
-                  {intl.formatMessage({ id: 'common.operate.Reset' })}
+                  {intl.formatMessage({ id: 'a.chongzhi' })}
                 </Button>
                 {showExportWhenData && showExportBtn && getExportBtn(searchConfig)}
               </div>
@@ -374,11 +371,6 @@ export default <T extends Record<string, any>, U extends ParamsType = ParamsType
         v.className = cn('!px-5', v.className) // 统一修改单元格间距
       }
 
-      // 多语言 统一修改单元格宽度
-      // if (!isZh) {
-      //   v.width = v.width ? Number(v.width) + 10 : v.width
-      // }
-
       if (v.valueType === 'select') {
         v.fieldProps = {
           showSearch: true,
@@ -412,7 +404,7 @@ export default <T extends Record<string, any>, U extends ParamsType = ParamsType
       }
     })
     setTableColumns(columns)
-  }, [columns.length])
+  }, [columns.length, intl.locale])
 
   // @ts-ignore
   const classNameWrapper = useEmotionCss(({ token }) => {
@@ -459,7 +451,9 @@ export default <T extends Record<string, any>, U extends ParamsType = ParamsType
       },
       '.ant-table-thead > tr > th': {
         paddingTop: '12px !important',
-        paddingBottom: '12px !important'
+        paddingBottom: '12px !important',
+        whiteSpace: 'normal',
+        overflowWrap: 'anywhere'
       },
       '.ant-table-footer': {
         background: 'transparent !important'

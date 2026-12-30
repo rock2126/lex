@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n/app_messages.dart';
 import '../../core/models/insight_models.dart';
 import '../../core/theme/app_theme.dart';
 import '../insights/insights_repository.dart';
@@ -31,13 +32,13 @@ class Strategies extends StatefulWidget {
 }
 
 class _StrategiesState extends State<Strategies> {
-  static const categories = {
-    'forex': '外汇',
-    'stocks': '股票',
-    'commodities': '商品',
-    'indices': '指数',
-    'crypto': '加密'
-  };
+  Map<String, String> get categories => {
+        'forex': context.displayStrings.forex,
+        'stocks': context.displayStrings.stocks,
+        'commodities': context.displayStrings.commodities,
+        'indices': context.displayStrings.indices,
+        'crypto': context.displayStrings.crypto
+      };
   String category = 'forex';
   late Future<List<Signal>> future =
       widget.insights.signals(category: category);
@@ -49,9 +50,9 @@ class _StrategiesState extends State<Strategies> {
   }
 
   String _direction(Signal s) => switch (s.direction.toLowerCase()) {
-        'bullish' => '看涨',
-        'bearish' => '看跌',
-        _ => '中性'
+        'bullish' => context.displayStrings.bullish,
+        'bearish' => context.displayStrings.bearish,
+        _ => context.displayStrings.neutral
       };
   Future<void> _detail(Signal s) async {
     String normalize(String key) =>
@@ -77,10 +78,10 @@ class _StrategiesState extends State<Strategies> {
                           style: Theme.of(ctx).textTheme.titleLarge),
                       const SizedBox(height: 16),
                       for (final e in {
-                        '周期': s.timeframe,
-                        '预期波动': s.expectedMove,
-                        '目标价': s.targetPrice,
-                        '枢轴价': s.pivotPrice
+                        context.displayStrings.timeframe: s.timeframe,
+                        context.displayStrings.expectedMove: s.expectedMove,
+                        context.displayStrings.targetPrice: s.targetPrice,
+                        context.displayStrings.pivotPrice: s.pivotPrice
                       }.entries)
                         Padding(
                             padding: const EdgeInsets.symmetric(vertical: 7),
@@ -101,9 +102,10 @@ class _StrategiesState extends State<Strategies> {
                       if (target != null)
                         FilledButton(
                             onPressed: () => Navigator.pop(ctx, true),
-                            child: Text('查看 ${target['symbol']} 图表'))
+                            child: Text(context.displayStrings
+                                .viewSymbolChart(target['symbol'])))
                       else
-                        Text('当前账户未匹配到该品种',
+                        Text(context.displayStrings.instrumentNotMatched,
                             style: TextStyle(color: context.muted))
                     ]))));
     if (mounted && go == true && target != null) {
@@ -151,14 +153,15 @@ class _StrategiesState extends State<Strategies> {
                   if (snapshot.hasError) {
                     return TextButton(
                         onPressed: _refresh,
-                        child: const Text('策略暂时无法加载，点击重试'));
+                        child:
+                            Text(context.displayStrings.strategiesUnavailable));
                   }
                   final items = snapshot.data ?? [];
                   if (items.isEmpty) {
-                    return const Center(
+                    return Center(
                         child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text('暂无该分类的交易策略')));
+                            padding: const EdgeInsets.all(24),
+                            child: Text(context.displayStrings.noStrategies)));
                   }
                   return Column(children: [
                     for (final s in items)
@@ -175,9 +178,10 @@ class _StrategiesState extends State<Strategies> {
                               trailing: Text(_direction(s),
                                   style: TextStyle(
                                       fontWeight: FontWeight.w600,
-                                      color: switch (_direction(s)) {
-                                        '看涨' => context.gain,
-                                        '看跌' => context.loss,
+                                      color: switch (
+                                          s.direction.toLowerCase()) {
+                                        'bullish' => context.gain,
+                                        'bearish' => context.loss,
                                         _ => context.muted
                                       }))))
                   ]);

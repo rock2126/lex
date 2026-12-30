@@ -1,33 +1,25 @@
-import Popup from '@/components/UI/Popup'
-import { LanuageTransformMap } from '@/constants/enum'
-import { useTheme } from '@/context/themeProvider'
-import { useI18n } from '@/pages/webapp/hooks/useI18n'
-import { LngList } from '@/pages/webapp/pages/UserCenter/Language'
 import { forwardRef, useImperativeHandle, useRef } from 'react'
 
-const PopupSelect = forwardRef(({}, ref: any) => {
-  const { theme } = useTheme()
-  const detailRef = useRef<any>(null)
+import Popup from '@/components/UI/Popup'
+import { useI18n } from '@/pages/webapp/hooks/useI18n'
+import { LngList } from '@/pages/webapp/pages/UserCenter/Language'
 
-  useImperativeHandle(ref, () => ({
-    show: () => {
-      detailRef.current?.show()
-    }
-  }))
+export type LanguagePopup = { show: () => void }
 
-  const i18n = useI18n()
-  const { t } = i18n
-  const currentList = Object.keys(LanuageTransformMap).map((item) => {
-    return {
-      title: i18n.t(`common.language.${item}`),
-      value: item
-    }
-  })
-
+const PopupSelect = forwardRef<LanguagePopup>(function PopupSelect(_, ref) {
+  const detailRef = useRef<{ show: () => void; close: () => void }>(null)
+  const { t } = useI18n()
+  useImperativeHandle(ref, () => ({ show: () => detailRef.current?.show() }))
   return (
-    <Popup height={300} ref={detailRef} showFooter title={t('app.pageTitle.Language')} renderFooter={<></>} destroyOnClose>
+    <Popup
+      contentStyle={{ paddingBottom: 0, overflowY: 'auto', maxHeight: 'calc(86dvh - 56px)' }}
+      height="min(370px, 86dvh)"
+      ref={detailRef}
+      title={t('app.pageTitle.Language')}
+      destroyOnClose
+    >
       <div className="px-[14px] pb-4">
-        <LngList list={currentList} />
+        <LngList onSelect={() => detailRef.current?.close()} />
       </div>
     </Popup>
   )

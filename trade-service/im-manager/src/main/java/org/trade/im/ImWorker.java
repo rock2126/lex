@@ -353,14 +353,18 @@ ORDER BY available_at,id LIMIT ? FOR UPDATE SKIP LOCKED
     @Scheduled(fixedDelay = 60000)
     public void cleanup() {
         long time = now();
+        db.update("DELETE FROM im_session_origin WHERE seen_at<? LIMIT 500",time - java.time.Duration.ofDays(30).toMillis());
         db.update("DELETE FROM im_guest WHERE expires_at<=?", time);
         db.update("DELETE FROM im_invite WHERE expires_at<=?", time);
         db.update("DELETE FROM im_quota WHERE minute_id<?", time / 60000 - 2);
+        String offline =
+                """
+                FROM im_session s WHERE s.state='HUMAN' AND s.agent_seen_at<?
+                AND NOT EXISTS (SELECT 1 FROM im_session_metadata md
+                    WHERE md.session_id=s.id AND md.snoozed_until>?)
+                """;
         for (var row :
-                db.queryForList(
-                        "SELECT tenant,id FROM im_session WHERE state='HUMAN' AND agent_seen_at<?"
-                                + " LIMIT 100",
-                        time - 900000)) {
+                db.queryForList("SELECT s.tenant,s.id " + offline + " LIMIT 100", time - 900000, time)) {
             tx.executeWithoutResult(
                     status -> {
                         Session s =
@@ -369,11 +373,11 @@ ORDER BY available_at,id LIMIT ? FOR UPDATE SKIP LOCKED
                                         row.get("id").toString(),
                                         true);
                         if (db.queryForObject(
-                                        "SELECT count(*) FROM im_session WHERE id=? AND"
-                                                + " state='HUMAN' AND agent_seen_at<?",
+                                        "SELECT count(*) " + offline + " AND s.id=?",
                                         Integer.class,
-                                        s.id(),
-                                        time - 900000)
+                                        time - 900000,
+                                        time,
+                                        s.id())
                                 > 0) sessions.change(s, "WAITING", null, "AGENT_OFFLINE", "system");
                     });
         }

@@ -4,7 +4,6 @@ import { useLang } from '@/context/languageProvider'
 export default function BannerComp() {
   const { isMobile, breakPoint } = useEnv()
   const { lng } = useLang()
-  const isZh = lng === 'zh-TW'
 
   // useLangChange(() => {
   //   queryBanner?.({ BannerType: 4 })

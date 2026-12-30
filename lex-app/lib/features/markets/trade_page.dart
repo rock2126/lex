@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../core/l10n/app_messages.dart';
 import '../../core/models/order_identity.dart';
 import '../../core/theme/app_theme.dart';
 import '../portfolio/portfolio_tab.dart';
@@ -71,12 +72,13 @@ class _TradePageState extends State<TradePage> {
       final conf = _instrument['symbolConf'];
       final step = OrderDraft.units('${conf?['tradeStep']}');
       final min = OrderDraft.units('${conf?['minTrade']}');
-      final next =
-          OrderDraft.units(_volume.text.trim()) + step * BigInt.from(direction);
+      final next = OrderDraft.units(_volume.text.trim(),
+              strings: context.displayStrings) +
+          step * BigInt.from(direction);
       if (next < min ||
           (conf?['maxTrade'] != null &&
               next > OrderDraft.units('${conf?['maxTrade']}'))) {
-        throw const FormatException('已达到该品种的交易手数限制');
+        throw FormatException(context.displayStrings.lotLimit);
       }
       final text = next.toString().padLeft(11, '0');
       final integer = text.substring(0, text.length - 10);
@@ -121,7 +123,7 @@ class _TradePageState extends State<TradePage> {
           kind: _kind,
           lots: _volume.text.trim(),
           entry: _entry.text.trim());
-      draft.validate(_quote);
+      draft.validate(_quote, strings: context.displayStrings);
       final payload = draft.payload;
       final cost = widget.repository.estimateMargin(payload);
       // The desktop order widget quotes one whole lot separately. Dividing
@@ -137,7 +139,7 @@ class _TradePageState extends State<TradePage> {
           !_canTrade) {
         return;
       }
-      draft.validate(_quote);
+      draft.validate(_quote, strings: context.displayStrings);
       setState(() {
         _estimatedAt = DateTime.now();
         _renewing = false;
@@ -238,12 +240,16 @@ class _TradePageState extends State<TradePage> {
 
   String? _validation() {
     final draft = _draft;
-    if (draft.lots.isEmpty) return '请输入交易手数';
-    if (_kind != EntryKind.market && draft.entry.isEmpty) return '请输入挂单价';
-    if (_useStop && draft.stop.isEmpty) return '请输入止损价';
-    if (_useTarget && draft.target.isEmpty) return '请输入止盈价';
+    if (draft.lots.isEmpty) return context.displayStrings.enterLots;
+    if (_kind != EntryKind.market && draft.entry.isEmpty) {
+      return context.displayStrings.enterEntry;
+    }
+    if (_useStop && draft.stop.isEmpty) return context.displayStrings.enterStop;
+    if (_useTarget && draft.target.isEmpty) {
+      return context.displayStrings.enterTarget;
+    }
     try {
-      draft.validate(_quote);
+      draft.validate(_quote, strings: context.displayStrings);
       return null;
     } on FormatException catch (e) {
       return e.message;
@@ -263,9 +269,9 @@ class _TradePageState extends State<TradePage> {
       final payload = draft.payload;
       final margin = await widget.repository.estimateMargin(payload);
       if (!mounted) return;
-      draft.validate(_quote);
+      draft.validate(_quote, strings: context.displayStrings);
       if (!_canTrade || !identical(draft.instrument, _instrument)) {
-        throw const FormatException('市场或账户状态已变化，请返回核对');
+        throw FormatException(context.displayStrings.marketChanged);
       }
       final reference = (draft.buy ? _quote!.ask : _quote!.bid)
           .toStringAsFixed(digitsOf(widget.symbol));
@@ -282,35 +288,49 @@ class _TradePageState extends State<TradePage> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('${widget.symbol['symbol']}  ·  ${draft.label}',
+                        Text(
+                            '${widget.symbol['symbol']}  ·  ${draft.title(context.displayStrings)}',
                             style: Theme.of(context).textTheme.titleLarge),
                         const SizedBox(height: 16),
                         for (final item in {
                           if (widget.repository.account != null)
-                            '账户类型': widget.repository.account!.label,
-                          '交易账户': widget.accountId.length > 4
+                            context.displayStrings.accountType: widget
+                                .repository.account!
+                                .title(context.displayStrings),
+                          context.displayStrings.tradingAccount: widget
+                                      .accountId.length >
+                                  4
                               ? '•••• ${widget.accountId.substring(widget.accountId.length - 4)}'
                               : widget.accountId,
-                          '手数': draft.lots,
-                          '参考价': reference,
-                          if (_kind != EntryKind.market) '挂单价': draft.entry,
-                          '止损': draft.stop.isEmpty ? '未设置' : draft.stop,
-                          '止盈': draft.target.isEmpty ? '未设置' : draft.target,
-                          '保证金模式': '全仓',
+                          context.displayStrings.lots: draft.lots,
+                          context.displayStrings.referencePrice: reference,
+                          if (_kind != EntryKind.market)
+                            context.displayStrings.entryPrice: draft.entry,
+                          context.displayStrings.stopLoss: draft.stop.isEmpty
+                              ? context.displayStrings.unset
+                              : draft.stop,
+                          context.displayStrings.takeProfit:
+                              draft.target.isEmpty
+                                  ? context.displayStrings.unset
+                                  : draft.target,
+                          context.displayStrings.marginMode:
+                              context.displayStrings.cross,
                           if (widget
                                   .repository.account?.metrics.value?.available
                               case final free?)
-                            '可用保证金':
+                            context.displayStrings.freeMargin:
                                 '$free ${widget.repository.account!.currency}',
-                          '预估保证金变化':
+                          context.displayStrings.marginChange:
                               '$margin ${widget.repository.account?.currency ?? ''}'
                                   .trim(),
                         }.entries)
                           Padding(
                               padding: const EdgeInsets.symmetric(vertical: 7),
                               child: Row(children: [
-                                Text(item.key,
-                                    style: TextStyle(color: context.muted)),
+                                Flexible(
+                                    child: Text(item.key,
+                                        style:
+                                            TextStyle(color: context.muted))),
                                 const SizedBox(width: 12),
                                 Expanded(
                                     child: Text(item.value,
@@ -318,7 +338,7 @@ class _TradePageState extends State<TradePage> {
                                         textAlign: TextAlign.right))
                               ])),
                         const Divider(),
-                        const Text('实际成交价和保证金可能变化。杠杆会放大亏损，止损可能滑点。'),
+                        Text(context.displayStrings.tradeRisk),
                         const SizedBox(height: 14),
                         StreamBuilder<int>(
                             stream: Stream.periodic(
@@ -339,7 +359,10 @@ class _TradePageState extends State<TradePage> {
                                           padding:
                                               const EdgeInsets.only(bottom: 8),
                                           child: Text(
-                                              '本次预览还剩 ${(remaining / 1000).ceil()} 秒',
+                                              context.displayStrings
+                                                  .previewSeconds(
+                                                      (remaining / 1000)
+                                                          .ceil()),
                                               style: TextStyle(
                                                   color: context.muted,
                                                   fontSize: 12),
@@ -355,21 +378,24 @@ class _TradePageState extends State<TradePage> {
                                         onPressed: () =>
                                             Navigator.pop(ctx, allowed),
                                         child: Text(allowed
-                                            ? '确认提交${draft.label}单'
-                                            : '预览已过期，返回刷新'))
+                                            ? context.displayStrings
+                                                .submitOrder(draft.title(
+                                                    context.displayStrings))
+                                            : context
+                                                .displayStrings.previewExpired))
                                   ]);
                             }),
                         TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('返回修改'))
+                            child: Text(context.displayStrings.editOrder))
                       ]))));
       if (!mounted || confirmed != true) return;
       if (!DateTime.now().isBefore(validUntil)) {
-        throw const FormatException('预览已过期，请重新核对报价和保证金');
+        throw FormatException(context.displayStrings.checkPreview);
       }
-      draft.validate(_quote);
+      draft.validate(_quote, strings: context.displayStrings);
       if (!_canTrade || !identical(draft.instrument, _instrument)) {
-        throw const FormatException('账户状态已变化，请重新核对');
+        throw FormatException(context.displayStrings.accountChanged);
       }
       sending = true;
       final result = await widget.repository.createMarketOrder(payload);
@@ -378,10 +404,16 @@ class _TradePageState extends State<TradePage> {
         throw StateError('unconfirmed');
       }
       final (msg, tab) = switch (result['status']) {
-        'FINISH' => ('订单已完成', PortfolioTab.positions),
-        'ENTRUST' => ('已提交委托', PortfolioTab.pending),
-        'FAIL' => ('订单失败', null),
-        'CANCEL' => ('订单已取消', PortfolioTab.cancelled),
+        'FINISH' => (
+            context.displayStrings.orderFilled,
+            PortfolioTab.positions
+          ),
+        'ENTRUST' => (context.displayStrings.orderPlaced, PortfolioTab.pending),
+        'FAIL' => (context.displayStrings.orderFailed, null),
+        'CANCEL' => (
+            context.displayStrings.orderCancelled,
+            PortfolioTab.cancelled
+          ),
         _ => throw StateError('unconfirmed')
       };
       unawaited(widget.repository.refreshAccount?.call());
@@ -391,17 +423,19 @@ class _TradePageState extends State<TradePage> {
           action: review == null || tab == null
               ? null
               : SnackBarAction(
-                  label: '查看${tab.label}', onPressed: () => review(tab))));
+                  label: context.displayStrings
+                      .viewTab(tab.title(context.displayStrings)),
+                  onPressed: () => review(tab))));
       Navigator.pop(context);
     } catch (error) {
       if (mounted) {
         setState(() {
           _unknown = sending;
           _error = sending
-              ? '提交结果未确认，请先到交易记录核对，避免重复下单。'
+              ? context.displayStrings.orderUnconfirmed
               : error is FormatException
                   ? error.message
-                  : '无法获取保证金预估，尚未提交订单。请稍后重试。';
+                  : context.displayStrings.estimateFailed;
         });
       }
     } finally {
@@ -418,7 +452,8 @@ class _TradePageState extends State<TradePage> {
     if (c == _volume) return _adjust(direction);
     final digits = digitsOf(_instrument);
     try {
-      final price = OrderDraft.units(c.text.trim(), decimals: digits) +
+      final price = OrderDraft.units(c.text.trim(),
+              decimals: digits, strings: context.displayStrings) +
           BigInt.from(direction);
       if (price <= BigInt.zero) return;
       final value = OrderDraft.priceText(price, digits);
@@ -444,8 +479,9 @@ class _TradePageState extends State<TradePage> {
                 suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
                   for (final d in [-1, 1])
                     IconButton(
-                        tooltip:
-                            '${d < 0 ? "减少" : "增加"}${c == _volume ? "手数" : label}',
+                        tooltip: context.displayStrings.adjust(
+                            c == _volume ? context.displayStrings.lots : label,
+                            d > 0),
                         onPressed: ready ? () => _step(c, d) : null,
                         icon: Icon(d < 0 ? Icons.remove : Icons.add))
                 ]),
@@ -468,17 +504,20 @@ class _TradePageState extends State<TradePage> {
         ? PortfolioTab.positions
         : PortfolioTab.pending;
     final reason = halted
-        ? (price.session.closed ? price.session.description : price.label)
+        ? (price.session.closed
+            ? price.session.description(context.displayStrings)
+            : price.title(context.displayStrings))
         : !_fresh
-            ? '报价已过期'
-            : _rules.restriction(_buy, _kind);
+            ? context.displayStrings.quoteExpired
+            : _rules.restriction(_buy, context.displayStrings, kind: _kind);
     return PopScope(
         canPop: !_busy,
         child: Scaffold(
             backgroundColor: context.panel,
             appBar: AppBar(
                 backgroundColor: context.panel,
-                title: Text('${widget.symbol['symbol']} · 订单')),
+                title: Text(context.displayStrings
+                    .orderTitle(widget.symbol['symbol']))),
             bottomNavigationBar: !_unknown || review == null
                 ? null
                 : SafeArea(
@@ -488,7 +527,8 @@ class _TradePageState extends State<TradePage> {
                           Navigator.pop(context);
                           review(check);
                         },
-                        child: Text('前往${check.label}核对'))),
+                        child: Text(context.displayStrings
+                            .checkTab(check.title(context.displayStrings))))),
             body: SafeArea(
                 child: AbsorbPointer(
                     absorbing: _busy || _unknown,
@@ -500,20 +540,27 @@ class _TradePageState extends State<TradePage> {
                             if (widget.repository.account != null)
                               Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
-                                  child: Text(widget.repository.account!.badge,
+                                  child: Text(
+                                      widget.repository.account!
+                                          .badge(context.displayStrings),
                                       style: const TextStyle(
                                           fontWeight: FontWeight.w600))),
                             if (!_canTrade)
                               Padding(
                                   padding: const EdgeInsets.only(bottom: 10),
-                                  child: Text(reason ?? '当前账户暂不可交易',
+                                  child: Text(
+                                      reason ??
+                                          context.displayStrings
+                                              .tradingUnavailable,
                                       style: TextStyle(color: context.loss))),
                             TwoWayPrice(
                                 quote: _quote,
                                 canBuy: _rules.allows(true),
                                 canSell: _rules.allows(false),
                                 last: price?.last,
-                                disabledLabel: halted ? price.label : null,
+                                disabledLabel: halted
+                                    ? price.title(context.displayStrings)
+                                    : null,
                                 digits: digitsOf(widget.symbol),
                                 side: _side,
                                 select: (side) => setState(() {
@@ -530,7 +577,8 @@ class _TradePageState extends State<TradePage> {
                                     ButtonSegment(
                                         enabled: _rules.allows(_buy, k),
                                         value: k,
-                                        label: Text(k.label))
+                                        label: Text(
+                                            k.title(context.displayStrings)))
                                 ],
                                 selected: {_kind},
                                 onSelectionChanged: (v) => setState(() {
@@ -539,16 +587,24 @@ class _TradePageState extends State<TradePage> {
                                       _error = null;
                                     })),
                             const SizedBox(height: 22),
-                            _field(_volume, '交易手数',
-                                helper:
-                                    '最小 ${conf?['minTrade'] ?? '—'}  ·  步长 ${conf?['tradeStep'] ?? '—'}  ·  最大 ${conf?['maxTrade'] ?? '—'}'),
+                            _field(_volume, context.displayStrings.volumeLots,
+                                helper: context.displayStrings.volumeHint(
+                                    conf?['minTrade'] ?? '—',
+                                    conf?['tradeStep'] ?? '—',
+                                    conf?['maxTrade'] ?? '—')),
                             if (_kind != EntryKind.market)
-                              _field(_entry, '挂单价',
-                                  helper:
-                                      '须${(_kind == EntryKind.limit) == (_side == "BUY") ? "低于" : "高于"}当前${_side == "BUY" ? "买入" : "卖出"}价'),
+                              _field(_entry, context.displayStrings.entryPrice,
+                                  helper: context.displayStrings.entryHint(
+                                      (_kind == EntryKind.limit) ==
+                                              (_side == "BUY")
+                                          ? context.displayStrings.below
+                                          : context.displayStrings.above,
+                                      _side == "BUY"
+                                          ? context.displayStrings.buy
+                                          : context.displayStrings.sell)),
                             SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('止盈'),
+                                title: Text(context.displayStrings.takeProfit),
                                 value: _useTarget,
                                 onChanged: !_rules.takeProfit && !_useTarget
                                     ? null
@@ -556,11 +612,12 @@ class _TradePageState extends State<TradePage> {
                                           _useTarget = v;
                                           if (!v) _target.clear();
                                         })),
-                            if (_useTarget) _field(_target, '止盈价'),
+                            if (_useTarget)
+                              _field(_target, context.displayStrings.takePrice),
                             const Divider(),
                             SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('止损'),
+                                title: Text(context.displayStrings.stopLoss),
                                 value: _useStop,
                                 onChanged: !_rules.stopLoss && !_useStop
                                     ? null
@@ -568,7 +625,8 @@ class _TradePageState extends State<TradePage> {
                                           _useStop = v;
                                           if (!v) _stop.clear();
                                         })),
-                            if (_useStop) _field(_stop, '止损价'),
+                            if (_useStop)
+                              _field(_stop, context.displayStrings.stopPrice),
                             const SizedBox(height: 10),
                             if (widget.repository.account case final account?)
                               ValueListenableBuilder<AccountMetrics?>(
@@ -584,38 +642,55 @@ class _TradePageState extends State<TradePage> {
                                         : AccountMetrics.capacity(
                                             available, _perLot, account.digits);
                                     return Column(children: [
-                                      for (final entry in {
-                                        '可用保证金': available,
-                                        '预估保证金': estimate,
-                                        '可开（估算）': max
-                                      }.entries)
+                                      for (final (label, value, unit) in [
+                                        (
+                                          context.displayStrings.freeMargin,
+                                          available,
+                                          account.currency
+                                        ),
+                                        (
+                                          context
+                                              .displayStrings.estimatedMargin,
+                                          estimate,
+                                          account.currency
+                                        ),
+                                        (
+                                          context
+                                              .displayStrings.estimatedCapacity,
+                                          max,
+                                          context.displayStrings.lotUnit(max)
+                                        )
+                                      ])
                                         Padding(
                                             padding: const EdgeInsets.symmetric(
                                                 vertical: 4),
                                             child: Row(children: [
-                                              Text(entry.key,
-                                                  style: TextStyle(
-                                                      color: context.muted)),
+                                              Flexible(
+                                                  child: Text(label,
+                                                      style: TextStyle(
+                                                          color:
+                                                              context.muted))),
                                               const SizedBox(width: 12),
                                               Expanded(
                                                   child: Text(
-                                                      entry.value == null
+                                                      value == null
                                                           ? '—'
-                                                          : '${entry.value} ${entry.key.startsWith('可开') ? '手' : account.currency}',
+                                                          : '$value $unit',
                                                       textAlign: TextAlign.end,
                                                       style: prices))
                                             ])),
                                       Align(
                                           alignment: Alignment.centerLeft,
                                           child: Text(
-                                              '全仓 · 可开按 1 手保证金估算，仍受交易规格限制',
+                                              context
+                                                  .displayStrings.capacityNote,
                                               style: TextStyle(
                                                   color: context.muted,
                                                   fontSize: 11)))
                                     ]);
                                   })
                             else
-                              Text('全仓保证金 · 预览时将查询保证金变化',
+                              Text(context.displayStrings.crossMarginNote,
                                   style: TextStyle(color: context.muted)),
                           ])),
                       Padding(
@@ -641,8 +716,12 @@ class _TradePageState extends State<TradePage> {
                                       ? null
                                       : _review,
                                   child: Text(_busy
-                                      ? '处理中…'
-                                      : '预览${_kind.label}${_side == 'BUY' ? '买入' : '卖出'}单'))
+                                      ? context.displayStrings.processing
+                                      : context.displayStrings.previewOrder(
+                                          _kind.title(context.displayStrings),
+                                          _side == 'BUY'
+                                              ? context.displayStrings.buy
+                                              : context.displayStrings.sell)))
                           ]))
                     ])))));
   }

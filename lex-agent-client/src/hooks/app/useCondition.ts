@@ -1,46 +1,22 @@
+import Big from 'big.js'
+
 import { SOURCE_CURRENCY } from '@/constants'
 import { stores } from '@/context/mobxProvider'
 import { useI18n } from '@/pages/webapp/hooks/useI18n'
-import { useMemo } from 'react'
 
 export const useCondition = () => {
   const i18n = useI18n()
 
-  const data = stores.agent.agentCountData
-
-  // 升級条件
-  const conditions = useMemo(() => {
-    return [
-      {
-        value: data.levelConfigCountVO?.achievedTradeVolume,
-        max: data.levelConfigCountVO?.tradeVolume,
-        unit: i18n.t('mt.shou2'),
-        label: i18n.t('a.jiaoyiliang'),
-        done: (data.levelConfigCountVO?.achievedTradeVolume ?? -1) >= (data.levelConfigCountVO?.tradeVolume ?? 0)
-      },
-      {
-        value: data.levelConfigCountVO?.achievedUserCount,
-        max: data.levelConfigCountVO?.userCount,
-        unit: i18n.t('a.ge'),
-        label: i18n.t('a.jiaoyirenshu'),
-        done: (data.levelConfigCountVO?.achievedUserCount ?? -1) >= (data.levelConfigCountVO?.userCount ?? 0)
-      },
-      {
-        value: data.levelConfigCountVO?.achievedNetDeposit,
-        max: data.levelConfigCountVO?.netDeposit,
-        unit: SOURCE_CURRENCY,
-        label: i18n.t('a.jinrujin'),
-        done: (data.levelConfigCountVO?.achievedNetDeposit ?? -1) >= (data.levelConfigCountVO?.netDeposit ?? 0)
-      },
-      {
-        value: data.levelConfigCountVO?.achievedNetValue,
-        max: data.levelConfigCountVO?.netValue,
-        unit: SOURCE_CURRENCY,
-        label: i18n.t('a.jingzhi'),
-        done: (data.levelConfigCountVO?.achievedNetValue ?? -1) >= (data.levelConfigCountVO?.netValue ?? 0)
-      }
-    ]
-  }, [data, i18n])
-
+  const progress = stores.agent.agentCountData.levelConfigCountVO
+  function metric(value: number | undefined, max: number | undefined, unit: string, label: string) {
+    const done = value !== undefined && value !== null && max !== undefined && max !== null && new Big(value).gte(max)
+    return { value, max, unit, label, done }
+  }
+  const conditions = [
+    metric(progress?.achievedTradeVolume, progress?.tradeVolume, i18n.t('mt.shou2'), i18n.t('a.jiaoyiliang')),
+    metric(progress?.achievedUserCount, progress?.userCount, i18n.t('a.ge'), i18n.t('a.jiaoyirenshu')),
+    metric(progress?.achievedNetDeposit, progress?.netDeposit, SOURCE_CURRENCY, i18n.t('a.jinrujin')),
+    metric(progress?.achievedNetValue, progress?.netValue, SOURCE_CURRENCY, i18n.t('a.jingzhi'))
+  ]
   return { conditions }
 }

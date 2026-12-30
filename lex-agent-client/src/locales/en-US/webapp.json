@@ -22,7 +22,7 @@
       "Transfer": "Transfer",
       "Transfer Records": "Transfer Records",
       "Message": "Message",
-      "Kyc Authorized": "Kyc Authorized"
+      "Kyc Authorized": "Identity verification"
     },
     "account": {
       "Account": "Account",
@@ -51,7 +51,8 @@
     "Green": "Green",
     "Red": "Red",
     "language": {
-      "zh-TW": "繁体中文",
+      "zh-CN": "简体中文",
+      "zh-TW": "繁體中文",
       "en-US": "English",
       "vi-VN": "Tiếng Việt"
     },
@@ -153,13 +154,15 @@
         "STOP_LOSS_LIMIT_BUY_ORDER": "Stop Loss Limit Buy Order",
         "STOP_LOSS_LIMIT_SELL_ORDER": "Stop Loss Limit Sell Order",
         "STOP_LOSS_MARKET_BUY_ORDER": "STOP LOSS Market Buy order",
-        "STOP_LOSS_MARKET_SELL_ORDER": "Stop Loss Market Sell order"
+        "STOP_LOSS_MARKET_SELL_ORDER": "Stop Loss Market Sell order",
+        "MARKET_PRICE": "Market"
       },
       "OrderStatus": {
         "CANCEL": "Cancelled",
         "ENTRUST": "Pending",
         "FAIL": "Failed",
-        "FINISH": "Completed"
+        "FINISH": "Completed",
+        "CANCELLED": "Cancelled"
       },
       "OrderInOut": {
         "IN": "Open Position",
@@ -197,7 +200,6 @@
     }
   },
   "components": {
-    "============== Components Related Start ==============": "",
     "select": {
       "Placeholder": "Please Select",
       "PlacehodlerSim": "Select"
@@ -209,8 +211,7 @@
       "Name": "Popup",
       "OrderSuccess": "Pending order placed successfully",
       "OpenPositionSuccess": "Position Opened Successfully"
-    },
-    "============== Components Related End ==============": ""
+    }
   },
   "msg": {
     "Loading": "Loading...",
@@ -241,7 +242,6 @@
     }
   },
   "pages": {
-    "============== Login Related Start ==============": "",
     "login": {
       "Login": "Login",
       "Login Now": "Login Now",
@@ -262,7 +262,6 @@
       "Password number": "Password must include numbers",
       "Password symbol": "Password must include special characters",
       "Remember me": "Remember username and password",
-      "=========================": "============== TODO: new at 20241209 ==============",
       "Register new account": "Register new account",
       "Residence Country": "Residence Country/Region",
       "Residence": "Region",
@@ -304,20 +303,15 @@
       "Verification code is required": "Verification code cannot be empty",
       "Verification code is not number": "Verification code must be a number",
       "To Login": "Login Now",
-      "Register success": "Register Success"
+      "Register success": "Register Success",
+      "Registering": "Registering"
     },
-    "============== Login Related End ==============": "",
-
-    "============== Market Related Start ==============": "",
     "quote": {
       "History Search": "History Search",
       "Symbol List": "Symbol List",
       "Favorite Success": "Favorite Success",
       "Favorite Cancel Success": "Favorite Cancel Success"
     },
-    "============== Market Related End ==============": "",
-
-    "============== Trading Related Start ==============": "",
     "trade": {
       "Close Position Success": "Close Position Successfully",
       "Open Position Success": "Position Opened Successfully",
@@ -420,9 +414,6 @@
       "Balance Not Enough": "Insufficient account balance",
       "Input Margin": "Please enter margin"
     },
-    "============== Trading Related End ==============": "",
-
-    "============== Position Related Start ==============": "",
     "position": {
       "Transfer2": "Transfer",
       "Balance": "Balance",
@@ -531,10 +522,6 @@
       "Please Select Start Date": "Please Select Start Date",
       "Please Select End Date": "Please Select End Date"
     },
-    "============== Position Related End ==============": "",
-
-    "============== User Center Start ==============": "",
-
     "userCenter": {
       "Quick Trading": "Quick Trading",
       "Order Confirmation": "Order Confirmation",
@@ -545,7 +532,6 @@
       "Clear Cache": "Clear Cache",
       "Trading Preferences": "Trading",
       "System Settings": "Settings",
-      "============== 完善賬戶資料 开始 ==============": "TODO: new at 20241210",
       "weirenzheng": "Unverified",
       "yirenzheng": "Verified",
       "qingwanshanziliao": "Hello! Update your info to deposit.",
@@ -607,11 +593,10 @@
       "qingshangchuanzhengjian": "Please upload document photos",
       "clickUploadIDCard": "Click to upload document photos",
       "shenhezhong": "Pending",
-      "kycrenzhengyiwancheng": "KYC verification completed",
+      "kycrenzhengyiwancheng": "Identity verified",
       "shenfenrenzhengshenhezhongnaixindengdai": "Your identity verification has been submitted. Please wait for the results.",
       "fangxinguanbi": "You can rest assured that the page can be closed.",
       "shenhebutongguo": "Verification failed",
-      "============== 完善賬戶資料 结束 ==============": "",
       "Certified information": "Certified Information",
       "wurenzhengxinxi": "No certification information",
       "qianwangrenzheng": "Go to verify",
@@ -629,16 +614,9 @@
       "yigaojirenzheng": "Advanced Verification (Support Deposit/Withdrawal)",
       "yichujirenzheng": "You have completed basic verification, you can choose to deposit or continue advanced verification (open withdrawal permission)"
     },
-
-    "============== User Center End ==============": "",
-
-    "============== 消息相关 开始 ==============": "",
     "Message": {
-      "Deposit Now": "Deposit Now"
+      "Deposit Now": "Deposit now"
     },
-    "============== 消息相关 结束 ==============": "",
-
-    "============== Account Related Start ==============": "",
     "account": {
       "Select Account": "Select Account",
       "No Account? Let's create one!": "No account? Let's create one!",
@@ -666,10 +644,8 @@
       "Current Position Floating Profit and Loss": "Current Position Floating Profit and Loss",
       "Funds Available for New Positions": "Funds Available for New Positions",
       "Funds to Maintain Current Positions": "Funds to Maintain Current Positions"
-    },
-    "============== Account Related End ==============": ""
+    }
   },
-  "============== 20241030 ==============": "",
   "TabScreen": {
     "Create Account": "Create Account"
   },
@@ -690,5 +666,17 @@
   "Common": {
     "From": "From",
     "To": "To"
+  },
+  "Message": {
+    "Deposit Now": "Deposit now"
+  },
+  "addScreen": {
+    "headerTitle": "Add to Home Screen",
+    "install": "Install",
+    "iphoneChromeTips1": "Click the share button in the upper right corner.",
+    "iphoneChromeTips2": "Scroll and click Add to Home Screen in the pop-up menu",
+    "iphoneSafariTips1": "Click the share button in the middle of the bottom of the screen.",
+    "androidChromeTips1": "Click the More button in the upper right corner of the browser",
+    "androidChromeTips2": "Find Add to Home Screen in the options"
   }
 }

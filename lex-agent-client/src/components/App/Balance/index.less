@@ -1,0 +1,85 @@
+.agent-wallet-surface {
+  --wallet-border: var(--agent-border);
+  box-sizing: border-box;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 24px;
+  border: 1px solid var(--wallet-border);
+  border-radius: 20px;
+  color: var(--color-text-primary);
+  background: radial-gradient(ellipse 95% 105% at 100% 0, rgba(65, 126, 248, 0.13), transparent), var(--agent-surface);
+  .agent-wallet-caption,
+  .agent-wallet-destination {
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .agent-wallet-total {
+    display: block;
+    font-size: clamp(25px, 6.8vw, 38px);
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+  }
+  .agent-wallet-destination {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 9px;
+    > button {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      text-align: start;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--color-text-primary);
+      font-weight: 600;
+      font-size: inherit;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+      &:not(:disabled) {
+        cursor: pointer;
+      }
+      svg {
+        flex: none;
+      }
+    }
+  }
+  .ant-btn.agent-wallet-action {
+    width: 100%;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    flex: none;
+    &:disabled {
+      background: var(--agent-surface-subtle);
+      color: var(--color-text-secondary);
+      border-color: var(--wallet-border);
+    }
+    &:not(:disabled) {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    &:not(:disabled):hover {
+      background: #1d4ed8;
+    }
+  }
+}
+@media (max-width: 1024px) {
+  .agent-wallet-surface {
+    height: auto;
+    padding: 20px;
+    border-radius: 16px;
+  }
+}

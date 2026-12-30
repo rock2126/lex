@@ -1,12 +1,15 @@
 import { gray, red, yellow } from '@/pages/webapp/theme/colors'
 import { getIntl, getLocale as getMaxLocale } from '@umijs/max'
 
+import { agentLanguages, type AgentLanguage, preferredLanguage } from '@/utils/agentLocale'
+
 export enum Language {
   'en-US' = 'en-US', // 英语
-  'zh-TW' = 'zh-TW', // 台湾繁体
+  'zh-CN' = 'zh-CN',
+  'zh-TW' = 'zh-TW',
   'vi-VN' = 'vi-VN' // 越南语
 }
-export const LanguageMap: Record<string, any> = {
+export const LanguageMap: Record<AgentLanguage, { key: AgentLanguage; label: string; icon: string }> = {
   'en-US': {
     key: 'en-US',
     label: 'English',
@@ -17,37 +20,40 @@ export const LanguageMap: Record<string, any> = {
     label: 'Tiếng Việt',
     icon: '🇻🇳'
   },
+  'zh-CN': { key: 'zh-CN', label: '简体中文', icon: '🇨🇳' },
   'zh-TW': {
     key: 'zh-TW',
-    label: '繁体中文',
-    icon: '🇨🇳'
+    label: '繁體中文',
+    icon: '🌐'
   }
 }
 
-// export type ILanguage = 'en-US' | 'zh-TW' | 'vi-VN'
-export type ILanguage = 'en-US' | 'zh-TW'
+export type ILanguage = AgentLanguage
 
-export const SUPPORTED_LANGUAGES = ['zh-TW', 'en-US']
+export const SUPPORTED_LANGUAGES: ILanguage[] = [...agentLanguages]
 
 // 传给后台的值，转化一下
 export const LanuageTransformMap: Record<ILanguage, string> = {
+  'zh-CN': 'zh-CN',
   'zh-TW': 'zh-TW',
-  'en-US': 'en-US'
-  // 'vi-VN': 'vi-VN'
+  'en-US': 'en-US',
+  'vi-VN': 'vi-VN'
 }
 
 // 获取k线对应的语言
 export const getTradingViewLng = () => {
   const langMap = {
+    'zh-CN': 'zh',
     'zh-TW': 'zh_TW', // 中文繁体
-    'en-US': 'en' // 英文
-    // 'vi-VN': 'vi' // 越南语
+    'en-US': 'en', // 英文
+    'vi-VN': 'vi' // 越南语
   }
 
   return langMap[getMaxLocale() as ILanguage] || 'en'
 }
 
-export const getLocaleForBackend = () => LanuageTransformMap[getMaxLocale() as ILanguage]
+export const getLocaleForBackend = () =>
+  LanuageTransformMap[preferredLanguage(window.location.pathname, getMaxLocale(), navigator.language)]
 
 // 转换星期文本
 export type IWeekDay = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'

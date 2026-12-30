@@ -1,16 +1,15 @@
+import { FormattedMessage } from '@umijs/max'
 import { Button, Result } from 'antd'
 import React from 'react'
 
-import { useEnv } from '@/context/envProvider'
 import { push } from '@/utils/navigator'
 
 const NoFoundPage: React.FC = () => {
-  const { isPc } = useEnv()
   return (
     <Result
       status="404"
       title="404"
-      subTitle="Sorry, the page you visited does not exist."
+      subTitle={<FormattedMessage id="agencyDesktop.notFound" />}
       extra={
         <Button
           type="primary"
@@ -28,7 +27,7 @@ const NoFoundPage: React.FC = () => {
             }
           }}
         >
-          Back Home
+          <FormattedMessage id="agencyDesktop.backHome" />
         </Button>
       }
     />

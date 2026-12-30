@@ -109,7 +109,7 @@ export default {
   'common.CanRelease': '鬆開',
   'common.Refreshing': '加載中...',
   'common.Complete': '完成',
-  'common.unset': '未設置',
+  'common.unset': '未設定',
   'common.shoujihao': '手機號',
   'common.bangding': '綁定',
   'common.zhanbu': '暫不',

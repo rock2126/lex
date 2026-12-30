@@ -79,6 +79,7 @@ export const Question = () => {
 }
 
 export const Concat = () => {
+  const intl = useIntl()
   const { isMobileOrIpad } = useEnv()
   const concatDom = (
     <div
@@ -91,7 +92,7 @@ export const Concat = () => {
         goKefu()
       }}
     >
-      <img src="/img/icons/message2.png" className="w-[20px] h-[20px]" />
+      <img alt={intl.formatMessage({ id: 'common.kefu' })} src="/img/icons/message2.png" className="w-[20px] h-[20px]" />
     </div>
   )
   if (isMobileOrIpad) {
@@ -116,8 +117,7 @@ export const HeaderRightContent = observer(({ isAdmin = true, isTrade, theme = '
   const { theme: appTheme, toggleTheme } = useTheme()
   const intl = useIntl()
   const isDark = appTheme.isDark
-  const zh = intl.locale.startsWith('zh')
-  const themeTooltip = isDark ? (zh ? '切换浅色模式' : 'Switch to light mode') : zh ? '切换深色模式' : 'Switch to dark mode'
+  const themeTooltip = intl.formatMessage({ id: isDark ? 'agency.switchToLight' : 'agency.switchToDark' })
 
   return (
     <div className="agent-header-actions">
@@ -133,7 +133,14 @@ export const HeaderRightContent = observer(({ isAdmin = true, isTrade, theme = '
       </Tooltip>
       <SwitchLanguage isAdmin={isAdmin} theme={theme} isTrade={isTrade} />
       <Tooltip title={<FormattedMessage id="mt.zaixiankefu" />} placement="bottom">
-        <Button type="text" shape="circle" className="agent-header-icon-btn" icon={<CustomerServiceOutlined />} onClick={goKefu} />
+        <Button
+          type="text"
+          shape="circle"
+          className="agent-header-icon-btn"
+          icon={<CustomerServiceOutlined />}
+          aria-label={intl.formatMessage({ id: 'mt.zaixiankefu' })}
+          onClick={goKefu}
+        />
       </Tooltip>
       <AccountDropdown theme={theme} />
     </div>

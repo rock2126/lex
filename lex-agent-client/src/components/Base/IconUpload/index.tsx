@@ -304,7 +304,7 @@ export default forwardRef(
                   <FormattedMessage id="common.yulan" />
                 </span>
                 <span className="text-xs text-white pl-3" onClick={handleDelete}>
-                  <FormattedMessage id="common.shanchu" />
+                  <FormattedMessage id="common.delete" />
                 </span>
               </div>
             )}

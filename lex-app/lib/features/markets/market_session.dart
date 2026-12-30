@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:timezone/data/latest.dart' as zones;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../core/l10n/app_messages.dart';
+
 const _week = [
   'MONDAY',
   'TUESDAY',
@@ -20,9 +22,11 @@ String clockText(DateTime time, {bool seconds = false}) {
   return '${pad(time.hour)}:${pad(time.minute)}${seconds ? ':${pad(time.second)}' : ''}';
 }
 
-String localStamp(DateTime utc, {bool seconds = false}) {
+String localStamp(DateTime utc,
+    {bool seconds = false, DisplayStrings strings = defaultStrings}) {
   final time = utc.toLocal();
-  return '${time.month}月${time.day}日 ${clockText(time, seconds: seconds)}';
+  return strings.localDateTime(
+      time.month, time.day, clockText(time, seconds: seconds));
 }
 
 enum SessionState { open, closed, holiday, unknown }
@@ -34,14 +38,17 @@ class SessionStatus {
   bool get closed =>
       state == SessionState.closed || state == SessionState.holiday;
   bool get canTrade => state == SessionState.open;
-  String get label => switch (state) {
-        SessionState.closed => '休市',
-        SessionState.holiday => '假期休市',
-        SessionState.open => '交易时段',
-        SessionState.unknown => '时段待确认',
+  String get label => title(defaultStrings);
+  String title(DisplayStrings strings) => switch (state) {
+        SessionState.closed => strings.marketClosed,
+        SessionState.holiday => strings.holiday,
+        SessionState.open => strings.marketOpen,
+        SessionState.unknown => strings.sessionUnknown,
       };
-  String get description =>
-      nextOpen == null ? label : '$label · 预计 ${localStamp(nextOpen!)} 开市（本地）';
+  String description(DisplayStrings strings) => nextOpen == null
+      ? title(strings)
+      : strings.nextSession(
+          title(strings), localStamp(nextOpen!, strings: strings));
 }
 
 class HolidayWindow {

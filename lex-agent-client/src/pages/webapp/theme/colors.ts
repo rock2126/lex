@@ -219,17 +219,17 @@ export const lightThemeVarsMobile = {
 
 export const darkThemeVarsMobile = {
   // 移动端覆盖pc的主题变量
-  '--color-text-secondary': gray[600], // 文字-描述文本
-  '--color-text-weak': gray[500], // 文字-次描述文本
-  '--color-text-muted': gray[110], // 文字-次次描述文本
+  '--color-text-secondary': '#cbd5e1', // 文字-描述文本
+  '--color-text-weak': '#a3b5cf', // 文字-次描述文本
+  '--color-text-muted': '#8ca1ba', // 文字-次次描述文本
 
   // 边框
   /** 通用边框颜色-深*/
-  '--border-primary-color': gray[100],
+  '--border-primary-color': '#324760',
   /** 通用边框颜色-浅*/
-  '--border-weak-color': gray[70],
+  '--border-weak-color': '#26354a',
   /** 激活边框颜色 */
-  '--border-active-color': gray[900],
+  '--border-active-color': '#82b1ff',
 
   // 默认颜色
   '--color-gray': gray.DEFAULT, // 默认全局黑
@@ -247,18 +247,18 @@ export const darkThemeVarsMobile = {
 export const mobileCssVars = `
   :root[data-mode=h5-light] {
     ${setRootVars(lightThemeVarsMobile, true)};
-    --rsbs-backdrop-bg: rgba(0, 0, 0, 0.6) !important
+    --rsbs-backdrop-bg: rgba(0, 0, 0, 0.6) !important;
     --rsbs-bg: #fff;
     --rsbs-handle-bg: #ddd;
     --rsbs-max-w: auto;
     --rsbs-ml: env(safe-area-inset-left);
     --rsbs-mr: env(safe-area-inset-right);
   }
-  :root[class=h5-dark] {
-    ${setRootVars(darkThemeVarsMobile, true)}
-    --rsbs-backdrop-bg: rgba(0, 0, 0, 0.6) !important
-    --rsbs-bg: #fff;
-    --rsbs-handle-bg: #ddd;
+  :root[data-mode=h5-dark] {
+    ${setRootVars(darkThemeVarsMobile, true)};
+    --rsbs-backdrop-bg: rgba(0, 0, 0, 0.6) !important;
+    --rsbs-bg: #111e30;
+    --rsbs-handle-bg: #40526c;
     --rsbs-max-w: auto;
     --rsbs-ml: env(safe-area-inset-left);
     --rsbs-mr: env(safe-area-inset-right);

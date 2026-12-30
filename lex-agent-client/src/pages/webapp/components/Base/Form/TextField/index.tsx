@@ -172,18 +172,19 @@ export const TextField = forwardRef((props: TextFieldProps, ref: Ref<InputRef | 
   })
 
   return (
-    <View className={cn('mb-[22px]', containerClassName)} style={{ height, ...$containerStyleOverride }}>
+    <View className={cn(!label && 'mb-[22px]', containerClassName)} style={{ minHeight: height, ...$containerStyleOverride }}>
       {!!label && (
         <View className={cn('flex flex-row items-center justify-between')}>
-          <View className={cn('mb-1 w-full')}>{label}</View>
+          <View className={cn('mb-1 min-w-0 break-words')}>{label}</View>
           {!!RightLabel && <RightLabel />}
         </View>
       )}
 
       <View
-        className={cn('flex flex-row items-center overflow-hidden h-full w-full border rounded-[8px]')}
+        className={cn('flex flex-row items-center overflow-hidden w-full border rounded-[8px]')}
         style={mergeCss(
           {
+            height,
             borderColor: isFocus ? theme.colors.Input.activeBorderColor : theme.colors.Input.borderColor,
             backgroundColor: theme.colors.Input.bgColor
           },
@@ -212,6 +213,7 @@ export const TextField = forwardRef((props: TextFieldProps, ref: Ref<InputRef | 
         <Input
           ref={input}
           placeholder={placeholder}
+          aria-label={typeof label === 'string' ? label : placeholder}
           onFocus={(e) => {
             setFocus(true)
             onFocus?.(e)
@@ -230,7 +232,7 @@ export const TextField = forwardRef((props: TextFieldProps, ref: Ref<InputRef | 
           {...TextInputProps}
           readOnly={readOnly}
           onChange={handleChange}
-          className={cn('flex-1 text-sm px-3 flex align-middle', innerInputClassName, $inputClassName)}
+          className={cn('min-w-0 flex-1 text-sm px-3 flex align-middle', innerInputClassName, $inputClassName)}
           style={{
             '--text-align': textAlign, // 输入框文字对齐方式
             '--placeholder-color': theme.colors.Input.placeholderTextColor,

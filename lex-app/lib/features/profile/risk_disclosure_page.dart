@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
+
 class RiskDisclosurePage extends StatefulWidget {
   const RiskDisclosurePage({super.key});
 
@@ -9,21 +11,20 @@ class RiskDisclosurePage extends StatefulWidget {
 
 class _RiskDisclosurePageState extends State<RiskDisclosurePage> {
   final _answers = <int, int>{};
-  final _questions = const [
-    '我了解 CFD 杠杆会放大盈利和亏损。',
-    '我能承受保证金不足导致的强制平仓。',
-    '我会在下单前核对交易规则、费用和风险。'
-  ];
+  List<String> get _questions => [
+        context.displayStrings.leverageRisk,
+        context.displayStrings.liquidationRisk,
+        context.displayStrings.checkRules
+      ];
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('风险披露与适当性评估')),
+        appBar: AppBar(title: Text(context.displayStrings.suitability)),
         body: ListView(padding: const EdgeInsets.all(24), children: [
-          const Card(
+          Card(
               child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                      'CFD 属于高风险杠杆产品，可能损失全部保证金。市场快速波动时，止损可能无法按指定价格成交。请确认你已阅读产品说明、费用、投诉流程和适用地区的风险披露。'))),
+                  padding: const EdgeInsets.all(16),
+                  child: Text(context.displayStrings.riskDetails))),
           const SizedBox(height: 16),
           ..._questions.asMap().entries.map((entry) => Card(
               child: RadioGroup<int>(
@@ -39,8 +40,10 @@ class _RiskDisclosurePageState extends State<RiskDisclosurePage> {
                         Padding(
                             padding: const EdgeInsets.all(16),
                             child: Text(entry.value)),
-                        const RadioListTile<int>(value: 1, title: Text('是')),
-                        const RadioListTile<int>(value: 0, title: Text('否')),
+                        RadioListTile<int>(
+                            value: 1, title: Text(context.displayStrings.yes)),
+                        RadioListTile<int>(
+                            value: 0, title: Text(context.displayStrings.no)),
                       ])))),
           const SizedBox(height: 16),
           FilledButton(
@@ -48,7 +51,7 @@ class _RiskDisclosurePageState extends State<RiskDisclosurePage> {
                       _answers.values.every((value) => value == 1)
                   ? () => Navigator.pop(context, true)
                   : null,
-              child: const Text('确认并继续')),
+              child: Text(context.displayStrings.confirmContinue)),
         ]),
       );
 }

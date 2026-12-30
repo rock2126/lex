@@ -1,3 +1,4 @@
+import './index.less'
 import { ProCardProps } from '@ant-design/pro-card/es/ProCard'
 import { ProCard } from '@ant-design/pro-components'
 import { isValidElement } from 'react'
@@ -44,7 +45,7 @@ export default function StatisticCard({
   items = [],
   needFormatValue = false
 }: IProps) {
-  const { isMobile, isMobileOrIpad } = useEnv()
+  const { isMobile } = useEnv()
   const { lng } = useLang()
   const proCardStyle = {} as React.CSSProperties
   if (showCardBg) {
@@ -52,7 +53,7 @@ export default function StatisticCard({
   }
   const labelFontSize = isMobile ? 12 : 14
   const valueFontSize = isMobile ? 18 : 20
-  const lineHeight = lng === 'zh-TW' ? '20px' : '15px'
+  const lineHeight = lng.startsWith('zh') ? '20px' : '15px'
   const renderItem = (item: Item) => {
     return (
       <>
@@ -102,7 +103,7 @@ export default function StatisticCard({
             direction={item?.icon ? 'row' : 'column'}
             className={index !== items.length - 1 && items.length > 1 && !isMobile ? 'proCardDivider' : ''}
             key={index}
-            style={{ background: 'transparent', height: isMobileOrIpad && lng !== 'zh-TW' ? 'auto' : height }}
+            style={{ background: 'transparent', minHeight: height }}
             layout="center"
             {...subCardProps}
           >
@@ -111,5 +112,18 @@ export default function StatisticCard({
         )
       })}
     </ProCard>
+  )
+}
+
+export function MobileMetrics({ items }: Pick<IProps, 'items'>) {
+  return (
+    <dl className="agent-mobile-metrics">
+      {items.map(({ label, value }, index) => (
+        <div key={index}>
+          <dt>{label}</dt>
+          <dd>{value ?? '–'}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }

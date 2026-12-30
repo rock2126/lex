@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/theme/app_theme.dart';
 import 'quote_view.dart';
 
@@ -73,13 +74,14 @@ class ChartPreview extends StatelessWidget {
                 style: prices.copyWith(color: context.muted, fontSize: 13))),
         if (bars.isEmpty)
           Center(
-              child: Text('正在获取 K 线…',
+              child: Text(context.displayStrings.loadingBars,
                   style: TextStyle(fontSize: 13, color: context.muted))),
         if (bars.isNotEmpty)
           Positioned(
               bottom: 9,
               left: 12,
-              child: Text('历史快照 · 正在连接互动图表',
+              right: 12,
+              child: Text(context.displayStrings.chartPreview,
                   style: TextStyle(fontSize: 11, color: context.muted))),
         const Positioned(
             left: 0,

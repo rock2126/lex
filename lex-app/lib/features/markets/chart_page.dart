@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import 'chart_history.dart';
@@ -68,6 +69,7 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
       _loaded = false,
       _expanded = false;
   bool _dark = false;
+  late String _language;
   String? _error, _requestedPeriod;
   bool _refreshing = false;
   String _interval = '15';
@@ -131,11 +133,17 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final dark = context.dark;
+    final language = context.displayStrings.language;
     if (!_initialized) {
       _initialized = true;
+      _language = language;
       _dark = dark;
       _prepare(_symbol, interval: widget.initialInterval);
       _open();
+    } else if (language != _language) {
+      _language = language;
+      _dark = dark;
+      _prepare(_symbol, interval: _interval);
     } else if (dark != _dark) {
       _dark = dark;
       if (_ready) _run("window.chartTool?.('theme',$_dark)");
@@ -187,7 +195,9 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
     try {
       await web?.runJavaScript(script);
     } catch (_) {
-      if (mounted && id == _generation && web == _web) _fail('图表连接失败');
+      if (mounted && id == _generation && web == _web) {
+        _fail(context.displayStrings.chartConnectionFailed);
+      }
     }
   }
 
@@ -196,7 +206,7 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
     if (!mounted) return;
     if (_refreshing && _loaded) {
       setState(() => _refreshing = false);
-      _notify('图表刷新失败，可在更多中重试');
+      _notify(context.displayStrings.chartRefreshFailed);
       return;
     }
     setState(() => _error = error);
@@ -207,7 +217,8 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
     _loaded = false;
     _refreshing = false;
     _error = null;
-    _timeout = Timer(const Duration(seconds: 35), () => _fail('图表加载超时'));
+    _timeout = Timer(const Duration(seconds: 35),
+        () => _fail(context.displayStrings.chartTimeout));
   }
 
   void _prefetch() {
@@ -279,6 +290,7 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
       'interval': _interval,
       'chart': _generation,
       'dark': _dark,
+      'language': _language,
       if (_layoutDark != null) 'layoutDark': _layoutDark,
       if (_layout != null) 'layout': _layout
     });
@@ -321,7 +333,9 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
       setState(() => _web = web);
       await web.loadRequest(assets.entry);
     } catch (_) {
-      if (mounted && _shell == shell) _fail('图表初始化失败');
+      if (mounted && _shell == shell) {
+        _fail(context.displayStrings.chartInitFailed);
+      }
     }
   }
 
@@ -389,18 +403,20 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
           });
           _rememberChart();
         case 'empty':
-          if (period == _interval) _fail('当前周期暂无 K 线');
+          if (period == _interval) _fail(context.displayStrings.noBars);
         case 'error':
-          if (period == _interval) _fail('历史行情加载失败');
+          if (period == _interval) _fail(context.displayStrings.historyFailed);
         case 'pageError':
-          if (period == _interval) _notify('更早的 K 线暂时无法加载');
+          if (period == _interval) {
+            _notify(context.displayStrings.olderBarsUnavailable);
+          }
         case 'style':
           if (msg['style'] is int) setState(() => _style = msg['style']);
         case 'drawingEnded':
           if (_drawing != null) setState(() => _drawing = null);
         case 'toolError':
           if (_drawing != null) setState(() => _drawing = null);
-          _notify('当前工具暂不可用');
+          _notify(context.displayStrings.toolUnavailable);
         case 'save':
           final layout = msg['layout'];
           if (period != _interval || layout is! Map || !_ready) return;
@@ -408,14 +424,16 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
               await widget.workspace.save(_key, _interval, layout, dark: _dark);
           if (mounted && _generation == id) {
             if (!saved) {
-              _notify('布局未能保存到设备');
+              _notify(context.displayStrings.layoutNotSaved);
             } else if (msg['manual'] == true) {
-              _notify('已保存 $_name 图表布局');
+              _notify(context.displayStrings.layoutSaved(_name));
             }
           }
       }
     } catch (_) {
-      if (mounted && _generation == id) _fail('图表数据异常');
+      if (mounted && _generation == id) {
+        _fail(context.displayStrings.chartDataError);
+      }
     }
   }
 
@@ -441,11 +459,12 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
     final data = await request.result;
     if (!mounted || _first != request || !_refreshing) return;
     if (data == null || (data['bars'] as List).isEmpty) {
-      _fail('历史行情加载失败');
+      _fail(context.displayStrings.historyFailed);
       return;
     }
     _timeout?.cancel();
-    _timeout = Timer(const Duration(seconds: 35), () => _fail('图表加载超时'));
+    _timeout = Timer(const Duration(seconds: 35),
+        () => _fail(context.displayStrings.chartTimeout));
     await _run('window.reloadBars?.()');
     if (mounted && _first == request) _publishLatest();
   }
@@ -527,17 +546,22 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
                         child: Text(
                             p.session.closed
                                 ? p.close != null
-                                    ? '收盘  ${percentText(p.change)}'
+                                    ? context.displayStrings
+                                        .chartClose(percentText(p.change))
                                     : p.last != null
-                                        ? '末笔卖价'
-                                        : p.label
+                                        ? context.displayStrings.lastBid
+                                        : p.title(context.displayStrings)
                                 : p.live != null
-                                    ? '较开盘  ${percentText(p.change)}'
-                                    : p.label,
+                                    ? context.displayStrings
+                                        .sinceOpen(percentText(p.change))
+                                    : p.title(context.displayStrings),
                             style: prices.copyWith(fontSize: 12, color: color)))
                   ])),
-          for (final item
-              in const {'open': '开盘', 'high': '最高', 'low': '最低'}.entries)
+          for (final item in {
+            'open': context.displayStrings.openPrice,
+            'high': context.displayStrings.highPrice,
+            'low': context.displayStrings.lowPrice
+          }.entries)
             Expanded(
                 flex: 10,
                 child: Padding(
@@ -572,8 +596,8 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
             disabledLabel: p.executable
                 ? null
                 : p.last != null
-                    ? '末笔'
-                    : p.label));
+                    ? context.displayStrings.last
+                    : p.title(context.displayStrings)));
   }
 
   @override
@@ -581,7 +605,8 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
     final height = MediaQuery.sizeOf(context).height;
     final expanded = widget.expanded || _expanded || height < 500;
     final busy = !_loaded || !_ready;
-    final contextLabel = widget.repository.account?.badge;
+    final contextLabel =
+        widget.repository.account?.badge(context.displayStrings);
     return Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: context.panel,
@@ -617,7 +642,9 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
                   builder: (_, set, __) {
                     final starred = set.contains(_name);
                     return IconButton(
-                        tooltip: starred ? '移出自选' : '加入自选',
+                        tooltip: starred
+                            ? context.displayStrings.unstar
+                            : context.displayStrings.star,
                         onPressed: () => widget.toggle(_name),
                         icon: Icon(
                             starred
@@ -626,12 +653,14 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
                             color: starred ? const Color(0xffdc9b18) : null));
                   }),
               IconButton(
-                  tooltip: '切换品种',
+                  tooltip: context.displayStrings.switchInstrument,
                   onPressed: _pick,
                   icon: const Icon(Icons.search)),
               if (height >= 500)
                 IconButton(
-                    tooltip: expanded ? '退出大图' : '放大图表',
+                    tooltip: expanded
+                        ? context.displayStrings.exitExpanded
+                        : context.displayStrings.expandChart,
                     onPressed: widget.onExpand ??
                         () => setState(() => _expanded = !_expanded),
                     icon: Icon(
@@ -666,7 +695,8 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
                       child: ChartPreview(
                           bars: _bars,
                           symbol: _name,
-                          period: periodLabels[_interval]!,
+                          period:
+                              periodLabels(context.displayStrings)[_interval]!,
                           digits: _digits)),
                 if (_error != null)
                   ColoredBox(
@@ -679,11 +709,13 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
                             Text(_error!),
                             const SizedBox(height: 8),
                             TextButton(
-                                onPressed: _restart, child: const Text('重试')),
+                                onPressed: _restart,
+                                child: Text(context.displayStrings.retry)),
                             if (_layout != null && !_clean)
                               TextButton(
                                   onPressed: () => _restart(clean: true),
-                                  child: const Text('使用默认布局打开'))
+                                  child: Text(
+                                      context.displayStrings.openDefaultLayout))
                           ])))),
                 if (_drawing != null && !busy)
                   Positioned(
@@ -694,7 +726,8 @@ class _ChartPageState extends State<ChartPage> with WidgetsBindingObserver {
                           borderRadius: BorderRadius.circular(6),
                           child: TextButton.icon(
                               icon: const Icon(Icons.close, size: 16),
-                              label: Text('结束${_drawing!}'),
+                              label: Text(
+                                  context.displayStrings.endDrawing(_drawing!)),
                               onPressed: () {
                                 setState(() => _drawing = null);
                                 _run("window.chartTool?.('draw','cursor')");

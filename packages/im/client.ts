@@ -1,6 +1,7 @@
 import { currentToken, request } from '@/im/runtime'
 
 export type Session = {
+  brand: string
   id: string
   kind: string
   customer: string
@@ -12,11 +13,30 @@ export type Session = {
   language: string
   reason: string | null
   updatedAt: number
+  preview?: string
+  subject?: string
+  unread?: number
 }
 export type Attachment = { name: string; mediaType: string; size: number }
 export const attachmentLimit = 5 * 1024 * 1024
-export type Message = { seq: number; author: string; kind: string; body: string; createdAt: number; attachment?: Attachment | null }
-export type Thread = { session: Session; messages: Message[]; readSeq: number; otherReadSeq: number }
+export type Message = {
+  authorName?: string
+  seq: number
+  author: string
+  kind: string
+  body: string
+  createdAt: number
+  attachment?: Attachment | null
+}
+export type Thread = {
+  snoozedUntil?: number
+  agentName?: string
+  team?: string
+  session: Session
+  messages: Message[]
+  readSeq: number
+  otherReadSeq: number
+}
 export type Scope = 'guest' | 'user' | 'desk'
 export const guestKey = 'lex.im.guest.v1'
 
@@ -33,7 +53,7 @@ export async function api<T>(scope: Scope, path: string, method = 'GET', data?: 
     }
   })
   if (!res?.success) {
-    const message = res?.msg || res?.errorInfo?.msg || res?.message || 'NETWORK_ERROR'
+    const message = res?.errorInfo?.msg || res?.msg || res?.message || 'NETWORK_ERROR'
     throw Object.assign(new Error(message), { status: Number(res?.errorInfo?.code ?? res?.code) })
   }
   return res.data as T
@@ -68,4 +88,25 @@ export async function fetchAttachment(scope: Scope, path: string, signal?: Abort
   const response = await fetch('/api/im-manager/' + scope + '/' + path, { headers, signal, cache: 'no-store' })
   if (!response.ok) throw new Error('HTTP ' + response.status)
   return response.blob()
+}
+
+export function visitHints() {
+  let device = ''
+  try {
+    const key = 'lex.im.browser.v1'
+    const stored = localStorage.getItem(key)
+    device = stored && /^[a-f0-9]{32}$/.test(stored) ? stored : requestId()
+    if (device !== stored) localStorage.setItem(key, device)
+  } catch {
+    device = ''
+  }
+  return {
+    device,
+    language: navigator.language,
+    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    screen: [window.screen.width, window.screen.height]
+      .sort((a, b) => a - b)
+      .map((n) => Math.round(n / 100) * 100)
+      .join('x')
+  }
 }

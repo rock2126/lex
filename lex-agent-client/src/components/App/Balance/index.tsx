@@ -10,8 +10,8 @@ import { formatNum } from '@/utils'
 import { message } from '@/utils/message'
 import { FormattedMessage } from '@umijs/max'
 import { observer } from 'mobx-react'
-import { Key, useEffect, useLayoutEffect, useRef } from 'react'
-import PopupSelect from './PopupSelect'
+import { Key, useEffect, useLayoutEffect } from 'react'
+import './index.less'
 
 function Balance({ style }: { style?: React.CSSProperties }) {
   const i18n = useI18n()
@@ -29,6 +29,7 @@ function Balance({ style }: { style?: React.CSSProperties }) {
   }, [])
 
   const { isMobileOrIpad } = useEnv()
+  const currentAccountInfo = agent.currentAccountInfo
 
   const onWithdraw = () => {
     if (!agent.currentAccountInfo) {
@@ -58,86 +59,51 @@ function Balance({ style }: { style?: React.CSSProperties }) {
     })
   }
 
-  const popupSelectRef = useRef<any>(null)
+  const disabled = !(Number(agent.info?.money) > 0)
   return (
-    <div
-      className="md:rounded-[28px] rounded-[16px]"
-      style={{
-        height: '100%',
-        background: 'url(/img/agent/01.png) no-repeat center center',
-        backgroundSize: 'cover',
-        position: 'relative',
-        aspectRatio: 450 / 258,
-        padding: 20,
-        display: 'flex',
-        flexDirection: 'column-reverse',
-        ...style
-      }}
-    >
-      {/*  */}
-      <span className="absolute top-[56px] left-8 text-white text-xs">
-        <FormattedMessage id="a.qianbaoyue" />({SOURCE_CURRENCY})
-      </span>
-      <span className="absolute top-[82px] left-8 text-white font-pf-bold text-5xl">{formatNum(agent?.info?.money)}</span>
-      <span className="absolute top-[152px] left-8 text-gray-500 text-sm flex flex-row items-center gap-1">
+    <section className="agent-wallet-surface" style={style}>
+      <div>
+        <div className="agent-wallet-caption">
+          <FormattedMessage id="a.qianbaoyue" /> ({SOURCE_CURRENCY})
+        </div>
+        <strong className="agent-wallet-total">{formatNum(agent.info?.money)}</strong>
+      </div>
+      <div className="agent-wallet-destination">
         <span>
           <FormattedMessage id="a.tixianjiaoyizhanghu" />
         </span>
-        {/* {isMobileOrIpad ? (
-          <div className="flex flex-row" onClick={() => popupSelectRef.current?.show()}>
-            <span className=" text-white">
-              {agent.currentAccountInfo?.name}#{agent.currentAccountInfo?.tradeAccountId}
-            </span>
-            <Iconfont name="xiala1" width={18} height={18} color="white" />
-          </div>
-        ) : ( */}
         <Dropdown
           menu={{
-            onClick: ({ key }: any) => {
-              agent.setCurrentAccountInfo(accountList.find((v) => v.tradeAccountId === key) as Agent.TradeAccountList)
+            onClick: ({ key }) => {
+              const selected = accountList.find((v) => String(v.tradeAccountId) === key)
+              if (selected) agent.setCurrentAccountInfo(selected)
             },
             items: accountList.map((v) => ({
               type: 'item',
-              label: `${v.name}#${v.tradeAccountId}`,
+              label: [v.name, '#' + v.tradeAccountId].filter(Boolean).join(' '),
               key: v.tradeAccountId as Key
             }))
           }}
         >
-          <div className="flex flex-row">
-            <span className=" text-white">
-              {agent.currentAccountInfo?.name}#{agent.currentAccountInfo?.tradeAccountId}
-            </span>
-            <Iconfont name="xiala1" width={18} height={18} color="white" />
-          </div>
+          <button type="button" disabled={!accountList.length}>
+            {currentAccountInfo?.tradeAccountId
+              ? [currentAccountInfo.name, '#' + currentAccountInfo.tradeAccountId].filter(Boolean).join(' ')
+              : i18n.t('a.qingxuanzetixianzhanghu')}
+            <Iconfont name="xiala1" width={17} height={17} color="currentColor" />
+          </button>
         </Dropdown>
-        {/* )} */}
-      </span>
-      <PopupSelect ref={popupSelectRef} items={accountList} />
+      </div>
       <Button
-        className="w-full"
-        height={isMobileOrIpad ? 42 : 46}
+        className="agent-wallet-action"
+        type="primary"
+        height={isMobileOrIpad ? 44 : 46}
         size={isMobileOrIpad ? 'large' : 'middle'}
-        disabled={Number(agent?.info?.money) <= 0}
-        style={{
-          borderRadius: isMobileOrIpad ? 14 : 8,
-          ...(Number(agent?.info?.money) <= 0
-            ? {
-                background: 'rgba(255, 255, 255, 0.14)',
-                borderColor: 'rgba(255, 255, 255, 0.24)',
-                color: 'rgba(255, 255, 255, 0.78)'
-              }
-            : {
-                color: '#ffffff'
-              })
-        }}
+        disabled={disabled}
         onClick={onWithdraw}
       >
-        <span className="text-base font-medium">
-          <FormattedMessage id="a.quanutiquan" />
-        </span>
+        <FormattedMessage id="a.quanutiquan" />
       </Button>
-    </div>
+    </section>
   )
 }
-
 export default observer(Balance)

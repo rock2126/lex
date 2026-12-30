@@ -2,8 +2,10 @@ import common from './zh-TW/common'
 import menu from './zh-TW/menu'
 import mt from './zh-TW/mt'
 import pwa from './zh-TW/pwa'
+import support from './zh-TW/support'
 
 export default {
+  ...support,
   'navBar.lang': '語言',
   'layout.user.link.help': '幫助',
   'layout.user.link.privacy': '隱私',

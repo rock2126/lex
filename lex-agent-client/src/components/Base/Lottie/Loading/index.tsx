@@ -1,5 +1,6 @@
 import './index.less'
 
+import { useIntl } from '@umijs/max'
 import { observer } from 'mobx-react'
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 
@@ -11,8 +12,14 @@ type IProps = {
 }
 
 function DarkLexMark({ size = 84 }: { size?: number }) {
+  const intl = useIntl()
   return (
-    <div className="lex-dark-loader" style={{ width: size, height: size }} role="status" aria-label="Loading">
+    <div
+      className="lex-dark-loader"
+      style={{ width: size, height: size }}
+      role="status"
+      aria-label={intl.formatMessage({ id: 'agency.loading' })}
+    >
       <span className="lex-dark-loader__ring" aria-hidden="true" />
       <svg className="lex-dark-loader__icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
         <path

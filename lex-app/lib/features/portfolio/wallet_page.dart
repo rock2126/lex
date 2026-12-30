@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 import 'funding_page.dart';
 
@@ -29,7 +30,7 @@ class _WalletPageState extends State<WalletPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('资产账户')),
+        appBar: AppBar(title: Text(context.displayStrings.wallet)),
         body: RefreshIndicator(
           onRefresh: () async => setState(() => _future = _load()),
           child: FutureBuilder<Map<String, dynamic>>(
@@ -43,9 +44,9 @@ class _WalletPageState extends State<WalletPage> {
                     ]);
               }
               if (snapshot.hasError) {
-                return ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [Text('加载失败：${snapshot.error}')]);
+                return ListView(padding: const EdgeInsets.all(16), children: [
+                  Text(context.displayStrings.loadFailed(snapshot.error))
+                ]);
               }
               final data = snapshot.data ?? const <String, dynamic>{};
               final isSimulate = data['isSimulate'] == true;
@@ -56,19 +57,20 @@ class _WalletPageState extends State<WalletPage> {
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${data['name'] ?? '交易账户'}',
+                              Text(
+                                  '${data['name'] ?? context.displayStrings.tradingAccount}',
                                   style:
                                       Theme.of(context).textTheme.titleLarge),
                               const SizedBox(height: 12),
                               _Metric(
-                                  label: '余额',
+                                  label: context.displayStrings.balance,
                                   value:
                                       '${data['money'] ?? '—'} ${data['currency'] ?? ''}'),
                               _Metric(
-                                  label: '保证金',
+                                  label: context.displayStrings.margin,
                                   value: '${data['margin'] ?? '—'}'),
                               _Metric(
-                                  label: '盈亏',
+                                  label: context.displayStrings.pnl,
                                   value: '${data['profit'] ?? '—'}'),
                             ]))),
                 if (!isSimulate) ...[
@@ -76,11 +78,11 @@ class _WalletPageState extends State<WalletPage> {
                   FilledButton.icon(
                       onPressed: () => _openFunding(withdraw: false),
                       icon: const Icon(Icons.add),
-                      label: const Text('入金')),
+                      label: Text(context.displayStrings.deposit)),
                   OutlinedButton.icon(
                       onPressed: () => _openFunding(withdraw: true),
                       icon: const Icon(Icons.arrow_upward),
-                      label: const Text('出金')),
+                      label: Text(context.displayStrings.withdraw)),
                 ]
               ]);
             },

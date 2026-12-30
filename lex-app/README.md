@@ -23,9 +23,8 @@ The signed-in navigation contains five destinations.
 | Trade | Check account metrics, positions, pending orders and history. Open a chart from a matching record. |
 | Account | Switch or create accounts, manage funding and copy trading, review KYC, support, security and notification settings. |
 
-The app supports session recovery, registration and password reset. Appearance,
-quote density and the language used to fetch research persist on the device.
-The interface remains in Chinese. Review the [release gates](../docs/flutter-release-validation.md)
+The app supports session recovery, registration and password reset. The app stores theme, quote density and language preferences on the device.
+Switch between Simplified Chinese, Traditional Chinese, English and Japanese at sign-in, in account settings or in support. The selection also sets the language for research, charts and new support requests. Existing chat messages and custom brand content retain their original language. Review the [release gates](../docs/flutter-release-validation.md)
 for native configuration, CI and device acceptance. The Android manifest and iOS URL types use the `lexapp` scheme for `lexapp://kyc-result`. Check the callback after regenerating platform files. The identity provider must allow the new callback URL. The [CI workflow](../.github/workflows/lex-app.yml) pins Flutter 3.47.9.
 
 ## Market charts

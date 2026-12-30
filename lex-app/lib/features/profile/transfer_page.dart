@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 
 class TransferPage extends StatefulWidget {
@@ -40,7 +41,7 @@ class _TransferPageState extends State<TransferPage> {
         _from == _to ||
         amount == null ||
         amount <= 0) {
-      setState(() => _message = '请选择不同账户并填写有效金额');
+      setState(() => _message = context.displayStrings.transferDetails);
       return;
     }
     setState(() {
@@ -50,7 +51,9 @@ class _TransferPageState extends State<TransferPage> {
     try {
       await widget.api.postJson('/api/trade-core/coreApi/account/transfer',
           {'fromAccountId': _from, 'toAccountId': _to, 'money': _amount.text});
-      if (mounted) setState(() => _message = '划转申请已提交');
+      if (mounted) {
+        setState(() => _message = context.displayStrings.transferSubmitted);
+      }
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
     } finally {
@@ -66,7 +69,7 @@ class _TransferPageState extends State<TransferPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('账户划转')),
+        appBar: AppBar(title: Text(context.displayStrings.transfer)),
         body: FutureBuilder<List<Map<String, dynamic>>>(
           future: _future,
           builder: (context, snapshot) {
@@ -74,15 +77,19 @@ class _TransferPageState extends State<TransferPage> {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
-              return Center(child: Text('加载失败：${snapshot.error}'));
+              return Center(
+                  child:
+                      Text(context.displayStrings.loadFailed(snapshot.error)));
             }
             final accounts = snapshot.data ?? const [];
             return ListView(padding: const EdgeInsets.all(16), children: [
               DropdownButtonFormField<String>(
+                  isExpanded: true,
                   // Flutter 3.24 CI predates the initialValue parameter.
                   // ignore: deprecated_member_use
                   value: _from,
-                  decoration: const InputDecoration(labelText: '转出账户'),
+                  decoration: InputDecoration(
+                      labelText: context.displayStrings.fromAccount),
                   items: accounts
                       .map((account) => DropdownMenuItem(
                           value: '${account['id']}',
@@ -91,10 +98,12 @@ class _TransferPageState extends State<TransferPage> {
                   onChanged: (value) => setState(() => _from = value)),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                  isExpanded: true,
                   // Flutter 3.24 CI predates the initialValue parameter.
                   // ignore: deprecated_member_use
                   value: _to,
-                  decoration: const InputDecoration(labelText: '转入账户'),
+                  decoration: InputDecoration(
+                      labelText: context.displayStrings.toAccount),
                   items: accounts
                       .map((account) => DropdownMenuItem(
                           value: '${account['id']}',
@@ -104,7 +113,8 @@ class _TransferPageState extends State<TransferPage> {
               const SizedBox(height: 12),
               TextField(
                   controller: _amount,
-                  decoration: const InputDecoration(labelText: '金额'),
+                  decoration:
+                      InputDecoration(labelText: context.displayStrings.amount),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true)),
               if (_message != null)
@@ -116,7 +126,7 @@ class _TransferPageState extends State<TransferPage> {
                   onPressed: _busy ? null : _submit,
                   child: _busy
                       ? const CircularProgressIndicator()
-                      : const Text('确认划转')),
+                      : Text(context.displayStrings.confirmTransfer)),
             ]);
           },
         ),

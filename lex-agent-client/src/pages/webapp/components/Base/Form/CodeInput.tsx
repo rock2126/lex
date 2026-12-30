@@ -1,5 +1,6 @@
 import { ForwardedRef, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 
+import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import { useTheme } from '@/context/themeProvider'
 import { readClipboard } from '@/utils'
 import { Form } from 'antd'
@@ -27,6 +28,7 @@ const CodeInput = forwardRef((props: IProps, ref: ForwardedRef<any>) => {
   const { onChange, inputWrapperStyle, height = 48, width = 48, rules, form, name, disabled, onFocus } = props
 
   const { cn } = useTheme()
+  const { t } = useI18n()
 
   const [codes, setCodes] = useState<string[]>(['', '', '', '', '', ''])
 
@@ -41,7 +43,6 @@ const CodeInput = forwardRef((props: IProps, ref: ForwardedRef<any>) => {
     const codeValue = codes.join('')
     if (codeValue) {
       onChange?.(codeValue)
-      console.log('codeValue', codeValue)
       form?.setFieldValue?.(name, codeValue)
     }
   }, [codes])
@@ -114,6 +115,7 @@ const CodeInput = forwardRef((props: IProps, ref: ForwardedRef<any>) => {
         <View className={cn('flex flex-row items-start justify-start gap-1.5')}>
           <InputNumber
             ref={inputRef1}
+            aria-label={t('agencyMobile.codeDigit', { index: 1 })}
             className={cn(`text-[22px] leading-[28px] p-0 size-[${height}px]`, inputWrapperStyle)}
             height={height}
             maxLength={1}
@@ -134,6 +136,7 @@ const CodeInput = forwardRef((props: IProps, ref: ForwardedRef<any>) => {
           />
           <InputNumber
             ref={inputRef2}
+            aria-label={t('agencyMobile.codeDigit', { index: 2 })}
             className={cn(`text-[22px] leading-[28px] p-0 size-[${height}px]`, inputWrapperStyle)}
             height={height}
             maxLength={1}
@@ -149,6 +152,7 @@ const CodeInput = forwardRef((props: IProps, ref: ForwardedRef<any>) => {
           />
           <InputNumber
             ref={inputRef3}
+            aria-label={t('agencyMobile.codeDigit', { index: 3 })}
             className={cn(`text-[22px] leading-[28px] p-0 size-[${height}px]`, inputWrapperStyle)}
             height={height}
             maxLength={1}
@@ -164,6 +168,7 @@ const CodeInput = forwardRef((props: IProps, ref: ForwardedRef<any>) => {
           />
           <InputNumber
             ref={inputRef4}
+            aria-label={t('agencyMobile.codeDigit', { index: 4 })}
             className={cn(`text-[22px] leading-[28px] p-0 size-[${height}px]`, inputWrapperStyle)}
             height={height}
             maxLength={1}
@@ -179,6 +184,7 @@ const CodeInput = forwardRef((props: IProps, ref: ForwardedRef<any>) => {
           />
           <InputNumber
             ref={inputRef5}
+            aria-label={t('agencyMobile.codeDigit', { index: 5 })}
             className={cn(`text-[22px] leading-[28px] p-0 size-[${height}px]`, inputWrapperStyle)}
             height={height}
             maxLength={1}
@@ -194,6 +200,7 @@ const CodeInput = forwardRef((props: IProps, ref: ForwardedRef<any>) => {
           />
           <InputNumber
             ref={inputRef6}
+            aria-label={t('agencyMobile.codeDigit', { index: 6 })}
             className={cn(`text-[22px] leading-[28px] p-0 size-[${height}px]`, inputWrapperStyle)}
             height={height}
             maxLength={1}

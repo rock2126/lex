@@ -1,3 +1,4 @@
+import { useIntl } from '@umijs/max'
 import { observer } from 'mobx-react'
 import { useEffect, useState } from 'react'
 
@@ -10,12 +11,14 @@ import Iconfont from '../Base/Iconfont'
 function SwitchTheme() {
   const { setMode, theme } = useTheme()
   const { isDark } = theme
+  const intl = useIntl()
   const [loading, setLoading] = useState(true) // 延迟加载，避免主题色切换闪烁
 
   useEffect(() => {
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       setLoading(false)
     }, 500)
+    return () => clearTimeout(timer)
   }, [])
 
   if (loading) return
@@ -30,7 +33,9 @@ function SwitchTheme() {
   return (
     <>
       {isDark && (
-        <div
+        <button
+          type="button"
+          aria-label={intl.formatMessage({ id: isDark ? 'agency.switchToLight' : 'agency.switchToDark' })}
           className="py-[4px] px-[5px] w-[62px] rounded-[18px] cursor-pointer flex justify-between items-center mr-5 bg-gray-700"
           onClick={handleSwitchTheme}
         >
@@ -40,11 +45,13 @@ function SwitchTheme() {
           <div className="size-[22px] rounded-full p-1 flex items-center justify-center bg-gray-secondary dark:bg-gray-800">
             <Iconfont name={'rijianmoshi-'} width={14} height={14} color={'#6B6B6B'} />
           </div>
-        </div>
+        </button>
       )}
 
       {!isDark && (
-        <div
+        <button
+          type="button"
+          aria-label={intl.formatMessage({ id: isDark ? 'agency.switchToLight' : 'agency.switchToDark' })}
           className="py-[4px] px-[5px] w-[62px] rounded-[18px] cursor-pointer flex justify-between items-center mr-5 bg-gray-50 border border-gray-150"
           onClick={handleSwitchTheme}
         >
@@ -54,7 +61,7 @@ function SwitchTheme() {
           <div className="size-[22px] rounded-full p-1 flex items-center justify-center bg-[#FEA353]">
             <Iconfont name={'rijianmoshi-'} width={16} height={16} color={'#fff'} />
           </div>
-        </div>
+        </button>
       )}
     </>
   )

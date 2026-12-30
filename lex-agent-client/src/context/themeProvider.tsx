@@ -102,6 +102,7 @@ export const ThemeProvider = ({ children }: IProps): JSX.Element => {
   const applyThemeClass = (nextMode: IThemeMode) => {
     const resolved: IThemeMode = nextMode === 'dark' ? 'dark' : 'light'
     document.documentElement.className = resolved
+    document.documentElement.setAttribute('data-prefers-color-scheme', resolved)
     document.body.style.background = 'var(--bg-base-gray)'
     setMobileThemeMode(resolved)
   }

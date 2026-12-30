@@ -267,7 +267,7 @@ export function statusLabel(state: string, t: typeof en) {
   return t[state as Keys] || state
 }
 export function eventLabel(reason: string, t: typeof en, deskLocale?: string) {
-  if (reason === 'TRANSFERRED' && deskLocale) return deskLocale.startsWith('zh') ? '已转交' : 'Transferred'
+  if (reason === 'TRANSFERRED' && deskLocale) return deskLocale === 'zh-TW' ? '已轉交' : deskLocale.startsWith('zh') ? '已转交' : 'Transferred'
   const states: Record<string, string> = {
     USER_REQUEST: 'WAITING',
     NO_KNOWLEDGE: 'WAITING',
@@ -276,6 +276,7 @@ export function eventLabel(reason: string, t: typeof en, deskLocale?: string) {
     AI_DISABLED: 'WAITING',
     AI_BUSY: 'WAITING',
     REQUEUED: 'WAITING',
+    REOPENED: 'WAITING',
     AGENT_OFFLINE: 'WAITING',
     CLAIMED: 'HUMAN',
     TRANSFERRED: 'HUMAN',
@@ -324,8 +325,8 @@ const widgetEn = {
   ratePrompt: 'Please rate your chat',
   nextPage: 'Next',
   solvedPrompt: 'Was your issue resolved?',
-  solvedYes: 'Yes',
-  solvedNo: 'No',
+  solvedYes: 'Resolved',
+  solvedNo: 'Not resolved',
   solvedSoon: 'Not yet, but I am confident it will be resolved soon',
   submit: 'Submit',
   thanksTitle: 'Thank you!',
@@ -351,8 +352,8 @@ const widgetRows: Record<string, typeof widgetEn> = {
     ratePrompt: "Beri nilai obrolan ini",
     nextPage: "Berikutnya",
     solvedPrompt: "Apakah masalah Anda sudah teratasi?",
-    solvedYes: "Ya",
-    solvedNo: "Tidak",
+    solvedYes: "Teratasi",
+    solvedNo: "Belum teratasi",
     solvedSoon: "Belum, tetapi saya yakin akan segera teratasi",
     submit: "Kirim",
     thanksTitle: "Terima kasih!",
@@ -376,8 +377,8 @@ const widgetRows: Record<string, typeof widgetEn> = {
     ratePrompt: "Sila nilai sembang ini",
     nextPage: "Seterusnya",
     solvedPrompt: "Adakah masalah anda telah diselesaikan?",
-    solvedYes: "Ya",
-    solvedNo: "Tidak",
+    solvedYes: "Selesai",
+    solvedNo: "Belum selesai",
     solvedSoon: "Belum, tetapi saya yakin ia akan diselesaikan tidak lama lagi",
     submit: "Hantar",
     thanksTitle: "Terima kasih!",
@@ -401,8 +402,8 @@ const widgetRows: Record<string, typeof widgetEn> = {
     ratePrompt: "Hãy đánh giá cuộc trò chuyện",
     nextPage: "Tiếp theo",
     solvedPrompt: "Vấn đề của bạn đã được giải quyết chưa?",
-    solvedYes: "Có",
-    solvedNo: "Không",
+    solvedYes: "Đã giải quyết",
+    solvedNo: "Chưa giải quyết",
     solvedSoon: "Chưa, nhưng tôi tin rằng vấn đề sẽ sớm được giải quyết",
     submit: "Gửi",
     thanksTitle: "Cảm ơn bạn!",
@@ -426,8 +427,8 @@ const widgetRows: Record<string, typeof widgetEn> = {
     ratePrompt: "โปรดให้คะแนนการแชท",
     nextPage: "ถัดไป",
     solvedPrompt: "ปัญหาของคุณได้รับการแก้ไขแล้วหรือยัง",
-    solvedYes: "ใช่",
-    solvedNo: "ไม่",
+    solvedYes: "แก้ไขแล้ว",
+    solvedNo: "ยังไม่แก้ไข",
     solvedSoon: "ยัง แต่มั่นใจว่าจะได้รับการแก้ไขในเร็ว ๆ นี้",
     submit: "ส่ง",
     thanksTitle: "ขอบคุณ!",
@@ -448,13 +449,13 @@ const widgetRows: Record<string, typeof widgetEn> = {
     endChatDesc: '我们会保存您的聊天记录，但助手没有访问权限。',
     continueChat: '继续聊天',
     rateTitle: '帮助我们改进',
-    ratePrompt: '请评价您的聊天',
+    ratePrompt: '本次服务体验如何？',
     nextPage: '下一页',
     solvedPrompt: '您的问题解决了吗?',
-    solvedYes: '是',
-    solvedNo: '否',
+    solvedYes: '已解决',
+    solvedNo: '未解决',
     solvedSoon: '还没有，但我有信心很快就解决',
-    submit: '提交',
+    submit: '提交评价',
     thanksTitle: '非常感谢！',
     thanksDesc: '我们非常感谢您的评价。',
     returnChat: '返回聊天',
@@ -473,13 +474,13 @@ const widgetRows: Record<string, typeof widgetEn> = {
     endChatDesc: '我們會儲存您的聊天記錄，但助手沒有存取權限。',
     continueChat: '繼續聊天',
     rateTitle: '幫助我們改進',
-    ratePrompt: '請評價您的聊天',
+    ratePrompt: '本次服務體驗如何？',
     nextPage: '下一頁',
     solvedPrompt: '您的問題解決了嗎?',
-    solvedYes: '是',
-    solvedNo: '否',
+    solvedYes: '已解決',
+    solvedNo: '未解決',
     solvedSoon: '還沒有，但我有信心很快就解決',
-    submit: '提交',
+    submit: '提交評價',
     thanksTitle: '非常感謝！',
     thanksDesc: '我們非常感謝您的評價。',
     returnChat: '返回聊天',
@@ -501,8 +502,8 @@ const widgetRows: Record<string, typeof widgetEn> = {
     ratePrompt: 'チャットの評価をお聞かせください',
     nextPage: '次へ',
     solvedPrompt: '問題は解決しましたか？',
-    solvedYes: 'はい',
-    solvedNo: 'いいえ',
+    solvedYes: '解決した',
+    solvedNo: '未解決',
     solvedSoon: 'まだですが、まもなく解決すると思います',
     submit: '送信',
     thanksTitle: 'ありがとうございます！',
@@ -513,8 +514,14 @@ const widgetRows: Record<string, typeof widgetEn> = {
   }
 }
 
-export function widgetLabels(locale: string): typeof widgetEn {
-  return { ...widgetEn, ...(widgetRows[locale] || {}) }
+const homeCopy: Record<string, { greeting: string; entry: string; resume: string }> = {
+  'zh-CN': { greeting: '你好，有什么可以帮你？', entry: '发起新咨询', resume: '继续对话' },
+  'zh-TW': { greeting: '你好，有什麼可以幫你？', entry: '發起新諮詢', resume: '繼續對話' }
+}
+
+export function widgetLabels(locale: string) {
+  const row = widgetRows[locale] || widgetEn
+  return { ...row, ...(homeCopy[locale] || { greeting: row.welcome, entry: row.startNewChat, resume: row.continueChat }) }
 }
 
 const voiceRows: Record<string, Record<'record' | 'waiting' | 'finish' | 'cancel' | 'unsupported' | 'tooLarge' | 'interrupted' | 'empty' | 'denied' | 'unavailable', string>> = {
@@ -618,4 +625,20 @@ const voiceRows: Record<string, Record<'record' | 'waiting' | 'finish' | 'cancel
 
 export function voiceLabels(locale: string) {
   return voiceRows[locale] || voiceRows['en-US']
+}
+
+const centerCopy: Record<string, string[]> = {
+  'zh-CN': ['首页', '消息', '帮助', '常见问题', '搜索帮助中心', '没有匹配的文章', '补充意见（选填）', '还有其他问题？', '最近的对话'],
+  'zh-TW': ['首頁', '訊息', '幫助', '常見問題', '搜尋說明文章', '沒有相符的文章', '其他意見（選填）', '還有其他問題？', '最近的對話'],
+  'ja-JP': ['ホーム', 'メッセージ', 'ヘルプ', 'よくある質問', '記事を検索', '該当する記事はありません', 'コメント（任意）', '他に質問はありますか？', '最近の会話'],
+  'vi-VN': ['Trang chủ', 'Tin nhắn', 'Trợ giúp', 'Câu hỏi thường gặp', 'Tìm bài viết', 'Không tìm thấy bài viết', 'Ý kiến (tùy chọn)', 'Cần thêm trợ giúp?', 'Gần đây'],
+  'th-TH': ['หน้าหลัก', 'ข้อความ', 'ช่วยเหลือ', 'คำถามที่พบบ่อย', 'ค้นหาบทความ', 'ไม่พบบทความ', 'ความคิดเห็น (ไม่บังคับ)', 'ต้องการความช่วยเหลือเพิ่มเติมไหม', 'บทสนทนาล่าสุด'],
+  'ms-MY': ['Utama', 'Mesej', 'Bantuan', 'Soalan lazim', 'Cari artikel', 'Tiada hasil', 'Ulasan (pilihan)', 'Perlukan bantuan?', 'Perbualan terkini'],
+  'id-ID': ['Beranda', 'Pesan', 'Bantuan', 'Pertanyaan umum', 'Cari artikel', 'Artikel tidak ditemukan', 'Komentar (opsional)', 'Perlu bantuan lain?', 'Percakapan terbaru']
+}
+export function centerLabels(locale: string) {
+  const [home, messages, help, questions, search, empty, comment, contact, recent] = centerCopy[locale] || [
+    'Home', 'Messages', 'Help', 'Frequently asked questions', 'Search help articles', 'No matching articles', 'Comment (optional)', 'Still need help?', 'Recent conversation'
+  ]
+  return { home, messages, help, questions, search, empty, comment, contact, recent }
 }

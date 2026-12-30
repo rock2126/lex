@@ -118,7 +118,12 @@ export default function userDataStatistics() {
               }}
               cardProps={{
                 bordered: false,
-                bodyStyle: { width: '100%', overflowX: 'initial', alignItems: 'baseline', backgroundColor: isMobileOrIpad ? 'white' : '' }
+                bodyStyle: {
+                  width: '100%',
+                  overflowX: 'initial',
+                  alignItems: 'baseline',
+                  backgroundColor: isMobileOrIpad ? 'var(--agent-surface)' : ''
+                }
               }}
               needFormatValue
               items={[staticCardItems[0], staticCardItems[1]]}
@@ -186,7 +191,7 @@ export default function userDataStatistics() {
     <PageContainer contentClassNames="block md:flex">
       <SwitchPcOrWapLayout
         pcComponent={
-          <div className="flex flex-row gap-8 rounded-[20px] border border-[var(--agent-border)] p-6 bg-white w-full max-w-[1480px]">
+          <div className="flex flex-row gap-8 rounded-[20px] border border-[var(--agent-border)] p-6 bg-[var(--agent-surface)] w-full max-w-[1480px]">
             <div className="flex flex-col gap-6 w-[380px] xl:w-[420px] flex-shrink-0">
               <div className="text-xl leading-[22px] font-semibold">
                 <FormattedMessage id="a.qianbaoliushui" />
@@ -255,7 +260,7 @@ export default function userDataStatistics() {
           </div>
         }
         wapComponent={
-          <div className="mt-2">
+          <div className="agent-mobile-report">
             <div className="flex justify-between items-center">
               <span className="text-[var(--color-text-primary)] text-base font-medium">
                 <FormattedMessage id="menu.withdrawal" />
@@ -265,7 +270,7 @@ export default function userDataStatistics() {
               </span>
             </div>
 
-            <Balance style={{ aspectRatio: 351 / 248, backgroundSize: '100% 100%', marginTop: 12 }} />
+            <Balance style={{ marginTop: 12 }} />
 
             <Records onEndReached={onEndReached} onRefresh={onRefresh} total={total} data={data} />
           </div>

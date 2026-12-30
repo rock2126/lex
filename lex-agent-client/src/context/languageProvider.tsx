@@ -1,125 +1,75 @@
 import { getLocale, history, setLocale } from '@umijs/max'
 import { ConfigProvider, setDefaultConfig } from 'antd-mobile'
 import enUS from 'antd-mobile/es/locales/en-US'
+import viVN from 'antd-mobile/es/locales/vi-VN'
+import zhCN from 'antd-mobile/es/locales/zh-CN'
 import zhTW from 'antd-mobile/es/locales/zh-TW'
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react'
 
-import { ILanguage } from '@/constants/enum'
-import { DEFAULT_LOCALE, KEY_TEMP_LNG } from '@/constants/index'
-import { isPCByWidth } from '@/utils'
-import { getBrowerLng, getPathname, getPathnameLng, replacePathnameLng } from '@/utils/navigator'
+import dayjs from 'dayjs'
+import 'dayjs/locale/zh-cn'
+import 'dayjs/locale/zh-tw'
+import 'dayjs/locale/vi'
+import type { ILanguage } from '@/constants/enum'
+import { isAgentLanguage } from '@/utils/agentLocale'
+import { KEY_TEMP_LNG } from '@/constants/index'
+import { currentLanguage, replacePathnameLng } from '@/utils/navigator'
+
+const mobileLocales: Record<ILanguage, typeof enUS> = {
+  'en-US': enUS,
+  'vi-VN': { ...viVN, Calendar: { ...viVN.Calendar, markItems: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] } },
+  'zh-CN': zhCN,
+  'zh-TW': zhTW
+}
 
 interface ILanguageContextProps {
   lng: ILanguage
   count: number
-  /**是否是繁体中文 */
   isTW: boolean
   setLng: (language: ILanguage) => void
 }
 
-interface IProps {
-  children: JSX.Element
-}
-
 export const LanguageContext = createContext<ILanguageContextProps>({} as ILanguageContextProps)
 
-export const LanguageProvider = ({ children }: IProps): JSX.Element => {
-  // const [lng, setLng] = useState<ILanguage>(DEFAULT_LOCALE)
-  const { locationLng } = getBrowerLng() // 使用浏览器自带的检测功能
-  // @ts-ignore
-  const [lng, setLng] = useState<ILanguage>(locationLng)
-  const [count, setCount] = useState<number>(0) // 监听语言是否切换了
+export const LanguageProvider = ({ children }: { children: JSX.Element }): JSX.Element => {
+  const [lng, setLng] = useState(currentLanguage)
+  const [count, setCount] = useState(0)
 
-  // mobile antd国际化
-  const getAntdMobileLocale = (lng: ILanguage) => {
-    return {
-      'zh-TW': zhTW,
-      'en-US': enUS,
-      'vi-VN': enUS
-    }[lng]
-  }
+  useLayoutEffect(() => {
+    // Umi compares against storage before notifying its subscribers.
+    if (getLocale() !== lng) setLocale(lng, false)
+    localStorage.setItem('umi_locale', lng)
+    document.documentElement.lang = lng
+    dayjs.locale({ 'zh-CN': 'zh-cn', 'zh-TW': 'zh-tw', 'en-US': 'en', 'vi-VN': 'vi' }[lng])
+    setDefaultConfig({ locale: mobileLocales[lng] })
+    const { pathname, search, hash } = window.location
+    const next = replacePathnameLng(pathname, lng) + search + hash
+    if (pathname !== '/' && next !== pathname + search + hash) history.replace(next, history.location.state)
+  }, [lng])
 
-  // 修改地址栏pathname地址
-  const updatePathname = (lng: ILanguage) => {
-    window.history.replaceState(null, '', `/${lng}${getPathname()}${window.location.hash}${window.location.search}`)
-  }
+  useEffect(
+    () =>
+      history.listen(({ location, action }) => {
+        if (action !== 'POP') return
+        const selected = location.pathname.split('/')[1]
+        if (isAgentLanguage(selected) && selected !== lng) {
+          setLng(selected)
+          setCount((value) => value + 1)
+        }
+      }),
+    [lng]
+  )
 
-  // @ts-ignore
-  useEffect(() => {
-    // const locationInfo = await getIpInfo()
-    // const country_code = locationInfo?.country_code
-    const tempLng = sessionStorage.getItem(KEY_TEMP_LNG)
-    let searchParams = new URLSearchParams(location.search)
-    const searchLng = searchParams.get('lng')
-    const { pathnameLng, hasPathnameLng } = getPathnameLng()
-
-    // 处理路径上的语言 => /zh-TW/symbol 保存到本地
-    if (hasPathnameLng) {
-      localStorage.setItem('umi_locale', pathnameLng)
-    }
-    // 使用浏览器定位功能切换语言
-    else if (!tempLng && isPCByWidth()) {
-      // 首次加载后，再次切换语言，不在使用ip定位
-      // 使用浏览器自带的检测功能
-      localStorage.setItem('umi_locale', locationLng)
-    }
-    // @hack 兼容首次加载没有设置默认语言，兼容umi设置默认语言
-    if (!localStorage.getItem('umi_locale')) {
-      localStorage.setItem('umi_locale', DEFAULT_LOCALE)
-    }
-
-    const locale = getLocale()
-    setLng(locale)
-
-    // 更新地址栏地址
-    setTimeout(() => {
-      updatePathname(locale)
-    }, 1000)
-
-    // if (!tempLng) {
-    //   setTimeout(() => {
-    //     setLocale(locale, false)
-    //   }, 300)
-    // }
-
-    // 设置antd-mobile
-    setDefaultConfig({ locale: getAntdMobileLocale(locale) })
-  }, [])
-
-  const changeLanguages = (currentLanguage: ILanguage) => {
-    // 临时缓存，根据ip定位切换语言使用
-    sessionStorage.setItem(KEY_TEMP_LNG, currentLanguage)
-
-    // 更新地址栏地址
-    updatePathname(currentLanguage)
-
-    // 语言有变化
-    setCount(() => count + 1)
-    // 设置语言
-    setLng(currentLanguage)
-    // 切换时不刷新页面
-    setLocale(currentLanguage, false)
-    // setLocale(currentLanguage, true) // 刷新页面，避免很多兼容问题
-
-    // 重新刷新路由
-    setTimeout(() => {
-      history.replace(`${replacePathnameLng(location.pathname, currentLanguage)}`)
-    })
-
-    // 设置antd-mobile
-    setDefaultConfig({ locale: getAntdMobileLocale(currentLanguage) as any })
+  const changeLanguages = (language: ILanguage) => {
+    if (!isAgentLanguage(language) || language === lng) return
+    sessionStorage.setItem(KEY_TEMP_LNG, language)
+    setCount((value) => value + 1)
+    setLng(language)
   }
 
   return (
-    <LanguageContext.Provider
-      value={{
-        lng,
-        count,
-        isTW: lng === 'zh-TW',
-        setLng: changeLanguages
-      }}
-    >
-      <ConfigProvider locale={getAntdMobileLocale(lng)}>{children}</ConfigProvider>
+    <LanguageContext.Provider value={{ lng, count, isTW: lng === 'zh-TW', setLng: changeLanguages }}>
+      <ConfigProvider locale={mobileLocales[lng]}>{children}</ConfigProvider>
     </LanguageContext.Provider>
   )
 }

@@ -214,9 +214,7 @@ function Content() {
               rules={[
                 {
                   required: true,
-                  message: isLoginTab
-                    ? intl.formatMessage({ id: 'mt.qingshurumima' })
-                    : intl.formatMessage({ id: 'mt.pleaseInputPwdPlaceholder' }),
+                  message: isLoginTab ? <FormattedMessage id="mt.qingshurumima" /> : <FormattedMessage id="mt.pleaseInputPwdPlaceholder" />,
                   pattern: isLoginTab ? undefined : regPassword
                 }
               ]}
@@ -242,9 +240,10 @@ function Content() {
                 //   pattern: regPassword
                 // },
                 {
+                  message: <FormattedMessage id="mt.mimabuyizhi" />,
                   validator: (_, value) => {
                     if (value && value !== form.getFieldValue('password')) {
-                      return Promise.reject(new Error(intl.formatMessage({ id: 'mt.mimabuyizhi' })))
+                      return Promise.reject()
                     }
                     return Promise.resolve()
                   }
@@ -313,21 +312,27 @@ function Content() {
 }
 
 function Login() {
+  const intl = useIntl()
   const { global } = useStores()
   const ENV = getEnv()
   const brandName = global.env?.name || ENV.name || 'LEX'
   const { theme } = useTheme()
 
   return (
-    <div className="flex flex-col bg-[url(/img/agent/bg-p.png)] bg-no-repeat bg-[size:100%_100%] h-full overflow-hidden bg-gray-50">
+    <div className="flex flex-col bg-[url(/img/agent/bg-p.png)] bg-no-repeat bg-[size:100%_100%] h-full overflow-x-hidden overflow-y-auto bg-gray-50">
       <div className="flex gap-x-4 justify-between items-center px-8 pt-6">
         <Logo />
         <div className="flex gap-x-4 items-center">
           <SwitchLanguage isAdmin={false} />
           <Tooltip title={<FormattedMessage id="mt.zaixiankefu" />} placement="bottom">
-            <div className=" cursor-pointer md:bg-gray-bg2 md:h-[52px] md:w-[52px] flex items-center justify-center rounded-full hover:bg-white">
-              <Iconfont name="kefu" width={32} height={32} color={theme} onClick={goKefu} />
-            </div>
+            <button
+              type="button"
+              aria-label={intl.formatMessage({ id: 'mt.zaixiankefu' })}
+              onClick={goKefu}
+              className="cursor-pointer md:bg-gray-bg2 md:h-[52px] md:w-[52px] flex items-center justify-center rounded-full hover:bg-white"
+            >
+              <Iconfont name="kefu" width={32} height={32} color={theme} />
+            </button>
           </Tooltip>
         </div>
         {/* <div className="cursor-pointer relative -top-[1px]" onClick={goKefu}>

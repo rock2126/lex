@@ -142,7 +142,7 @@ def main():
         )
         with (ROOT / "deploy/database/baseline/10-schema.sql").open("rb") as schema:
             run(mysql, stdin=schema, stdout=subprocess.DEVNULL)
-        rows = ",".join(f"({4000000+i},'000000','912341',1,0)" for i in range(50))
+        rows = ",".join(f"({4000000+i},'000000','912341',1,0)" for i in range(100))
         run(
             mysql + ["bladex"],
             input=(

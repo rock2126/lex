@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 import '../../core/notifications/push_notification_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -191,24 +192,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         useSafeArea: true,
         builder: (ctx) => SafeArea(
                 child: ListView(shrinkWrap: true, children: [
-              const Padding(
-                  padding: EdgeInsets.fromLTRB(18, 0, 16, 12),
-                  child: Text('切换账户',
-                      style: TextStyle(
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 16, 12),
+                  child: Text(context.displayStrings.switchAccount,
+                      style: const TextStyle(
                           fontSize: 20, fontWeight: FontWeight.bold))),
               for (final account in _accounts)
                 ListTile(
                     leading: Icon(account.demo
                         ? Icons.school_outlined
                         : Icons.account_balance_outlined),
-                    title: Text(account.badge),
+                    title: Text(account.badge(context.displayStrings)),
                     subtitle: Text(account.currency),
                     trailing: account.id == _selected
                         ? Icon(Icons.check_circle,
                             color: context.palette.primary)
                         : null,
                     onTap: () => Navigator.pop(ctx, account.id)),
-              MenuLink(Icons.add_circle_outline, '开立交易账户',
+              MenuLink(
+                  Icons.add_circle_outline,
+                  context.displayStrings.openTradingAccount,
                   () => Navigator.pop(ctx, ''))
             ])));
     if (!mounted || chosen == null || chosen == _selected) return;
@@ -220,8 +223,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await _storage.write(key: _key, value: chosen);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('已切换，本次选择未能保存到设备')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.displayStrings.accountNotSaved)));
       }
     }
     await refresh;
@@ -253,8 +256,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         .then((_) => _storage.write(key: key, value: '$hidden'))
         .catchError((_) {
       if (mounted && hidden == _hidden) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('本次金额显示设置未能保存')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.displayStrings.visibilityNotSaved)));
       }
     });
   }
@@ -282,34 +285,44 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ? Icons.school_outlined
                 : Icons.account_balance_wallet_outlined,
             size: 17),
-        label: Text(a?.badge ?? '选择账户',
+        label: Text(
+            a?.badge(context.displayStrings) ??
+                context.displayStrings.chooseAccount,
             style: const TextStyle(fontWeight: FontWeight.w600)));
     Widget content;
     if (_loading) {
-      content = const Center(
+      content = Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(width: 136, child: LinearProgressIndicator(minHeight: 2)),
-        SizedBox(height: 16),
-        Text('正在同步交易账户', style: TextStyle(fontSize: 13))
+        const SizedBox(
+            width: 136, child: LinearProgressIndicator(minHeight: 2)),
+        const SizedBox(height: 16),
+        Text(context.displayStrings.syncingAccounts,
+            style: const TextStyle(fontSize: 13))
       ]));
     } else if (_failed) {
       content = Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(_retryAccount?.isActive == true ? '账户连接中断，正在重试' : '暂时无法获取账户信息'),
+        Text(_retryAccount?.isActive == true
+            ? context.displayStrings.reconnectingAccount
+            : context.displayStrings.accountUnavailable),
         FilledButton(
             onPressed: () {
               setState(() => _loading = true);
               _load();
             },
-            child: const Text('重新加载')),
-        TextButton(onPressed: widget.onSignedOut, child: const Text('退出登录'))
+            child: Text(context.displayStrings.reload)),
+        TextButton(
+            onPressed: widget.onSignedOut,
+            child: Text(context.displayStrings.signOut))
       ]));
     } else {
       final missing = Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('尚未开立交易账户'),
+        Text(context.displayStrings.noTradingAccount),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _create, child: const Text('开立交易账户'))
+        FilledButton(
+            onPressed: _create,
+            child: Text(context.displayStrings.openTradingAccount))
       ]));
       content = IndexedStack(index: _index < 3 ? 0 : _index - 2, children: [
         if (a == null)
@@ -395,15 +408,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     title: _index == 0
                         ? const Brand()
                         : _index == 4
-                            ? const Text('我的')
+                            ? Text(context.displayStrings.profile)
                             : selector,
                     actions: [
                         IconButton(
-                            tooltip: '通知消息',
+                            tooltip: context.displayStrings.notifications,
                             onPressed: () => _open(NotificationsPage(api: api)),
                             icon: const Icon(Icons.mail_outline_rounded)),
                         IconButton(
-                            tooltip: '在线客服',
+                            tooltip: context.displayStrings.liveSupport,
                             onPressed: () => _open(SupportPage(api: api)),
                             icon: const Icon(Icons.headset_mic_outlined)),
                         const SizedBox(width: 4)
@@ -424,24 +437,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         selectedFontSize: 12,
                         unselectedFontSize: 12,
                         onTap: _go,
-                        items: const [
+                        items: [
                           BottomNavigationBarItem(
-                              icon: Icon(Icons.home_outlined),
-                              activeIcon: Icon(Icons.home_rounded),
-                              label: '首页'),
+                              icon: const Icon(Icons.home_outlined),
+                              activeIcon: const Icon(Icons.home_rounded),
+                              label: context.displayStrings.home),
                           BottomNavigationBarItem(
-                              icon: Icon(Icons.swap_vert_rounded), label: '行情'),
+                              icon: const Icon(Icons.swap_vert_rounded),
+                              label: context.displayStrings.quotes),
                           BottomNavigationBarItem(
-                              icon: Icon(Icons.candlestick_chart_outlined),
-                              activeIcon: Icon(Icons.candlestick_chart),
-                              label: '图表'),
+                              icon:
+                                  const Icon(Icons.candlestick_chart_outlined),
+                              activeIcon: const Icon(Icons.candlestick_chart),
+                              label: context.displayStrings.chart),
                           BottomNavigationBarItem(
-                              icon: Icon(Icons.show_chart_rounded),
-                              label: '交易'),
+                              icon: const Icon(Icons.show_chart_rounded),
+                              label: context.displayStrings.trade),
                           BottomNavigationBarItem(
-                              icon: Icon(Icons.person_outline_rounded),
-                              activeIcon: Icon(Icons.person_rounded),
-                              label: '我的')
+                              icon: const Icon(Icons.person_outline_rounded),
+                              activeIcon: const Icon(Icons.person_rounded),
+                              label: context.displayStrings.profile)
                         ]))));
   }
 }

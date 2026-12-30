@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
+import '../../core/l10n/app_messages.dart';
 import 'market_session.dart';
 import 'order_rules.dart';
 import 'quote_stream.dart';
@@ -130,13 +132,14 @@ class MarketPrice {
     return percent.isFinite ? percent : null;
   }
 
-  String get label {
-    if (session.closed) return session.label;
-    if (reconnecting) return '重新连接中';
-    if (expired) return '报价过期';
-    if (reference != null) return '同步报价';
-    if (live == null) return '等待报价';
-    return session.canTrade ? '实时' : session.label;
+  String get label => title(defaultStrings);
+  String title(DisplayStrings strings) {
+    if (session.closed) return session.title(strings);
+    if (reconnecting) return strings.reconnecting;
+    if (expired) return strings.staleQuote;
+    if (reference != null) return strings.syncingQuote;
+    if (live == null) return strings.waitingForQuote;
+    return session.canTrade ? strings.live : session.title(strings);
   }
 
   String get spread {

@@ -29,16 +29,6 @@ function ProLevelRebateModal({ trigger }: IProps, ref: any) {
   const [tabKey, setTabKey] = useState<string>('1')
   const [modeKey, setModeKey] = useState<string>('1')
 
-  // const dataSource: DataType[] = [
-  //   {
-  //     key: '1',
-  //     name: '张三',
-  //     type: '普通用户',
-  //     range: '1-30天',
-  //     value: '1000'
-  //   }
-  // ]
-
   const [value, setValue] = useState<ReadonlyArray<Agent.RebateConfigInfo>>([])
 
   const [editableKeys, setEditableRowKeys] = useState<React.Key[]>([])
@@ -78,9 +68,17 @@ function ProLevelRebateModal({ trigger }: IProps, ref: any) {
           </div>
           <div className="top-12 left-2 absolute z-10 flex flex-row items-center gap-[38px]">
             <div className="flex flex-col items-center gap-2.5">
-              <img src={`/img/agent/l${data.levelConfigCountVO?.levelIndex || 1}.png`} alt="" className="w-[120px] h-[120px]" />
-              <span className=" text-base text-white">
-                {data.levelConfigCountVO?.levelName} LV {data.levelConfigCountVO?.levelIndex || 1}
+              {data.levelConfigCountVO?.levelIndex !== null && data.levelConfigCountVO?.levelIndex !== undefined && (
+                <img src={`/img/agent/l${data.levelConfigCountVO.levelIndex}.png`} alt="" className="w-[120px] h-[120px]" />
+              )}
+              <span className="text-base text-white">
+                {data.levelConfigCountVO?.levelName || '—'}
+                {data.levelConfigCountVO?.levelIndex !== null && data.levelConfigCountVO?.levelIndex !== undefined && (
+                  <>
+                    {' '}
+                    <FormattedMessage id="agencyMobile.level" values={{ value: data.levelConfigCountVO.levelIndex }} />
+                  </>
+                )}
               </span>
             </div>
 
@@ -113,13 +111,6 @@ function ProLevelRebateModal({ trigger }: IProps, ref: any) {
       ref={modalRef}
     >
       <div className="flex items-center w-full flex-col gap-[22px] ">
-        {/* <ATabs
-          className="reverse-tabs"
-          defaultActiveKey="1"
-          items={levels}
-          onChange={setTabKey}
-          tabBarGutter={intl.locale === 'zh-TW' ? 68 : 38}
-        /> */}
         <div className="w-full">
           {/* <div className=" text-[#051c2c] text-base font-medium mt-7 ml-2">
             <FormattedMessage id="a.zigeyaoqiu" />
@@ -152,16 +143,7 @@ function ProLevelRebateModal({ trigger }: IProps, ref: any) {
               className: '!rounded-0 border-0',
               bodyStyle: { padding: '0 14px 14px 14px' }
             }}
-            recordCreatorProps={{
-              hidden: true,
-              record: {
-                key: '1',
-                name: '张三',
-                type: '普通用户',
-                range: '1-30天',
-                value: '1000'
-              }
-            }}
+            recordCreatorProps={false}
             scroll={{ x: '100%' }}
             editable={{
               type: 'multiple',

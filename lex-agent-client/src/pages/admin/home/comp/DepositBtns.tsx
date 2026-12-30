@@ -9,29 +9,29 @@ export default function DepositBtns() {
   const height = isMobileOrIpad ? 42 : 60
   return (
     <ProCard ghost gutter={12} style={isMobileOrIpad ? { marginTop: 12 } : {}}>
-      <ProCard style={{ height, marginLeft: -5 }} layout="center" bordered hoverable>
+      <ProCard style={{ height, minWidth: 0, marginLeft: -5 }} layout="center" bordered hoverable>
         <div
-          className="flex items-center justify-center"
+          className="flex min-w-0 items-center justify-center gap-1"
           onClick={() => {
             history.push('/fund/withdrawal')
           }}
         >
-          <img src="/img/icons/qukuan@2x.png" className="w-[30px] h-[30px]" />
-          <span className="text-main font-bold text-base whitespace-nowrap">
-            <FormattedMessage id="admin.home.qukuan" />
+          <img src="/img/icons/qukuan@2x.png" className="h-[30px] w-[30px] shrink-0" />
+          <span className="min-w-0 text-center text-main font-bold text-base">
+            <FormattedMessage id="mt.tixian" />
           </span>
         </div>
       </ProCard>
-      <ProCard style={{ background: theme.colors.backgroundColor.primary, height }} layout="center" bordered hoverable>
+      <ProCard style={{ background: theme.colors.backgroundColor.primary, height, minWidth: 0 }} layout="center" bordered hoverable>
         <div
-          className="flex items-center justify-center"
+          className="flex min-w-0 items-center justify-center gap-1"
           onClick={() => {
             history.push('/fund/deposit')
           }}
         >
-          <img src="/img/icons/cunkuan.png" className="w-[30px] h-[30px]" />
-          <span className="text-white font-bold text-base whitespace-nowrap">
-            <FormattedMessage id="admin.home.cunkuan" />
+          <img src="/img/icons/cunkuan.png" className="h-[30px] w-[30px] shrink-0" />
+          <span className="min-w-0 text-center text-white font-bold text-base">
+            <FormattedMessage id="a.rujin" />
           </span>
         </div>
       </ProCard>

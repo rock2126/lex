@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from '@/im/runtime'
 import { api, fetchAttachment, type Attachment, type Scope } from './client'
+import { errorLabel, supportLabels } from './language'
 import { attachmentLabels } from './copy'
 
 export function AttachmentView({
@@ -16,10 +17,10 @@ export function AttachmentView({
   received: boolean
 }) {
   const t = attachmentLabels(locale)
-  const zh = locale.startsWith('zh')
+  const ui = supportLabels(locale)
   const [transcribing, setTranscribing] = useState(false)
   const [transcript, setTranscript] = useState('')
-  const [sttError, setSttError] = useState('')
+  const [sttError, setSttError] = useState<'' | 'unsupported' | 'transcriptFailed'>('')
   const sttGeneration = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => {
@@ -44,7 +45,7 @@ export function AttachmentView({
           return
         }
         if (result.state === 'UNSUPPORTED') {
-          setSttError(zh ? '当前聊天模型未能识别音频，可播放原语音。' : 'The chat model could not recognize audio. You can play the recording.')
+          setSttError('unsupported')
           setTranscribing(false)
           return
         }
@@ -52,7 +53,7 @@ export function AttachmentView({
         setTranscript(result.text)
       } catch {
         if (generation !== sttGeneration.current) return
-        setSttError(zh ? '暂时无法转写，可稍后重试。' : 'Transcription unavailable. Try again.')
+        setSttError('transcriptFailed')
       }
       setTranscribing(false)
     }
@@ -107,7 +108,7 @@ export function AttachmentView({
       <div>
         {file.mediaType.startsWith('audio/') && !preview && (
           <button type="button" disabled={busy} onClick={() => open(false)}>
-            {locale.startsWith('zh') ? '播放语音' : 'Play voice'}
+            {ui.play}
           </button>
         )}
         {file.mediaType.startsWith('image/') && !preview && (
@@ -117,7 +118,7 @@ export function AttachmentView({
         )}
         {file.mediaType.startsWith('audio/') && received && !transcript && (
           <button type="button" disabled={transcribing} onClick={convert}>
-            {transcribing ? (zh ? '转写中…' : 'Transcribing…') : zh ? '转文字' : 'Transcribe'}
+            {transcribing ? ui.transcribing : ui.transcribe}
           </button>
         )}
         <button type="button" disabled={busy} onClick={() => open(true)}>
@@ -127,8 +128,8 @@ export function AttachmentView({
       {preview && file.mediaType.startsWith('audio/') && <audio controls autoPlay src={preview} />}
       {preview && file.mediaType.startsWith('image/') && <img src={preview} alt={file.name} />}
       {transcript && <p aria-live="polite">{transcript}</p>}
-      {sttError && <small role="alert">{sttError}</small>}
-      {error && <small role="alert">{error}</small>}
+      {sttError && <small role="alert">{ui[sttError]}</small>}
+      {error && <small role="alert">{errorLabel(error, locale)}</small>}
     </div>
   )
 }

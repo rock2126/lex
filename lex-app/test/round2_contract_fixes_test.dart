@@ -13,6 +13,7 @@ import 'package:lex_app/features/auth/auth_repository.dart';
 import 'package:lex_app/features/home/assets_page.dart';
 import 'package:lex_app/features/markets/quote_stream.dart';
 import 'package:lex_app/features/portfolio/order_row.dart';
+import 'package:lex_app/features/portfolio/portfolio_tab.dart';
 import 'package:lex_app/features/profile/account_creation_page.dart';
 import 'package:lex_app/features/profile/account_switch_page.dart';
 import 'package:lex_app/features/profile/kyc_page.dart';
@@ -85,8 +86,7 @@ void main() {
     });
 
     await tester.pumpWidget(MaterialApp(home: SecurityPage(api: api)));
-    await tester.enterText(
-        find.widgetWithText(TextField, '邮箱'), 'a@lex.test');
+    await tester.enterText(find.widgetWithText(TextField, '邮箱'), 'a@lex.test');
     await tester.enterText(find.widgetWithText(TextField, '验证码'), '123456');
     await tester.enterText(find.widgetWithText(TextField, '新密码'), 'Secret123!');
 
@@ -110,7 +110,8 @@ void main() {
     final paths = <String>[];
     final api = _mockApi((req) async {
       paths.add('${req.method} ${req.url.path}');
-      if (req.method == 'POST' && req.url.path == '/api/im-manager/user/sessions') {
+      if (req.method == 'POST' &&
+          req.url.path == '/api/im-manager/user/sessions') {
         return _jsonOk({'id': 'sess-1', 'state': 'AI'});
       }
       if (req.method == 'GET' &&
@@ -132,14 +133,20 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: SupportPage(api: api)));
     await tester.pumpAndSettle();
 
+    expect(paths, isNot(contains('POST /api/im-manager/user/sessions')));
+    await tester.tap(find.text('发起新咨询'));
+    await tester.pumpAndSettle();
     expect(find.text('Welcome to LEX'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, '消息'), 'Need help');
-    await tester.tap(find.byIcon(Icons.send));
+    await tester.enterText(
+        find.widgetWithText(TextField, '输入消息…'), 'Need help');
+    await tester.pump();
+    await tester.tap(find.byTooltip('发送消息'));
     await tester.pumpAndSettle();
 
     expect(paths, contains('POST /api/im-manager/user/sessions'));
     expect(paths, contains('GET /api/im-manager/user/sessions/sess-1'));
-    expect(paths, contains('POST /api/im-manager/user/sessions/sess-1/messages'));
+    expect(
+        paths, contains('POST /api/im-manager/user/sessions/sess-1/messages'));
   });
 
   testWidgets(
@@ -172,30 +179,34 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(home: NotificationsPage(api: api)));
     await tester.pumpAndSettle();
-    expect(
-        seen.any((c) => c['path'] == '/api/blade-message/message/my/list'), isTrue);
+    expect(seen.any((c) => c['path'] == '/api/blade-message/message/my/list'),
+        isTrue);
 
     await tester.pumpWidget(MaterialApp(
         home: AccountSwitchPage(api: api, userId: 'u1', onSelected: (_) {})));
     await tester.pumpAndSettle();
-    await tester.pumpWidget(
-        MaterialApp(home: TransferPage(api: api, userId: 'u1')));
+    await tester
+        .pumpWidget(MaterialApp(home: TransferPage(api: api, userId: 'u1')));
     await tester.pumpAndSettle();
     expect(
-        seen.where((c) => c['path'] == '/api/trade-crm/crmClient/user/detail').length,
+        seen
+            .where((c) => c['path'] == '/api/trade-crm/crmClient/user/detail')
+            .length,
         2);
-    expect(
-        seen.any((c) => c['path'] == '/api/trade-crm/crmApi/client/detail'), isFalse);
+    expect(seen.any((c) => c['path'] == '/api/trade-crm/crmApi/client/detail'),
+        isFalse);
 
     await tester.pumpWidget(MaterialApp(home: KycPage(api: api)));
     await tester.enterText(find.widgetWithText(TextField, '名'), 'San');
     await tester.enterText(find.widgetWithText(TextField, '姓'), 'Zhang');
-    await tester.enterText(find.widgetWithText(TextField, '证件号码'), '110101199001011234');
+    await tester.enterText(
+        find.widgetWithText(TextField, '证件号码'), '110101199001011234');
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pumpAndSettle();
     await tester.tap(find.text('提交认证'));
     await tester.pumpAndSettle();
-    expect(seen.any((c) => c['path'] == '/api/trade-crm/crmClient/user/baseAuth'),
+    expect(
+        seen.any((c) => c['path'] == '/api/trade-crm/crmClient/user/baseAuth'),
         isTrue);
 
     await tester.pumpWidget(MaterialApp(home: AccountCreationPage(api: api)));
@@ -231,7 +242,7 @@ void main() {
             'stopLoss': -1,
             'takeProfit': 0,
           },
-          kind: '持仓',
+          kind: PortfolioTab.positions,
           account: account,
           hidden: false,
           action: null,
@@ -271,10 +282,9 @@ void main() {
     addTearDown(stream.dispose);
 
     final disconnected = Completer<void>();
-    await stream.connect('/000000/symbol/EURUSD/1',
-        onDisconnect: () {
-          if (!disconnected.isCompleted) disconnected.complete();
-        });
+    await stream.connect('/000000/symbol/EURUSD/1', onDisconnect: () {
+      if (!disconnected.isCompleted) disconnected.complete();
+    });
     await disconnected.future.timeout(const Duration(seconds: 5));
 
     final tickFuture = stream.ticks.first;

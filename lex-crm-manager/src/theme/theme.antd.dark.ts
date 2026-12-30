@@ -35,6 +35,16 @@ const darkTheme: ThemeConfig = {
     boxShadowSecondary: '0 10px 28px rgba(0, 0, 0, 0.45)'
   },
   components: {
+    Menu: {
+      darkItemBg: workspaceDark.sider,
+      darkSubMenuItemBg: workspaceDark.sider,
+      darkPopupBg: workspaceDark.sider,
+      darkItemColor: workspaceDark.text,
+      darkItemSelectedColor: workspaceDark.textSelected,
+      darkItemSelectedBg: workspaceDark.siderSelected,
+      darkItemHoverBg: workspaceDark.siderHover,
+      darkItemHoverColor: '#f1f5f9'
+    },
     Table: {
       cellPaddingBlock: 11,
       cellPaddingInline: 14,

@@ -1,5 +1,5 @@
 import { ProFormDateRangePicker } from '@ant-design/pro-components'
-import { getIntl } from '@umijs/max'
+import { useIntl } from '@umijs/max'
 import { useState } from 'react'
 
 import { get3MonBeforeRange } from '@/utils'
@@ -8,7 +8,7 @@ import { get3MonBeforeRange } from '@/utils'
 export default function DateRangePicker() {
   const [dates, setDates] = useState<any>(null)
   const [value, setValue] = useState<any>(null)
-  const intl = getIntl()
+  const intl = useIntl()
 
   const disabledDate = (current: any) => {
     if (!dates) {

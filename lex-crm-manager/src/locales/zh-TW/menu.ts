@@ -1,4 +1,5 @@
 export default {
+  'menu.workspace.support': '客服工作台',
   'menu.msg.im-desk': '客服工作台',
   'logs.filter.operation': '操作內容',
   'logs.filter.operationPlaceholder': '輸入操作內容，如入金、編輯客戶',

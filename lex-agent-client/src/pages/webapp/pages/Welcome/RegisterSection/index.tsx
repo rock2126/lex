@@ -1,6 +1,9 @@
+import { localizedCountry } from '@/utils/agentLocale'
+import { usePasswordField } from '@/pages/webapp/components/Base/Form/usePasswordField'
+import { useLocalizedErrors } from '@/pages/webapp/hooks/useLocalizedErrors'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { ForwardRefRenderFunction } from 'react'
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -12,7 +15,6 @@ import Icon from '@/components/Base/Iconfont'
 import { STORAGE_GET_ACCOUNT_PASSWORD, STORAGE_SET_ACCOUNT_PASSWORD } from '@/utils/storage'
 import type { TypeSection, WELCOME_STEP_TYPES } from '..'
 
-import Iconfont from '@/components/Base/Iconfont'
 import { ModalLoading, ModalLoadingRef } from '@/components/Base/Lottie/Loading'
 import { APP_MODAL_WIDTH, DEFAULT_AREA_CODE } from '@/constants'
 import { TextField } from '@/pages/webapp/components/Base/Form/TextField'
@@ -23,7 +25,7 @@ import { sendCustomEmailCode, sendCustomPhoneCode } from '@/services/api/user'
 import { regEmail } from '@/utils'
 import { useModel } from '@umijs/max'
 import { observer } from 'mobx-react'
-import SelectCountryModal, { ModalRef } from '../../UserCenter/Kyc/comp/SelectCountryModal'
+import SelectCountryModal, { CountryCodeButton, ModalRef } from '../../UserCenter/Kyc/comp/SelectCountryModal'
 import PasswordTips from './PasswordTips'
 import { PrivacyPolicyService } from './PrivacyPolicyService'
 
@@ -73,21 +75,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
 
   const authPasswordInput = useRef<any>(null)
 
-  const [isAuthPasswordHidden, setIsAuthPasswordHidden] = useState('password')
-  const PasswordRightAccessory = useMemo(
-    () =>
-      function PasswordRightAccessory(props: any) {
-        return (
-          <Icon
-            name={isAuthPasswordHidden === 'password' ? 'biyan' : 'chakanmima'}
-            size={32}
-            {...props}
-            onClick={() => setIsAuthPasswordHidden(isAuthPasswordHidden === 'text' ? 'password' : 'text')}
-          />
-        )
-      },
-    [isAuthPasswordHidden]
-  )
+  const passwordField = usePasswordField()
 
   const fetchUserInfo = async () => {
     const userInfo = await user.fetchUserInfo()
@@ -182,6 +170,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
     mode: 'all',
     resolver: zodResolver(schema)
   })
+  useLocalizedErrors(errors, trigger)
 
   const password = watch('password')
   const areaCode = watch('areaCode')
@@ -237,7 +226,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
           }}
         >
           <TextField
-            value={areaCodeItem ? `${locale === 'zh-TW' ? areaCodeItem?.nameCn : areaCodeItem?.nameEn}` : ''}
+            value={localizedCountry(areaCodeItem, locale)}
             label={t('pages.login.Residence Country')}
             height={50}
             readOnly
@@ -289,14 +278,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
             placeholder={t('pages.login.Phone placeholder')}
             height={50}
             autoCapitalize="none"
-            LeftAccessory={() => (
-              <View className={cn('pl-[15px]')} onPress={() => selectCountryModalRef.current?.show()}>
-                <View className={cn('flex flex-row items-center gap-1')}>
-                  <Text>{areaCode ? `+${areaCode}` : t('components.select.PlacehodlerSim')}</Text>
-                  <Iconfont name="qiehuanzhanghu-xiala" size={24} />
-                </View>
-              </View>
-            )}
+            LeftAccessory={() => <CountryCodeButton areaCode={areaCode} onClick={() => selectCountryModalRef.current?.show()} />}
           />
         )}
         {errors.phone && <Text color="red">{errors.phone.message}</Text>}
@@ -314,9 +296,8 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
           autoCapitalize="none"
           autoComplete="password"
           // autoCorrect={false}
-          type={isAuthPasswordHidden}
+          {...passwordField}
           // onSubmitEditing={() => {}}
-          RightAccessory={PasswordRightAccessory}
         />
         <PasswordTips
           pwd={password}

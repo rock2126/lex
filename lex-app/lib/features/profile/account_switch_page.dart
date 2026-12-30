@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 
 class AccountSwitchPage extends StatefulWidget {
@@ -34,7 +35,8 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('选择交易账户')),
+        appBar:
+            AppBar(title: Text(context.displayStrings.selectTradingAccount)),
         body: FutureBuilder<List<Map<String, dynamic>>>(
           future: _future,
           builder: (context, snapshot) {
@@ -42,7 +44,9 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
-              return Center(child: Text('加载失败：${snapshot.error}'));
+              return Center(
+                  child:
+                      Text(context.displayStrings.loadFailed(snapshot.error)));
             }
             final accounts = snapshot.data ?? const [];
             return ListView(
@@ -50,7 +54,8 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
                 children: accounts
                     .map((account) => Card(
                         child: ListTile(
-                            title: Text('${account['name'] ?? '交易账户'}'),
+                            title: Text(
+                                '${account['name'] ?? context.displayStrings.tradingAccount}'),
                             subtitle: Text(
                                 '${account['id'] ?? ''} · ${account['currency'] ?? ''}'),
                             trailing: Text('${account['money'] ?? '—'}'),

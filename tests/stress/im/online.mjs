@@ -55,7 +55,7 @@ async function mapLimit(items, limit, fn) {
 const users = Array.from({ length: count }, (_, i) => ({
   id: 3000000 + i,
   jwt: token(3000000 + i),
-  staff: i % 2 ? token(4000000 + (i % 50), true) : null,
+  staff: i % 2 ? token(4000000 + (Math.floor(i / 2) % 100), true) : null,
   seq: 0,
   seen: new Map(),
   sentAt: [],

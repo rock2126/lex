@@ -4,11 +4,9 @@ import { FormattedMessage } from '@umijs/max'
 import { Picker as AntdPicker, PickerProps } from 'antd-mobile'
 import { PickerColumn, PickerColumnItem, PickerValue } from 'antd-mobile/es/components/picker'
 import debounce from 'lodash/debounce'
-import isEqual from 'lodash/isEqual'
 import { forwardRef, memo, useEffect, useImperativeHandle, useState } from 'react'
 import { flushSync } from 'react-dom'
 
-import { useLang } from '@/context/languageProvider'
 import { colorTextSecondary } from '@/theme/theme.config'
 import { cn } from '@/utils/cn'
 
@@ -78,7 +76,6 @@ const PickerComp = forwardRef(
     }: PickerIProps,
     ref: any
   ) => {
-    const { lng, count } = useLang()
     const [selectedValue, setSelectedValue] = useState<string[]>([])
     const [columns, setColumns] = useState<PickerColumn[] | ((value: PickerValue[]) => PickerColumn[])>([])
     const [loading, setLoading] = useState(false)
@@ -128,7 +125,11 @@ const PickerComp = forwardRef(
       const searchObjects = (options: any, value: any) => {
         return (
           options?.filter((option: any) =>
-            Object.values(option).some((fieldValue: any) => fieldValue.toString().toLowerCase().includes(value.toLowerCase()))
+            Object.values(option).some((fieldValue: any) =>
+              String(fieldValue ?? '')
+                .toLowerCase()
+                .includes(value.toLowerCase())
+            )
           ) || []
         )
       }
@@ -241,9 +242,6 @@ const PickerComp = forwardRef(
   }
 )
 
-const Picker = memo(PickerComp, (preProps: any, nextProps: any) => {
-  // 返回false重新渲染，返回true不重新渲染
-  return preProps.value || nextProps.value ? isEqual(preProps.value, nextProps.value) : isEqual(preProps, nextProps)
-})
+const Picker = memo(PickerComp)
 
 export default Picker

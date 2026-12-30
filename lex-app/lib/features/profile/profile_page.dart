@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/display_preferences.dart';
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 import '../../core/notifications/push_notification_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -41,23 +41,23 @@ class ProfilePage extends StatelessWidget {
     final sure = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-                title: const Text('退出登录？'),
-                content: const Text('退出后需重新登录才能查看账户。'),
+                title: Text(context.displayStrings.signOutQuestion),
+                content: Text(context.displayStrings.signOutHint),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('取消')),
+                      child: Text(context.displayStrings.cancel)),
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('退出登录'))
+                      child: Text(context.displayStrings.signOut))
                 ]));
     if (sure != true || !context.mounted) return;
     try {
       await onSignedOut();
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('退出失败，请重试')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.displayStrings.signOutFailed)));
       }
     }
   }
@@ -71,7 +71,8 @@ class ProfilePage extends StatelessWidget {
       if (context.mounted) await refresh();
     }
 
-    void funding({bool withdraw = false, String pane = '渠道'}) {
+    void funding(
+        {bool withdraw = false, FundingPane pane = FundingPane.methods}) {
       if (a?.live == true) {
         open(FundingPage(
             api: api, accountId: a!.id, withdraw: withdraw, initialPane: pane));
@@ -90,14 +91,17 @@ class ProfilePage extends StatelessWidget {
                           backgroundColor: context.palette.primaryContainer,
                           child: Icon(Icons.person_rounded,
                               color: context.palette.primary)),
-                      title: Text(a?.badge ?? '开立交易账户',
+                      title: Text(
+                          a?.badge(context.displayStrings) ??
+                              context.displayStrings.openTradingAccount,
                           style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle:
-                          Text(a?.tradingAllowed == true ? '交易已启用' : '暂不可交易'),
+                      subtitle: Text(a?.tradingAllowed == true
+                          ? context.displayStrings.tradingEnabled
+                          : context.displayStrings.tradingDisabled),
                       trailing: a == null
                           ? const Icon(Icons.chevron_right)
                           : Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text("切换账户",
+                              Text(context.displayStrings.switchAccount,
                                   style: TextStyle(
                                       color: context.palette.primary,
                                       fontSize: 13)),
@@ -115,108 +119,124 @@ class ProfilePage extends StatelessWidget {
                             Expanded(
                                 child: FilledButton.tonal(
                                     onPressed: () => funding(withdraw: true),
-                                    child: const Text('出金'))),
+                                    child:
+                                        Text(context.displayStrings.withdraw))),
                             const SizedBox(width: 12),
                             Expanded(
                                 child: FilledButton(
                                     onPressed: () => funding(),
-                                    child: const Text('入金')))
+                                    child:
+                                        Text(context.displayStrings.deposit)))
                           ])
                         : null),
-                MenuGroup('账户与资金', [
+                MenuGroup(context.displayStrings.accountsAndFunds, [
                   if (a.live)
-                    MenuLink(Icons.receipt_long_outlined, '出入金记录',
-                        () => funding(pane: '记录')),
+                    MenuLink(
+                        Icons.receipt_long_outlined,
+                        context.displayStrings.fundingHistory,
+                        () => funding(pane: FundingPane.history)),
                   MenuLink(
                       Icons.account_balance_wallet_outlined,
-                      '资金流水明细',
+                      context.displayStrings.transactions,
                       () => open(Scaffold(
-                          appBar: AppBar(title: const Text('资金流水明细')),
+                          appBar: AppBar(
+                              title: Text(context.displayStrings.transactions)),
                           body: RecordsPage(api: api, accountId: a.id)))),
                   if (a.live)
-                    MenuLink(Icons.credit_card_outlined, '银行卡与收款地址',
-                        () => funding(withdraw: true, pane: '地址')),
+                    MenuLink(
+                        Icons.credit_card_outlined,
+                        context.displayStrings.bankAndAddresses,
+                        () => funding(
+                            withdraw: true, pane: FundingPane.addresses)),
                   if (a.live)
-                    MenuLink(Icons.swap_horiz, '账户划转',
+                    MenuLink(Icons.swap_horiz, context.displayStrings.transfer,
                         () => open(TransferPage(api: api, userId: userId))),
-                  MenuLink(Icons.bar_chart_rounded, '交易记录', onHistory),
+                  MenuLink(Icons.bar_chart_rounded,
+                      context.displayStrings.tradeHistory, onHistory),
                   MenuLink(
                       Icons.groups_outlined,
-                      '我的跟单',
+                      context.displayStrings.myCopyTrading,
                       () => open(SocialPage(
                           repository: SocialRepository(api), accountId: a.id)))
                 ])
               ],
-              MenuGroup('账户管理', [
-                MenuLink(Icons.person_add_alt, '开立交易账户', createAccount),
-                MenuLink(Icons.badge_outlined, '身份认证',
+              MenuGroup(context.displayStrings.accountManagement, [
+                MenuLink(Icons.person_add_alt,
+                    context.displayStrings.openTradingAccount, createAccount),
+                MenuLink(Icons.badge_outlined, context.displayStrings.identity,
                     () => open(KycPage(api: api))),
-                MenuLink(Icons.security_outlined, '账户安全',
+                MenuLink(
+                    Icons.security_outlined,
+                    context.displayStrings.security,
                     () => open(SecurityPage(api: api))),
-                MenuLink(Icons.policy_outlined, '风险披露与适当性',
+                MenuLink(
+                    Icons.policy_outlined,
+                    context.displayStrings.riskAndSuitability,
                     () => open(const RiskDisclosurePage()))
               ]),
-              MenuGroup('服务与设置', [
-                MenuLink(Icons.mail_outline, '通知消息',
+              MenuGroup(context.displayStrings.services, [
+                MenuLink(
+                    Icons.mail_outline,
+                    context.displayStrings.notifications,
                     () => open(NotificationsPage(api: api))),
-                MenuLink(Icons.headset_mic_outlined, '在线客服',
+                MenuLink(
+                    Icons.headset_mic_outlined,
+                    context.displayStrings.liveSupport,
                     () => open(SupportPage(api: api))),
-                MenuLink(Icons.settings_outlined, '设置',
-                    () => open(_Settings(api: api, push: push, userId: userId)))
+                MenuLink(
+                    Icons.settings_outlined,
+                    context.displayStrings.settings,
+                    () => open(_Settings(push: push, userId: userId)))
               ]),
               const SizedBox(height: 18),
               TextButton(
                   onPressed: () => _signOut(context),
-                  child: const Text('退出登录',
-                      style: TextStyle(color: Color(0xffbb3344))))
+                  child: Text(context.displayStrings.signOut,
+                      style: const TextStyle(color: Color(0xffbb3344))))
             ]));
   }
 }
 
-class _Settings extends StatefulWidget {
-  const _Settings(
-      {required this.api, required this.push, required this.userId});
-  final LexApiClient api;
+class _Settings extends StatelessWidget {
+  const _Settings({required this.push, required this.userId});
   final PushNotificationService push;
   final String userId;
-  @override
-  State<_Settings> createState() => _SettingsState();
-}
 
-class _SettingsState extends State<_Settings> {
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: const Text('设置')),
+      appBar: AppBar(title: Text(context.displayStrings.settings)),
       body: ListView(padding: const EdgeInsets.all(14), children: [
-        const MenuGroup('外观', [AppearanceSettings()]),
-        MenuGroup('通知', [
+        MenuGroup(
+            context.displayStrings.appearance, const [AppearanceSettings()]),
+        MenuGroup(context.displayStrings.notification, [
           ValueListenableBuilder<PushState>(
-              valueListenable: widget.push.state,
+              valueListenable: push.state,
               builder: (_, state, child) => ListTile(
                   leading: const Icon(Icons.notifications_outlined),
-                  title: const Text('通知推送'),
+                  title: Text(context.displayStrings.pushNotifications),
                   subtitle: Text(switch (state) {
-                    PushState.registered => '设备已注册',
-                    PushState.registering => '正在连接',
-                    PushState.denied => '请先在系统设置中允许 LEX 通知，再点此重试',
-                    PushState.failed => '连接失败，点击重试',
-                    PushState.idle => '未连接，点击开启'
+                    PushState.registered =>
+                      context.displayStrings.registeredDevice,
+                    PushState.registering => context.displayStrings.connecting,
+                    PushState.denied =>
+                      context.displayStrings.allowNotifications,
+                    PushState.failed => context.displayStrings.pushFailed,
+                    PushState.idle => context.displayStrings.enablePush
                   }),
                   onTap: state == PushState.registering ||
                           state == PushState.registered
                       ? null
-                      : () => widget.push.start(widget.userId)))
+                      : () => push.start(userId)))
         ]),
-        MenuGroup('资讯语言', [
+        MenuGroup(context.displayStrings.languageTitle, [
           for (final item in informationLanguages.entries)
             ListTile(
                 title: Text(item.value),
-                trailing: widget.api.locale == item.key
+                trailing: context.displayStrings.language == item.key
                     ? Icon(Icons.check, color: context.palette.primary)
                     : null,
                 onTap: () {
-                  if (widget.api.locale == item.key) return;
-                  setState(() => widget.api.locale = item.key);
+                  if (context.displayStrings.language == item.key) return;
                   DisplayScope.update(context, language: item.key);
                 })
         ])

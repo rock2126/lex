@@ -1,12 +1,17 @@
+import '../../core/l10n/app_messages.dart';
+
 /// Order codes and direction rules mirror TradeValidateServiceImpl. Prices
 /// can still be displayed when the contract does not permit new positions.
 enum EntryKind {
-  market('市价'),
-  limit('限价'),
-  stop('止损市价');
+  market,
+  limit,
+  stop;
 
-  const EntryKind(this.label);
-  final String label;
+  String title(DisplayStrings strings) => switch (this) {
+        market => strings.market,
+        limit => strings.limit,
+        stop => strings.stopMarket,
+      };
 
   String code(bool buy) => switch (this) {
         EntryKind.market => '10',
@@ -41,13 +46,13 @@ class OrderRules {
 
   bool get stopLoss => types.contains('20');
   bool get takeProfit => types.contains('30');
-  String get label => switch (license) {
-        '10' || 'ENABLE' => '双向交易',
-        '30' || 'ONLY_BUY' => '仅买入',
-        '40' || 'ONLY_SELL' => '仅卖出',
-        '50' || 'ONLY_CLOSE' => '仅平仓',
-        '20' || 'DISABLED' => '禁止交易',
-        _ => '交易权限待确认'
+  String title(DisplayStrings strings) => switch (license) {
+        '10' || 'ENABLE' => strings.twoWay,
+        '30' || 'ONLY_BUY' => strings.buyOnly,
+        '40' || 'ONLY_SELL' => strings.sellOnly,
+        '50' || 'ONLY_CLOSE' => strings.closeOnly,
+        '20' || 'DISABLED' => strings.disabled,
+        _ => strings.permissionUnknown
       };
 
   bool allows(bool buy, [EntryKind? kind]) {
@@ -64,13 +69,15 @@ class OrderRules {
             : EntryKind.values.any((k) => types.contains(k.code(buy))));
   }
 
-  String? restriction(bool buy, [EntryKind? kind]) {
-    if (level == null || lifetime == 0) return '交易规格待确认';
+  String? restriction(bool buy, DisplayStrings strings, {EntryKind? kind}) {
+    if (level == null || lifetime == 0) return strings.specsUnknown;
     if (!allows(buy)) {
-      if (license == 'ENABLE' || license == '10') return '不支持当前方向的订单';
-      return label;
+      if (license == 'ENABLE' || license == '10') {
+        return strings.unsupportedSide;
+      }
+      return title(strings);
     }
-    if (kind != null && !allows(buy, kind)) return '不支持该订单类型';
+    if (kind != null && !allows(buy, kind)) return strings.unsupportedOrder;
     return null;
   }
 }

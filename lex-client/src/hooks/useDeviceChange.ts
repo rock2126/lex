@@ -65,8 +65,7 @@ export const useDeviceChange = () => {
   const checkDeviceType = async () => {
     const currentDeviceType = exposed.isPc ? 'PC' : 'MOBILE'
 
-    // Debug mode allows opening either route explicitly without automatic navigation.
-    if (debug) {
+    if (debug || purePath === '/support') {
       setDeviceType(currentDeviceType)
       return
     }

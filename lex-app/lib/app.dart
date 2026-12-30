@@ -74,8 +74,8 @@ class _LexAppState extends State<LexApp> {
       child: Builder(
           builder: (context) => MaterialApp(
                 localizationsDelegates: GlobalMaterialLocalizations.delegates,
-                supportedLocales: const [Locale('zh', 'CN')],
-                locale: const Locale('zh', 'CN'),
+                supportedLocales: displayLocales.values,
+                locale: DisplayScope.of(context)!.locale,
                 darkTheme: AppTheme.dark,
                 themeMode: DisplayScope.of(context)!.theme,
                 scaffoldMessengerKey: _messenger,
@@ -115,8 +115,10 @@ class _LexAppState extends State<LexApp> {
                                     await _push.stop();
                                   } catch (_) {
                                     _messenger.currentState
-                                        ?.showSnackBar(const SnackBar(
-                                      content: Text('无法确认推送解绑，请在联网后重新登录并退出。'),
+                                        ?.showSnackBar(SnackBar(
+                                      content: Text(
+                                          DisplayStrings(_display.language)
+                                              .pushError),
                                     ));
                                   }
                                   await _auth.signOut();
@@ -139,9 +141,11 @@ class _StartupError extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Brand(),
               const SizedBox(height: 24),
-              const Text('暂时无法连接平台，请检查网络后重试', textAlign: TextAlign.center),
+              Text(context.displayStrings.connectionError,
+                  textAlign: TextAlign.center),
               const SizedBox(height: 16),
-              FilledButton(onPressed: retry, child: const Text('重试')),
+              FilledButton(
+                  onPressed: retry, child: Text(context.displayStrings.retry)),
             ]),
           ),
         ),

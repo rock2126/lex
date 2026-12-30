@@ -33,7 +33,7 @@ function Commissions() {
             }
           ])
     ]
-  }, [data, isMobileOrIpad])
+  }, [data, isMobileOrIpad, i18n])
   const items2 = useMemo(() => {
     return [
       {
@@ -51,7 +51,7 @@ function Commissions() {
             }
           ])
     ]
-  }, [data, isMobileOrIpad])
+  }, [data, isMobileOrIpad, i18n])
 
   const [countTimeType, setCountTimeType] = useState<Agent.CountTimeType>('WEEK')
 
@@ -110,13 +110,14 @@ function Commissions() {
       '.ant-segmented-item': {
         height: '26px !important',
         margin: '0 1px !important',
-        padding: '0 10px !important',
+        padding: '0 4px !important',
         borderRadius: '26px !important',
-        flex: '1 !important',
+        flex: '1 1 auto !important',
         textAlign: 'center !important',
         fontSize: '13px !important',
         color: 'var(--color-text-secondary) !important',
         '.ant-segmented-item-label': {
+          paddingInline: '3px !important',
           height: '26px !important',
           lineHeight: '26px !important',
           fontSize: '13px !important',
@@ -160,13 +161,14 @@ function Commissions() {
       '.ant-segmented-item': {
         height: '34px !important',
         margin: '0 1px !important',
-        padding: '0 10px !important',
+        padding: '0 4px !important',
         borderRadius: '26px !important',
-        flex: '1 !important',
+        flex: '1 1 auto !important',
         textAlign: 'center !important',
         fontSize: '14px !important',
         color: 'var(--color-text-secondary) !important',
         '.ant-segmented-item-label': {
+          paddingInline: '3px !important',
           height: '34px !important',
           lineHeight: '34px !important',
           fontSize: '14px !important',
@@ -191,10 +193,10 @@ function Commissions() {
           <span className="text-base font-medium">
             <FormattedMessage id="a.shujuhuizong" />
           </span>
-          <div className="flex flex-row gap-10">
+          <div className="grid grid-cols-2 gap-4">
             {itemsMobile.map((item) => (
-              <div className="min-w-[100px]" key={item.label}>
-                <StatisticItem key={item.label} label={item.label} value={item.value} />
+              <div className="min-w-0 break-words" key={item.label}>
+                <StatisticItem label={item.label} value={item.value} unit={item.unit} position={item.unit ? 'right' : 'left'} />
               </div>
             ))}
           </div>

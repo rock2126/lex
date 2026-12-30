@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 import 'face_verification_page.dart';
 
@@ -32,7 +33,7 @@ class _KycPageState extends State<KycPage> {
       final data = await widget.api.uploadDocument();
       final name = data['name']?.toString() ?? data['link']?.toString();
       if (name == null || name.isEmpty) {
-        throw const FormatException('上传响应缺少文件地址');
+        throw LexApiException(widget.api.strings.missingFile);
       }
       if (mounted) setState(() => _file = name);
     } catch (error) {
@@ -51,7 +52,9 @@ class _KycPageState extends State<KycPage> {
     try {
       await widget.api.postJson('/api/trade-crm/crmClient/user/seniorAuth', {},
           query: {'authImgsUrl': _file!});
-      if (mounted) setState(() => _message = '高级认证资料已提交，请等待审核');
+      if (mounted) {
+        setState(() => _message = context.displayStrings.advancedSubmitted);
+      }
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
     } finally {
@@ -63,7 +66,7 @@ class _KycPageState extends State<KycPage> {
     if (_firstName.text.trim().isEmpty ||
         _lastName.text.trim().isEmpty ||
         _id.text.trim().isEmpty) {
-      setState(() => _message = '请完整填写身份信息');
+      setState(() => _message = context.displayStrings.completeIdentity);
       return;
     }
     setState(() {
@@ -78,7 +81,9 @@ class _KycPageState extends State<KycPage> {
         'identificationType': _type,
         'identificationCode': _id.text.trim()
       });
-      if (mounted) setState(() => _message = '基础资料已提交，请继续完成高级认证');
+      if (mounted) {
+        setState(() => _message = context.displayStrings.basicSubmitted);
+      }
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
     } finally {
@@ -96,40 +101,54 @@ class _KycPageState extends State<KycPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('身份认证')),
+        appBar: AppBar(title: Text(context.displayStrings.identity)),
         body: ListView(padding: const EdgeInsets.all(24), children: [
-          Text('基础认证', style: Theme.of(context).textTheme.headlineSmall),
+          Text(context.displayStrings.basicVerification,
+              style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 16),
           TextField(
               controller: _firstName,
-              decoration: const InputDecoration(labelText: '名')),
+              decoration:
+                  InputDecoration(labelText: context.displayStrings.givenName)),
           const SizedBox(height: 12),
           TextField(
               controller: _lastName,
-              decoration: const InputDecoration(labelText: '姓')),
+              decoration: InputDecoration(
+                  labelText: context.displayStrings.familyName)),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+              isExpanded: true,
               // Flutter 3.24 CI predates the initialValue parameter.
               // ignore: deprecated_member_use
               value: _country,
-              decoration: const InputDecoration(labelText: '国家或地区'),
-              items: const [
-                DropdownMenuItem(value: 'CN', child: Text('中国')),
-                DropdownMenuItem(value: 'SG', child: Text('新加坡')),
-                DropdownMenuItem(value: 'HK', child: Text('中国香港'))
+              decoration:
+                  InputDecoration(labelText: context.displayStrings.country),
+              items: [
+                DropdownMenuItem(
+                    value: 'CN', child: Text(context.displayStrings.china)),
+                DropdownMenuItem(
+                    value: 'SG', child: Text(context.displayStrings.singapore)),
+                DropdownMenuItem(
+                    value: 'HK', child: Text(context.displayStrings.hongKong))
               ],
               onChanged: (value) {
                 if (value != null) setState(() => _country = value);
               }),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+              isExpanded: true,
               // Flutter 3.24 CI predates the initialValue parameter.
               // ignore: deprecated_member_use
               value: _type,
-              decoration: const InputDecoration(labelText: '证件类型'),
-              items: const [
-                DropdownMenuItem(value: 'ID_CARD', child: Text('身份证')),
-                DropdownMenuItem(value: 'PASSPORT', child: Text('护照'))
+              decoration: InputDecoration(
+                  labelText: context.displayStrings.documentType),
+              items: [
+                DropdownMenuItem(
+                    value: 'ID_CARD',
+                    child: Text(context.displayStrings.idCard)),
+                DropdownMenuItem(
+                    value: 'PASSPORT',
+                    child: Text(context.displayStrings.passport))
               ],
               onChanged: (value) {
                 if (value != null) setState(() => _type = value);
@@ -137,21 +156,25 @@ class _KycPageState extends State<KycPage> {
           const SizedBox(height: 12),
           TextField(
               controller: _id,
-              decoration: const InputDecoration(labelText: '证件号码')),
+              decoration: InputDecoration(
+                  labelText: context.displayStrings.documentNumber)),
           const SizedBox(height: 24),
-          Text('高级认证', style: Theme.of(context).textTheme.titleLarge),
+          Text(context.displayStrings.advancedVerification,
+              style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           OutlinedButton.icon(
               onPressed: _advancedBusy ? null : _pickDocument,
               icon: const Icon(Icons.upload_file),
-              label: Text(
-                  _file == null ? '选择证件图片' : '已选择 ${_file!.split('/').last}')),
+              label: Text(_file == null
+                  ? context.displayStrings.selectDocument
+                  : context.displayStrings
+                      .fileSelected(_file!.split('/').last))),
           FilledButton(
               onPressed:
                   _advancedBusy || _file == null ? null : _submitAdvanced,
               child: _advancedBusy
                   ? const CircularProgressIndicator()
-                  : const Text('提交高级认证')),
+                  : Text(context.displayStrings.submitAdvanced)),
           OutlinedButton.icon(
               onPressed: _busy
                   ? null
@@ -162,7 +185,7 @@ class _KycPageState extends State<KycPage> {
                               '${_lastName.text.trim()}${_firstName.text.trim()}',
                           idCard: _id.text.trim()))),
               icon: const Icon(Icons.face),
-              label: const Text('开始人脸核身')),
+              label: Text(context.displayStrings.startFaceVerification)),
           if (_message != null)
             Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -172,7 +195,7 @@ class _KycPageState extends State<KycPage> {
               onPressed: _busy ? null : _submit,
               child: _busy
                   ? const CircularProgressIndicator()
-                  : const Text('提交认证')),
+                  : Text(context.displayStrings.submitIdentity)),
         ]),
       );
 }

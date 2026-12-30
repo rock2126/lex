@@ -1,4 +1,4 @@
-import { ActionType, ProCard } from '@ant-design/pro-components'
+import { ActionType } from '@ant-design/pro-components'
 import { FormattedMessage, useIntl, useSearchParams } from '@umijs/max'
 import { Button, Divider } from 'antd'
 import classNames from 'classnames'
@@ -13,7 +13,7 @@ import SwitchPcOrWapLayout from '@/layouts/SwitchPcOrWapLayout'
 // import { ThemeConst } from '@/theme/themeConfig'
 import { formatNum } from '@/utils'
 
-import StatisticCard from '@/components/Admin/StatisticCard'
+import StatisticCard, { MobileMetrics } from '@/components/Admin/StatisticCard'
 import Iconfont from '@/components/Base/Iconfont'
 import { SOURCE_CURRENCY } from '@/constants'
 import { getEnum } from '@/constants/enum'
@@ -155,44 +155,17 @@ export default function userDataStatistics() {
     ]
   }, [sta, intl.locale, theme])
 
-  const StatisticCardDOM = useMemo(() => {
-    return (
-      <>
-        {!isMobileOrIpad && (
-          <StatisticCard
-            style={{ width: 506, border: '1px solid #efefef' }}
-            height={90}
-            subCardProps={{ ghost: true }}
-            items={staticCardItems}
-            needFormatValue
-          />
-        )}
-        {isMobileOrIpad && (
-          <>
-            <StatisticCard
-              subCardProps={{
-                style: { width: 'auto', height: 50, marginBottom: 4, marginTop: 4 },
-                ghost: isMobileOrIpad
-              }}
-              cardProps={{
-                bordered: false,
-                bodyStyle: {
-                  width: '100%',
-                  overflowX: 'initial',
-                  alignItems: 'baseline',
-                  backgroundColor: 'white',
-                  borderRadius: 16,
-                  border: '1px solid #efefef'
-                }
-              }}
-              needFormatValue
-              items={[staticCardItems[0], staticCardItems[1]]}
-            />
-          </>
-        )}
-      </>
-    )
-  }, [staticCardItems])
+  const StatisticCardDOM = isMobileOrIpad ? (
+    <MobileMetrics items={staticCardItems} />
+  ) : (
+    <StatisticCard
+      style={{ width: 'min(506px, 100%)', border: '1px solid var(--agent-border)' }}
+      height={90}
+      subCardProps={{ ghost: true }}
+      items={staticCardItems}
+      needFormatValue
+    />
+  )
 
   const haneleOpenDetailPopup = (data: Agent.UsersInfo) => {
     setDetailId(data.id)
@@ -412,7 +385,7 @@ export default function userDataStatistics() {
           />
         }
         wapComponent={
-          <div className="mt-2 mb-20">
+          <div className="agent-mobile-report">
             <div className="flex justify-between items-center">
               <span className="text-[var(--color-text-primary)] text-base font-medium">
                 <FormattedMessage id="menu.rebate" />
@@ -433,9 +406,7 @@ export default function userDataStatistics() {
             </div>
 
             <PullToRefresh onRefresh={onRefresh}>
-              <ProCard direction="column" ghost layout="center" style={{ overflowX: 'auto', marginTop: 14 }} className="pro-scroll-x">
-                {StatisticCardDOM}
-              </ProCard>
+              {StatisticCardDOM}
 
               <div className="flex flex-row items-center self-end text-sm pt-3 ">
                 <Iconfont name="biaoshi" size={14} />
@@ -463,7 +434,7 @@ export default function userDataStatistics() {
                 <View
                   className={cn('pt-2')}
                   style={{
-                    backgroundColor: 'white',
+                    backgroundColor: 'var(--agent-surface)',
                     borderRadius: 8,
                     paddingTop: 10
                   }}

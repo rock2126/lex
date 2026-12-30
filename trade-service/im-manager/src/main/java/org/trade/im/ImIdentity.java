@@ -75,18 +75,19 @@ class ImIdentity {
         BladeUser user = AuthUtil.getUser();
         int level = deskLevel(actor.tenant(), user.getUserId().toString(), user.getRoleId());
         require(level > 0, 403, "DESK_FORBIDDEN");
-        return new Actor(actor.tenant(), actor.id(), true, level == 2, actor.brand());
+        return new Actor(
+                actor.tenant(), actor.id(), true, level == 2, actor.brand(), user.getRoleId());
     }
 
-    private static final String DESK_ROLES =
-                """
-                FROM blade_user u JOIN blade_role r ON r.tenant_id=u.tenant_id
-                  AND FIND_IN_SET(r.id,u.role_id)>0 AND r.is_deleted=0
-                WHERE u.tenant_id=? AND u.status=1 AND u.is_deleted=0 AND u.id>0
-                  AND (r.role_alias='administrator' OR EXISTS (
-                    SELECT 1 FROM blade_role_menu rm JOIN blade_menu m ON m.id=rm.menu_id
-                    WHERE rm.role_id=r.id AND m.code='msg:im-desk' AND m.is_deleted=0))
-                """;
+    static final String DESK_ROLES =
+            """
+            FROM blade_user u JOIN blade_role r ON r.tenant_id=u.tenant_id
+              AND FIND_IN_SET(r.id,u.role_id)>0 AND r.is_deleted=0
+            WHERE u.tenant_id=? AND u.status=1 AND u.is_deleted=0 AND u.id>0
+              AND (r.role_alias='administrator' OR EXISTS (
+                SELECT 1 FROM blade_role_menu rm JOIN blade_menu m ON m.id=rm.menu_id
+                WHERE rm.role_id=r.id AND m.code='msg:im-desk' AND m.is_deleted=0))
+            """;
 
     // Intersect roles selected at login with the account's current assignments. Deactivation,
     // removing a role or revoking its menu affects the next request with the same token.
@@ -102,24 +103,39 @@ class ImIdentity {
                 selectedRoles);
     }
 
-    List<TransferTarget> transferTargets(String tenant, Session session, String keyword, String exactId) {
+    List<TransferTarget> transferTargets(
+            String tenant, Session session, String keyword, String exactId) {
         return db.query(
-                """
-                SELECT DISTINCT u.id,
-                  COALESCE(NULLIF(TRIM(u.name),''),NULLIF(TRIM(u.real_name),''),CAST(u.id AS CHAR)) AS display_name
-                """
+                RoutingService.AVAILABILITY
+                        + """
+SELECT DISTINCT u.id, CONCAT('u:',u.id) AS actor,
+  COALESCE(NULLIF(TRIM(u.name),''),NULLIF(TRIM(u.real_name),''),CAST(u.id AS CHAR)) AS display_name
+"""
                         + DESK_ROLES
                         + """
-                  AND CONCAT('u:',u.id)<>?
-                  AND (? OR EXISTS (
-                    SELECT 1 FROM im_queue_agent q WHERE q.tenant=?
-                      AND q.brand=? AND q.actor=CONCAT('u:',u.id)))
-                  AND (? IS NULL OR CAST(u.id AS CHAR)=?)
-                  AND (LOCATE(?,CAST(u.id AS CHAR))>0 OR LOCATE(?,u.name)>0 OR LOCATE(?,u.real_name)>0)
-                ORDER BY display_name,u.id LIMIT 50
-                """,
-                (row, i) -> new TransferTarget(row.getString("id"), row.getString("display_name")),
+  AND (? IS NULL OR CONCAT('u:',u.id)<>?)
+  AND (? OR EXISTS (
+    SELECT 1 FROM im_queue_agent q WHERE q.tenant=?
+      AND q.brand=? AND q.actor=CONCAT('u:',u.id)))
+  AND (? IS NULL OR CAST(u.id AS CHAR)=?)
+  AND (LOCATE(?,CAST(u.id AS CHAR))>0 OR LOCATE(?,u.name)>0 OR LOCATE(?,u.real_name)>0)
+ORDER BY display_name,u.id LIMIT 50
+"""
+                        + RoutingService.LOAD
+                        + " ORDER BY a.display_name,a.id",
+                (row, i) ->
+                        new TransferTarget(
+                                row.getString("id"),
+                                display(row.getString("display_name"), row.getString("id")),
+                                row.getString("team"),
+                                row.getString("presence"),
+                                row.getInt("capacity"),
+                                row.getLong("active"),
+                                "online".equals(row.getString("presence"))
+                                        && row.getLong("active") < row.getInt("capacity")),
+                now() - RoutingService.PRESENCE_TTL,
                 tenant,
+                session.agent(),
                 session.agent(),
                 "default".equals(session.brand()),
                 tenant,
@@ -128,7 +144,25 @@ class ImIdentity {
                 exactId,
                 keyword,
                 keyword,
-                keyword);
+                keyword,
+                tenant,
+                session.brand(),
+                tenant,
+                tenant,
+                session.brand(),
+                now());
+    }
+
+    String name(Actor actor) {
+        return db
+                .query(
+                        "SELECT name FROM blade_user WHERE tenant_id=? AND id=? AND is_deleted=0",
+                        (r, i) -> display(r.getString(1), actor.id()),
+                        actor.tenant(),
+                        actor.id().substring(2))
+                .stream()
+                .findFirst()
+                .orElse(actor.id());
     }
 
     @Transactional

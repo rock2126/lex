@@ -1,3 +1,4 @@
+import '../../core/l10n/app_messages.dart';
 import 'market_book.dart';
 import 'order_rules.dart';
 import 'quote_stream.dart';
@@ -20,7 +21,8 @@ class OrderDraft {
   final bool buy;
 
   String get side => buy ? 'BUY' : 'SELL';
-  String get label => '${kind.label}${buy ? '买入' : '卖出'}';
+  String title(DisplayStrings strings) =>
+      strings.orderSide(kind.title(strings), buy ? strings.buy : strings.sell);
   String get type => switch (kind) {
         EntryKind.market => 'MARKET_ORDER',
         EntryKind.limit => 'LIMIT_${side}_ORDER',
@@ -29,23 +31,26 @@ class OrderDraft {
 
   // Preserve original decimal strings in the API payload, and validate lot
   // increments using scaled integers, without binary floating point remainder.
-  static BigInt units(String value, {int decimals = 10}) {
+  static BigInt units(String value,
+      {int decimals = 10, DisplayStrings strings = defaultStrings}) {
     final parts = value.split('.');
     if (value.length > 32 ||
         parts.length > 2 ||
         parts.any(
             (s) => s.isEmpty || s.codeUnits.any((ch) => ch < 48 || ch > 57))) {
-      throw const FormatException('请输入有效的正数');
+      throw FormatException(strings.positiveNumber);
     }
     final fraction =
         parts.length == 2 ? parts.last.replaceFirst(RegExp(r'0+$'), '') : '';
-    if (fraction.length > decimals) throw FormatException('最多支持 $decimals 位小数');
+    if (fraction.length > decimals) {
+      throw FormatException(strings.decimalLimit(decimals));
+    }
     final amount = BigInt.parse(parts.first + fraction.padRight(decimals, '0'));
-    if (amount <= BigInt.zero) throw const FormatException('数值必须大于零');
+    if (amount <= BigInt.zero) throw FormatException(strings.greaterThanZero);
     return amount;
   }
 
-  void validate(QuoteTick? q) {
+  void validate(QuoteTick? q, {DisplayStrings strings = defaultStrings}) {
     final rules = OrderRules.from(instrument);
     if (account.isEmpty ||
         q == null ||
@@ -53,52 +58,62 @@ class OrderDraft {
             lifetime: rules.lifetime) ||
         q.symbol != instrument['symbol'] ||
         q.group != '${instrument['accountGroupId']}') {
-      throw const FormatException('等待当前账户的有效报价');
+      throw FormatException(strings.waitingForAccountQuote);
     }
-    final reason = rules.restriction(buy, kind);
+    final reason = rules.restriction(buy, strings, kind: kind);
     if (reason != null) throw FormatException(reason);
     if (stop.isNotEmpty && !rules.stopLoss) {
-      throw const FormatException('该合约不支持止损');
+      throw FormatException(strings.noStopLoss);
     }
     if (target.isNotEmpty && !rules.takeProfit) {
-      throw const FormatException('该合约不支持止盈');
+      throw FormatException(strings.noTakeProfit);
     }
     final conf = instrument['symbolConf'];
-    final volume = units(lots);
+    final volume = units(lots, strings: strings);
     if (conf is! Map || conf['minTrade'] == null || conf['tradeStep'] == null) {
-      throw const FormatException('缺少交易规格，请刷新行情');
+      throw FormatException(strings.missingSpecs);
     }
-    final minimum = units('${conf['minTrade']}');
-    final step = units('${conf['tradeStep']}');
+    final minimum = units('${conf['minTrade']}', strings: strings);
+    final step = units('${conf['tradeStep']}', strings: strings);
     if (volume < minimum || (volume - minimum) % step != BigInt.zero) {
-      throw FormatException('最小手数 ${conf['minTrade']}，步长 ${conf['tradeStep']}');
+      throw FormatException(
+          strings.lotRules(conf['minTrade'], conf['tradeStep']));
     }
-    if (conf['maxTrade'] != null && volume > units('${conf['maxTrade']}')) {
-      throw FormatException('最大手数 ${conf['maxTrade']}');
+    if (conf['maxTrade'] != null &&
+        volume > units('${conf['maxTrade']}', strings: strings)) {
+      throw FormatException(strings.maximumLots(conf['maxTrade']));
     }
     final digits = digitsOf(instrument);
-    BigInt price(String value) => units(value, decimals: digits);
+    BigInt price(String value) =>
+        units(value, decimals: digits, strings: strings);
     final reference = price((buy ? q.ask : q.bid).toStringAsFixed(digits));
     final trigger = kind == EntryKind.market ? reference : price(entry);
     final distance = BigInt.from(rules.level!);
     void check(String label, BigInt value, BigInt base, {required bool below}) {
       final boundary = below ? base - distance : base + distance;
       if (below ? value > boundary : value < boundary) {
-        throw FormatException(
-            '$label须${below ? "不高于" : "不低于"} ${priceText(boundary, digits)}');
+        throw FormatException(strings.priceBoundary(
+            label,
+            below ? strings.noHigher : strings.noLower,
+            priceText(boundary, digits)));
       }
     }
 
     if (kind != EntryKind.market) {
-      check('挂单价', trigger, reference, below: (kind == EntryKind.limit) == buy);
+      check(strings.entryPrice, trigger, reference,
+          below: (kind == EntryKind.limit) == buy);
     }
     // Market protection is checked against the exit side. Pending orders
     // use their trigger as the base for both stop loss and take profit.
     final exit = kind == EntryKind.market
         ? price((buy ? q.bid : q.ask).toStringAsFixed(digits))
         : trigger;
-    if (stop.isNotEmpty) check('止损价', price(stop), exit, below: buy);
-    if (target.isNotEmpty) check('止盈价', price(target), exit, below: !buy);
+    if (stop.isNotEmpty) {
+      check(strings.stopPrice, price(stop), exit, below: buy);
+    }
+    if (target.isNotEmpty) {
+      check(strings.takePrice, price(target), exit, below: !buy);
+    }
   }
 
   static String priceText(BigInt amount, int digits) {

@@ -14,15 +14,15 @@ const Page = () => {
   const mode = [
     {
       key: '1',
-      label: <span className="text-lg">{intl.formatMessage({ id: 'a.qianbao' })}</span>
+      label: <span className="text-base">{intl.formatMessage({ id: 'a.qianbao' })}</span>
     },
     {
       key: '2',
-      label: <span className="text-lg">{intl.formatMessage({ id: 'a.shuju' })}</span>
+      label: <span className="text-base">{intl.formatMessage({ id: 'a.shuju' })}</span>
     },
     {
       key: '3',
-      label: <span className="text-lg">{intl.formatMessage({ id: 'a.dengjiyutuiguang' })}</span>
+      label: <span className="text-base">{intl.formatMessage({ id: 'a.dengjiyutuiguang' })}</span>
     }
   ]
 
@@ -31,8 +31,9 @@ const Page = () => {
       <Tabs
         tabList={mode}
         activeKey={activeKey}
-        tabBarGutter={28}
+        tabBarGutter={16}
         tabBarStyle={{ paddingLeft: 0, marginLeft: -10 }}
+        className="agent-home-tabs"
         style={{ marginBottom: 12 }}
         onChangeTab={(activeKey, activeLabel) => {
           setActiveKey(activeKey)
@@ -40,7 +41,7 @@ const Page = () => {
       />
       {activeKey === '1' && (
         <div className="px-3">
-          <Balance style={{ aspectRatio: 351 / 248, backgroundSize: '100% 100%' }} />
+          <Balance />
           <div className="h-4 w-full"></div>
           <Rebates noMore />
           <div className="h-20 w-full"></div>

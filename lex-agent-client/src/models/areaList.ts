@@ -2,6 +2,7 @@ import { useRequest } from 'ahooks'
 import { useEffect } from 'react'
 
 import { useLang } from '@/context/languageProvider'
+import { localizedCountry } from '@/utils/agentLocale'
 import { getAreaCode } from '@/services/api/common'
 
 /**获取国家地区、手机区号 */
@@ -15,14 +16,12 @@ export default function AreaList() {
   }, [])
 
   // 根据国家简称获取国家名称
-  const getCountryName = (abbr: any) => {
+  const getCountryName = (abbr?: string) => {
     if (!abbr) return ''
 
     const info = list.find((item) => item.abbr === abbr)
 
-    const countryName = lng === 'zh-TW' ? info?.nameCn : info?.nameEn
-
-    return countryName
+    return localizedCountry(info, lng)
   }
 
   return {

@@ -2,6 +2,12 @@
 
 代理端展示邀请、团队、佣金和提现。结算规则和验收场景见[代理业务规格](../docs/lex-agent-design.md)。移动端页面位于 [webapp](src/pages/webapp/README.md)。
 
+## 语言和主题
+
+桌面及手机页面支持简体中文、繁体中文、英文和越南语。首次进入依次读取有效的 URL 语言前缀、设备记录和浏览器语言。切换语言保留邀请参数和当前表单。客服入口与代理页面共用当前语言和主题。
+
+新增文案时同步维护 `src/locales` 下的四套资源。运行 `node --test tests/locales.test.cjs` 检查键名、插值参数、页面静态引用、地区名称和邀请链接。
+
 ## 本地运行
 
 在 `lex-agent-client/` 下执行。使用 Node.js 24 和 [package.json](package.json) 指定的 pnpm 9.15.5。

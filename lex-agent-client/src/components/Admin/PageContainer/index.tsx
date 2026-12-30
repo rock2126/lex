@@ -4,6 +4,7 @@ import { TabBarExtraContent } from 'rc-tabs/lib/interface'
 import { useEffect, useState } from 'react'
 
 import { useEnv } from '@/context/envProvider'
+import { isAgentLanguage } from '@/utils/agentLocale'
 import { cn } from '@/utils/cn'
 import { push } from '@/utils/navigator'
 
@@ -74,7 +75,7 @@ export default function PageContainer({
     .at(-1)
     ?.pathname?.split('/')
     .filter((v) => v)
-    .filter((item) => !['zh-TW', 'en-US', 'vi-VN'].includes(item))
+    .filter((item, index) => index !== 0 || !isAgentLanguage(item))
 
   const backPath = lastRoute
     ?.filter((v) => v)

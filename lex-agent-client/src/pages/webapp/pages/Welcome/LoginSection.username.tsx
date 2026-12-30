@@ -1,6 +1,8 @@
+import { usePasswordField } from '@/pages/webapp/components/Base/Form/usePasswordField'
+import { useLocalizedErrors } from '@/pages/webapp/hooks/useLocalizedErrors'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { ForwardRefRenderFunction } from 'react'
-import React, { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -57,21 +59,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
 
   const authPasswordInput = useRef<any>(null)
 
-  const [isAuthPasswordHidden, setIsAuthPasswordHidden] = useState('password')
-  const PasswordRightAccessory = useMemo(
-    () =>
-      function PasswordRightAccessory(props: any) {
-        return (
-          <Icon
-            name={isAuthPasswordHidden === 'password' ? 'biyan' : 'chakanmima'}
-            size={32}
-            {...props}
-            onClick={() => setIsAuthPasswordHidden(isAuthPasswordHidden === 'text' ? 'password' : 'text')}
-          />
-        )
-      },
-    [isAuthPasswordHidden]
-  )
+  const passwordField = usePasswordField()
 
   const loadingRef = useRef<ModalLoadingRef>(null)
 
@@ -160,6 +148,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
     mode: 'all',
     resolver: zodResolver(schema)
   })
+  useLocalizedErrors(errors, trigger)
 
   const tenanId = watch('tenanId')
   const tenanName = watch('tenanName')
@@ -245,15 +234,13 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
             autoCapitalize="none"
             autoComplete="password"
             // autoCorrect={false}
-            // secureTextEntry={isAuthPasswordHidden}
             // label="Password"
             // helper={errors?.userPassword}
             // status={errors?.userPassword ? "error" : undefined}
             // onSubmitEditing={() => {
             //   // todo
             // }}
-            type={isAuthPasswordHidden}
-            RightAccessory={PasswordRightAccessory}
+            {...passwordField}
           />
           {errors.password && <Text color="red">{errors.password.message}</Text>}
           <Checkbox

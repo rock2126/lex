@@ -2,14 +2,13 @@ import { black, brand, gray, green, red, white } from './colors'
 import { mobileLightTheme } from './theme.config'
 
 export const mobileDarkTheme = {
-  // 黑色主题还未提供 @TODO
   ...mobileLightTheme,
 
   // ======== 修改默认颜色 ========
   // 品牌色
   brand: {
     ...brand,
-    DEFAULT: '#000000'
+    DEFAULT: '#2563eb'
   },
   // 默认全局绿
   green: {
@@ -22,100 +21,36 @@ export const mobileDarkTheme = {
     DEFAULT: '#EB4848'
   },
 
-  // 主题文字变量
   textColor: {
-    brand: brand.DEFAULT,
-    primary: white.DEFAULT, // 文字主色
-    secondary: gray[500], // 文字-描述文本
-    weak: gray[100], // 文字-次描述文本
-    muted: gray[110], // 文字-次次描述文本
-    reverse: gray[900],
-    reverse_weak: gray[600] // 相反色的 weak
+    brand: '#8db7ff',
+    primary: '#f1f5f9',
+    secondary: '#cbd5e1',
+    weak: '#a7b8cf',
+    muted: '#91a2b9',
+    reverse: '#0f172a',
+    reverse_weak: '#334155'
   },
-  // 主题背景颜色变量
   backgroundColor: {
-    /** 品牌背景色 */
-    brandPrimary: brand.DEFAULT,
-    /** 页面背景颜色-白 */
-    primary: black.DEFAULT,
-    /** 页面背景颜色-灰 */
-    secondary: gray[100],
-    /** 透明 */
+    brandPrimary: '#2563eb',
+    primary: '#111e30',
+    secondary: '#0b1320',
     transparent: 'transparent',
-    /** 重色 */
-    heavy: black.DEFAULT,
-    reverse: gray[50]
+    heavy: '#1b2c43',
+    reverse: '#f8fafc'
   },
-  // 边框样式
-  borderColor: {
-    /** 通用边框颜色-深 */
-    primary: gray[100],
-    /** 通用边框颜色-浅 */
-    weak: gray[70],
-    /** 激活边框 */
-    active: gray[900]
-  },
-
-  // ==== button =====
-  Button: {
-    /** 按钮主色 */
-    primary: brand.DEFAULT,
-    /** 默认按钮边框 */
-    defaultBorder: gray[100],
-    /** 默认按钮激活外围边框颜色 */
-    defaultActiveBorder: gray[900],
-    /** 禁用背景色 */
-    disabledBg: gray[90]
-  },
-
-  // ==== input =====
+  borderColor: { primary: '#324760', weak: '#26354a', active: '#82b1ff' },
+  Button: { primary: '#2563eb', defaultBorder: '#324760', defaultActiveBorder: '#82b1ff', disabledBg: '#243347' },
   Input: {
-    /** 输入框背景色 */
-    bgColor: gray[600],
-    /** 输入框禁用置灰背景色 */
-    disabledBg: gray[900],
-    /** 输入框禁用置灰边框颜色 */
-    disabledBorder: gray[80],
-    /** 输入框边框颜色 */
-    borderColor: gray[100],
-    /** 输入框激活边框颜色 */
-    activeBorderColor: gray[900],
-    /** placeholder文字颜色 */
-    placeholderTextColor: gray[500]
+    bgColor: '#142338',
+    disabledBg: '#1e2c41',
+    disabledBorder: '#26354a',
+    borderColor: '#354966',
+    activeBorderColor: '#82b1ff',
+    placeholderTextColor: '#93a7c0'
   },
-
-  // ==== tabs ====
-  Tabs: {
-    /** tabs组件底部边框线颜色 */
-    borderColor: gray[70],
-    /** 卡片标签页背景色 */
-    cardBg: white.DEFAULT,
-    /** 指示条颜色 */
-    inkBarColor: gray[900]
-  },
-
-  // ==== modal弹窗组件 =====
-  Modal: {
-    /** 弹窗内容区背景颜色 */
-    bgColor: white.DEFAULT,
-    /** 弹窗框边框颜色 */
-    borderColor: gray[70],
-    /** 弹窗遮罩颜色 */
-    maskBg: 'rgba(0,0,0,0.5)',
-    /** 拖拽手柄背景颜色 */
-    handleIndicatorBg: '#DDDDDD'
-  },
-
-  // ==== Switch组件 =====
-  Switch: {
-    /** 开关激活颜色 #183EFC */
-    activeThumbColor: white.DEFAULT,
-    inactiveThumbColor: gray[100],
-    /** Switch组件激活背景颜色 */
-    activeTrackColor: gray[500],
-    /** Switch组件未激活背景颜色 */
-    inactiveTrackColor: '#EEEEEE'
-  },
+  Tabs: { borderColor: '#26354a', cardBg: '#142338', inkBarColor: '#82b1ff' },
+  Modal: { bgColor: '#111e30', borderColor: '#26354a', maskBg: 'rgba(0,0,0,0.56)', handleIndicatorBg: '#40526c' },
+  Switch: { activeThumbColor: '#fff', inactiveThumbColor: '#b7c5d9', activeTrackColor: '#2563eb', inactiveTrackColor: '#334155' },
 
   // Slider组件
   Slider: {
@@ -130,15 +65,15 @@ export const mobileDarkTheme = {
   // 分段控制器
   Segmented: {
     /** 选项文本颜色 */
-    itemColor: '#3E4042',
+    itemColor: '#cbd5e1',
     /** 选项选中时背景颜色 */
-    itemSelectedBg: gray[50],
+    itemSelectedBg: '#243e5e',
     /** 选项选中时文字颜色 */
-    itemSelectedColor: '#222',
+    itemSelectedColor: '#f1f5f9',
     /** Segmented 控件容器背景色 */
-    trackBg: white.DEFAULT,
+    trackBg: '#142338',
     /** 容器边框颜色 */
-    borderColor: gray[70]
+    borderColor: '#324760'
   },
 
   // CheckBox组件

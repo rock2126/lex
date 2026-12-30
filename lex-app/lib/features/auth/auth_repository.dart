@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/auth/session_store.dart';
 import '../../core/network/lex_api_client.dart';
 
@@ -29,7 +30,7 @@ class AuthRepository {
     _api.clientSecret = '${config['CLIENT_SECRET_H5'] ?? ''}';
     _api.websocketUrl = config['ws']?.toString();
     if (_api.clientId!.isEmpty || _api.clientSecret!.isEmpty) {
-      throw const LexApiException('平台配置不完整');
+      throw LexApiException(_api.strings.incompleteConfig);
     }
   }
 
@@ -88,7 +89,9 @@ class AuthRepository {
           (int.tryParse('${tokenResponse['expires_in'] ?? 3600}') ?? 3600) *
               1000,
     });
-    if (session.accessToken.isEmpty) throw const LexApiException('登录响应缺少令牌');
+    if (session.accessToken.isEmpty) {
+      throw LexApiException(_api.strings.missingToken);
+    }
     await _sessions.write(session);
     _api.accessToken = session.accessToken;
     _api.tokenType = session.tokenType;
@@ -149,7 +152,13 @@ class AuthRepository {
         authorized: false);
   }
 
+  Future<LexApiClient> guestSupport() async {
+    await _api.beginGuestSupport();
+    return _api;
+  }
+
   Future<void> signOut() async {
+    _api.clearSupportIdentity();
     await _sessions.clear();
     _api.accessToken = null;
     _api.tokenType = null;

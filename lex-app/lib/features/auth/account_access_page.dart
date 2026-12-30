@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import 'auth_repository.dart';
 
 class AccountAccessPage extends StatefulWidget {
@@ -47,7 +48,7 @@ class _AccountAccessPageState extends State<AccountAccessPage> {
 
   Future<void> _sendCode() async {
     if (_address.text.trim().isEmpty) {
-      setState(() => _error = '请填写邮箱或手机号');
+      setState(() => _error = context.displayStrings.enterContact);
       return;
     }
     try {
@@ -76,22 +77,22 @@ class _AccountAccessPageState extends State<AccountAccessPage> {
     if (_address.text.trim().isEmpty ||
         _password.text.isEmpty ||
         _password.text != _repeat.text) {
-      setState(() => _error = '请检查账户和两次密码');
+      setState(() => _error = context.displayStrings.checkCredentials);
       return;
     }
     if (_password.text.length < 6 ||
         !RegExp(r'[A-Z]').hasMatch(_password.text) ||
         !RegExp(r'[a-z]').hasMatch(_password.text) ||
         !RegExp(r'[\W_]').hasMatch(_password.text)) {
-      setState(() => _error = '密码至少六位，需包含大小写字母和特殊字符');
+      setState(() => _error = context.displayStrings.passwordRequirements);
       return;
     }
     if (!RegExp(r'^\d+$').hasMatch(_code.text)) {
-      setState(() => _error = '请输入验证码');
+      setState(() => _error = context.displayStrings.enterCode);
       return;
     }
     if (_register && !_accepted) {
-      setState(() => _error = '请阅读并同意服务条款');
+      setState(() => _error = context.displayStrings.acceptTerms);
       return;
     }
     setState(() {
@@ -124,12 +125,17 @@ class _AccountAccessPageState extends State<AccountAccessPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(_register ? '注册' : '重置密码')),
+        appBar: AppBar(
+            title: Text(_register
+                ? context.displayStrings.register
+                : context.displayStrings.resetPassword)),
         body: ListView(padding: const EdgeInsets.all(24), children: [
           SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('邮箱')),
-                ButtonSegment(value: true, label: Text('手机号'))
+              segments: [
+                ButtonSegment(
+                    value: false, label: Text(context.displayStrings.email)),
+                ButtonSegment(
+                    value: true, label: Text(context.displayStrings.phone))
               ],
               selected: {
                 _phone
@@ -139,37 +145,45 @@ class _AccountAccessPageState extends State<AccountAccessPage> {
           const SizedBox(height: 16),
           TextField(
               controller: _address,
-              decoration: InputDecoration(labelText: _phone ? '手机号' : '邮箱'),
+              decoration: InputDecoration(
+                  labelText: _phone
+                      ? context.displayStrings.phone
+                      : context.displayStrings.email),
               keyboardType:
                   _phone ? TextInputType.phone : TextInputType.emailAddress),
           const SizedBox(height: 12),
           TextField(
               controller: _password,
-              decoration: const InputDecoration(labelText: '密码'),
+              decoration:
+                  InputDecoration(labelText: context.displayStrings.password),
               obscureText: true),
           const SizedBox(height: 12),
           TextField(
               controller: _repeat,
-              decoration: const InputDecoration(labelText: '确认密码'),
+              decoration: InputDecoration(
+                  labelText: context.displayStrings.confirmPassword),
               obscureText: true),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
                 child: TextField(
                     controller: _code,
-                    decoration: const InputDecoration(labelText: '验证码'),
+                    decoration: InputDecoration(
+                        labelText: context.displayStrings.verificationCode),
                     keyboardType: TextInputType.number)),
             const SizedBox(width: 8),
             OutlinedButton(
                 onPressed: _seconds > 0 ? null : _sendCode,
-                child: Text(_seconds > 0 ? '${_seconds}s' : '发送验证码'))
+                child: Text(_seconds > 0
+                    ? context.displayStrings.secondsLeft(_seconds)
+                    : context.displayStrings.sendCode))
           ]),
           if (_register)
             CheckboxListTile(
                 value: _accepted,
                 onChanged: (value) =>
                     setState(() => _accepted = value ?? false),
-                title: const Text('我已阅读并同意服务条款和隐私协议'),
+                title: Text(context.displayStrings.termsAgreement),
                 contentPadding: EdgeInsets.zero),
           if (_error != null)
             Padding(
@@ -182,7 +196,9 @@ class _AccountAccessPageState extends State<AccountAccessPage> {
               onPressed: _busy ? null : _submit,
               child: _busy
                   ? const CircularProgressIndicator()
-                  : Text(_register ? '注册' : '重置密码')),
+                  : Text(_register
+                      ? context.displayStrings.register
+                      : context.displayStrings.resetPassword)),
         ]),
       );
 }

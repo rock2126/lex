@@ -1,5 +1,5 @@
-import { ActionType, ProCard } from '@ant-design/pro-components'
-import { FormattedMessage, getIntl, useIntl } from '@umijs/max'
+import { ActionType } from '@ant-design/pro-components'
+import { FormattedMessage, useIntl } from '@umijs/max'
 import { Button, Divider } from 'antd'
 import classNames from 'classnames'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -13,7 +13,7 @@ import SwitchPcOrWapLayout from '@/layouts/SwitchPcOrWapLayout'
 // import { ThemeConst } from '@/theme/themeConfig'
 import { formatNum } from '@/utils'
 
-import StatisticCard from '@/components/Admin/StatisticCard'
+import StatisticCard, { MobileMetrics } from '@/components/Admin/StatisticCard'
 import Iconfont from '@/components/Base/Iconfont'
 import { DEFAULT_CURRENCY_DECIMAL, SOURCE_CURRENCY } from '@/constants'
 import { getEnum } from '@/constants/enum'
@@ -185,7 +185,7 @@ function Customer() {
       },
       {
         label: (
-          <span className=" whitespace-nowrap text-nowrap ">
+          <span className="whitespace-normal">
             <FormattedMessage id="a.leijichanshengyongjin" />
             &nbsp;{SOURCE_CURRENCY}
           </span>
@@ -261,50 +261,27 @@ function Customer() {
     ]
   }, [sta, intl.locale, theme])
 
-  const StatisticCardDOM = useMemo(() => {
-    return (
-      <>
-        {!isMobileOrIpad && (
-          <StatisticCard
-            style={{ width: '100%', border: '1px solid #efefef' }}
-            height={90}
-            subCardProps={{ ghost: true }}
-            items={staticCardItems}
-            needFormatValue
-          />
-        )}
-        {isMobileOrIpad && (
-          <div style={{ borderRadius: 16, border: '1px solid #efefef', overflow: 'hidden' }}>
-            <StatisticCard
-              subCardProps={{
-                style: { width: 94, height: 50, marginBottom: 4, marginTop: 4 },
-                ghost: isMobileOrIpad
-              }}
-              cardProps={{
-                bordered: false,
-                bodyStyle: {
-                  overflowX: 'initial',
-                  alignItems: 'baseline',
-                  backgroundColor: 'white'
-                }
-              }}
-              needFormatValue
-              items={[staticCardItems[0], staticCardItems[1], staticCardItems[2], staticCardItems[4]]}
-            />
-            <StatisticCard
-              subCardProps={{ style: { width: 94, height: 50 }, ghost: isMobileOrIpad }}
-              cardProps={{
-                bordered: false,
-                bodyStyle: { overflowX: 'initial', backgroundColor: 'white' }
-              }}
-              needFormatValue
-              items={[staticCardItems[5], staticCardItems[6], staticCardItems[3]]}
-            />
-          </div>
-        )}
-      </>
-    )
-  }, [staticCardItems])
+  const StatisticCardDOM = isMobileOrIpad ? (
+    <MobileMetrics
+      items={[
+        staticCardItems[0],
+        staticCardItems[1],
+        staticCardItems[2],
+        staticCardItems[4],
+        staticCardItems[5],
+        staticCardItems[6],
+        staticCardItems[3]
+      ]}
+    />
+  ) : (
+    <StatisticCard
+      style={{ width: '100%', border: '1px solid var(--agent-border)' }}
+      height={90}
+      subCardProps={{ ghost: true }}
+      items={staticCardItems}
+      needFormatValue
+    />
+  )
 
   const haneleOpenDetailPopup = (data: Agent.UsersInfo) => {
     setDetailId(data.id)
@@ -543,7 +520,7 @@ function Customer() {
 
   const onSuccess = () => {
     console.log('onSuccess')
-    message.info(getIntl().formatMessage({ id: 'mt.caozuochenggong' }))
+    message.info(intl.formatMessage({ id: 'mt.caozuochenggong' }))
     getDatas()
   }
 
@@ -606,7 +583,7 @@ function Customer() {
           />
         }
         wapComponent={
-          <div className="mt-2">
+          <div className="agent-mobile-report">
             <div className="flex justify-between items-center">
               <span className="text-[var(--color-text-primary)] text-base font-medium">
                 <FormattedMessage id="a.mingxiakehuliebiao" />
@@ -626,9 +603,7 @@ function Customer() {
               </div>
             </div>
             <PullToRefresh onRefresh={onRefresh}>
-              <ProCard direction="column" ghost layout="center" style={{ overflowX: 'auto', marginTop: 14 }} className="pro-scroll-x">
-                {StatisticCardDOM}
-              </ProCard>
+              {StatisticCardDOM}
 
               <div className="flex flex-row items-center self-end text-sm pt-3 pb-2.5">
                 <Iconfont name="biaoshi" size={14} />
@@ -642,7 +617,7 @@ function Customer() {
                 <View
                   className={cn('pt-2 mb-[100px]')}
                   style={{
-                    backgroundColor: 'white',
+                    backgroundColor: 'var(--agent-surface)',
                     borderRadius: 8,
                     paddingTop: 10
                   }}

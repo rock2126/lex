@@ -1,4 +1,4 @@
-import { FormattedMessage, Outlet, useLocation } from '@umijs/max'
+import { FormattedMessage, Outlet, useIntl, useLocation } from '@umijs/max'
 import { useEffect } from 'react'
 
 import SwitchLanguage from '@/components/SwitchLanguage'
@@ -11,6 +11,7 @@ import { goKefu } from '@/utils/navigator'
  * @returns
  */
 export default function UserLayout() {
+  const intl = useIntl()
   const { pathname } = useLocation()
   const { setMode } = useTheme()
   const ENV = getEnv()
@@ -33,9 +34,9 @@ export default function UserLayout() {
     <div className="flex flex-col bg-[url(/img/uc/login-bg.png)] bg-no-repeat bg-[size:100%_100%] h-full overflow-hidden bg-gray-50">
       <div className="flex gap-x-4 justify-end items-center pr-5 pt-3">
         {!ENV.HIDE_SWITCH_LANGUAGE && <SwitchLanguage isAdmin={false} />}
-        <div className="cursor-pointer relative -top-[1px]" onClick={goKefu}>
-          <img src="/img/uc/kefu.png" width={28} height={28} />
-        </div>
+        <button type="button" className="im-entry" aria-label={intl.formatMessage({ id: 'mt.zaixiankefu' })} onClick={goKefu}>
+          <img src="/img/uc/kefu.png" width={28} height={28} alt="" />
+        </button>
       </div>
       <div className="flex-1 flex flex-col">
         <Outlet />

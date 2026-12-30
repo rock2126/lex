@@ -1,13 +1,14 @@
+import { usePasswordField } from '@/pages/webapp/components/Base/Form/usePasswordField'
+import { useLocalizedErrors } from '@/pages/webapp/hooks/useLocalizedErrors'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { ForwardRefRenderFunction } from 'react'
-import React, { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import Button from '@/components/Base/Button'
 import { useTheme } from '@/context/themeProvider'
 
-import Icon from '@/components/Base/Iconfont'
 import { STORAGE_GET_ACCOUNT_PASSWORD, STORAGE_SET_ACCOUNT_PASSWORD } from '@/utils/storage'
 import type { TypeSection, WELCOME_STEP_TYPES } from '.'
 
@@ -62,21 +63,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
 
   const authPasswordInput = useRef<any>(null)
 
-  const [isAuthPasswordHidden, setIsAuthPasswordHidden] = useState('password')
-  const PasswordRightAccessory = useMemo(
-    () =>
-      function PasswordRightAccessory(props: any) {
-        return (
-          <Icon
-            name={isAuthPasswordHidden === 'password' ? 'biyan' : 'chakanmima'}
-            size={32}
-            {...props}
-            onClick={() => setIsAuthPasswordHidden(isAuthPasswordHidden === 'text' ? 'password' : 'text')}
-          />
-        )
-      },
-    [isAuthPasswordHidden]
-  )
+  const passwordField = usePasswordField()
 
   const loadingRef = useRef<ModalLoadingRef>(null)
 
@@ -179,6 +166,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
     mode: 'all',
     resolver: zodResolver(schema)
   })
+  useLocalizedErrors(errors, trigger)
 
   const newPassword = watch('newPassword')
 
@@ -258,9 +246,8 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
           autoCapitalize="none"
           autoComplete="password"
           // autoCorrect={false}
-          type={isAuthPasswordHidden}
+          {...passwordField}
           // onSubmitEditing={() => {}}
-          RightAccessory={PasswordRightAccessory}
         />
 
         <PasswordTips

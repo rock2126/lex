@@ -15,9 +15,9 @@ export default function ConditionItems({ size = 'pc' }: { size?: 'pc' | 'mobile'
         <div key={condition.label} className="flex flex-col items-start gap-[3px]">
           <span className={cn(' text-white text-xs')}>{condition.label}</span>
           <div className={cn('flex flex-row items-center gap-0.5 text-white text-sm')}>
-            <span className="">{formatNum(condition.value)}</span>
+            <span className="">{condition.value === null || condition.value === undefined ? '—' : formatNum(condition.value)}</span>
             <span className="text-weak">&nbsp;/&nbsp;</span>
-            <span className="text-weak">{formatNum(condition.max)}</span>
+            <span className="text-weak">{condition.max === null || condition.max === undefined ? '—' : formatNum(condition.max)}</span>
             <span className="text-weak">{condition.unit}</span>
             {condition.done ? (
               <span className="ml-0.5">

@@ -8,7 +8,7 @@ import { View } from '@/pages/webapp/components/Base/View'
 import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import BasicLayout from '@/pages/webapp/layouts/BasicLayout'
 import { navigateTo } from '@/pages/webapp/utils/navigator'
-import { onBack } from '@/utils/navigator'
+import { goKefu, onBack } from '@/utils/navigator'
 import { useLocation, useModel } from '@umijs/max'
 import { useEffect } from 'react'
 
@@ -67,10 +67,6 @@ export default function VerifyStatus() {
     navigateTo('/app/user-center/verify-msg')
   }
 
-  const kefu = () => {
-    // TODO: 客服
-  }
-
   return (
     <BasicLayout
       bgColor="primary"
@@ -79,6 +75,11 @@ export default function VerifyStatus() {
         <Header
           // title={i18n.t('pages.userCenter.shenhezhong')}
           back
+          right={
+            <button type="button" onClick={goKefu} aria-label={i18n.t('mt.lianxikefu')} className="border-0 bg-transparent">
+              <Iconfont name="chat" width={20} height={20} />
+            </button>
+          }
           left={
             <View onPress={gobackHandler}>
               <Iconfont name="fanhui" size={36} />

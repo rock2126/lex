@@ -16,7 +16,7 @@ type IProps = {
 
 function AccountDropdown({ theme: _theme }: IProps) {
   const { agent } = stores
-  const displayName = agent?.info?.agentName || agent?.info?.userName || agent?.info?.userUid || 'Agent'
+  const displayName = agent?.info?.agentName || agent?.info?.userName || agent?.info?.userUid || <FormattedMessage id="a.daili" />
 
   return (
     <ConfigProvider
@@ -63,7 +63,7 @@ function AccountDropdown({ theme: _theme }: IProps) {
                 <div className="flex flex-row items-center justify-center gap-2 w-full py-1 text-[var(--color-text-primary)]">
                   <LogoutOutlined />
                   <span>
-                    <FormattedMessage id="common.operate.Logout" />
+                    <FormattedMessage id="common.logout" />
                   </span>
                 </div>
               ),
@@ -72,7 +72,7 @@ function AccountDropdown({ theme: _theme }: IProps) {
           ]
         }}
       >
-        <button type="button" className="agent-account-trigger">
+        <button type="button" className="agent-account-trigger" aria-label={displayName}>
           <span className="agent-account-avatar">
             <UserOutlined />
           </span>

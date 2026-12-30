@@ -139,6 +139,6 @@ export const groupWorkspaceMenus = (menus: WorkspaceMenuItem[], lng: string): Me
   const desk = pages.get('msg:im-desk')
   pages.delete('msg:im-desk')
   addGroup('more', Array.from(pages.values()))
-  if (desk) result.push(desk)
+  if (desk) addGroup('support', [desk])
   return result
 }

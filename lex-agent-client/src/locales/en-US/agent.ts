@@ -1,4 +1,11 @@
 export default {
+  'a.yiwancheng': 'Completed',
+  'a.chulizhong': 'Processing',
+  'a.yijujue': 'Rejected',
+  'a.querenmima': 'Confirm password',
+  'a.yaoqingdaililianjie': 'Agent invitation link',
+  'a.daili': 'Agent',
+  'a.yaoqingputongyonghu': 'Invite a client',
   'a.qianbaoyue': 'Wallet Balance',
   'a.tixianjiaoyizhanghu': 'Withdrawal Trading Account',
   'a.quanutiquan': 'Withdraw All',
@@ -167,7 +174,7 @@ export default {
   'a.shenqingdailizhanghu': 'Apply for Agent Account',
   'a.yanzhengma': 'Verification Code',
   'a.kehuzhongxindenglumima': 'Customer Center Login Password',
-  'a.querenminmima': 'Confirm Password',
+  'a.querenminmima': 'Confirm password',
   'a.zhanghuleixing': 'Account Type',
   'a.zhanghuhuobi': 'Account Currency',
   'a.zhuceshengming':

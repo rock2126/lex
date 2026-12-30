@@ -67,42 +67,6 @@ function MoonIcon() {
   )
 }
 
-function getHeroCopy(locale: string) {
-  if (locale.startsWith('vi')) {
-    return {
-      eyebrow: 'PARTNER PORTAL',
-      title: 'Mạng lưới đại lý toàn cầu,',
-      accent: 'hoa hồng minh bạch theo thời gian thực',
-      description:
-        'Quản lý khách hàng, theo dõi khối lượng giao dịch, thiết lập tỷ lệ hoàn phí và rút hoa hồng trong một không gian thống nhất.',
-      badge: 'Cổng đối tác đại lý',
-      footerItems: ['Quản lý khách hàng', 'Chi tiết hoa hồng', 'Rút hoa hồng'],
-      hint: 'Dành riêng cho đối tác đại lý được ủy quyền'
-    }
-  }
-  if (locale.startsWith('en')) {
-    return {
-      eyebrow: 'PARTNER PORTAL',
-      title: 'Global partner network,',
-      accent: 'transparent rebates in real time',
-      description:
-        'Manage invited clients, track trading volume, configure multi-tier rebate rules, and settle commissions from one unified workspace.',
-      badge: 'Connected Agent Portal',
-      footerItems: ['Client Network', 'Rebate Ledger', 'Commission Payouts'],
-      hint: 'Authorized LEX partner access only'
-    }
-  }
-  return {
-    eyebrow: 'PARTNER PORTAL',
-    title: '全球代理協作網絡，',
-    accent: '返佣結算實時透明',
-    description: '集中管理直屬客戶與下級團隊、靈活配置多層級返佣標準，隨時掌握業績走勢與佣金提現進度。',
-    badge: '代理合作工作台',
-    footerItems: ['客戶與團隊', '返佣明細', '佣金提現'],
-    hint: '僅限已開通代理權限的合作夥伴登錄'
-  }
-}
-
 function Content() {
   const intl = useIntl()
   const { global } = useStores()
@@ -162,16 +126,12 @@ function Content() {
 
       if (result?.success) {
         setLocalUserInfo(result as User.UserInfo)
-        setTimeout(() => {
-          setLoading(false)
-          push(WEB_HOME_PAGE)
-        }, 600)
-        return
-      } else {
-        setLoading(false)
+        const currentUser = await fetchUserInfo()
+        if (currentUser) push(WEB_HOME_PAGE)
       }
     } catch (error: any) {
       message.info(error.message)
+    } finally {
       setLoading(false)
     }
   }
@@ -236,15 +196,15 @@ function Content() {
     }
   }
 
-  const hero = getHeroCopy(intl.locale)
-
   return (
     <>
       <div className={styles.form} style={{ display: showValidateCodeInput || validateCodeType === 'RESET_PWD' ? 'none' : 'block' }}>
         {!loading && (
           <>
             <div className={styles.intro}>
-              <div className={styles.formEyebrow}>{brandName} AGENT</div>
+              <div className={styles.formEyebrow}>
+                {brandName} <FormattedMessage id="a.daili" />
+              </div>
               <h1>
                 <FormattedMessage id="a.welcomeback" values={{ value: brandName }} />
               </h1>
@@ -300,7 +260,7 @@ function Content() {
                   rules={[
                     {
                       required: true,
-                      message: intl.formatMessage({ id: 'mt.youxianggeshibuzhengque' }),
+                      message: <FormattedMessage id="mt.youxianggeshibuzhengque" />,
                       pattern: regEmail
                     }
                   ]}
@@ -335,9 +295,11 @@ function Content() {
                 rules={[
                   {
                     required: true,
-                    message: isLoginTab
-                      ? intl.formatMessage({ id: 'mt.qingshurumima' })
-                      : intl.formatMessage({ id: 'mt.pleaseInputPwdPlaceholder' }),
+                    message: isLoginTab ? (
+                      <FormattedMessage id="mt.qingshurumima" />
+                    ) : (
+                      <FormattedMessage id="mt.pleaseInputPwdPlaceholder" />
+                    ),
                     pattern: isLoginTab ? undefined : regPassword
                   }
                 ]}
@@ -359,7 +321,7 @@ function Content() {
             </LoginForm>
             <p className={styles.accessHint}>
               <LockOutlined />
-              {hero.hint}
+              <FormattedMessage id="agencyDesktop.hint" values={{ brand: brandName }} />
             </p>
           </>
         )}
@@ -398,7 +360,6 @@ function Login() {
   const ENV = getEnv()
   const brandName = global.env?.name || ENV.name || 'LEX'
   const isDark = theme.isDark
-  const hero = getHeroCopy(intl.locale)
 
   return (
     <main className={styles.page} lang={intl.locale}>
@@ -406,15 +367,23 @@ function Login() {
         <aside className={styles.brandPanel}>
           <div className={styles.brandHeader}>
             <img src="/platform/img/pc-logo-dark.svg" alt={brandName} />
-            <span>AGENT</span>
+            <span>
+              <FormattedMessage id="a.daili" />
+            </span>
           </div>
           <div className={styles.brandContent}>
-            <div className={styles.eyebrow}>{hero.eyebrow}</div>
+            <div className={styles.eyebrow}>
+              <FormattedMessage id="agencyDesktop.portal" />
+            </div>
             <h2>
-              {hero.title}
-              <span>{hero.accent}</span>
+              <FormattedMessage id="agencyDesktop.title" />
+              <span>
+                <FormattedMessage id="agencyDesktop.accent" />
+              </span>
             </h2>
-            <p>{hero.description}</p>
+            <p>
+              <FormattedMessage id="agencyDesktop.description" />
+            </p>
             <div className={styles.workspaceArt} aria-hidden="true">
               <div className={styles.artHeader}>
                 <span className={styles.artDots}>
@@ -422,7 +391,9 @@ function Login() {
                   <i />
                   <i />
                 </span>
-                <span>{brandName} AGENT WORKSPACE</span>
+                <span>
+                  {brandName} <FormattedMessage id="agencyDesktop.workspace" />
+                </span>
                 <span className={styles.artDot} />
               </div>
               <div className={styles.artBody}>
@@ -478,22 +449,22 @@ function Login() {
               </div>
               <div className={styles.artBadge}>
                 <TeamOutlined />
-                {hero.badge}
+                <FormattedMessage id="agencyDesktop.badge" />
               </div>
             </div>
           </div>
           <div className={styles.brandFooter}>
             <span>
               <TeamOutlined />
-              {hero.footerItems[0]}
+              <FormattedMessage id="agencyDesktop.clients" />
             </span>
             <span>
               <SwapOutlined />
-              {hero.footerItems[1]}
+              <FormattedMessage id="agencyDesktop.rebates" />
             </span>
             <span>
               <BankOutlined />
-              {hero.footerItems[2]}
+              <FormattedMessage id="agencyDesktop.payouts" />
             </span>
           </div>
         </aside>
@@ -508,14 +479,19 @@ function Login() {
             <button
               type="button"
               className={styles.toolbarIconBtn}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={intl.formatMessage({ id: isDark ? 'agency.switchToLight' : 'agency.switchToDark' })}
               onClick={toggleTheme}
             >
               {isDark ? <SunIcon /> : <MoonIcon />}
             </button>
             <SwitchLanguage isAdmin={false} />
             <Tooltip title={<FormattedMessage id="mt.zaixiankefu" />} placement="bottom">
-              <button type="button" className={styles.toolbarIconBtn} onClick={goKefu} aria-label="Customer support">
+              <button
+                type="button"
+                className={styles.toolbarIconBtn}
+                onClick={goKefu}
+                aria-label={intl.formatMessage({ id: 'mt.zaixiankefu' })}
+              >
                 <CustomerServiceOutlined />
               </button>
             </Tooltip>

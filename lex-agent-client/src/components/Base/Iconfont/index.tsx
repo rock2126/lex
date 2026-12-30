@@ -32,7 +32,7 @@ function Iconfont({ name, width = 24, height = 24, size, color, hoverColor, hove
   return (
     <svg
       className={cn(`w-[1rem] h-[1rem] overflow-hidden align-[-0.15em]`, hoverClassName, className)}
-      style={{ width: size ? size : width, height: size ? size : height, fill: color, ...style }}
+      style={{ width: size ? size : width, height: size ? size : height, fill: color || 'currentColor', ...style }}
       aria-hidden={true}
       {...res}
     >

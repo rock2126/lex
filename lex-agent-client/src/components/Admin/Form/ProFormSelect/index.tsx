@@ -3,7 +3,6 @@ import { useIntl } from '@umijs/max'
 import { GetProps } from 'antd'
 
 import SelectSuffixIcon from '@/components/Base/SelectSuffixIcon'
-import { useLang } from '@/context/languageProvider'
 
 type IProps = GetProps<typeof FormSelect> & {
   /**标签label加上星号提示必填 */
@@ -11,12 +10,11 @@ type IProps = GetProps<typeof FormSelect> & {
 }
 
 export default function ProFormSelect({ label, requiredLabel = false, required = false, disabled, fieldProps, ...res }: IProps) {
-  const { lng } = useLang()
   const intl = useIntl()
-  const isZh = lng === 'zh-TW'
-  const prefix = intl.formatMessage({ id: 'common.pleaseSelect' })
-
-  const msg = `${prefix}${!isZh ? ' ' : ''}${label}`
+  const msg =
+    typeof label === 'string' && label
+      ? intl.formatMessage({ id: 'a.qingxuanze1' }, { value: label })
+      : intl.formatMessage({ id: 'common.pleaseSelect' })
 
   return (
     <FormSelect

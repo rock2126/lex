@@ -2,6 +2,11 @@ package org.trade.im;
 
 import static org.trade.im.ImTypes.*;
 
+import com.github.xiaoymin.knife4j.annotations.ApiOperationSupport;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springblade.core.tool.api.R;
@@ -13,15 +18,16 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+@Tag(name = "在线客服")
 @RestController
 public class ImController {
-    record Open(String language) {}
+    record Open(String language, VisitorIdentity.Hints device) {}
 
-    record Send(String clientId, String body) {}
+    record Send(String clientId, String body, String language) {}
 
     record Cursor(long seq) {}
 
-    record Change(String action, int version, String target) {}
+    record Change(String action, int version, String target, String team) {}
 
     record Accept(String code, String language) {}
 
@@ -29,7 +35,10 @@ public class ImController {
 
     private final ConversationService service;
     private final ImIdentity identity;
+    private final VisitorIdentity visitors;
     private final KnowledgeService knowledge;
+    private final SupportService support;
+    private final RoutingService routing;
     private final RetryTemplate sendRetry =
             RetryTemplate.builder()
                     .maxAttempts(3)
@@ -37,7 +46,16 @@ public class ImController {
                     .retryOn(PessimisticLockingFailureException.class)
                     .build();
 
-    ImController(ConversationService service, ImIdentity identity, KnowledgeService knowledge) {
+    ImController(
+            ConversationService service,
+            ImIdentity identity,
+            KnowledgeService knowledge,
+            SupportService support,
+            RoutingService routing,
+            VisitorIdentity visitors) {
+        this.visitors = visitors;
+        this.routing = routing;
+        this.support = support;
         this.service = service;
         this.identity = identity;
         this.knowledge = knowledge;
@@ -80,14 +98,21 @@ public class ImController {
     @PostMapping("/{scope:guest|user}/sessions")
     public R<Session> open(
             @PathVariable String scope, @RequestBody Open body, HttpServletRequest req) {
-        return R.data(
-                scope.equals("guest")
+        Actor owner = actor(scope, req);
+        Session session =
+                owner.guest()
                         ? service.openGuest(req.getHeader("X-Im-Guest"), body.language())
-                        : service.open(identity.login(), body.language()));
+                        : service.open(owner, body.language());
+        String agentName =
+                owner.id().startsWith("a:")
+                        ? org.springblade.core.secure.utils.AuthUtil.getUser().getUserName()
+                        : "";
+        visitors.recordVisit(session, owner, body.device(), req, agentName);
+        return R.data(session);
     }
 
     @GetMapping("/{scope:guest|user}/sessions")
-    public R<List<Session>> sessions(
+    public R<List<HistoryItem>> sessions(
             @PathVariable String scope,
             @RequestParam(defaultValue = "0") long before,
             @RequestParam(required = false) String cursor,
@@ -118,7 +143,13 @@ public class ImController {
         return R.data(
                 sendRetry.execute(
                         attempt ->
-                                service.send(actor(scope, req), id, body.clientId(), body.body())));
+                                service.send(
+                                        actor(scope, req),
+                                        id,
+                                        body.clientId(),
+                                        body.body(),
+                                        null,
+                                        body.language())));
     }
 
     @PostMapping(
@@ -129,12 +160,15 @@ public class ImController {
             @PathVariable String id,
             @RequestParam String clientId,
             @RequestParam(defaultValue = "") String body,
+            @RequestParam(required = false) String language,
             @RequestParam org.springframework.web.multipart.MultipartFile file,
             HttpServletRequest req)
             throws java.io.IOException {
         Actor who = actor(scope, req);
         ImUpload upload = ImUpload.from(file);
-        return R.data(sendRetry.execute(attempt -> service.send(who, id, clientId, body, upload)));
+        return R.data(
+                sendRetry.execute(
+                        attempt -> service.send(who, id, clientId, body, upload, language)));
     }
 
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
@@ -185,7 +219,8 @@ public class ImController {
                         id,
                         text(body.action(), 16),
                         body.version(),
-                        body.target()));
+                        body.target(),
+                        body.team()));
     }
 
     @GetMapping("/desk/sessions")
@@ -205,7 +240,17 @@ public class ImController {
     @GetMapping("/desk/me")
     public R<Map<String, Object>> me() {
         Actor actor = identity.desk();
-        return R.data(Map.of("id", actor.id(), "supervisor", actor.supervisor()));
+        service.heartbeat(actor);
+        return R.data(
+                Map.of(
+                        "id",
+                        actor.id(),
+                        "name",
+                        identity.name(actor),
+                        "supervisor",
+                        actor.supervisor(),
+                        "status",
+                        routing.status(actor)));
     }
 
     record BrandSetting(String brand, boolean enabled) {}
@@ -247,6 +292,195 @@ public class ImController {
             @PathVariable String scope, @RequestParam String language, HttpServletRequest req) {
         Actor owner = actor(scope, req);
         return R.data(knowledge.questions(owner.tenant(), owner.brand(), language(language)));
+    }
+
+    @GetMapping("/{scope:guest|user}/me")
+    @ApiOperationSupport(order = 1)
+    @Operation(summary = "查看当前会话身份")
+    public R<Participant> participant(@PathVariable String scope, HttpServletRequest req) {
+        return R.data(support.participant(actor(scope, req)));
+    }
+
+    @GetMapping("/{scope:guest|user}/articles")
+    @ApiOperationSupport(order = 2)
+    @Operation(summary = "查看已发布帮助文章")
+    public R<List<Article>> articles(
+            @PathVariable String scope, @RequestParam String language, HttpServletRequest req) {
+        return R.data(knowledge.articles(actor(scope, req), language));
+    }
+
+    @GetMapping("/{scope:guest|user}/sessions/{id}/rating")
+    @ApiOperationSupport(order = 3)
+    @Operation(summary = "查看客服评价")
+    public R<Rating> rating(
+            @PathVariable String scope, @PathVariable String id, HttpServletRequest req) {
+        return R.data(support.rating(actor(scope, req), id));
+    }
+
+    record SubmitRating(
+            java.math.BigDecimal score, String solved, String comment, Integer version) {}
+
+    @PostMapping("/{scope:guest|user}/sessions/{id}/rating")
+    @ApiOperationSupport(order = 4)
+    @Operation(summary = "评价已结束的客服会话")
+    public R<Boolean> rate(
+            @PathVariable String scope,
+            @PathVariable String id,
+            @RequestBody SubmitRating body,
+            HttpServletRequest req) {
+        Actor owner = actor(scope, req);
+        require(
+                body.score() != null
+                        && body.score().compareTo(java.math.BigDecimal.ONE) >= 0
+                        && body.score().compareTo(java.math.BigDecimal.valueOf(5)) <= 0
+                        && body.score().stripTrailingZeros().scale() <= 0,
+                400,
+                "INVALID_RATING");
+        support.rate(
+                owner,
+                id,
+                new Rating(body.score().intValueExact(), body.solved(), body.comment()),
+                body.version());
+        return R.data(true);
+    }
+
+    @PostMapping("/desk/sessions/{id}/assist")
+    @Operation(summary = "生成仅供坐席审阅的会话摘要和回复草稿")
+    @ApiOperationSupport(order = 40)
+    public R<Assistance> assist(@PathVariable String id) {
+        Actor actor = identity.desk();
+        Session s = support.assistSession(actor, id);
+        Assistance draft = knowledge.assist(actor.tenant(), s);
+        Session current = support.assistSession(identity.desk(), id);
+        require(s.version() == current.version() && s.seq() == current.seq(), 409, "STATE_CHANGED");
+        return R.data(draft);
+    }
+
+    @GetMapping("/desk/inbox")
+    @ApiOperationSupport(order = 5)
+    @Operation(summary = "查询客服收件箱")
+    public R<List<InboxItem>> inbox(
+            @RequestParam(defaultValue = "all") String tab,
+            @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(defaultValue = "") String priority,
+            @RequestParam(defaultValue = "0") long before,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "") String team) {
+        return R.data(support.inbox(identity.desk(), tab, keyword, priority, before, cursor, team));
+    }
+
+    @GetMapping("/desk/overview")
+    @ApiOperationSupport(order = 6)
+    @Operation(summary = "查看客服概览")
+    public R<Overview> overview() {
+        return R.data(support.overview(identity.desk()));
+    }
+
+    @GetMapping("/desk/sessions/{id}/detail")
+    @ApiOperationSupport(order = 7)
+    @Operation(summary = "查看客服会话详情")
+    public R<Detail> detail(@PathVariable String id) {
+        return R.data(support.detail(identity.desk(), id));
+    }
+
+    @PostMapping("/desk/sessions/{id}/notes")
+    @ApiOperationSupport(order = 8)
+    @Operation(summary = "添加内部备注")
+    public R<Boolean> note(@PathVariable String id, @RequestBody Send body) {
+        support.note(identity.desk(), id, body.clientId(), body.body());
+        return R.data(true);
+    }
+
+    @PostMapping("/desk/sessions/{id}/metadata")
+    @ApiOperationSupport(order = 9)
+    @Operation(summary = "更新会话优先级、标签或稍后提醒")
+    public R<Boolean> metadata(@PathVariable String id, @RequestBody Metadata body) {
+        support.metadata(identity.desk(), id, body);
+        return R.data(true);
+    }
+
+    @GetMapping("/{scope:guest|user}/policy")
+    @ApiOperationSupport(order = 10)
+    @Operation(summary = "获取当前品牌客服配置")
+    public R<Policy> policy(@PathVariable String scope, HttpServletRequest req) {
+        Actor actor = actor(scope, req);
+        return R.data(routing.policy(actor.tenant(), actor.brand()));
+    }
+
+    @GetMapping("/desk/policy")
+    @ApiOperationSupport(order = 11)
+    @Operation(summary = "查看品牌客服配置")
+    public R<Policy> settings(@RequestParam String brand) {
+        return R.data(routing.settings(identity.desk(), brand));
+    }
+
+    @PostMapping("/desk/policy")
+    @ApiOperationSupport(order = 12)
+    @Operation(summary = "更新品牌客服配置")
+    public R<Boolean> settings(@RequestBody Policy policy) {
+        routing.save(identity.desk(), policy);
+        return R.data(true);
+    }
+
+    @GetMapping("/desk/staff")
+    @ApiOperationSupport(order = 13)
+    @Operation(summary = "查询品牌坐席负载及状态")
+    public R<List<Staff>> staff(@RequestParam String brand) {
+        return R.data(routing.staff(identity.desk(), brand));
+    }
+
+    @PostMapping("/desk/staff")
+    @ApiOperationSupport(order = 14)
+    @Operation(summary = "设置品牌坐席容量及团队")
+    public R<Boolean> assign(@RequestBody Assignment assignment) {
+        routing.assign(identity.desk(), assignment);
+        return R.data(true);
+    }
+
+    record Presence(String status) {}
+
+    @PostMapping("/desk/presence")
+    @ApiOperationSupport(order = 15)
+    @Operation(summary = "更新本人接待状态")
+    public R<Boolean> presence(@RequestBody Presence body) {
+        routing.presence(identity.desk(), body.status());
+        return R.data(true);
+    }
+
+    @GetMapping("/desk/mentions")
+    @ApiOperationSupport(order = 16)
+    @Operation(summary = "查询可在备注中提及的坐席")
+    public R<List<Mention>> mentions(
+            @RequestParam String brand, @RequestParam(required = false) String sessionId) {
+        Actor staff = identity.desk();
+        return R.data(
+                sessionId == null
+                        ? routing.mentions(staff, brand)
+                        : support.mentions(staff, brand, sessionId));
+    }
+
+    @GetMapping("/desk/audit")
+    @ApiOperationSupport(order = 17)
+    @Operation(summary = "查看客服操作记录")
+    public R<List<Audit>> audit() {
+        return R.data(routing.audit(identity.desk()));
+    }
+
+    @GetMapping("/desk/contacts")
+    @ApiOperationSupport(order = 18)
+    @Operation(summary = "查询客服联系人")
+    public R<List<Contact>> contacts(
+            @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(defaultValue = "0") long before,
+            @RequestParam(required = false) String cursor) {
+        return R.data(support.contacts(identity.desk(), keyword, before, cursor));
+    }
+
+    @GetMapping("/desk/monitor")
+    @ApiOperationSupport(order = 19)
+    @Operation(summary = "查询近期评价及超时会话")
+    public R<Monitor> monitor() {
+        return R.data(support.monitor(identity.desk()));
     }
 
     @PostMapping("/user/invites")

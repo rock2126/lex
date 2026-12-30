@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/theme/display_preferences.dart';
+import '../../core/l10n/app_messages.dart';
 import 'instrument_icon.dart';
 import 'market_book.dart';
 import 'market_session.dart';
@@ -34,7 +34,7 @@ class _MarketBoardState extends State<MarketBoard> {
   final _search = TextEditingController();
   bool _searching = false;
   bool _detailed = true;
-  String _filter = '全部';
+  MarketGroup _filter = MarketGroup.all;
   @override
   void dispose() {
     _search.dispose();
@@ -42,7 +42,8 @@ class _MarketBoardState extends State<MarketBoard> {
   }
 
   Future<void> _edit() async {
-    final rows = filterSymbols(widget.book.rows, widget.watch, '自选', '');
+    final rows = filterSymbols(
+        widget.book.rows, widget.watch, MarketGroup.favorites, '');
     final chosen = await showModalBottomSheet<Set<String>>(
         context: context,
         showDragHandle: true,
@@ -77,10 +78,12 @@ class _MarketBoardState extends State<MarketBoard> {
                   ListTile(
                       leading: InstrumentIcon(name, size: 32),
                       title: Text(name, style: prices),
-                      subtitle: Text(symbolLabel(row),
+                      subtitle: Text(symbolLabel(row, context.displayStrings),
                           maxLines: 1, overflow: TextOverflow.ellipsis),
                       trailing: IconButton(
-                          tooltip: starred ? '移出自选' : '加入自选',
+                          tooltip: starred
+                              ? context.displayStrings.unstar
+                              : context.displayStrings.star,
                           icon: Icon(
                               starred
                                   ? Icons.star_rounded
@@ -97,13 +100,16 @@ class _MarketBoardState extends State<MarketBoard> {
                             final price = book.price(row);
                             final rules = price.rules;
                             final note = price.session.closed
-                                ? price.session.description
+                                ? price.session
+                                    .description(context.displayStrings)
                                 : !price.executable
-                                    ? price.label
+                                    ? price.title(context.displayStrings)
                                     : !rules.allows(true) ||
                                             !rules.allows(false)
-                                        ? rules.restriction(true) ??
-                                            rules.restriction(false)
+                                        ? rules.restriction(
+                                                true, context.displayStrings) ??
+                                            rules.restriction(
+                                                false, context.displayStrings)
                                         : null;
                             return Column(children: [
                               TwoWayPrice(
@@ -115,8 +121,8 @@ class _MarketBoardState extends State<MarketBoard> {
                                   disabledLabel: price.executable
                                       ? null
                                       : price.last == null
-                                          ? price.label
-                                          : '末笔',
+                                          ? price.title(context.displayStrings)
+                                          : context.displayStrings.last,
                                   select: (s) => Navigator.pop(ctx, s)),
                               if (note != null)
                                 Padding(
@@ -130,11 +136,11 @@ class _MarketBoardState extends State<MarketBoard> {
                   const Divider(),
                   ListTile(
                       leading: const Icon(Icons.candlestick_chart_outlined),
-                      title: const Text('查看图表'),
+                      title: Text(context.displayStrings.viewChart),
                       onTap: () => Navigator.pop(ctx, 'chart')),
                   ListTile(
                       leading: const Icon(Icons.description_outlined),
-                      title: const Text('合约详情'),
+                      title: Text(context.displayStrings.contractDetails),
                       onTap: () => Navigator.pop(ctx, 'details'))
                 ]))));
     if (!mounted || picked == null) return;
@@ -165,15 +171,13 @@ class _MarketBoardState extends State<MarketBoard> {
     final preferences = DisplayScope.of(context);
     final detailed = preferences?.detailed ?? _detailed;
     final rows = widget.book.rows;
-    final labels = [
-      '全部',
-      '自选',
-      ...marketGroups.entries
-          .where((e) => rows.any((s) => '${s['classify']}' == e.key))
-          .map((e) => e.value)
-    ];
-    final group = _searching || !labels.contains(_filter) ? '全部' : _filter;
-    final visible = filterSymbols(rows, widget.watch, group, _search.text);
+    final labels = MarketGroup.values.where((group) =>
+        group.code == null ||
+        rows.any((row) => '${row['classify']}' == group.code));
+    final group =
+        _searching || !labels.contains(_filter) ? MarketGroup.all : _filter;
+    final visible = filterSymbols(
+        rows, widget.watch, group, _search.text, context.displayStrings);
     void open(Instrument row) {
       FocusScope.of(context).unfocus();
       widget.open(row);
@@ -187,7 +191,7 @@ class _MarketBoardState extends State<MarketBoard> {
               padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
               child: Row(children: [
                 IconButton(
-                    tooltip: '退出搜索',
+                    tooltip: context.displayStrings.exitSearch,
                     onPressed: _endSearch,
                     icon: const Icon(Icons.arrow_back)),
                 Expanded(
@@ -199,17 +203,20 @@ class _MarketBoardState extends State<MarketBoard> {
         else
           Row(children: [
             const SizedBox(width: 14),
-            const Text('行情',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+            Text(context.displayStrings.quotes,
+                style:
+                    const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
             const SizedBox(width: 10),
             Expanded(child: _MarketCount(book: widget.book, visible: visible)),
-            if (group == '自选' && visible.isNotEmpty)
+            if (group == MarketGroup.favorites && visible.isNotEmpty)
               IconButton(
-                  tooltip: '编辑自选',
+                  tooltip: context.displayStrings.editFavorites,
                   onPressed: _edit,
                   icon: const Icon(Icons.edit_outlined, size: 21)),
             IconButton(
-                tooltip: detailed ? '切换为简洁行情' : '切换为详细行情',
+                tooltip: detailed
+                    ? context.displayStrings.compactQuotes
+                    : context.displayStrings.detailedQuotes,
                 onPressed: () {
                   if (preferences == null) {
                     setState(() => _detailed = !detailed);
@@ -221,7 +228,7 @@ class _MarketBoardState extends State<MarketBoard> {
                     detailed ? Icons.view_headline : Icons.view_agenda_outlined,
                     size: 22)),
             IconButton(
-                tooltip: '搜索品种',
+                tooltip: context.displayStrings.searchInstruments,
                 onPressed: () => setState(() => _searching = true),
                 icon: const Icon(Icons.search))
           ]),
@@ -249,7 +256,8 @@ class _MarketBoardState extends State<MarketBoard> {
                                               color: name == group
                                                   ? context.palette.primary
                                                   : Colors.transparent))),
-                                  child: Text(name,
+                                  child: Text(
+                                      name.title(context.displayStrings),
                                       style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: name == group
@@ -286,18 +294,22 @@ class _MarketBoardState extends State<MarketBoard> {
                               const SizedBox(height: 12),
                               Text(
                                   _searching
-                                      ? '没有匹配的品种'
-                                      : group == '自选'
-                                          ? '点击行情左侧星标，添加自选品种'
-                                          : '暂无可用品种',
+                                      ? context.displayStrings.noMatch
+                                      : group == MarketGroup.favorites
+                                          ? context.displayStrings.favoritesHint
+                                          : context
+                                              .displayStrings.noInstruments,
                                   textAlign: TextAlign.center),
-                              if (_searching || group == '自选')
+                              if (_searching || group == MarketGroup.favorites)
                                 TextButton(
                                     onPressed: _searching
                                         ? _endSearch
-                                        : () => setState(() => _filter = '全部'),
-                                    child:
-                                        Text(_searching ? '返回行情列表' : '查看所有品种'))
+                                        : () => setState(
+                                            () => _filter = MarketGroup.all),
+                                    child: Text(_searching
+                                        ? context.displayStrings.backToQuotes
+                                        : context
+                                            .displayStrings.allInstruments))
                             ]));
                       }
                       final row = visible[i];
@@ -350,19 +362,24 @@ class _MarketCount extends StatelessWidget {
         final open = sessions.length == 1 ? sessions.first : null;
         final count = visible.length;
         final label = count == 0
-            ? '0 个品种'
+            ? context.displayStrings.zeroInstruments
             : closed == count
                 ? open != null
-                    ? '休市 · ${localStamp(open)} 开市'
-                    : '$closed 个品种休市'
+                    ? context.displayStrings.opensAt(
+                        localStamp(open, strings: context.displayStrings))
+                    : context.displayStrings.closedCount(closed)
                 : book.reconnecting
-                    ? '重新连接中'
+                    ? context.displayStrings.reconnecting
                     : [
-                        if (active > 0) '实时 $active',
-                        if (closed > 0) '休市 $closed',
-                        if (expired > 0) '过期 $expired',
+                        if (active > 0)
+                          context.displayStrings.liveCount(active),
+                        if (closed > 0)
+                          context.displayStrings.closedTotal(closed),
+                        if (expired > 0)
+                          context.displayStrings.expiredCount(expired),
                         if (count > closed + active + expired)
-                          '待报价 ${count - closed - active - expired}'
+                          context.displayStrings
+                              .waitingCount(count - closed - active - expired)
                       ].join(' · ');
         return Align(
             alignment: Alignment.centerLeft,

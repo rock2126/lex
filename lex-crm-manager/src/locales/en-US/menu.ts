@@ -1,4 +1,5 @@
 export default {
+  'menu.workspace.support': 'Support Desk',
   'menu.msg.im-desk': 'Support Desk',
   'logs.filter.operation': 'Operation',
   'logs.filter.operationPlaceholder': 'Search operations, e.g. deposit',

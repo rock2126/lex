@@ -2,14 +2,12 @@ import { ProFormSelect } from '@ant-design/pro-components'
 import { ProFormSelectProps } from '@ant-design/pro-form/es/components/Select'
 import { FormattedMessage, useIntl, useModel } from '@umijs/max'
 import { FormInstance } from 'antd/lib'
-import { useState } from 'react'
+import { useMemo } from 'react'
 
 import Picker, { PickerIProps } from '@/components/Base/MobilePicker'
 import SelectSuffixIcon from '@/components/Base/SelectSuffixIcon'
-import { useEnv } from '@/context/envProvider'
-import { useLang } from '@/context/languageProvider'
-import useLangChange from '@/hooks/useLangChange'
 import SwitchPcOrWapLayout from '@/layouts/SwitchPcOrWapLayout'
+import { localizedCountry } from '@/utils/agentLocale'
 
 export type AreaCodeItem = Common.AreaCodeItem
 /**
@@ -42,21 +40,16 @@ export default function AreaCodeSelect({
   onChange,
   type = 1
 }: IProps) {
-  const { isMobileOrIpad } = useEnv()
   const intl = useIntl()
-  const { lng } = useLang()
   const { list } = useModel('areaList')
-  const [langKey, setLangKey] = useState(0) // 用于触发重新渲染的 key
+  const pickerValue = useMemo(() => [initialValue], [initialValue])
 
   const options = list
     ?.filter((item) => item.areaCode !== '0')
     ?.map((v: AreaCodeItem) => {
-      const areaNameZh = v.nameCn
-      const areaName = v.nameEn
-      const label = lng === 'zh-TW' ? areaNameZh : areaName || areaNameZh
       return {
         ...v,
-        label,
+        label: localizedCountry(v, intl.locale),
         value: v.id,
         areaCode: `+${v.areaCode}`
       }
@@ -79,10 +72,6 @@ export default function AreaCodeSelect({
       optionLabelProp: 'value'
     }
   }
-
-  useLangChange(() => {
-    setLangKey((prevKey) => prevKey + 1) // 切换语言时更新 key
-  }, [])
 
   return (
     <SwitchPcOrWapLayout
@@ -135,8 +124,7 @@ export default function AreaCodeSelect({
           options={options}
           style={{ paddingLeft: 10, paddingRight: 10 }}
           disabled={disabled}
-          value={[initialValue]}
-          key={langKey}
+          value={pickerValue}
           onConfirm={(value, option) => {
             // @ts-ignore
             const val = option?.areaCode
@@ -157,15 +145,9 @@ export default function AreaCodeSelect({
             )
           }}
           // 自定义选择后展示在输入框上的项
-          renderSelectItem={({ items, selectedLabel }) => {
-            // @ts-ignore
-            const item = options?.find((v: AreaCodeItem) => {
-              const label = lng === 'zh-TW' ? v.nameCn : v.nameEn
-              return label === selectedLabel
-            }) as AreaCodeItem
-
-            const label = lng === 'zh-TW' ? item?.nameCn : item?.nameEn
-            return <span className="text-main">{item.areaCode}</span>
+          renderSelectItem={({ selectedValue }) => {
+            const item = options?.find((v) => v.value === selectedValue)
+            return <span className="text-main">{item?.areaCode}</span>
           }}
           showSearch
           label={label}

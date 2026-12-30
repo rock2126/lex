@@ -1,7 +1,7 @@
 import { SOURCE_CURRENCY } from '@/constants'
 import { stores } from '@/context/mobxProvider'
 import { useI18n } from '@/pages/webapp/hooks/useI18n'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 export const useLevel = () => {
   const i18n = useI18n()
@@ -9,7 +9,7 @@ export const useLevel = () => {
   const { agent } = stores
   const data = agent.agentCountData
 
-  const [level, setLevel] = useState<string>('1')
+  const [level, setLevel] = useState<string>('')
 
   const levels = useMemo(() => {
     return (
@@ -21,32 +21,39 @@ export const useLevel = () => {
     )
   }, [data])
 
+  useEffect(() => {
+    if (!levels.some((item) => item.key === level)) {
+      setLevel(levels[0]?.key || '')
+    }
+  }, [level, levels])
+
   const zige = useMemo(() => {
     const item = data.agentLevelConfigVO?.levelConfigVOList?.find((item: Agent.LevelConfig, index: number) => `${index + 1}` === level)
+    const requirement = (value?: number) => (value === null || value === undefined ? '—' : `≥${value}`)
 
     return [
       {
         label: `${i18n.t('a.jiaoyiliang')}(${i18n.t('mt.shou2')})`,
         key: '1',
-        value: '≥' + item?.tradeVolume
+        value: requirement(item?.tradeVolume)
       },
       {
         label: `${i18n.t('a.rujin')}(${SOURCE_CURRENCY})`,
         key: '2',
-        value: '≥' + item?.netDeposit
+        value: requirement(item?.netDeposit)
       },
       {
         label: `${i18n.t('a.jiaoyirenshu')}(${i18n.t('a.ge')})`,
         key: '3',
-        value: '≥' + item?.userCount
+        value: requirement(item?.userCount)
       },
       {
         label: `${i18n.t('a.jingzhi')}(${SOURCE_CURRENCY})`,
         key: '4',
-        value: '≥' + item?.netValue
+        value: requirement(item?.netValue)
       }
     ]
-  }, [data, level])
+  }, [data, level, i18n])
 
   const mode = [
     // {

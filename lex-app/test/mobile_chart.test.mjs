@@ -167,3 +167,14 @@ test('theme changes keep saved drawings and restore the app palette without eras
   await loaded()
   assert.equal(widgets[1].overrides, undefined)
 })
+
+test('chart delegates locale to TradingView without changing broker time', async () => {
+  const { widgets } = await terminal()
+  for (const [language, locale] of [['zh-CN', 'zh'], ['zh-TW', 'zh_TW'], ['en-US', 'en'], ['ja-JP', 'ja']]) {
+    window.startChart({symbol: 'EURUSD', precision: 5, interval: '15', chart: widgets.length, language})
+    const { config } = widgets.at(-1)
+    assert.equal(config.locale, locale)
+    assert.equal(config.timezone, 'Asia/Shanghai')
+    assert.equal(config.symbol, 'EURUSD')
+  }
+})

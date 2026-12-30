@@ -1,3 +1,4 @@
+import '../../core/l10n/app_messages.dart';
 import '../markets/account_metrics.dart';
 import '../markets/quote_stream.dart';
 import 'package:flutter/material.dart';
@@ -94,13 +95,13 @@ class TradingAccount {
   String get suffix => id.length <= 4 ? id : id.substring(id.length - 4);
   bool get demo => fields['isSimulate'] == true;
   bool get live => fields['isSimulate'] == false;
-  String get label => demo
-      ? '模拟账户'
+  String title(DisplayStrings strings) => demo
+      ? strings.demoAccount
       : live
-          ? '真实账户'
-          : '交易账户';
+          ? strings.liveAccount
+          : strings.tradingAccount;
   String get currency => '${fields['currencyUnit'] ?? ''}';
-  String get badge => '$label  ·  $suffix';
+  String badge(DisplayStrings strings) => '${title(strings)}  ·  $suffix';
   bool get tradingAllowed =>
       _current &&
       (demo || live) &&
@@ -191,7 +192,9 @@ class BalancePanel extends StatelessWidget {
 
         final visibility = IconButton(
             onPressed: toggle,
-            tooltip: hidden ? '显示金额' : '隐藏金额',
+            tooltip: hidden
+                ? context.displayStrings.showAmounts
+                : context.displayStrings.hideAmounts,
             icon: Icon(
                 hidden
                     ? Icons.visibility_off_outlined
@@ -213,7 +216,7 @@ class BalancePanel extends StatelessWidget {
                                   alignment: Alignment.centerLeft,
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                      '${account.badge}  ·  ${account.currency}',
+                                      '${account.badge(context.displayStrings)}  ·  ${account.currency}',
                                       style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w600,
@@ -221,16 +224,17 @@ class BalancePanel extends StatelessWidget {
                                               ? context.palette.primary
                                               : context.ink)))),
                           visibility,
-                          Text('持仓',
+                          Text(context.displayStrings.positions,
                               style: TextStyle(
                                   fontSize: 13, color: context.muted)),
                           Icon(Icons.chevron_right,
                               color: context.muted, size: 18)
                         ]),
                         Row(children: [
-                          metric('账户净值', 'net'),
-                          metric('可用保证金', 'available'),
-                          metric('浮动盈亏（含费用）', 'profit')
+                          metric(context.displayStrings.equity, 'net'),
+                          metric(
+                              context.displayStrings.freeMargin, 'available'),
+                          metric(context.displayStrings.floatingPnl, 'profit')
                         ])
                       ]))));
         }
@@ -246,12 +250,14 @@ class BalancePanel extends StatelessWidget {
                         child: FittedBox(
                             alignment: Alignment.centerLeft,
                             fit: BoxFit.scaleDown,
-                            child: Text('账户总览  ·  ${account.currency}',
+                            child: Text(
+                                context.displayStrings
+                                    .accountOverview(account.currency),
                                 style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600)))),
                     if (account.demo)
-                      Text('模拟',
+                      Text(context.displayStrings.demo,
                           style: TextStyle(
                               fontSize: 13,
                               color: context.gain,
@@ -259,28 +265,29 @@ class BalancePanel extends StatelessWidget {
                     visibility,
                   ]),
                   Row(children: [
-                    metric('账户余额', 'money'),
-                    metric('账户净值', 'net'),
-                    metric('可用保证金', 'available')
+                    metric(context.displayStrings.accountBalance, 'money'),
+                    metric(context.displayStrings.equity, 'net'),
+                    metric(context.displayStrings.freeMargin, 'available')
                   ]),
                   const SizedBox(height: 14),
                   Row(children: [
-                    metric('浮动盈亏（含费用）', 'profit'),
-                    metric('占用保证金', 'occupied'),
-                    metric('全仓保证金率', 'rate'),
+                    metric(context.displayStrings.floatingPnl, 'profit'),
+                    metric(context.displayStrings.usedMargin, 'occupied'),
+                    metric(context.displayStrings.crossMarginLevel, 'rate'),
                   ]),
                   if (m?.crossEquity != null || m?.maintenance != null) ...[
                     const SizedBox(height: 14),
                     Row(children: [
-                      metric('全仓净值', 'cross'),
-                      metric('维持保证金', 'maintenance'),
+                      metric(context.displayStrings.crossEquity, 'cross'),
+                      metric(context.displayStrings.maintenanceMargin,
+                          'maintenance'),
                       const Spacer()
                     ])
                   ],
                   if (m == null)
                     Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text('等待持仓或最新行情，可下拉刷新',
+                        child: Text(context.displayStrings.waitingForPrices,
                             style:
                                 TextStyle(fontSize: 12, color: context.muted))),
                   if (actions != null) ...[const SizedBox(height: 16), actions!]

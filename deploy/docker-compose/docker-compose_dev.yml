@@ -955,6 +955,7 @@ services:
       IM_AI_ENABLED: "${IM_AI_ENABLED:-true}"
       IM_SCHEMA_INIT: "${IM_SCHEMA_INIT:-always}"
       IM_SITES: "${IM_SITES:-}"
+      IM_TRUSTED_PROXIES: "${IM_TRUSTED_PROXIES:-}"
       IM_GUEST_TENANT: "${IM_GUEST_TENANT:-000000}"
       TZ: "Asia/Shanghai"
       SPRING_PROFILES_ACTIVE: "dev"

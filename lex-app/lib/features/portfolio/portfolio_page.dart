@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/models/order_identity.dart';
 import '../../core/network/lex_api_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -38,10 +39,15 @@ class PortfolioPage extends StatefulWidget {
 
 class _PortfolioPageState extends State<PortfolioPage> {
   static const _tabs = PortfolioTab.values;
-  static const _ranges = {0: '全部时间', 1: '今天', 7: '近 7 天', 30: '近 30 天'};
+  Map<int, String> get _ranges => {
+        0: context.displayStrings.allTime,
+        1: context.displayStrings.today,
+        7: context.displayStrings.lastWeek,
+        30: context.displayStrings.lastMonth
+      };
   static const _size = 30;
   late int _index = widget.initialTab.index;
-  String get _kind => _tabs[_index].label;
+  PortfolioTab get _kind => _tabs[_index];
   int _revision = 0, _page = 0, _days = 0;
   String _query = '';
   bool _busy = false, _failed = false, _more = false, _appendFailed = false;
@@ -142,7 +148,7 @@ class _PortfolioPageState extends State<PortfolioPage> {
         return;
       }
       if (items.any((row) => !orderBelongsTo(row, id))) {
-        throw const FormatException('账户不匹配');
+        throw FormatException(widget.api.strings.wrongAccount);
       }
       final seen = <String>{};
       final merged = <Instrument>[
@@ -195,7 +201,9 @@ class _PortfolioPageState extends State<PortfolioPage> {
             symbol: _query,
             days: _days,
             ranges: _ranges,
-            timeLabel: _index == 2 ? '开仓时间' : '委托时间'));
+            timeLabel: _index == 2
+                ? context.displayStrings.openedAt
+                : context.displayStrings.placedAt));
     if (!mounted || values == null) return;
     setState(() {
       _resetWith(values.$1, values.$2);
@@ -249,16 +257,17 @@ class _PortfolioPageState extends State<PortfolioPage> {
                                         Tab(
                                             child: FittedBox(
                                                 fit: BoxFit.scaleDown,
-                                                child: Text(tab.label)))
+                                                child: Text(tab.title(
+                                                    context.displayStrings))))
                                     ]))),
                         if (_index == 0)
                           IconButton(
-                              tooltip: '新订单',
+                              tooltip: context.displayStrings.newOrder,
                               onPressed: widget.onNew,
                               icon: const Icon(Icons.add))
                         else
                           IconButton(
-                              tooltip: '筛选记录',
+                              tooltip: context.displayStrings.filterRecords,
                               onPressed: _filter,
                               icon: Icon(Icons.filter_list,
                                   color: _filtered
@@ -272,11 +281,11 @@ class _PortfolioPageState extends State<PortfolioPage> {
                             [
                               if (_query.isNotEmpty) _query,
                               if (_days > 0)
-                                '${_index == 2 ? "开仓" : "委托"} · ${_ranges[_days]}'
+                                '${_index == 2 ? context.displayStrings.opened : context.displayStrings.placed} · ${_ranges[_days]}'
                             ].join('  '),
                             style: const TextStyle(fontSize: 13)),
                         trailing: IconButton(
-                            tooltip: '清除筛选',
+                            tooltip: context.displayStrings.clearFilter,
                             onPressed: () => _resetWith('', 0),
                             icon: const Icon(Icons.close, size: 19)))),
               SliverToBoxAdapter(
@@ -286,7 +295,9 @@ class _PortfolioPageState extends State<PortfolioPage> {
               if (_failed)
                 SliverToBoxAdapter(
                     child: TextButton(
-                        onPressed: _refresh, child: Text('$_kind加载失败，点击重试')))
+                        onPressed: _refresh,
+                        child: Text(context.displayStrings
+                            .tabFailed(_kind.title(context.displayStrings)))))
               else if (!_busy && _rows.isEmpty)
                 SliverToBoxAdapter(
                     child: Padding(
@@ -295,17 +306,21 @@ class _PortfolioPageState extends State<PortfolioPage> {
                           Icon(Icons.receipt_long_outlined,
                               size: 39, color: context.muted),
                           const SizedBox(height: 12),
-                          Text(_filtered ? '没有符合条件的记录' : '暂无$_kind记录'),
+                          Text(_filtered
+                              ? context.displayStrings.noMatchingRecords
+                              : context.displayStrings.emptyTab(
+                                  _kind.title(context.displayStrings))),
                           const SizedBox(height: 15),
                           if (_filtered)
                             TextButton(
                                 onPressed: () => _resetWith('', 0),
-                                child: const Text('清除筛选条件'))
+                                child:
+                                    Text(context.displayStrings.clearFilters))
                           else
                             FilledButton.icon(
                                 onPressed: widget.onNew,
                                 icon: const Icon(Icons.add),
-                                label: const Text('前往交易'))
+                                label: Text(context.displayStrings.goToTrade))
                         ])))
               else
                 SliverList.builder(
@@ -333,10 +348,10 @@ class _PortfolioPageState extends State<PortfolioPage> {
                     child: TextButton(
                         onPressed: _busy ? null : () => _load(append: true),
                         child: Text(_appendFailed
-                            ? '加载失败，点击重试'
+                            ? context.displayStrings.tapRetry
                             : _busy
-                                ? '正在加载…'
-                                : '加载更多'))),
+                                ? context.displayStrings.loading
+                                : context.displayStrings.loadMore))),
               const SliverToBoxAdapter(child: SizedBox(height: 20))
             ]));
   }
@@ -373,16 +388,17 @@ class _FiltersState extends State<_Filters> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('筛选记录',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 19)),
+                Text(context.displayStrings.filterRecords,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 19)),
                 const SizedBox(height: 14),
                 TextField(
                     controller: symbol,
                     autocorrect: false,
                     enableSuggestions: false,
-                    decoration: const InputDecoration(
-                        labelText: '品种代码', hintText: 'EURUSD')),
+                    decoration: InputDecoration(
+                        labelText: context.displayStrings.symbolCode,
+                        hintText: 'EURUSD')),
                 const SizedBox(height: 14),
                 Text(widget.timeLabel),
                 const SizedBox(height: 6),
@@ -398,6 +414,6 @@ class _FiltersState extends State<_Filters> {
                 FilledButton(
                     onPressed: () =>
                         Navigator.pop(context, (searchKey(symbol.text), days)),
-                    child: const Text('应用筛选'))
+                    child: Text(context.displayStrings.applyFilters))
               ])));
 }

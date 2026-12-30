@@ -1,24 +1,13 @@
 import type { ReactElement } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { useTheme } from '@/context/themeProvider'
-
-import { default as Iconfont } from '@/components/Base/Iconfont'
-
 import { DEFAULT_AREA_CODE, MOBILE_LOGIN_PAGE } from '@/constants'
 import { getEnv } from '@/env'
 import { getAreaCode } from '@/services/api/common'
-import { goKefu, replace } from '@/utils/navigator'
-import { capitalizeFirstLetter } from '@/utils/str'
+import { replace } from '@/utils/navigator'
 import { useLocation } from '@umijs/max'
-import { MenuProps } from 'antd'
-import Header from '../../components/Base/Header'
-import { ModalRef } from '../../components/Base/SheetModal'
-import { Text } from '../../components/Base/Text'
-import { View } from '../../components/Base/View'
 import { useI18n } from '../../hooks/useI18n'
-import Basiclayout from '../../layouts/BasicLayout'
-import LngSelectModal from './LngSelectModal'
+import AuthLayout from '../../layouts/AuthLayout'
 import { Section } from './Section'
 
 export const FOOTER_BOTTOM = 100
@@ -55,9 +44,7 @@ export interface SectionProps {
 }
 
 export default function WelcomeScreen() {
-  const ENV = getEnv()
-  const { cn, theme } = useTheme()
-  const { t, loadLocale, locale } = useI18n()
+  const { t } = useI18n()
   const location = useLocation()
   const hash = location.hash.replace('#', '')
 
@@ -140,12 +127,6 @@ export default function WelcomeScreen() {
   //   outputRange: [0, 1, 1]
   // })
 
-  const actions = [
-    { key: 'en-US', text: t('common.language.en-US') },
-    { key: 'zh-TW', text: t('common.language.zh-TW') },
-    { key: 'vi-VN', text: t('common.language.vi-VN') }
-  ]
-
   const handleSubmit = () => {
     sectionRef.current?.submit?.()
   }
@@ -172,179 +153,13 @@ export default function WelcomeScreen() {
     )
   }
 
-  const items: MenuProps['items'] = [
-    {
-      key: 'en-US',
-      label: t('common.language.en-US')
-    },
-    {
-      key: 'zh-TW',
-      label: t('common.language.zh-TW')
-    },
-    {
-      key: 'vi-VN',
-      label: t('common.language.vi-VN')
-    }
-  ]
-
-  const lngSelectModalRef = useRef<ModalRef>(null)
-
   return (
-    <Basiclayout
-      // scrollY
-      fixedHeight
-      scrollY={false}
-      style={{
-        paddingTop: 20,
-        backgroundSize: '100% 100%',
-        backgroundRepeat: 'no-repeat',
-        backgroundPosition: 'center'
-      }}
-      header={
-        <Header
-          style={{
-            zIndex: 100,
-            paddingLeft: 14,
-            paddingRight: 14,
-            paddingTop: 10,
-            paddingBottom: 10,
-            backgroundColor: 'transparent'
-          }}
-          left={<></>}
-          right={
-            <div className="flex flex-row justify-end items-center gap-2">
-              <div onClick={() => lngSelectModalRef.current?.show()}>
-                <Iconfont name="yuyan" size={30} />
-              </div>
-              <div onClick={() => goKefu()}>
-                <Iconfont name="kefu" size={30} />
-              </div>
-            </div>
-          }
-        />
-      }
-      // footer={
-      //   <>
-      //     {
-      //       // @ts-ignore
-      //       footers?.[section] ?? null
-      //     }
-      //     <View className={cn('w-full items-center mb-1 text-center flex justify-center')}>
-      //       <Text color="weak" size="sm">
-      //         {capitalizeFirstLetter(ENV.name)} Ⓒ 2024Cookie Preferences
-      //       </Text>
-      //     </View>
-      //   </>
-      // }
+    <AuthLayout
+      title={t('a.huanyinlaidao', { value: getEnv().name || 'LEX' })}
+      description={t('a.logintotheenterprise')}
+      loading={isLoading}
     >
-      <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: '100%',
-          width: '100%',
-          backgroundImage: 'url(/img/agent/bg-h.png)',
-          backgroundSize: '100% 100%',
-          backgroundRepeat: 'no-repeat',
-          backgroundPosition: 'center'
-          // transform: [{ translateY: coverMov }]
-        }}
-      >
-        {/* <img
-          src="/img/webapp/login-bg.png"
-          style={{
-            width: '100%',
-            height: 188,
-            borderTopRightRadius: 6,
-            borderTopLeftRadius: 6,
-            overflow: 'hidden'
-          }}
-        /> */}
-      </View>
-      {section && (
-        <View
-          style={{
-            // flex: 1,
-            paddingLeft: 14,
-            paddingRight: 14,
-            marginTop: 10,
-            position: 'relative'
-          }}
-        >
-          <View
-            style={
-              {
-                // transform: { translateY: coverMov }
-              }
-            }
-            className={cn('mt-16 px-2 flex flex-col items-start gap-2 bg-transparent')}
-          >
-            <img
-              style={{
-                width: 192,
-                height: 54,
-                left: -12
-              }}
-              src={'/platform/img/logo-text.png'}
-            />
-            {/* <View style={{ display: section === 'server' ? 'flex' : 'none' }}>
-              <Text size="xl" color="primary" className={cn('font-bold')}>
-                {t('pages.login.Server Title')}
-              </Text>
-            </View> */}
-            <div className={cn('flex flex-col gap-[5px]', section === 'login' ? 'flex' : 'none')}>
-              <div className={cn(' text-2xl font-bold')}>{t('a.huanyinlaidao', { value: getEnv().name })}</div>
-              <div className=" text-sm text-[#5c5c5c] ">{t('a.logintotheenterprise')}</div>
-            </div>
-          </View>
-
-          <View
-            style={{
-              marginTop: 26,
-              /** 主體內容左右邊距 */
-              marginLeft: 8,
-              marginRight: 8,
-              flex: 1
-              // transform: [{ translateY: coverMov }]
-            }}
-          >
-            {sections?.[section] ?? null}
-          </View>
-        </View>
-      )}
-      {isLoading ? (
-        <View
-          style={{
-            position: 'absolute',
-            width: '100%',
-            height: '100%',
-            backgroundColor: 'rgba(0,0,0,0.01)'
-          }}
-        >
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <Iconfont name="loading" size={36} color="white" />
-          </View>
-        </View>
-      ) : null}
-      <LngSelectModal ref={lngSelectModalRef} />
-      <div
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          paddingInline: 14,
-          paddingTop: 10
-        }}
-      >
-        <View className={cn('w-full items-center mb-1 text-center flex justify-center')}>
-          <Text color="weak" size="sm">
-            {capitalizeFirstLetter(ENV.name || 'LEX')} © {new Date().getFullYear()} {t('ui.cookies')}
-          </Text>
-        </View>
-      </div>
-    </Basiclayout>
+      {sections[section]}
+    </AuthLayout>
   )
 }

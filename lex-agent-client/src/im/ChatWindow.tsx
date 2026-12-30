@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react'
-import { getLocale } from '@umijs/max'
+import { SUPPORTED_LANGUAGES, type ILanguage } from '@/constants/enum'
+import { useTheme } from '@/context/themeProvider'
+import { useLang } from '@/context/languageProvider'
 import { STORAGE_GET_TOKEN, STORAGE_GET_USER_INFO } from '@/utils/storage'
 import ReconnectingWebSocket from 'reconnecting-websocket'
 import { getEnv } from '@/env'
+import { Overlay } from '../../../packages/im/Overlay'
 import { Support } from '../../../packages/im/Support'
 
 function account() {
@@ -10,23 +13,30 @@ function account() {
   const user = STORAGE_GET_USER_INFO()
   return String(user?.tenant_id || '') + '/' + String(user?.user_id || '')
 }
-export function ChatWindow({ onClose }: { onClose: () => void }) {
+export function ChatWindow({ onClose, visible = true }: { onClose: () => void; visible?: boolean }) {
+  const { lng, setLng } = useLang()
+  const { theme, setMode } = useTheme()
+  const display = { languages: SUPPORTED_LANGUAGES, setLanguage: (value: string) => setLng(value as ILanguage), mode: theme.mode, setMode }
   const [key, setKey] = useState(account)
   useEffect(() => {
     const update = () => setKey(account())
     const timer = setInterval(update, 500)
     window.addEventListener('storage', update)
-    window.addEventListener('im.logout', onClose)
+    const logout = () => {
+      setKey('')
+      if (visible) onClose()
+    }
+    window.addEventListener('im.logout', logout)
     return () => {
       clearInterval(timer)
       window.removeEventListener('storage', update)
-      window.removeEventListener('im.logout', onClose)
+      window.removeEventListener('im.logout', logout)
     }
-  }, [onClose])
+  }, [onClose, visible])
   useEffect(() => {
     const url = getEnv().ws,
       token = STORAGE_GET_TOKEN()
-    if (!key || !url || !token) return
+    if (!visible || !key || !url || !token) return
     const socket = new ReconnectingWebSocket(url, ['WebSocket', token], { maxEnqueuedMessages: 0 })
     const update = () => {
       window.dispatchEvent(new Event('im.updated'))
@@ -54,33 +64,20 @@ export function ChatWindow({ onClose }: { onClose: () => void }) {
       clearInterval(heartbeat)
       socket.close()
     }
-  }, [key])
-  return <Support key={key} locale={getLocale()} scope={key ? 'user' : 'guest'} onClose={onClose} />
+  }, [key, visible])
+  return (
+    <Support
+      key={key}
+      brand={getEnv().name || 'LEX'}
+      visible={visible}
+      locale={lng}
+      display={display}
+      scope={key ? 'user' : 'guest'}
+      onClose={onClose}
+    />
+  )
 }
 export function SupportOverlay() {
-  const [open, setOpen] = useState(false)
-  useEffect(() => {
-    const show = () => setOpen(true)
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('im.open', show)
-    window.addEventListener('keydown', esc)
-    return () => {
-      window.removeEventListener('im.open', show)
-      window.removeEventListener('keydown', esc)
-    }
-  }, [])
-  return open ? (
-    <div
-      className="im-overlay"
-      role="dialog"
-      aria-modal="true"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) setOpen(false)
-      }}
-    >
-      <ChatWindow onClose={() => setOpen(false)} />
-    </div>
-  ) : null
+  const locale = useLang().lng
+  return <Overlay locale={locale} render={(visible, close) => <ChatWindow visible={visible} onClose={close} />} />
 }

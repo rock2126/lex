@@ -1,6 +1,7 @@
 import 'strategies.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../insights/insights_page.dart';
@@ -42,16 +43,19 @@ class Dashboard extends StatelessWidget {
   final Future<void> Function() refresh;
   double? _change(Instrument row) => book.price(row).change;
 
-  String _quoteCaption(MarketPrice price) {
+  String _quoteCaption(BuildContext context, MarketPrice price) {
     final previous = price.reference;
     if (previous != null) {
       final stamp = DateTime.fromMillisecondsSinceEpoch(previous.time);
-      return '末笔 ${localStamp(stamp)}';
+      return context.displayStrings
+          .lastWithValue(localStamp(stamp, strings: context.displayStrings));
     }
     if (price.session.closed && price.change != null) {
-      return '收盘 ${percentText(price.change)}';
+      return context.displayStrings.closeWithValue(percentText(price.change));
     }
-    return price.executable ? percentText(price.change) : price.label;
+    return price.executable
+        ? percentText(price.change)
+        : price.title(context.displayStrings);
   }
 
   void _rank(BuildContext context) {
@@ -70,10 +74,13 @@ class Dashboard extends StatelessWidget {
                 child: DefaultTabController(
                     length: 2,
                     child: Column(children: [
-                      const Text('涨跌排行 · 较开盘快照',
-                          style: TextStyle(
+                      Text(context.displayStrings.moversTitle,
+                          style: const TextStyle(
                               fontWeight: FontWeight.bold, fontSize: 18)),
-                      const TabBar(tabs: [Tab(text: '涨幅榜'), Tab(text: '跌幅榜')]),
+                      TabBar(tabs: [
+                        Tab(text: context.displayStrings.gainers),
+                        Tab(text: context.displayStrings.losers)
+                      ]),
                       Expanded(
                           child: TabBarView(children: [
                         for (final rise in [true, false])
@@ -82,7 +89,9 @@ class Dashboard extends StatelessWidget {
                                 .where((p) => rise ? p.$2 > 0 : p.$2 < 0)
                                 .toList();
                             if (list.isEmpty) {
-                              return const Center(child: Text('暂无符合条件的报价'));
+                              return Center(
+                                  child: Text(
+                                      context.displayStrings.noMatchingQuotes));
                             }
                             return ListView.builder(
                                 itemCount: list.length,
@@ -92,7 +101,8 @@ class Dashboard extends StatelessWidget {
                                       leading: Text('${i + 1}'),
                                       title: Text('${row['symbol']}'),
                                       subtitle: book.status(row).closed
-                                          ? const Text('收盘')
+                                          ? Text(
+                                              context.displayStrings.closePrice)
                                           : null,
                                       trailing: Text(
                                           '${move.toStringAsFixed(2)}%',
@@ -128,7 +138,9 @@ class Dashboard extends StatelessWidget {
                 child: Column(children: [
                   Icon(icon, color: context.palette.primary, size: 24),
                   const SizedBox(height: 7),
-                  Text(name, style: const TextStyle(fontSize: 12))
+                  Text(name,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12))
                 ]))));
     return DefaultTabController(
         length: 3,
@@ -142,31 +154,39 @@ class Dashboard extends StatelessWidget {
                             const SizedBox(height: 4),
                             Card(
                                 child: Row(children: [
-                              quick(Icons.leaderboard_outlined, '涨跌排行',
+                              quick(
+                                  Icons.leaderboard_outlined,
+                                  context.displayStrings.movers,
                                   () => _rank(context)),
-                              quick(Icons.account_balance_wallet_outlined,
-                                  '切换账户', switchAccount),
+                              quick(
+                                  Icons.account_balance_wallet_outlined,
+                                  context.displayStrings.switchAccount,
+                                  switchAccount),
                               quick(
                                   Icons.groups_outlined,
-                                  '跟单交易',
+                                  context.displayStrings.copyTrading,
                                   () => push(SocialPage(
                                       repository: SocialRepository(api),
                                       accountId: accountId))),
-                              quick(Icons.menu_book_outlined, '风险披露',
+                              quick(
+                                  Icons.menu_book_outlined,
+                                  context.displayStrings.riskDisclosure,
                                   () => push(const RiskDisclosurePage()))
                             ])),
                             Row(children: [
-                              const Text('精选行情',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 17)),
-                              const Spacer(),
+                              Expanded(
+                                  child: Text(
+                                      context.displayStrings.featuredQuotes,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 17))),
                               IconButton(
-                                  tooltip: '刷新行情',
+                                  tooltip: context.displayStrings.refreshQuotes,
                                   onPressed: refresh,
                                   icon: const Icon(Icons.refresh, size: 19)),
                               TextButton(
-                                  onPressed: trade, child: const Text('全部  ›'))
+                                  onPressed: trade,
+                                  child: Text(context.displayStrings.viewAll))
                             ]),
                             Card(
                                 clipBehavior: Clip.antiAlias,
@@ -186,8 +206,10 @@ class Dashboard extends StatelessWidget {
                                               const SizedBox(height: 12),
                                               Text(
                                                   failed
-                                                      ? '行情连接中断，正在重试'
-                                                      : '正在同步行情',
+                                                      ? context.displayStrings
+                                                          .reconnectingQuotes
+                                                      : context.displayStrings
+                                                          .syncingQuotes,
                                                   style: const TextStyle(
                                                       fontSize: 13))
                                             ])))
@@ -195,11 +217,13 @@ class Dashboard extends StatelessWidget {
                                     TextButton.icon(
                                         onPressed: refresh,
                                         icon: const Icon(Icons.refresh),
-                                        label: const Text('行情暂不可用，点击重试'))
+                                        label: Text(context
+                                            .displayStrings.quotesUnavailable))
                                   else if (picks.isEmpty)
-                                    const Padding(
-                                        padding: EdgeInsets.all(20),
-                                        child: Text('当前账户暂无可交易品种')),
+                                    Padding(
+                                        padding: const EdgeInsets.all(20),
+                                        child: Text(context.displayStrings
+                                            .noTradableInstruments)),
                                   for (final r in picks)
                                     QuoteFrame(
                                         key: ValueKey(instrumentKey(r)),
@@ -230,7 +254,11 @@ class Dashboard extends StatelessWidget {
                                                                 CrossAxisAlignment
                                                                     .start,
                                                             children: [
-                                                          Text(symbolLabel(r),
+                                                          Text(
+                                                              symbolLabel(
+                                                                  r,
+                                                                  context
+                                                                      .displayStrings),
                                                               style: const TextStyle(
                                                                   fontWeight:
                                                                       FontWeight
@@ -270,6 +298,7 @@ class Dashboard extends StatelessWidget {
                                                                       .scaleDown,
                                                                   child: Text(
                                                                       _quoteCaption(
+                                                                          context,
                                                                           p),
                                                                       style: prices.copyWith(
                                                                           fontSize:
@@ -281,17 +310,17 @@ class Dashboard extends StatelessWidget {
                                                   ])));
                                         })
                                 ])),
-                            const TabBar(
+                            TabBar(
                                 isScrollable: true,
                                 tabAlignment: TabAlignment.start,
                                 labelPadding:
-                                    EdgeInsets.symmetric(horizontal: 14),
-                                labelStyle: TextStyle(
+                                    const EdgeInsets.symmetric(horizontal: 14),
+                                labelStyle: const TextStyle(
                                     fontSize: 16, fontWeight: FontWeight.bold),
                                 tabs: [
-                                  Tab(text: '策略'),
-                                  Tab(text: '新闻'),
-                                  Tab(text: '日历')
+                                  Tab(text: context.displayStrings.strategies),
+                                  Tab(text: context.displayStrings.news),
+                                  Tab(text: context.displayStrings.calendar)
                                 ])
                           ])))
                 ],

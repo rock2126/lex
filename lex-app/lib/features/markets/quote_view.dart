@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/theme/app_theme.dart';
 import 'instrument_icon.dart';
 import 'market_book.dart';
@@ -85,7 +86,10 @@ class TwoWayPrice extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(isBuy ? '买入 · Ask' : '卖出 · Bid',
+                    child: Text(
+                        isBuy
+                            ? context.displayStrings.buyAsk
+                            : context.displayStrings.sellBid,
                         style: const TextStyle(fontSize: 12))),
                 FittedBox(
                     fit: BoxFit.scaleDown,
@@ -107,8 +111,11 @@ class TwoWayPrice extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                         live
-                            ? '点差'
-                            : disabledLabel ?? (q == null ? '等待报价' : '报价过期'),
+                            ? context.displayStrings.spread
+                            : disabledLabel ??
+                                (q == null
+                                    ? context.displayStrings.waitingForQuote
+                                    : context.displayStrings.staleQuote),
                         style: TextStyle(color: context.muted, fontSize: 12))),
                 FittedBox(
                     fit: BoxFit.scaleDown,
@@ -136,13 +143,17 @@ class QuoteColumns extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(42, 7, 12, 7),
           child: DefaultTextStyle(
               style: TextStyle(fontSize: 12, color: context.muted),
-              child: const Row(children: [
-                Expanded(flex: 36, child: Text('品种')),
+              child: Row(children: [
+                Expanded(
+                    flex: 36, child: Text(context.displayStrings.instrument)),
                 Expanded(
                     flex: 32,
-                    child: Text('卖出 Bid', textAlign: TextAlign.right)),
+                    child: Text(context.displayStrings.bidLabel,
+                        textAlign: TextAlign.right)),
                 Expanded(
-                    flex: 32, child: Text('买入 Ask', textAlign: TextAlign.right))
+                    flex: 32,
+                    child: Text(context.displayStrings.askLabel,
+                        textAlign: TextAlign.right))
               ]))));
 }
 
@@ -186,7 +197,13 @@ class MarketRow extends StatelessWidget {
           flex: 32,
           child: Semantics(
               button: action != null,
-              hint: action != null ? '${buy ? "买入" : "卖出"} $name，填写订单' : null,
+              hint: action != null
+                  ? context.displayStrings.orderHint(
+                      buy
+                          ? context.displayStrings.buy
+                          : context.displayStrings.sell,
+                      name)
+                  : null,
               child: InkWell(
                   onTap: action,
                   onLongPress: details,
@@ -214,7 +231,7 @@ class MarketRow extends StatelessWidget {
                               FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                      "${buy ? '高' : '低'}  ${extreme?.toStringAsFixed(digits) ?? '—'}",
+                                      "${buy ? context.displayStrings.high : context.displayStrings.low}  ${extreme?.toStringAsFixed(digits) ?? '—'}",
                                       style: caption)),
                             ]
                           ])))));
@@ -223,12 +240,13 @@ class MarketRow extends StatelessWidget {
     final detailsLine = [
       if (time != null)
         state.closed || reference != null
-            ? localStamp(DateTime.fromMillisecondsSinceEpoch(time))
+            ? localStamp(DateTime.fromMillisecondsSinceEpoch(time),
+                strings: context.displayStrings)
             : clockText(DateTime.fromMillisecondsSinceEpoch(time),
                 seconds: true),
-      if (price.bid != null) '点差 ${price.spread}',
-      if (reference != null) '仅供参考',
-      if (time == null && !state.closed) '点差 —'
+      if (price.bid != null) context.displayStrings.spreadValue(price.spread),
+      if (reference != null) context.displayStrings.referenceOnly,
+      if (time == null && !state.closed) context.displayStrings.noSpread
     ].join('  ·  ');
     return InkWell(
         onTap: open,
@@ -241,7 +259,9 @@ class MarketRow extends StatelessWidget {
                 SizedBox(
                     width: 42,
                     child: IconButton(
-                        tooltip: starred ? '移出自选' : '加入自选',
+                        tooltip: starred
+                            ? context.displayStrings.unstar
+                            : context.displayStrings.star,
                         onPressed: toggle,
                         padding: EdgeInsets.zero,
                         icon: Icon(
@@ -282,7 +302,8 @@ class MarketRow extends StatelessWidget {
                                     Text(
                                         active
                                             ? percentText(change)
-                                            : price.label,
+                                            : price
+                                                .title(context.displayStrings),
                                         style: caption.copyWith(
                                             fontSize: 12,
                                             color: active
@@ -312,16 +333,22 @@ class MarketRow extends StatelessWidget {
                                   child: Text(
                                       detailsLine.isEmpty
                                           ? price.close == null
-                                              ? '暂无收盘报价'
-                                              : '收盘 ${price.close!.toStringAsFixed(digits)}'
+                                              ? context
+                                                  .displayStrings.noClosePrice
+                                              : context.displayStrings
+                                                  .closeWithValue(price.close!
+                                                      .toStringAsFixed(digits))
                                           : state.closed || reference != null
-                                              ? '末笔 $detailsLine'
+                                              ? context.displayStrings
+                                                  .lastWithValue(detailsLine)
                                               : detailsLine,
                                       style: caption)))),
                       if (state.closed &&
                           price.close != null &&
                           price.last != null)
-                        Text('收盘 ${price.close!.toStringAsFixed(digits)}',
+                        Text(
+                            context.displayStrings.closeWithValue(
+                                price.close!.toStringAsFixed(digits)),
                             style: caption)
                     ]))
             ])));

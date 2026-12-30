@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from '@/im/runtime'
 import { voiceLabels } from './copy'
 import { attachmentLimit } from './client'
 
+export type VoiceError = 'unsupported' | 'tooLarge' | 'interrupted' | 'empty' | 'denied' | 'unavailable'
+
 export function VoiceRecorder({
   locale,
   busy,
@@ -13,7 +15,7 @@ export function VoiceRecorder({
   busy: boolean
   onFile: (file: File) => void
   onActive: (value: boolean) => void
-  onError: (message: string) => void
+  onError: (message: VoiceError | '') => void
 }) {
   const labels = voiceLabels(locale)
   const [state, setState] = useState<'idle' | 'opening' | 'recording'>('idle')
@@ -48,7 +50,7 @@ export function VoiceRecorder({
   }, [state])
   async function start() {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      onError(labels.unsupported)
+      onError('unsupported')
       return
     }
     const token = ++generation.current
@@ -72,13 +74,13 @@ export function VoiceRecorder({
         size += e.data.size
         if (size > attachmentLimit) {
           cancel()
-          onError(labels.tooLarge)
+          onError('tooLarge')
         } else chunks.push(e.data)
       }
       rec.onerror = () => {
         if (token === generation.current) {
           cancel()
-          onError(labels.interrupted)
+          onError('interrupted')
         }
       }
       rec.onstop = () => {
@@ -87,7 +89,7 @@ export function VoiceRecorder({
         onActive(false)
         setState('idle')
         if (!size) {
-          onError(labels.empty)
+          onError('empty')
           return
         }
         const type = (rec.mimeType || chunks[0].type).split(';')[0]
@@ -101,7 +103,7 @@ export function VoiceRecorder({
       if (token !== generation.current) return
       cancel()
       const denied = (error as Error).name === 'NotAllowedError'
-      onError(denied ? labels.denied : labels.unavailable)
+      onError(denied ? 'denied' : 'unavailable')
     }
   }
   return (

@@ -1,3 +1,4 @@
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 
 const periods = {
@@ -24,7 +25,7 @@ class ChartHistory {
         end is! int ||
         end <= 0 ||
         end > 8640000000000000) {
-      throw const FormatException('无效的图表请求');
+      throw FormatException(api.strings.invalidChartRequest);
     }
     final data = await api
         .getJson('/api/trade-market/marketApi/kline/symbol/klineList', query: {
@@ -37,7 +38,7 @@ class ChartHistory {
       'klineType': type,
     });
     if (data['bars'] is! List || data['buckets'] is! List) {
-      throw const FormatException('K 线数据格式错误');
+      throw FormatException(api.strings.invalidBars);
     }
     return {'bars': data['bars'], 'buckets': data['buckets']};
   }

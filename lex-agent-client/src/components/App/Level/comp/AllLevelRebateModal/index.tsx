@@ -23,6 +23,7 @@ function AllLevelRebateModal({ trigger }: IProps, ref: any) {
   })
 
   const { levels, zige, mode, level, setLevel, guize } = useLevel()
+  const selectedLevel = levels.find((item) => item.key === level)
 
   // const [tabKey, setTabKey] = useState<string>('1')
 
@@ -55,10 +56,10 @@ function AllLevelRebateModal({ trigger }: IProps, ref: any) {
 
           <div className="top-6 left-[180px] absolute z-10 flex flex-end items-end gap-[38px]">
             <div className="flex flex-col items-center gap-2.5">
-              <img src={`/img/agent/l${level || 1}.png`} alt="" className="w-[120px] h-[120px]" />
+              {level && <img src={`/img/agent/l${level}.png`} alt="" className="w-[120px] h-[120px]" />}
               <span className=" text-base text-white">
-                {/* {data.levelConfigCountVO?.levelName} LV {data.levelConfigCountVO?.levelIndex || 1} */}
-                {levels.find((item) => item.key === level)?.label} LV {level}
+                {selectedLevel?.label || '—'}
+                {level && <FormattedMessage id="agencyMobile.level" values={{ value: level }} />}
               </span>
             </div>
           </div>
@@ -73,10 +74,10 @@ function AllLevelRebateModal({ trigger }: IProps, ref: any) {
       <div className="flex items-center w-full flex-col gap-[22px] -mt-14">
         <ATabs
           className="reverse-tabs"
-          defaultActiveKey={level}
+          activeKey={level || undefined}
           items={levels}
           onChange={setLevel}
-          tabBarGutter={intl.locale === 'zh-TW' ? 68 : 38}
+          tabBarGutter={intl.locale.startsWith('zh') ? 68 : 38}
         />
         <div className="w-full -mt-[58px]">
           <div className="text-[var(--color-text-primary)] text-base font-medium mt-7 ml-2">
@@ -85,7 +86,7 @@ function AllLevelRebateModal({ trigger }: IProps, ref: any) {
           <div className="grid grid-cols-4 gap-2 mt-[18px]">
             {zige.map((item) => (
               <div
-                className="flex flex-col items-center justify-center gap-0.5 bg-[var(--agent-surface-subtle)] border border-[var(--agent-border)] rounded-2xl h-[72px] w-full"
+                className="flex flex-col items-center justify-center gap-0.5 bg-[var(--agent-surface-subtle)] border border-[var(--agent-border)] rounded-2xl min-h-[72px] p-1 w-full"
                 key={item.key}
               >
                 <div className="text-lg text-[var(--color-text-primary)] font-medium">{item.value}</div>
@@ -109,16 +110,7 @@ function AllLevelRebateModal({ trigger }: IProps, ref: any) {
               className: '!rounded-0 border-0 mt-5',
               bodyStyle: { padding: 0 }
             }}
-            recordCreatorProps={{
-              hidden: true,
-              record: {
-                key: '1',
-                name: '张三',
-                type: '普通用户',
-                range: '1-30天',
-                value: '1000'
-              }
-            }}
+            recordCreatorProps={false}
             scroll={{ x: '100%' }}
             editable={{
               type: 'multiple',

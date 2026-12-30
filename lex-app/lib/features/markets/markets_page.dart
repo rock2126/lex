@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:webview_flutter/webview_flutter.dart' show WebViewPlatform;
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../home/dashboard.dart';
@@ -380,7 +381,9 @@ class MarketsPageState extends State<MarketsPage> with WidgetsBindingObserver {
           : (jsonDecode(value) as List).cast<String>().toSet();
       _reading = false;
     } catch (_) {
-      if (mounted && key == _watchKey) _notice('自选读取失败，请重试');
+      if (mounted && key == _watchKey) {
+        _notice(context.displayStrings.readFavoritesFailed);
+      }
     }
   }
 
@@ -399,7 +402,9 @@ class MarketsPageState extends State<MarketsPage> with WidgetsBindingObserver {
         await _storage.write(key: key, value: jsonEncode(next.toList()));
         if (mounted && key == _watchKey) _book.watch.value = next;
       } catch (_) {
-        if (mounted && key == _watchKey) _notice('保存自选失败，请重试');
+        if (mounted && key == _watchKey) {
+          _notice(context.displayStrings.saveFavoritesFailed);
+        }
       }
     });
   }
@@ -413,7 +418,7 @@ class MarketsPageState extends State<MarketsPage> with WidgetsBindingObserver {
         row['symbol'] == order['symbol'] &&
         (group == null || '$group' == '${row['accountGroupId']}'));
     if (rows.length != 1) {
-      _notice('当前账户找不到对应品种，请刷新行情');
+      _notice(context.displayStrings.missingSymbol);
       return;
     }
     _show(rows.single);
@@ -457,10 +462,12 @@ class MarketsPageState extends State<MarketsPage> with WidgetsBindingObserver {
     final price = _book.price(row);
     if (!price.canOrder(side)) {
       _notice(price.session.closed
-          ? price.session.description
+          ? price.session.description(context.displayStrings)
           : !price.executable
-              ? price.label
-              : price.rules.restriction(side == 'BUY') ?? '该品种暂不可交易');
+              ? price.title(context.displayStrings)
+              : price.rules
+                      .restriction(side == 'BUY', context.displayStrings) ??
+                  context.displayStrings.symbolUnavailable);
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
@@ -495,11 +502,13 @@ class MarketsPageState extends State<MarketsPage> with WidgetsBindingObserver {
     if (_failed && !_loaded && !widget.dashboard) {
       return Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(retrying ? '行情连接中断，正在重试' : '行情加载失败，请检查连接'),
+        Text(retrying
+            ? context.displayStrings.reconnectingQuotes
+            : context.displayStrings.quoteLoadFailed),
         const SizedBox(height: 10),
         FilledButton(
             onPressed: _loadingBatch == _batch ? null : _loadSymbols,
-            child: const Text('重新加载行情'))
+            child: Text(context.displayStrings.reloadQuotes))
       ]));
     }
     if (!_loaded && !widget.dashboard) {
@@ -524,7 +533,8 @@ class MarketsPageState extends State<MarketsPage> with WidgetsBindingObserver {
       else if (widget.chart)
         Center(
             child: TextButton(
-                onPressed: widget.exitChart, child: const Text('暂无可用图表，返回')))
+                onPressed: widget.exitChart,
+                child: Text(context.displayStrings.noChart)))
       else
         const SizedBox.shrink(),
       Offstage(
@@ -580,7 +590,9 @@ class MarketsPageState extends State<MarketsPage> with WidgetsBindingObserver {
             child: TextButton.icon(
               onPressed: _loadingBatch == _batch ? null : _loadSymbols,
               icon: const Icon(Icons.wifi_off_outlined, size: 17),
-              label: Text(retrying ? '行情连接中断，正在重试' : '行情连接中断，点此重试'),
+              label: Text(retrying
+                  ? context.displayStrings.reconnectingQuotes
+                  : context.displayStrings.retryQuotes),
             ),
           ),
         )

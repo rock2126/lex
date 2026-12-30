@@ -193,7 +193,7 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({ menu, childre
       >
         <button type="button" className="crm-account-trigger">
           <AvatarName />
-          <DownOutlined style={{ fontSize: 11, color: '#94a3b8', flexShrink: 0 }} />
+          <DownOutlined style={{ fontSize: 11, color: 'var(--color-text-weak)', flexShrink: 0 }} />
         </button>
       </HeaderDropdown>
       <GoogleAuthModal open={openAuthModal} onClose={() => setOpenAuthModal(false)} />

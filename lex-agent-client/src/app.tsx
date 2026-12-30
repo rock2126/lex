@@ -14,7 +14,7 @@ import defaultSettings from '../config/defaultSettings'
 import Logo from './components/Admin/Header/Logo'
 import { HeaderRightContent } from './components/Admin/HeaderRightContent'
 import Forbid from './components/Base/Forbid'
-import { DEFAULT_LOCALE, ICONFONT_URL, MOBILE_HOME_PAGE, MOBILE_LOGIN_PAGE, WEB_HOME_PAGE, WEB_LOGIN_PAGE } from './constants'
+import { ICONFONT_URL, MOBILE_HOME_PAGE, MOBILE_LOGIN_PAGE, WEB_HOME_PAGE, WEB_LOGIN_PAGE } from './constants'
 import { useEnv } from './context/envProvider'
 import { useLang } from './context/languageProvider'
 import { stores } from './context/mobxProvider'
@@ -23,7 +23,8 @@ import { getEnv } from './env'
 import { mobileCssVars } from './pages/webapp/theme/colors'
 import { errorConfig } from './requestErrorConfig'
 import { isPC } from './utils'
-import { getBrowerLng, getPathname, getPathnameLng, replacePathnameLng } from './utils/navigator'
+import { currentLanguage, getPathname, getPathnameLng, replacePathnameLng } from './utils/navigator'
+import { agentLanguages } from './utils/agentLocale'
 import { STORAGE_GET_TOKEN } from './utils/storage'
 
 const isDev = process.env.NODE_ENV === 'development'
@@ -175,56 +176,15 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
         // userId: initialState?.currentUser?.userid,
         count
       },
-      // @TODO 动态菜单
-      // config.ts/routes.ts文件里的路由还是要添加,和静态路由是一样
-      request: async (params, defaultMenuData) => {
-        // initialState.currentUser 中包含了所有用户信息
-        // const menuData = await fetchMenuData();
-        // return menuData;
-        // await new Promise((resolve) => setTimeout(() => resolve(''), 2000))
-        // return [
-        //   ...defaultMenuData,
-        //   {
-        //     path: '/system-manage',
-        //     name: 'systemManage',
-        //     icon: '/img/menu-icon/system@2x.png',
-        //     access: 'canAdmin', // 权限配置
-        //     routes: [
-        //       {
-        //         path: '/system-manage/:account',
-        //         component: './admin/systemManage/list',
-        //         name: 'account'
-        //       }
-        //     ]
-        //   }
-        // ]
-
-        const formatMenuPath = (data: any) => {
-          data.forEach((item: any) => {
-            // 首次
-            if (item.path.indexOf(':lng') > -1) {
-              item.path = item.path?.replace(/:lng/, lng)
-            } else {
-              // 更新后替换当前路径
-              item.path = replacePathnameLng(item.path, lng)
-            }
-
-            // 递归
-            if (item.children?.length) {
-              formatMenuPath(item.children)
-            }
-            if (item.routes?.length) {
-              formatMenuPath(item.routes)
-            }
-          })
-        }
-
-        console.log('defaultMenuData', defaultMenuData)
-        formatMenuPath(defaultMenuData)
-
-        console.log('defaultMenuData', defaultMenuData)
-
-        return defaultMenuData
+      request: async (_, defaultMenuData) => {
+        const translate = (items: typeof defaultMenuData): typeof defaultMenuData =>
+          items.map((item) => ({
+            ...item,
+            path: item.path?.startsWith('/') ? replacePathnameLng(item.path, lng) : item.path,
+            children: item.children && translate(item.children),
+            routes: item.routes && translate(item.routes)
+          }))
+        return translate(defaultMenuData)
       }
     },
 
@@ -269,39 +229,27 @@ export const patchRoutes = async ({ routes }: any) => {
 // 修改被 react-router 渲染前的树状路由表
 // https://umijs.org/docs/api/runtime-config
 export const patchClientRoutes = ({ routes }: any) => {
-  const { locationLng } = getBrowerLng()
-  // 获取本地缓存的语言
-  const lng = localStorage.getItem('umi_locale') || locationLng
+  const lng = currentLanguage()
 
   const token = STORAGE_GET_TOKEN()
   const jumpUrl = isPC() ? WEB_HOME_PAGE : MOBILE_HOME_PAGE
   const loginUrl = isPC() ? WEB_LOGIN_PAGE : MOBILE_LOGIN_PAGE
   const HOME_PAGE = token ? jumpUrl : loginUrl
 
-  // 首次默认重定向到en-US
+  const landing = (language: string) => {
+    const { search, hash } = window.location
+    return <Navigate to={`/${language}${HOME_PAGE}${search}${hash}`} replace />
+  }
   routes.unshift(
-    ...[
-      {
-        path: '/',
-        element: <Navigate to={`/${lng}${HOME_PAGE}`} replace />
-      },
-      {
-        path: `/${lng}`,
-        element: <Navigate to={`/${lng}${HOME_PAGE}`} replace />
-      }
-    ]
+    { path: '/', element: landing(lng) },
+    ...agentLanguages.map((language) => ({ path: '/' + language, element: landing(language) }))
   )
 }
 
-// 埋点
-export function onRouteChange({ location, clientRoutes, routes, action, basename, isFirst }: any) {
-  // 获取本地缓存的语言
-  const lng = localStorage.getItem('umi_locale') || DEFAULT_LOCALE
-  const { pathnameLng, hasPathnameLng, pathname } = getPathnameLng()
-
-  // 如果地址中不存在语言路径，则添加语言路径
+export function onRouteChange({ location }: { location: typeof history.location }) {
+  const { hasPathnameLng, pathname } = getPathnameLng()
   if (!hasPathnameLng && pathname !== '/') {
-    history.replace(`/${lng}${location.pathname}`)
+    history.replace(replacePathnameLng(pathname) + location.search + location.hash, location.state)
   }
 
   // 排除以下页面，未登录需重定向到登录页

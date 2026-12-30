@@ -89,9 +89,9 @@ function BaseLevelRebateModal({ trigger, item }: IProps, ref: any) {
       }}
       onFinish={onFinish}
       renderTitle={() => (
-        <div className="h-[132px] w-64 relative pt-2">
+        <div className="min-h-[132px] w-full relative pt-2">
           <img src="/img/agent/05.png" className="absolute -top-16 -left-10" width={283} height={209} />
-          <div className=" top-2 left-0 absolute z-10">
+          <div className="relative z-10">
             <div className=" text-white text-lg font-medium">
               <FormattedMessage id="a.fanyongbiaozhun" />
             </div>
@@ -99,7 +99,7 @@ function BaseLevelRebateModal({ trigger, item }: IProps, ref: any) {
               <FormattedMessage id="a.xingming" />: {item?.userName}
             </div>
             <div className=" text-muted text-base mt-[15px] flex flex-row items-center ">
-              <span className="w-20">
+              <span className="mr-2">
                 <FormattedMessage id="a.kehuleixing" />:
               </span>
               {/* <Segmented
@@ -143,16 +143,7 @@ function BaseLevelRebateModal({ trigger, item }: IProps, ref: any) {
               className: '!rounded-0 border-0',
               bodyStyle: { padding: 14 }
             }}
-            recordCreatorProps={{
-              hidden: true,
-              record: {
-                key: '1',
-                name: '张三',
-                type: '普通用户',
-                range: '1-30天',
-                value: '1000'
-              }
-            }}
+            recordCreatorProps={false}
             scroll={{ x: '100%' }}
             editable={{
               type: 'multiple',
@@ -174,7 +165,7 @@ function BaseLevelRebateModal({ trigger, item }: IProps, ref: any) {
                 return [defaultDom.save, defaultDom.cancel]
               }
             }}
-            columns={getColumns({ customerType: defaultCustomerType })}
+            columns={getColumns({ customerType: defaultCustomerType, intl })}
             value={value}
             onChange={setValue}
           />

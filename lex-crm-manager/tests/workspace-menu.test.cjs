@@ -42,7 +42,18 @@ const visiblePages = (items) => items.filter((r) => r.name && !r.hideInMenu).fla
 const pages = (groups) => groups.flatMap((group) => group.children || [group])
 const navigation = (menus, lng = 'zh-CN') => groupWorkspaceMenus(getMenuData(menus, routes, lng), lng)
 
-test('full access shows the ordered task groups and a direct link to the support desk', () => {
+test('initial layout and runtime use the same light workspace palette', () => {
+  const theme = loadTS('src/theme/workspace.ts')
+  const settings = loadTS('config/defaultSettings.ts', {
+    '../src/constants': { ICONFONT_URL: '' },
+    '../src/theme/theme.config': { colorBrandPrimary: theme.workspace.textSelected },
+    '../src/theme/workspace': theme
+  }).default
+  assert.equal(settings.navTheme, 'light')
+  assert.deepEqual(settings.token, theme.workspaceTokens(theme.workspace))
+})
+
+test('full access shows the support desk as a workspace with one authorized route', () => {
   const groups = navigation(serverMenus(routes).reverse())
   const labels = loadTS('src/locales/zh-CN/menu.ts').default
   assert.deepEqual(
@@ -70,13 +81,14 @@ test('full access shows the ordered task groups and a direct link to the support
   )
   for (const group of groups) {
     assert.ok(menuPresentation[group.path.replace('/zh-CN', '')], group.path)
-    if (group.code === 'msg:im-desk') {
-      assert.equal(group.path, '/zh-CN/msg/im-desk')
-      assert.equal(group.children, undefined)
-    } else {
-      assert.ok(group.children.length > 0)
-    }
+    assert.ok(group.children.length > 0)
   }
+  const support = groups.at(-1)
+  assert.equal(support.path, '/zh-CN/workspace/support')
+  assert.deepEqual(
+    support.children.map((item) => item.code),
+    ['msg:im-desk']
+  )
   assert.equal(new Set(groups.map((group) => getMenuIconName(group.path))).size, groups.length)
 })
 
@@ -146,7 +158,7 @@ test('restricted roles only see granted pages, ordered independently of server o
   const groups = navigation(menus, 'en-US')
   assert.deepEqual(
     groups.map((g) => g.path),
-    ['/en-US/workspace/cashier', '/en-US/msg/im-desk']
+    ['/en-US/workspace/cashier', '/en-US/workspace/support']
   )
   assert.deepEqual(
     pages(groups).map((p) => p.path),
@@ -197,4 +209,100 @@ test('detail pages inherit their page icons across languages', () => {
   assert.equal(getMenuIconName('/en-US/customer/account/edit/101?tab=info'), 'IdcardOutlined')
   assert.equal(getMenuIconName('/zh-TW/operations/user-rank'), 'TrophyOutlined')
   assert.notEqual(getMenuIconName('/payment/withdrawal-approve'), getMenuIconName('/payment/platform-report'))
+})
+
+const support = loadTS('src/utils/supportNavigation.ts', {
+  '../../../packages/im/teams': loadTS('../packages/im/teams.ts')
+})
+const onlySupport = [{ code: 'msg', path: '/msg', children: [{ code: 'msg:im-desk', path: '/msg/im-desk' }] }]
+const supportGroup = (locale, supervisor, counts, active) =>
+  support.supportMenu(navigation(onlySupport, locale), locale, supervisor, counts, active)[0]
+
+test('support dropdown preserves the prototype order, zero counts and one native desk route', () => {
+  const group = supportGroup('zh-CN', true, { all: 3, teams: [{ name: 'trading', active: 3 }] })
+  assert.deepEqual(
+    group.children.map((item) => item.name),
+    [
+      '收件箱',
+      '全部会话',
+      '我的会话',
+      '待分配',
+      '待回复',
+      '提及我的',
+      '已暂缓',
+      '已解决',
+      '团队收件箱',
+      '资金支持组',
+      '交易支持组',
+      '综合客服组',
+      '账户审核组',
+      '客户联系人',
+      '实时监控',
+      'AI 与知识库',
+      '团队与设置',
+      '客户视角'
+    ]
+  )
+  assert.deepEqual(
+    group.children.filter((item) => item.disabled).map((item) => item.name),
+    ['收件箱', '团队收件箱']
+  )
+  const teams = group.children.filter((item) => item.supportLink.kind === 'team')
+  assert.deepEqual(
+    teams.map((item) => item.supportLink.count),
+    [0, 3, 0, 0]
+  )
+  assert.deepEqual(
+    teams.map((item) => item.supportLink.color),
+    ['blue', 'purple', 'green', 'orange']
+  )
+  assert.equal(new Set(group.children.map((item) => item.key)).size, group.children.length)
+  for (const item of group.children.filter((item) => !item.disabled)) {
+    const url = new URL(item.path, 'https://crm.test')
+    assert.equal(url.pathname, '/zh-CN/msg/im-desk')
+    assert.equal(support.selectedDeskKey(url.pathname, support.readDeskTarget(url.search, true)), item.key)
+  }
+})
+test('restricted users do not acquire a support workspace or supervisor-only tools through a query', () => {
+  for (const entry of [{ disabled: true }, { hideInMenu: true }, { code: 'ungranted' }]) {
+    const restricted = [{ ...onlySupport[0], children: [{ ...onlySupport[0].children[0], ...entry }] }]
+    assert.deepEqual(support.supportMenu(navigation(restricted), 'zh-CN', true), [])
+  }
+  const group = supportGroup('en-US', false)
+  const kinds = group.children.map((item) => item.supportLink.kind)
+  for (const kind of ['settings', 'monitor', 'overdue', 'rated']) {
+    assert.ok(!kinds.includes(kind))
+    assert.equal(support.readDeskTarget('?view=' + kind, false).view, 'all')
+  }
+  assert.ok(kinds.includes('knowledge') && kinds.includes('contacts'))
+  assert.equal(support.selectedDeskKey('/en-US/msg/im-desk', { view: 'overdue' }), '/en-US/msg/im-desk?view=monitor')
+})
+test('team scope round-trips custom names and keeps preview and unrelated parameters out of tabs', () => {
+  const team = 'VIP + 专线 & 24/7'
+  const target = { view: 'all', team, preview: true }
+  for (const locale of ['zh-CN', 'zh-TW', 'en-US']) {
+    const path = '/' + locale + support.supportPath
+    const group = supportGroup(locale, true, { teams: [{ name: team, active: 1 }] }, target)
+    const item = group.children.find((item) => item.name === team)
+    assert.equal(item.supportLink.count, 1)
+    const preview = group.children.find((item) => item.supportLink.kind === 'preview')
+    const query = new URL(preview.path, 'https://crm.test').search
+    assert.deepEqual(support.readDeskTarget(query, true), target)
+    assert.equal(support.supportTabUrl(query + '&unrelated=1'), item.path.slice(1 + locale.length))
+  }
+  assert.equal(support.readDeskTarget('?team=a%00b', true).team, undefined)
+  assert.equal(support.readDeskTarget('?view=history&team=deposit', true).team, undefined)
+})
+test('all desktop translations share keys and named placeholders', () => {
+  const cn = loadTS('src/locales/zh-CN/support.ts').default
+  const params = (text) => [...text.matchAll(/\{(\w+)(?=\}|,\s*plural,)/g)].map((match) => match[1]).sort()
+  for (const locale of ['zh-TW', 'en-US']) {
+    const messages = loadTS('src/locales/' + locale + '/support.ts').default
+    assert.deepEqual(Object.keys(cn).sort(), Object.keys(messages).sort())
+    for (const [id, copy] of Object.entries(messages)) {
+      assert.ok(copy.trim(), id)
+      assert.deepEqual(params(copy), params(cn[id]), id)
+      if (locale === 'en-US') assert.doesNotMatch(copy, /\p{Script=Han}/u, id)
+    }
+  }
 })

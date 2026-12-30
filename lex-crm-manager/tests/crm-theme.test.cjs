@@ -12,6 +12,7 @@ require('ts-node').register({ transpileOnly: true, skipProject: true, compilerOp
 
 const tailwind = require('tailwindcss/resolveConfig')({ theme: require('../src/theme/theme.tailwind').default }).theme
 const { cssVars } = require('../src/theme/theme.config')
+const { workspace, workspaceDark, workspaceTokens } = require('../src/theme/workspace')
 const palettes = postcss.parse(cssVars).nodes.map((rule) => Object.fromEntries(rule.nodes.map(({ prop, value }) => [prop, value])))
 
 function luminance(hex) {
@@ -36,6 +37,17 @@ for (const [mode, vars, config, algorithm] of [
   ['dark', palettes[1], require('../src/theme/theme.antd.dark').default, theme.darkAlgorithm]
 ]) {
   const token = theme.getDesignToken({ ...config, algorithm: [algorithm, theme.compactAlgorithm] })
+
+  test(`${mode} workspace header follows the navigation theme and keeps its actions readable`, () => {
+    const { header, sider } = workspaceTokens(mode === 'dark' ? workspaceDark : workspace)
+    const background = header.colorBgHeader
+    if (mode === 'light') assert.equal(background, sider.colorMenuBackground)
+    assert.ok(mode === 'light' ? luminance(background) > 0.9 : luminance(background) < 0.1)
+    for (const key of ['colorHeaderTitle', 'colorTextMenu', 'colorTextMenuSelected', 'colorTextRightActionsItem']) {
+      readable(header[key], background)
+    }
+    for (const key of ['--color-text-primary', '--color-text-secondary', '--color-text-weak']) readable(vars[key], background)
+  })
 
   test(`${mode} labels, metrics and links remain readable on panels and dialogs`, () => {
     const resolve = (color) => color.replace(/^var\((--[\w-]+)(?:,.*?)?\)$/, (_, name) => vars[name])

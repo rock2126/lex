@@ -9,6 +9,7 @@ import PlatformLogo from '@/components/Base/PlatformLogo'
 import { DEFAULT_AREA_CODE } from '@/constants'
 import { getEnv } from '@/env'
 import { getAreaCode } from '@/services/api/common'
+import { goKefu } from '@/utils/navigator'
 import { capitalizeFirstLetter } from '@/utils/str'
 import { useLocation, useSearchParams } from '@umijs/max'
 import Header from '../../components/Base/Header'
@@ -286,13 +287,27 @@ export default function WelcomeScreen() {
             </>
           }
           right={
-            <>
+            <div className="flex flex-row justify-end items-center gap-2">
               {!ENV.HIDE_SWITCH_LANGUAGE && (
                 <div onClick={() => lngSelectModalRef.current?.show()}>
                   <Iconfont name="geren-yuyan" size={30} />
                 </div>
               )}
-            </>
+              <button type="button" className="im-entry" aria-label={t('mt.zaixiankefu')} onClick={goKefu}>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                  width="23"
+                  height="23"
+                  aria-hidden="true"
+                >
+                  <path d="M4 14v-3a8 8 0 0 1 16 0v6q0 4-6 4h-3M4 11h3v7H4q-2 0-2-2v-3q0-2 2-2Zm16 0h-3v7h3q2 0 2-2v-3q0-2-2-2Z" />
+                </svg>
+              </button>
+            </div>
           }
         />
       }

@@ -6,7 +6,7 @@ import { Helmet } from 'react-helmet'
 
 import { Provider } from '@/context'
 import { cssVars } from '@/theme/theme.config'
-import { workspace, workspaceDark } from '@/theme/workspace'
+import { workspace, workspaceDark, workspaceTokens } from '@/theme/workspace'
 import { platformAssetUrl } from '@/utils/platformAsset'
 
 import defaultSettings from '../config/defaultSettings'
@@ -14,6 +14,7 @@ import HeaderActions from './components/Admin/Header/Actions'
 import Logo from './components/Admin/Header/Logo'
 import Nav from './components/Admin/Header/Nav'
 import { withMenuIcons } from './components/Admin/MenuIcon'
+import { SupportCountsContext, SupportMenuLabel, useSupportMenu } from './components/Admin/SupportMenu'
 import Forbid from './components/Base/Forbid'
 import SwitchLanguage from './components/SwitchLanguage'
 import { DEFAULT_HOME_PAGE, DEFAULT_LOCALE, ICONFONT_URL } from './constants'
@@ -81,6 +82,7 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
   const { sidebarCollapsed: collapsed, setSidebarCollapsed: setCollapsed } = useModel('global')
   const { breakPoint, isMobileOrIpad, isMobile, isIpad, screenSize } = useEnv()
   const { lng, count } = useLang()
+  const supportMenu = useSupportMenu(lng, initialState?.currentUser)
   const { theme: themeMode } = useTheme()
   const isDark = themeMode === 'dark'
   const activePalette = isDark ? workspaceDark : workspace
@@ -119,27 +121,7 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
     ...initialState?.settings,
     navTheme: isDark ? 'realDark' : 'light',
     colorPrimary: activePalette.textSelected,
-    token: {
-      header: {
-        colorBgHeader: activePalette.header,
-        colorHeaderTitle: '#ffffff',
-        colorTextMenu: '#cbd5e1',
-        colorTextMenuSelected: '#ffffff',
-        colorTextMenuActive: '#ffffff',
-        colorBgMenuItemSelected: activePalette.headerSelected,
-        colorBgMenuItemHover: activePalette.headerHover,
-        colorTextRightActionsItem: '#e2e8f0',
-        colorBgRightActionsItemHover: activePalette.headerHover
-      },
-      sider: {
-        colorMenuBackground: activePalette.sider,
-        colorTextMenu: activePalette.text,
-        colorTextMenuSelected: activePalette.textSelected,
-        colorTextSubMenuSelected: activePalette.textSelected,
-        colorBgMenuItemSelected: activePalette.siderSelected,
-        colorBgMenuItemHover: activePalette.siderHover
-      }
-    },
+    token: workspaceTokens(activePalette),
     logo: <Logo />,
     title: '',
     // layout 的内容区 style
@@ -176,8 +158,11 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
     collapsed,
     // 自定义展开收起按钮的渲染
     collapsedButtonRender: false,
+    onOpenChange: supportMenu.onOpenChange,
+    postMenuData: supportMenu.postMenuData,
     // collapsedButtonRender: (collapsed: boolean | undefined, defaultDom: React.ReactNode) => (isMobileOrIpad ? undefined : defaultDom),
     menuProps: {
+      ...supportMenu.selection,
       // 点击菜单项
       onClick: () => {
         // 折叠侧边栏菜单
@@ -252,12 +237,10 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
     childrenRender: (children) => {
       // if (initialState?.loading) return <PageLoading />;
       return (
-        <>
-          <>
-            <Nav />
-            {children}
-          </>
-        </>
+        <SupportCountsContext.Provider value={supportMenu.publish}>
+          <Nav />
+          {children}
+        </SupportCountsContext.Provider>
       )
     },
     // menuData 的数据，可以动态的控制数据
@@ -297,7 +280,9 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
       // actionRef: layoutActionRef, // 如果你希望可以手动的控制菜单刷新，可以使用 actionRef 功能。
       // 每当 initialState?.currentUser?.userid 发生修改时重新执行 request
       params: {
-        // userId: initialState?.currentUser?.userid,
+        userId: initialState?.currentUser?.user_id,
+        tenant: initialState?.currentUser?.tenant_id,
+        role: initialState?.currentUser?.role_id,
         count
       },
       // config.ts/routes.ts文件里的路由还是要添加,和静态路由是一样
@@ -309,6 +294,7 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
       }
     },
     menuItemRender: (menuItemProps, defaultDom) => {
+      if (menuItemProps.supportLink) return <SupportMenuLabel item={menuItemProps} />
       if (menuItemProps.isUrl || !menuItemProps.path) {
         return defaultDom
       }
@@ -371,7 +357,7 @@ export function onRouteChange({ location, clientRoutes, routes, action, basename
 
   // 如果地址中不存在语言路径，则添加语言路径
   if (!hasPathnameLng && pathname !== '/') {
-    history.replace(`/${lng}${location.pathname}`)
+    history.replace(`/${lng}${location.pathname}${location.search}${location.hash}`, location.state)
   }
 
   // 排除以下页面，未登录需重定向到登录页

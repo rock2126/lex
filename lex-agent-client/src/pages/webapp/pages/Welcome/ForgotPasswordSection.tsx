@@ -1,3 +1,4 @@
+import { useLocalizedErrors } from '@/pages/webapp/hooks/useLocalizedErrors'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { ForwardRefRenderFunction } from 'react'
 import React, { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -8,10 +9,8 @@ import Button from '@/components/Base/Button'
 import { stores, useStores } from '@/context/mobxProvider'
 import { useTheme } from '@/context/themeProvider'
 
-import Icon from '@/components/Base/Iconfont'
 import type { TypeSection, WELCOME_STEP_TYPES } from '.'
 
-import Iconfont from '@/components/Base/Iconfont'
 import { ModalLoading, ModalLoadingRef } from '@/components/Base/Lottie/Loading'
 import { APP_MODAL_WIDTH, DEFAULT_AREA_CODE } from '@/constants'
 import { sendCustomEmailCode, sendCustomPhoneCode } from '@/services/api/user'
@@ -22,7 +21,7 @@ import { TextField } from '../../components/Base/Form/TextField'
 import { Text } from '../../components/Base/Text'
 import { View } from '../../components/Base/View'
 import { useI18n } from '../../hooks/useI18n'
-import SelectCountryModal, { ModalRef } from '../UserCenter/Kyc/comp/SelectCountryModal'
+import SelectCountryModal, { CountryCodeButton, ModalRef } from '../UserCenter/Kyc/comp/SelectCountryModal'
 export interface FormData {
   email?: string
   phone?: string
@@ -55,7 +54,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
   }: Props,
   ref
 ) => {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const { cn, theme } = useTheme()
   const user = useModel('user')
   const { global } = useStores()
@@ -65,22 +64,6 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
   }, [])
 
   const [inputType, setInputType] = useState<API.RegisterWay>(stores.global.registerWay)
-
-  const [isAuthPasswordHidden, setIsAuthPasswordHidden] = useState('password')
-  const PasswordRightAccessory = useMemo(
-    () =>
-      function PasswordRightAccessory(props: any) {
-        return (
-          <Icon
-            name={isAuthPasswordHidden === 'password' ? 'biyan' : 'chakanmima'}
-            size={32}
-            {...props}
-            onClick={() => setIsAuthPasswordHidden(isAuthPasswordHidden === 'text' ? 'password' : 'text')}
-          />
-        )
-      },
-    [isAuthPasswordHidden]
-  )
 
   const loadingRef = useRef<ModalLoadingRef>(null)
 
@@ -151,6 +134,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
     mode: 'all',
     resolver: zodResolver(schema)
   })
+  useLocalizedErrors(errors, trigger)
 
   const areaCode = watch('areaCode')
   const email = watch('email')
@@ -219,14 +203,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
               // onSubmitEditing={() => {
               //   // todo
               // }}
-              LeftAccessory={() => (
-                <View className={cn('pl-[15px]')} onPress={() => selectCountryModalRef.current?.show()}>
-                  <View className={cn('flex flex-row items-center gap-1')}>
-                    <Text>{areaCode ? `+${areaCode}` : t('components.select.Placeholder')}</Text>
-                    <Iconfont name="qiehuanzhanghu-xiala" size={24} />
-                  </View>
-                </View>
-              )}
+              LeftAccessory={() => <CountryCodeButton areaCode={areaCode} onClick={() => selectCountryModalRef.current?.show()} />}
             />
             {!!errors.phone && <Text className={cn('text-sm !text-red-500 mt-1')}>{errors.phone.message}</Text>}
           </>
@@ -239,7 +216,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
                 setEmail?.(val?.trim())
                 trigger('email')
               }}
-              label={t('pages.login.Email placeholder')}
+              label={t('pages.login.Email Address')}
               // RightLabel={() => RightLabel}
               placeholder={t('pages.login.Email placeholder')}
               height={50}

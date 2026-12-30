@@ -115,11 +115,10 @@ const TabBottomBar: FC<IProps> = ({ activeKey }) => {
         activeKey={tabBarActiveKey}
         safeArea
         onChange={(key) => {
-          console.log(key)
           search.setSearchParams({})
           push(getPathname(key))
         }}
-        className=" rounded-t-[18px] bg-[#e3e9f0] py-2"
+        className="rounded-t-[18px] bg-[var(--agent-surface)] py-2 [&_.adm-tab-bar-item]:min-w-0 [&_.adm-tab-bar-item]:px-0"
       >
         {tabs.map((item) => (
           // <TabBar.Item key={item.path}>
@@ -128,11 +127,14 @@ const TabBottomBar: FC<IProps> = ({ activeKey }) => {
             key={item.path}
             title={
               <div
-                className={cn('text-sm leading-[22px] text-center py-[10px] rounded-full w-[88px]', {
-                  'bg-black': tabBarActiveKey === item.path,
-                  'text-white': tabBarActiveKey === item.path,
-                  'font-bold': tabBarActiveKey === item.path
-                })}
+                className={cn(
+                  'flex items-center justify-center text-xs leading-4 text-center whitespace-normal break-words px-1 min-h-[42px] rounded-full w-[24vw] max-w-[108px]',
+                  {
+                    'bg-[var(--agent-surface-subtle)] text-[var(--color-text-primary)]': tabBarActiveKey === item.path,
+                    'text-[var(--color-text-secondary)]': tabBarActiveKey !== item.path,
+                    'font-bold': tabBarActiveKey === item.path
+                  }
+                )}
               >
                 {intl.formatMessage({ id: `menu.${item?.name}` })}
               </div>

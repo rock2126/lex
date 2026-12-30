@@ -109,7 +109,7 @@ export default {
   'common.CanRelease': 'Release',
   'common.Refreshing': 'Refreshing...',
   'common.Complete': 'Complete',
-  'common.unset': 'Unset',
+  'common.unset': 'Not Set',
   'common.shoujihao': 'Phone Number',
   'common.bangding': 'Bind',
   'common.zhanbu': 'Not Now',

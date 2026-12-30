@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/theme/app_theme.dart';
 
-const periodLabels = {
-  '1': '1分',
-  '5': '5分',
-  '15': '15分',
-  '30': '30分',
-  '60': '1时',
-  '240': '4时',
-  '1D': '日',
-  '1W': '周',
-  '1M': '月'
-};
+Map<String, String> periodLabels(DisplayStrings strings) => {
+      '1': strings.minute1,
+      '5': strings.minute5,
+      '15': strings.minute15,
+      '30': strings.minute30,
+      '60': strings.hour1,
+      '240': strings.hour4,
+      '1D': strings.day,
+      '1W': strings.week,
+      '1M': strings.month
+    };
 
 class ChartIntervals extends StatelessWidget {
   const ChartIntervals(
@@ -23,7 +24,7 @@ class ChartIntervals extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
       height: 42,
       child: Row(children: [
-        for (final entry in periodLabels.entries)
+        for (final entry in periodLabels(context.displayStrings).entries)
           Expanded(
               flex: entry.value.length == 1 ? 4 : 5,
               child: Semantics(
@@ -58,49 +59,55 @@ class ChartIntervals extends StatelessWidget {
 typedef Tool = ({String label, IconData icon, String action, Object? value});
 Tool _item(String label, IconData icon, String action, [Object? value]) =>
     (label: label, icon: icon, action: action, value: value);
-final _main = [
-  _item('图形', Icons.candlestick_chart_outlined, 'types'),
-  _item('指标', Icons.functions, 'insertIndicator'),
-  _item('画线', Icons.gesture_rounded, 'drawing'),
-  _item('设置', Icons.settings_outlined, 'chartProperties'),
-  _item('更多', Icons.more_horiz, 'more')
-];
-final _types = [
-  _item('蜡烛图', Icons.candlestick_chart_outlined, 'style', 1),
-  _item('空心蜡烛', Icons.candlestick_chart, 'style', 9),
-  _item('美国线', Icons.bar_chart_rounded, 'style', 0),
-  _item('折线图', Icons.show_chart_rounded, 'style', 2),
-  _item('面积图', Icons.area_chart_outlined, 'style', 3),
-  _item('高低价', Icons.align_vertical_center, 'style', 12),
-];
-final _drawings = [
-  _item('趋势线', Icons.show_chart_rounded, 'draw', 'trend_line'),
-  _item('水平线', Icons.horizontal_rule, 'draw', 'horizontal_line'),
-  _item('垂直线', Icons.height_rounded, 'draw', 'vertical_line'),
-  _item('斐波那契回撤', Icons.stacked_line_chart, 'draw', 'fib_retracement'),
-  _item('平行通道', Icons.drag_handle_rounded, 'draw', 'parallel_channel'),
-  _item('射线', Icons.north_east, 'draw', 'ray'),
-  _item('矩形', Icons.crop_square, 'draw', 'rectangle'),
-  _item('箭头', Icons.trending_flat, 'draw', 'arrow'),
-  _item('文字', Icons.title, 'draw', 'text'),
-  _item('光标', Icons.control_camera, 'draw', 'cursor'),
-  _item('对象树', Icons.account_tree_outlined, 'paneObjectTree'),
-  _item('绘图工具栏', Icons.view_sidebar_outlined, 'drawingToolbarAction')
-];
-final _more = [
-  _item('撤销', Icons.undo, 'undo'),
-  _item('重做', Icons.redo, 'redo'),
-  _item('重置视图', Icons.center_focus_strong_outlined, 'chartReset'),
-  _item('对象树', Icons.account_tree_outlined, 'paneObjectTree'),
-  _item('显示/隐藏画线', Icons.visibility_outlined, 'lineHide'),
-  _item('锁定/解锁画线', Icons.lock_outline, 'lineToggleLock'),
-  _item('坐标轴设置', Icons.straighten, 'scalesProperties'),
-  _item('K 线倒计时', Icons.timer_outlined, 'showCountdown'),
-  _item('保存布局', Icons.save_outlined, 'save'),
-  _item('合约详情', Icons.description_outlined, 'contract'),
-  _item('刷新行情', Icons.refresh, 'reload'),
-  _item('重载图表', Icons.sync_rounded, 'restart'),
-];
+List<Tool> _main(DisplayStrings strings) => [
+      _item(strings.chartStyle, Icons.candlestick_chart_outlined, 'types'),
+      _item(strings.indicators, Icons.functions, 'insertIndicator'),
+      _item(strings.draw, Icons.gesture_rounded, 'drawing'),
+      _item(strings.settings, Icons.settings_outlined, 'chartProperties'),
+      _item(strings.more, Icons.more_horiz, 'more')
+    ];
+List<Tool> _types(DisplayStrings strings) => [
+      _item(strings.candles, Icons.candlestick_chart_outlined, 'style', 1),
+      _item(strings.hollowCandles, Icons.candlestick_chart, 'style', 9),
+      _item(strings.bars, Icons.bar_chart_rounded, 'style', 0),
+      _item(strings.lineChart, Icons.show_chart_rounded, 'style', 2),
+      _item(strings.areaChart, Icons.area_chart_outlined, 'style', 3),
+      _item(strings.highLow, Icons.align_vertical_center, 'style', 12),
+    ];
+List<Tool> _drawings(DisplayStrings strings) => [
+      _item(strings.trendLine, Icons.show_chart_rounded, 'draw', 'trend_line'),
+      _item(strings.horizontalLine, Icons.horizontal_rule, 'draw',
+          'horizontal_line'),
+      _item(
+          strings.verticalLine, Icons.height_rounded, 'draw', 'vertical_line'),
+      _item(strings.fibRetracement, Icons.stacked_line_chart, 'draw',
+          'fib_retracement'),
+      _item(strings.parallelChannel, Icons.drag_handle_rounded, 'draw',
+          'parallel_channel'),
+      _item(strings.ray, Icons.north_east, 'draw', 'ray'),
+      _item(strings.rectangle, Icons.crop_square, 'draw', 'rectangle'),
+      _item(strings.arrow, Icons.trending_flat, 'draw', 'arrow'),
+      _item(strings.drawingText, Icons.title, 'draw', 'text'),
+      _item(strings.cursor, Icons.control_camera, 'draw', 'cursor'),
+      _item(strings.objectTree, Icons.account_tree_outlined, 'paneObjectTree'),
+      _item(strings.drawingToolbar, Icons.view_sidebar_outlined,
+          'drawingToolbarAction')
+    ];
+List<Tool> _more(DisplayStrings strings) => [
+      _item(strings.undo, Icons.undo, 'undo'),
+      _item(strings.redo, Icons.redo, 'redo'),
+      _item(
+          strings.resetView, Icons.center_focus_strong_outlined, 'chartReset'),
+      _item(strings.objectTree, Icons.account_tree_outlined, 'paneObjectTree'),
+      _item(strings.toggleDrawings, Icons.visibility_outlined, 'lineHide'),
+      _item(strings.lockDrawings, Icons.lock_outline, 'lineToggleLock'),
+      _item(strings.scaleSettings, Icons.straighten, 'scalesProperties'),
+      _item(strings.countdown, Icons.timer_outlined, 'showCountdown'),
+      _item(strings.saveLayout, Icons.save_outlined, 'save'),
+      _item(strings.contractDetails, Icons.description_outlined, 'contract'),
+      _item(strings.refreshQuotes, Icons.refresh, 'reload'),
+      _item(strings.reloadChart, Icons.sync_rounded, 'restart'),
+    ];
 
 class ChartTools extends StatelessWidget {
   const ChartTools(
@@ -114,9 +121,9 @@ class ChartTools extends StatelessWidget {
 
   Future<void> _select(BuildContext context, Tool item) async {
     final items = switch (item.action) {
-      'types' => _types,
-      'drawing' => _drawings,
-      'more' => _more,
+      'types' => _types(context.displayStrings),
+      'drawing' => _drawings(context.displayStrings),
+      'more' => _more(context.displayStrings),
       _ => null
     };
     if (items == null) {
@@ -138,9 +145,9 @@ class ChartTools extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
                       child: Text(
                           switch (item.action) {
-                            'types' => '图表类型',
-                            'drawing' => '画线工具',
-                            _ => '图表工具'
+                            'types' => context.displayStrings.chartType,
+                            'drawing' => context.displayStrings.drawingTools,
+                            _ => context.displayStrings.chartTools
                           },
                           style: const TextStyle(
                               fontSize: 18, fontWeight: FontWeight.w600))),
@@ -189,7 +196,7 @@ class ChartTools extends StatelessWidget {
           color: context.panel,
           border: Border(top: BorderSide(color: context.line))),
       child: Row(children: [
-        for (final action in _main)
+        for (final action in _main(context.displayStrings))
           Expanded(
               child: Semantics(
                   button: true,

@@ -2,9 +2,9 @@ export const workspace = {
   headerHeight: 56,
   tabsHeight: 44,
   siderWidth: 232,
-  header: '#0f172a',
-  headerSelected: 'rgba(59, 130, 246, 0.22)',
-  headerHover: 'rgba(255, 255, 255, 0.08)',
+  header: '#ffffff',
+  headerSelected: '#eff6ff',
+  headerHover: '#f1f5f9',
   sider: '#ffffff',
   siderSelected: '#eff6ff',
   siderHover: '#f1f5f9',
@@ -26,3 +26,27 @@ export const workspaceDark = {
   text: '#cbd5e1',
   textSelected: '#60a5fa'
 } as const
+
+export function workspaceTokens(palette: typeof workspace | typeof workspaceDark) {
+  return {
+    header: {
+      colorBgHeader: palette.header,
+      colorHeaderTitle: palette.text,
+      colorTextMenu: palette.text,
+      colorTextMenuSelected: palette.textSelected,
+      colorTextMenuActive: palette.textSelected,
+      colorBgMenuItemSelected: palette.headerSelected,
+      colorBgMenuItemHover: palette.headerHover,
+      colorTextRightActionsItem: palette.text,
+      colorBgRightActionsItemHover: palette.headerHover
+    },
+    sider: {
+      colorMenuBackground: palette.sider,
+      colorTextMenu: palette.text,
+      colorTextMenuSelected: palette.textSelected,
+      colorTextSubMenuSelected: palette.textSelected,
+      colorBgMenuItemSelected: palette.siderSelected,
+      colorBgMenuItemHover: palette.siderHover
+    }
+  }
+}

@@ -4,11 +4,11 @@ export default {
   'menu.rebate': 'Rebate Records',
   'menu.withdrawal': 'Withdrawal Records',
   'menu.customer': 'Customer List',
-  'menu.m.rebate': 'Rebate',
-  'menu.m.withdrawal': 'Withdrawal',
-  'menu.m.customer': 'Customer',
-  'menu.rebateDetail': 'Rebate Detail',
-  'menu.level': 'Level Rules',
+  'menu.m.rebate': 'Rebates',
+  'menu.m.withdrawal': 'Withdrawals',
+  'menu.m.customer': 'Clients',
+  'menu.rebateDetail': 'Rebate details',
+  'menu.level': 'Level rules',
   'menu.search': 'Search',
-  'menu.link': 'Partner Link'
+  'menu.link': 'Partner links'
 }

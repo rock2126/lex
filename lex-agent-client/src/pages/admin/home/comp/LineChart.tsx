@@ -1,11 +1,12 @@
 import { Line } from '@ant-design/charts'
-import { getIntl, useModel } from '@umijs/max'
+import { useIntl, useModel } from '@umijs/max'
 
 import Loading from '@/components/Base/Loading'
 import { useEnv } from '@/context/envProvider'
 import { useTheme } from '@/context/themeProvider'
 
 const LineChat = () => {
+  const intl = useIntl()
   const { breakPoint, isMobile } = useEnv()
   const { initialState } = useModel('@@initialState')
   const { theme } = useTheme()
@@ -48,7 +49,7 @@ const LineChat = () => {
     tooltip: {
       showMarkers: false,
       formatter: (d: any) => {
-        return { name: getIntl().formatMessage({ id: 'admin.yongjin' }), value: d.value }
+        return { name: intl.formatMessage({ id: 'mt.yongjin' }), value: d.value }
       }
     },
     // padding: [40, 0, 40, 40],

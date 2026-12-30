@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react'
 
 import { useStores } from '@/context/mobxProvider'
 import { getPathname, replace } from '@/utils/navigator'
+import { supportPath, supportTabUrl } from '@/utils/supportNavigation'
 
 import { rememberDealTab } from './dealSelection'
 import styles from './index.less'
@@ -16,9 +17,11 @@ function HeaderTabsView() {
   const paths = global.openMenuList || []
   const activeKey = global.currentOpenMenuPath
   const { pathname, search } = useLocation()
-  const selectedDeals = useRef(new Map<string, string>())
+  const destinations = useRef(new Map<string, string>())
   useEffect(() => {
-    rememberDealTab(selectedDeals.current, paths, getPathname(pathname), search)
+    const path = getPathname(pathname)
+    rememberDealTab(destinations.current, paths, path, search)
+    if (path === supportPath && paths.includes(path)) destinations.current.set(path, supportTabUrl(search))
   }, [pathname, search, paths, activeKey])
 
   const labelFor = (path: string) => {
@@ -32,7 +35,7 @@ function HeaderTabsView() {
   }
   const activate = (path: string) => {
     global.setActiveMenuPath(path)
-    replace(selectedDeals.current.get(path) ?? path)
+    replace(destinations.current.get(path) ?? path)
   }
   const moreItems = [
     ...paths.map((path) => ({ key: path, label: labelFor(path) })),

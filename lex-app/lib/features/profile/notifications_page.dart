@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 
 class NotificationsPage extends StatefulWidget {
@@ -36,14 +37,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
     await showDialog<void>(
         context: context,
         builder: (_) => AlertDialog(
-                title: Text('${detail['title'] ?? message['title'] ?? '通知'}'),
+                title: Text(
+                    '${detail['title'] ?? message['title'] ?? context.displayStrings.notification}'),
                 content: SingleChildScrollView(
                     child: Text(
                         '${detail['content'] ?? message['content'] ?? ''}')),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('关闭'))
+                      child: Text(context.displayStrings.dismiss))
                 ]));
   }
 
@@ -54,8 +56,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('通知消息'), actions: [
-          IconButton(onPressed: _readAll, icon: const Icon(Icons.done_all))
+        appBar:
+            AppBar(title: Text(context.displayStrings.notifications), actions: [
+          IconButton(
+              tooltip: context.displayStrings.readAll,
+              onPressed: _readAll,
+              icon: const Icon(Icons.done_all))
         ]),
         body: FutureBuilder<List<Map<String, dynamic>>>(
           future: _future,
@@ -64,16 +70,22 @@ class _NotificationsPageState extends State<NotificationsPage> {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
-              return Center(child: Text('加载失败：${snapshot.error}'));
+              return Center(
+                  child:
+                      Text(context.displayStrings.loadFailed(snapshot.error)));
             }
             final messages = snapshot.data ?? const [];
-            if (messages.isEmpty) return const Center(child: Text('暂无通知'));
+            if (messages.isEmpty) {
+              return Center(
+                  child: Text(context.displayStrings.noNotifications));
+            }
             return ListView(
                 padding: const EdgeInsets.all(16),
                 children: messages
                     .map((message) => Card(
                         child: ListTile(
-                            title: Text('${message['title'] ?? '通知'}'),
+                            title: Text(
+                                '${message['title'] ?? context.displayStrings.notification}'),
                             subtitle: Text(
                                 '${message['content'] ?? ''}\n${message['createTime'] ?? ''}'),
                             onTap: () => _detail(context, message))))

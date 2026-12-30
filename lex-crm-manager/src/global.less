@@ -192,6 +192,7 @@ ol {
   gap: 8px;
   min-width: 0;
   max-width: 390px;
+  color: var(--color-text-primary);
   white-space: nowrap;
 }
 
@@ -203,7 +204,7 @@ ol {
   align-items: center !important;
   justify-content: center !important;
   border-radius: 999px !important;
-  color: #cbd5e1 !important;
+  color: var(--color-text-secondary) !important;
   line-height: 1 !important;
   font-size: 16px !important;
   transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
@@ -226,12 +227,12 @@ ol {
   }
 
   &:hover {
-    color: #ffffff !important;
-    background: rgba(255, 255, 255, 0.12) !important;
+    color: var(--color-brand-primary) !important;
+    background: var(--crm-tab-active-bg) !important;
   }
 
   &:focus-visible {
-    outline: 2px solid #60a5fa;
+    outline: 2px solid var(--color-brand-primary);
     outline-offset: 2px;
   }
 }
@@ -458,27 +459,10 @@ html.dark .crm-theme-toggle:hover {
   max-width: 180px !important;
   object-fit: contain;
 }
-.crm-logo-dark {
-  display: none;
-}
-.ant-pro-top-nav-header,
-.ant-pro-global-header {
-  background: #0f172a;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-  .crm-logo-light {
-    display: none;
-  }
-  .crm-logo-dark {
-    display: inline-block;
-  }
-  .crm-header-actions {
-    color: #e2e8f0;
-  }
-  .crm-header-actions .ant-btn-text {
-    color: inherit;
-  }
-  .crm-timezone {
-    color: #cbd5e1;
+.crm-layout {
+  .ant-pro-top-nav-header,
+  .ant-pro-global-header {
+    border-bottom: 1px solid var(--crm-border);
   }
 }
 
@@ -500,12 +484,6 @@ html.dark {
   &::-webkit-scrollbar-thumb:hover,
   *::-webkit-scrollbar-thumb:hover {
     background-color: rgba(148, 163, 184, 0.72);
-  }
-
-  .ant-pro-top-nav-header,
-  .ant-pro-global-header {
-    background: #0b1120;
-    border-bottom-color: #1e293b;
   }
 
   .crm-layout {
@@ -696,10 +674,10 @@ html.dark {
   color: inherit;
   cursor: pointer;
   &:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--crm-tab-hover);
   }
   &:focus-visible {
-    outline: 2px solid #91caff;
+    outline: 2px solid var(--color-brand-primary);
     outline-offset: 2px;
   }
 }
@@ -730,12 +708,13 @@ html.dark {
   white-space: nowrap;
 }
 .crm-account-username {
+  color: var(--color-text-primary);
   font-size: 14px;
   font-weight: 500;
 }
 .crm-account-role {
-  color: #b7c8df;
-  font-size: 11px;
+  color: var(--color-text-weak);
+  font-size: 12px;
 }
 .crm-workspace-bar > button {
   flex-shrink: 0;

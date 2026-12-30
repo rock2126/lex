@@ -3,11 +3,16 @@ import { SOURCE_CURRENCY } from '@/constants'
 import { getEnum } from '@/constants/enum'
 import { formatNum } from '@/utils'
 import { ProColumns } from '@ant-design/pro-components'
-import { FormattedMessage, useIntl } from '@umijs/max'
+import type { useIntl } from '@umijs/max'
 import { InputNumber } from 'antd'
 
-export const getColumns = ({ customerType }: { customerType?: Agent.UserType }): ProColumns<Agent.RebateConfigInfo>[] => {
-  const intl = useIntl()
+export const getColumns = ({
+  customerType,
+  intl
+}: {
+  customerType?: Agent.UserType
+  intl: ReturnType<typeof useIntl>
+}): ProColumns<Agent.RebateConfigInfo>[] => {
   return [
     {
       title: intl.formatMessage({ id: 'a.xuhao' }),
@@ -44,7 +49,7 @@ export const getColumns = ({ customerType }: { customerType?: Agent.UserType }):
       renderFormItem: (_, { defaultRender }) => {
         // @ts-ignore
         const value = _.entity.rebateType
-        return <FormattedMessage id={getEnum().Enum.RebateType[value as string]?.text} />
+        return getEnum().Enum.RebateType[value as string]?.text
       },
       readonly: true
     },
@@ -60,7 +65,7 @@ export const getColumns = ({ customerType }: { customerType?: Agent.UserType }):
       renderFormItem: (_, { defaultRender }) => {
         // @ts-ignore
         const value = _.entity.statisticPeriod
-        return <FormattedMessage id={getEnum().Enum.StatisticPeriod[value as string]?.text} />
+        return getEnum().Enum.StatisticPeriod[value as string]?.text
       },
       readonly: true
     },

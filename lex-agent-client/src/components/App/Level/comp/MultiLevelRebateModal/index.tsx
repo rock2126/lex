@@ -48,13 +48,6 @@ function MultiLevelRebateModal({ trigger }: IProps, ref: any) {
       ref={modalRef}
     >
       <div className="flex items-center w-full flex-col gap-[22px] ">
-        {/* <ATabs
-          className="reverse-tabs"
-          defaultActiveKey="1"
-          items={levels}
-          onChange={setTabKey}
-          tabBarGutter={intl.locale === 'zh-TW' ? 68 : 38}
-        /> */}
         <div className="w-full">
           <EditableProTable
             rowKey="dataIndex"
@@ -62,16 +55,7 @@ function MultiLevelRebateModal({ trigger }: IProps, ref: any) {
               className: '!rounded-0 border-0',
               bodyStyle: { padding: '0 14px 14px 14px' }
             }}
-            recordCreatorProps={{
-              hidden: true,
-              record: {
-                key: '1',
-                name: '张三',
-                type: '普通用户',
-                range: '1-30天',
-                value: '1000'
-              }
-            }}
+            recordCreatorProps={false}
             scroll={{ x: '100%' }}
             editable={{
               type: 'multiple',

@@ -1,6 +1,7 @@
 import { NavBar, NavBarProps } from 'antd-mobile'
 
 import Iconfont from '@/components/Base/Iconfont'
+import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import { useEnv } from '@/context/envProvider'
 import { cn } from '@/utils/cn'
 import { useEmotionCss } from '@ant-design/use-emotion-css'
@@ -16,23 +17,12 @@ type IProps = NavBarProps & {
 
 // 移动端公共导航组件
 function Header({ title, onBack, back = true, left, ...res }: IProps) {
+  const { t } = useI18n()
   const { isRNWebview } = useEnv()
   const className = useEmotionCss(({ token }) => {
     return {
       '&': {
         background: '#fff'
-      },
-      '.adm-nav-bar-back-arrow': {
-        display: 'flex',
-        alignItems: 'center'
-      },
-      '.adm-nav-bar-back': {
-        display: back ? 'flex' : 'none'
-      },
-      '.adm-nav-bar-back span': {
-        height: '100%',
-        display: 'flex',
-        alignItems: 'center'
       },
       '.adm-nav-bar-title': {
         fontWeight: 600
@@ -44,16 +34,15 @@ function Header({ title, onBack, back = true, left, ...res }: IProps) {
 
   return (
     <NavBar
-      backArrow={<></>}
-      back={
+      back={null}
+      left={
         <>
           {left ? (
             left
           ) : back ? (
-            <Iconfont
-              name="fanhui"
-              width={36}
-              height={36}
+            <button
+              type="button"
+              aria-label={t('common.back')}
               onClick={() => {
                 if (onBack) {
                   onBack()
@@ -61,7 +50,9 @@ function Header({ title, onBack, back = true, left, ...res }: IProps) {
                   history.back()
                 }
               }}
-            />
+            >
+              <Iconfont name="fanhui" width={36} height={36} />
+            </button>
           ) : null}
         </>
       }

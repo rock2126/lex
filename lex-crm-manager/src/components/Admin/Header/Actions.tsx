@@ -54,8 +54,7 @@ function HeaderActions() {
   const { theme, setTheme } = useTheme()
   const intl = useIntl()
   const isDark = theme === 'dark'
-  const zh = intl.locale.startsWith('zh')
-  const themeTooltip = isDark ? (zh ? '切换浅色模式' : 'Switch to light mode') : zh ? '切换深色模式' : 'Switch to dark mode'
+  const themeTooltip = intl.formatMessage({ id: isDark ? 'support.themeLight' : 'support.themeDark' })
 
   return (
     <div className="crm-header-actions">

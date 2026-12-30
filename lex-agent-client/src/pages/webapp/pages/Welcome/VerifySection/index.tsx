@@ -96,7 +96,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
   const { global } = useStores()
 
   const loadingRef = useRef<ModalLoadingRef>(null)
-  const [tips, setTips] = useState('')
+  const [tipId, setTipId] = useState('')
 
   const areaCodeItem = countryList.find((item) => item.areaCode === areaCode)
 
@@ -104,11 +104,11 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
   const onSubmit = async () => {
     // const loging = dialog(<LottieLoading tips={t('pages.login.Registering')} />)
     loadingRef.current?.show(() => {
-      setTips(t('pages.login.Registering'))
+      setTipId('pages.login.Registering')
     })
 
     if ((!email && (!phone || !areaCode)) || !code || !password) {
-      message.info('error')
+      message.info(t('common.qingwanshanbitianxiang'))
       loadingRef.current?.close()
       return
     }
@@ -176,7 +176,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
 
     // const loging = dialog(<LottieLoading tips={t('pages.login.Sending')} />
     loadingRef.current?.show(() => {
-      setTips(t('pages.login.Sending'))
+      setTipId('pages.login.Sending')
     })
 
     try {
@@ -233,7 +233,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
           </View>
         </View>
       </View>
-      <ModalLoading width={APP_MODAL_WIDTH} ref={loadingRef} tips={tips} />
+      <ModalLoading width={APP_MODAL_WIDTH} ref={loadingRef} tips={tipId ? t(tipId) : ''} />
     </View>
   )
 }

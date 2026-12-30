@@ -67,6 +67,7 @@ export const menuPresentation = {
   '/msg/email/edit-template': 'EditOutlined',
   '/msg/email/add-channel': 'ApiOutlined',
   '/msg/email/edit-channel': 'ApiOutlined',
+  '/workspace/support': 'CustomerServiceOutlined',
   '/msg/im-desk': 'CustomerServiceOutlined',
   '/msg/station-msg': 'NotificationOutlined',
   '/msg/station-msg/add-template': 'FileAddOutlined',

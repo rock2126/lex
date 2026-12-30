@@ -51,7 +51,8 @@ function palette(dark) {
 
 // Each view owns all of its cursors, subscriptions and callback IDs. The WebView
 // stays mounted across symbol changes, but late pages cannot enter the new chart.
-window.startChart = ({ symbol, precision, interval, dark = false, chart = 0, layout, layoutDark }) => {
+window.startChart = ({ symbol, precision, interval, dark = false, chart = 0, layout, layoutDark, language }) => {
+  const locale = { 'zh-TW': 'zh_TW', 'en-US': 'en', 'ja-JP': 'ja' }[language] || 'zh'
   currentChart?.dispose()
   const series = new Map()
   const subscribers = new Map()
@@ -85,7 +86,7 @@ window.startChart = ({ symbol, precision, interval, dark = false, chart = 0, lay
   }
 
   const feed = new ChartDatafeed({
-    locale: 'zh',
+    locale,
     loadSymbol: name => name === symbol || name === 'LEX:' + symbol
       ? { symbol, symbolDecimal: precision, exchange: 'LEX' } : null,
     resolution: () => current,
@@ -136,7 +137,7 @@ window.startChart = ({ symbol, precision, interval, dark = false, chart = 0, lay
   globalThis.document?.body?.style?.setProperty('background', background)
   const widget = new TradingView.widget({
     container: 'chart', library_path: new URL('./library/', location.href).href, datafeed: feed,
-    symbol, interval, autosize: true, locale: 'zh', timezone: 'Asia/Shanghai', theme: dark ? 'dark' : 'light',
+    symbol, interval, autosize: true, locale, timezone: 'Asia/Shanghai', theme: dark ? 'dark' : 'light',
     ...(layout && { saved_data: layout }),
     auto_save_delay: 1,
     loading_screen: { backgroundColor: background, foregroundColor: rising },

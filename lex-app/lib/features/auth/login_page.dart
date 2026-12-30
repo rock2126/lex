@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/auth/session_store.dart';
 import '../../core/theme/app_theme.dart';
+import '../profile/support_page.dart';
 import 'account_access_page.dart';
 import 'auth_repository.dart';
 
@@ -20,8 +22,10 @@ class _LoginPageState extends State<LoginPage> {
   final _username = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
-  var _busy = false;
-  String? _error;
+  var _signingIn = false;
+  var _openingSupport = false;
+  bool get _busy => _signingIn || _openingSupport;
+  String Function(DisplayStrings)? _error;
 
   @override
   void dispose() {
@@ -40,19 +44,39 @@ class _LoginPageState extends State<LoginPage> {
       _password.clear();
       setState(() => _error = null);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-              mode == AccessMode.register ? '注册成功，请登录' : '密码已重置，请使用新密码登录')));
+          content: Text(mode == AccessMode.register
+              ? context.displayStrings.registered
+              : context.displayStrings.passwordReset)));
+    }
+  }
+
+  Future<void> _support() async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _openingSupport = true);
+    try {
+      final api = await widget.repository.guestSupport();
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => SupportPage.guest(api: api)));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.displayStrings.supportUnavailable)));
+      }
+    } finally {
+      if (mounted) setState(() => _openingSupport = false);
     }
   }
 
   Future<void> _submit() async {
     if (_busy) return;
     if (_username.text.trim().isEmpty || _password.text.isEmpty) {
-      setState(() => _error = '请输入账号和密码');
+      setState(() => _error = (strings) => strings.enterCredentials);
       return;
     }
     setState(() {
-      _busy = true;
+      _signingIn = true;
       _error = null;
     });
     try {
@@ -60,9 +84,9 @@ class _LoginPageState extends State<LoginPage> {
           .signIn(username: _username.text, password: _password.text);
       if (mounted) widget.onAuthenticated(session);
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) setState(() => _error = (_) => '$error');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _signingIn = false);
     }
   }
 
@@ -80,12 +104,35 @@ class _LoginPageState extends State<LoginPage> {
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                            const Align(
-                                alignment: Alignment.centerLeft,
-                                child: Brand()),
-                            const SizedBox(height: 52),
-                            const Text('登录账户',
-                                style: TextStyle(
+                            Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  const Brand(),
+                                  if (DisplayScope.of(context) != null)
+                                    IconButton(
+                                        tooltip: context.displayStrings.display,
+                                        onPressed: _busy
+                                            ? null
+                                            : () => DisplayScope.showSettings(
+                                                context),
+                                        icon: const Icon(Icons.language)),
+                                  TextButton.icon(
+                                      onPressed: _busy ? null : _support,
+                                      icon: _openingSupport
+                                          ? const SizedBox.square(
+                                              dimension: 16,
+                                              child: CircularProgressIndicator(
+                                                  strokeWidth: 2))
+                                          : const Icon(
+                                              Icons.headset_mic_outlined,
+                                              size: 18),
+                                      label: Text(
+                                          context.displayStrings.liveSupport))
+                                ]),
+                            const SizedBox(height: 32),
+                            Text(context.displayStrings.signInTitle,
+                                style: const TextStyle(
                                     fontWeight: FontWeight.w700, fontSize: 28)),
                             const SizedBox(height: 24),
                             TextField(
@@ -94,9 +141,11 @@ class _LoginPageState extends State<LoginPage> {
                                 autofillHints: const [AutofillHints.username],
                                 textInputAction: TextInputAction.next,
                                 autocorrect: false,
-                                decoration: const InputDecoration(
-                                    labelText: '邮箱或手机号',
-                                    prefixIcon: Icon(Icons.person_outline)),
+                                decoration: InputDecoration(
+                                    labelText:
+                                        context.displayStrings.emailOrPhone,
+                                    prefixIcon:
+                                        const Icon(Icons.person_outline)),
                                 keyboardType: TextInputType.emailAddress),
                             const SizedBox(height: 14),
                             TextField(
@@ -107,10 +156,14 @@ class _LoginPageState extends State<LoginPage> {
                                 enableSuggestions: false,
                                 autocorrect: false,
                                 decoration: InputDecoration(
-                                    labelText: '密码',
+                                    labelText: context.displayStrings.password,
                                     prefixIcon: const Icon(Icons.lock_outline),
                                     suffixIcon: IconButton(
-                                        tooltip: _obscure ? '显示密码' : '隐藏密码',
+                                        tooltip: _obscure
+                                            ? context
+                                                .displayStrings.showPassword
+                                            : context
+                                                .displayStrings.hidePassword,
                                         onPressed: () => setState(
                                             () => _obscure = !_obscure),
                                         icon: Icon(_obscure
@@ -120,7 +173,7 @@ class _LoginPageState extends State<LoginPage> {
                             if (_error != null)
                               Padding(
                                   padding: const EdgeInsets.only(top: 10),
-                                  child: Text(_error!,
+                                  child: Text(_error!(context.displayStrings),
                                       style: TextStyle(
                                           color: Theme.of(context)
                                               .colorScheme
@@ -132,36 +185,39 @@ class _LoginPageState extends State<LoginPage> {
                                         ? null
                                         : () => _openAccess(
                                             context, AccessMode.reset),
-                                    child: const Text('忘记密码？'))),
+                                    child: Text(context
+                                        .displayStrings.forgotPassword))),
                             const SizedBox(height: 8),
                             FilledButton(
                                 onPressed: _busy ? null : _submit,
                                 style: FilledButton.styleFrom(
                                     minimumSize: const Size.fromHeight(52)),
-                                child: _busy
+                                child: _signingIn
                                     ? const SizedBox.square(
                                         dimension: 20,
                                         child: CircularProgressIndicator(
                                             strokeWidth: 2))
-                                    : const Text('登录',
-                                        style: TextStyle(
+                                    : Text(context.displayStrings.signIn,
+                                        style: const TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.w600))),
                             const SizedBox(height: 12),
-                            Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                            Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  Text('还没有账户？',
+                                  Text(context.displayStrings.noAccount,
                                       style: TextStyle(color: context.muted)),
                                   TextButton(
                                       onPressed: _busy
                                           ? null
                                           : () => _openAccess(
                                               context, AccessMode.register),
-                                      child: const Text('立即注册'))
+                                      child: Text(
+                                          context.displayStrings.signUpNow))
                                 ]),
                             const SizedBox(height: 46),
-                            Text('杠杆交易涉及高风险，请在交易前了解相关风险。',
+                            Text(context.displayStrings.riskWarning,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                     color: context.muted, fontSize: 12))

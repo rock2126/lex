@@ -1,296 +1,93 @@
-import PageContainer from '@/components/Admin/PageContainer'
-import Iconfont from '@/components/Base/Iconfont'
-import { stores } from '@/context/mobxProvider'
-import SwitchPcOrWapLayout from '@/layouts/SwitchPcOrWapLayout'
-import { copyToClipboard } from '@/utils'
-import { FormattedMessage, useIntl } from '@umijs/max'
+import './index.less'
+
+import { ArrowLeftOutlined, CopyOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { FormattedMessage, history, useIntl } from '@umijs/max'
+import { Button } from 'antd'
 import { observer } from 'mobx-react'
 import { useEffect } from 'react'
+
+import PageContainer from '@/components/Admin/PageContainer'
+import { useEnv } from '@/context/envProvider'
+import { stores } from '@/context/mobxProvider'
+import { copyToClipboard } from '@/utils'
 
 function Link() {
   const intl = useIntl()
   const { agent } = stores
-
+  const { isMobileOrIpad } = useEnv()
   useEffect(() => {
     agent.fetchLinkList()
-  }, [])
+  }, [agent])
 
+  const groups = [
+    {
+      id: 'agent',
+      title: intl.formatMessage({ id: 'a.yaoqingdaililianjie' }),
+      type: intl.formatMessage({ id: 'a.daili' }),
+      links: agent.agentLink,
+      icon: <TeamOutlined />
+    },
+    {
+      id: 'user',
+      title: intl.formatMessage({ id: 'a.yaoqingputongyonghu' }),
+      type: intl.formatMessage({ id: 'a.putongyonghu' }),
+      links: agent.userLink,
+      icon: <UserOutlined />
+    }
+  ]
   return (
-    <PageContainer contentClassNames="block md:flex px-0 h-screen md:h-auto">
-      <SwitchPcOrWapLayout
-        pcComponent={
-          <div className="flex flex-col bg-white rounded-[20px] border border-[var(--agent-border)] px-10 pt-10 pb-10">
-            <span className="text-[var(--color-text-primary)] text-xl font-semibold">
-              {intl.formatMessage({ id: 'a.hezuohuobandengji' })}
-            </span>
-            <span className="text-[var(--color-text-primary)] text-lg font-medium mt-8">
-              {intl.formatMessage({ id: 'a.yaoqingdaililianjie' })}
-            </span>
-            <div className="md:w-[1460px] max-w-full flex flex-row rounded-xl border-[var(--agent-border)] border h-[148px] overflow-hidden bg-white mt-4">
-              <div
-                className="bg-primary  h-full flex justify-start items-end px-[22px] py-6 flex-1 relative"
-                style={{
-                  backgroundImage: 'url(/img/agent/bg-daili.png)',
-                  backgroundSize: '100% 100%',
-                  backgroundPosition: 'center',
-                  backgroundRepeat: 'no-repeat'
-                }}
-              >
-                <img
-                  src="/img/agent/bg-top.png"
-                  alt=""
-                  style={{
-                    position: 'absolute',
-                    width: 64,
-                    height: 23,
-                    top: 26,
-                    left: 22
-                  }}
-                />
-                <img
-                  src="/img/agent/bg-right.png"
-                  alt=""
-                  style={{
-                    position: 'absolute',
-                    width: 66,
-                    height: 66,
-                    top: 26,
-                    right: 22
-                  }}
-                />
-                <span className=" text-3xl text-white font-semibold">{intl.formatMessage({ id: 'a.daili' })}</span>
-              </div>
-              <div className="text-primary px-7 py-6 grid grid-cols-8 gap-y-3 items-center flex-[2] min-w-0">
-                <div className="w-[110px] text-base leading-6">{intl.formatMessage({ id: 'a.leixing' })}</div>
-                <div className="col-span-7 text-base leading-6">{intl.formatMessage({ id: 'a.tuiguanglianjie' })}</div>
-                {agent.agentLink.map((item) => (
-                  <>
-                    <div className="text-base leading-7 font-semibold">{intl.formatMessage({ id: 'a.daili' })}</div>
-                    <div className="col-span-7 min-w-0 text-[var(--color-text-primary)] h-[44px] text-sm leading-5 rounded-lg bg-[var(--agent-surface-subtle)] border border-[var(--agent-border)] pr-3 pl-4 flex items-center justify-between gap-3">
-                      <span className="truncate">{`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`}</span>
-                      <span
-                        className="flex items-center shrink-0 whitespace-nowrap cursor-pointer"
-                        onClick={() => copyToClipboard(`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`)}
-                      >
-                        <span
-                          style={{
-                            background: 'var(--divider-line-color)',
-                            width: 1,
-                            height: 12,
-                            marginRight: 8
-                          }}
-                        ></span>
-                        <span className="text-sm text-[var(--color-text-primary)]">
-                          <FormattedMessage id="a.fuzhilianjie" />
-                        </span>
-                        <Iconfont name="fuzhi" color="var(--color-text-primary)" size={26} />
-                      </span>
+    <PageContainer contentClassNames="block">
+      <section className="agent-invites">
+        <h1>
+          {isMobileOrIpad && (
+            <Button
+              type="text"
+              aria-label={intl.formatMessage({ id: 'common.back' })}
+              icon={<ArrowLeftOutlined />}
+              onClick={() => history.back()}
+            />
+          )}
+          <FormattedMessage id="menu.link" />
+        </h1>
+        {groups.map((group) => {
+          const links = group.links.filter((row) => row.invitationLink)
+          return (
+            <section key={group.id}>
+              <h2>
+                {group.icon} {group.title}
+              </h2>
+              {!links.length ? (
+                <p>
+                  <FormattedMessage id="common.noData" />
+                </p>
+              ) : (
+                links.map((item) => {
+                  const url = window.location.origin + '/' + intl.locale + '/user/register' + item.invitationLink
+                  return (
+                    <div className="agent-invite" key={item.id || item.invitationLink}>
+                      <div>
+                        <small>
+                          <FormattedMessage id="a.leixing" />
+                        </small>
+                        <strong>{group.id === 'user' ? item.accountGroupName || group.type : group.type}</strong>
+                      </div>
+                      <div>
+                        <small>
+                          <FormattedMessage id="a.tuiguanglianjie" />
+                        </small>
+                        <span>{url}</span>
+                      </div>
+                      <Button icon={<CopyOutlined />} onClick={() => copyToClipboard(url)}>
+                        <FormattedMessage id="a.fuzhilianjie" />
+                      </Button>
                     </div>
-                  </>
-                ))}
-              </div>
-            </div>
-
-            <span className="text-[var(--color-text-primary)] text-lg font-medium mt-8">
-              {intl.formatMessage({ id: 'a.yaoqingputongyonghu' })}
-            </span>
-            <div className="md:w-[1460px] max-w-full flex flex-row rounded-xl border-[var(--agent-border)] border overflow-hidden bg-white mt-4">
-              <div
-                className="bg-primary   flex justify-start items-end px-[22px] py-6 flex-1 relative"
-                style={{
-                  backgroundImage: 'url(/img/agent/bg-putong.png)',
-                  backgroundSize: '100% 100%',
-                  backgroundPosition: 'center',
-                  backgroundRepeat: 'no-repeat'
-                }}
-              >
-                <img
-                  src="/img/agent/bg-top.png"
-                  alt=""
-                  style={{
-                    position: 'absolute',
-                    width: 64,
-                    height: 23,
-                    top: 26,
-                    left: 22
-                  }}
-                />
-                <img
-                  src="/img/agent/bg-right.png"
-                  alt=""
-                  style={{
-                    position: 'absolute',
-                    width: 66,
-                    height: 66,
-                    top: 26,
-                    right: 22
-                  }}
-                />
-                <span className=" text-3xl text-white font-semibold">{intl.formatMessage({ id: 'a.putongyonghu' })}</span>
-              </div>
-              <div className="text-primary px-7 py-6 grid grid-cols-8 gap-y-3 items-center flex-[2] min-w-0">
-                <div className="w-[110px] text-base leading-6">{intl.formatMessage({ id: 'a.leixing' })}</div>
-                <div className="col-span-7 text-base leading-6">{intl.formatMessage({ id: 'a.tuiguanglianjie' })}</div>
-                {agent.userLink.map((item) => (
-                  <>
-                    <div className="text-base leading-7 font-semibold">{item.accountGroupName}</div>
-                    <div className="col-span-7 min-w-0 text-[var(--color-text-primary)] h-[44px] text-sm leading-5 rounded-lg bg-[var(--agent-surface-subtle)] border border-[var(--agent-border)] pr-3 pl-4 flex items-center justify-between gap-3">
-                      <span className="truncate">{`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`}</span>
-                      <span
-                        className="flex items-center shrink-0 whitespace-nowrap cursor-pointer"
-                        onClick={() => copyToClipboard(`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`)}
-                      >
-                        <span
-                          style={{
-                            background: 'var(--divider-line-color)',
-                            width: 1,
-                            height: 12,
-                            marginRight: 8
-                          }}
-                        ></span>
-                        <span className="text-sm text-[var(--color-text-primary)]">
-                          <FormattedMessage id="a.fuzhilianjie" />
-                        </span>
-                        <Iconfont name="fuzhi" color="var(--color-text-primary)" size={26} />
-                      </span>
-                    </div>
-                  </>
-                ))}
-              </div>
-            </div>
-          </div>
-        }
-        wapComponent={
-          <div className="flex flex-col bg-white h-full flex-grow flex-1 rounded-[12px] px-3 py-4">
-            <div className="flex gap-2 items-center">
-              <div
-                onClick={() => {
-                  history.back()
-                }}
-                className=" cursor-pointer w-[38px] h-[38px] rounded-full flex items-center justify-center"
-              >
-                <Iconfont name="a-bianzu11" color="var(--color-text-primary)" size={26} />
-              </div>
-              <span className="text-[var(--color-text-primary)] text-xl font-semibold">
-                {intl.formatMessage({ id: 'a.hezuohuobandengji' })}
-              </span>
-            </div>
-            <span className="text-[var(--color-text-primary)] text-base font-medium mt-[18px]">
-              {intl.formatMessage({ id: 'a.yaoqingdaililianjie' })}
-            </span>
-            <div className="max-w-full flex flex-col rounded-xl border-[var(--agent-border)] border overflow-hidden bg-white mt-2.5">
-              <div
-                className="bg-primary h-[156px]  p-4 flex-1"
-                style={{
-                  backgroundImage: 'url(/img/agent/bg-daili.png)',
-                  backgroundSize: '100% 100%',
-                  backgroundPosition: 'center',
-                  backgroundRepeat: 'no-repeat'
-                }}
-              >
-                <div className="flex flex-row justify-between items-start w-full">
-                  <img
-                    src="/img/agent/bg-top.png"
-                    alt=""
-                    style={{
-                      width: 64,
-                      height: 23,
-                      marginTop: 4
-                    }}
-                  />
-                  <img
-                    src="/img/agent/bg-right.png"
-                    alt=""
-                    style={{
-                      width: 66,
-                      height: 66,
-                      marginTop: 4,
-                      marginRight: 6
-                    }}
-                  />
-                </div>
-                <div className=" text-lg text-white font-semibold -mt-3">{intl.formatMessage({ id: 'a.daili' })}</div>
-              </div>
-              <div className=" p-3 flex flex-col gap-3">
-                {agent.agentLink.map((item) => (
-                  <div
-                    key={item.id}
-                    className="text-[var(--color-text-primary)] h-[44px] text-sm leading-5 rounded-lg bg-[var(--agent-surface-subtle)] border border-[var(--agent-border)] pr-2 pl-3 flex items-center justify-between"
-                  >
-                    <span className="text-nowrap text-ellipsis overflow-hidden flex-shrink">
-                      <span className=" font-medium text-primary"> {intl.formatMessage({ id: 'a.daili' })}:&nbsp;</span>
-                      <span className=" text-secondary">{`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`}</span>
-                    </span>
-                    <span
-                      className=" flex items-center cursor-pointer flex-1 flex-shrink-0 text-nowrap"
-                      onClick={() => copyToClipboard(`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`)}
-                    >
-                      <Iconfont name="fuzhi" color="var(--color-text-primary)" size={30} />
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <span className="text-[var(--color-text-primary)] text-base font-medium mt-[22px]">
-              {intl.formatMessage({ id: 'a.yaoqingputongyonghu' })}
-            </span>
-            <div className="max-w-full flex flex-col rounded-xl border-[var(--agent-border)] border overflow-hidden bg-white mt-2.5">
-              <div
-                className="bg-primary h-[156px]  p-4 flex-1"
-                style={{
-                  backgroundImage: 'url(/img/agent/bg-daili.png)',
-                  backgroundSize: '100% 100%',
-                  backgroundPosition: 'center',
-                  backgroundRepeat: 'no-repeat'
-                }}
-              >
-                <div className="flex flex-row justify-between items-start w-full">
-                  <img
-                    src="/img/agent/bg-top.png"
-                    alt=""
-                    style={{
-                      width: 64,
-                      height: 23,
-                      marginTop: 4
-                    }}
-                  />
-                  <img
-                    src="/img/agent/bg-right.png"
-                    alt=""
-                    style={{
-                      width: 66,
-                      height: 66,
-                      marginTop: 4,
-                      marginRight: 6
-                    }}
-                  />
-                </div>
-                <div className=" text-lg text-white font-semibold -mt-3">{intl.formatMessage({ id: 'a.putongyonghu' })}</div>
-              </div>
-              <div className=" p-3 flex flex-col gap-3">
-                {agent.userLink.map((item) => (
-                  <div
-                    key={item.id}
-                    className="text-[var(--color-text-primary)] h-[44px] text-sm leading-5 rounded-lg bg-[var(--agent-surface-subtle)] border border-[var(--agent-border)] pr-2 pl-3 flex items-center justify-between"
-                  >
-                    <span className="text-nowrap text-ellipsis overflow-hidden flex-shrink">
-                      <span className=" font-medium text-primary"> {item.accountGroupName}:&nbsp;</span>
-                      <span className=" text-secondary">{`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`}</span>
-                    </span>
-                    <span
-                      className=" flex items-center cursor-pointer flex-1 flex-shrink-0 text-nowrap"
-                      onClick={() => copyToClipboard(`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`)}
-                    >
-                      <Iconfont name="fuzhi" color="var(--color-text-primary)" size={30} />
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        }
-      />
+                  )
+                })
+              )}
+            </section>
+          )
+        })}
+      </section>
     </PageContainer>
   )
 }

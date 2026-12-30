@@ -1,13 +1,14 @@
+import { usePasswordField } from '@/pages/webapp/components/Base/Form/usePasswordField'
+import { useLocalizedErrors } from '@/pages/webapp/hooks/useLocalizedErrors'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { ForwardRefRenderFunction } from 'react'
-import React, { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import Button from '@/components/Base/Button'
 import { useTheme } from '@/context/themeProvider'
 
-import Icon from '@/components/Base/Iconfont'
 import {
   setLocalUserInfo,
   STORAGE_GET_ACCOUNT_PASSWORD,
@@ -16,7 +17,6 @@ import {
 } from '@/utils/storage'
 import type { TypeSection, WELCOME_STEP_TYPES } from '.'
 
-import Iconfont from '@/components/Base/Iconfont'
 import { ModalLoading, ModalLoadingRef } from '@/components/Base/Lottie/Loading'
 import { APP_MODAL_WIDTH, DEFAULT_AREA_CODE } from '@/constants'
 import { stores } from '@/context/mobxProvider'
@@ -31,7 +31,7 @@ import { TextField } from '../../components/Base/Form/TextField'
 import { Text } from '../../components/Base/Text'
 import { View } from '../../components/Base/View'
 import { useI18n } from '../../hooks/useI18n'
-import SelectCountryModal, { ModalRef } from '../UserCenter/Kyc/comp/SelectCountryModal'
+import SelectCountryModal, { CountryCodeButton, ModalRef } from '../UserCenter/Kyc/comp/SelectCountryModal'
 interface FormData {
   tenanId: string
   tenanName: string
@@ -84,30 +84,13 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
 
   const authPasswordInput = useRef<any>(null)
 
-  const [isAuthPasswordHidden, setIsAuthPasswordHidden] = useState('password')
-  const PasswordRightAccessory = useMemo(
-    () =>
-      function PasswordRightAccessory(props: any) {
-        return (
-          <Icon
-            name={isAuthPasswordHidden === 'password' ? 'biyan' : 'chakanmima'}
-            size={32}
-            {...props}
-            onClick={() => setIsAuthPasswordHidden(isAuthPasswordHidden === 'text' ? 'password' : 'text')}
-          />
-        )
-      },
-    [isAuthPasswordHidden]
-  )
+  const passwordField = usePasswordField()
 
   const loadingRef = useRef<ModalLoadingRef>(null)
-  const [loadingTips, setLoadingTips] = useState('')
 
   // 登录
   const onSubmit = async (values: User.LoginParams & { email?: string; phone?: string; areaCode?: string }) => {
-    loadingRef.current?.show(() => {
-      setLoadingTips(t('pages.login.Logining'))
-    })
+    loadingRef.current?.show()
 
     try {
       const result = await login({
@@ -196,6 +179,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
     mode: 'all',
     resolver: zodResolver(schema)
   })
+  useLocalizedErrors(errors, trigger)
 
   const tenanId = watch('tenanId')
   const tenanName = watch('tenanName')
@@ -280,7 +264,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
                   trigger('email')
                 }
               }}
-              label={t('pages.login.Email placeholder')}
+              label={t('pages.login.Email Address')}
               // RightLabel={() => RightLabel}
               placeholder={t('pages.login.Email placeholder')}
               height={50}
@@ -309,14 +293,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
               style={{
                 lineHeight: 18
               }}
-              LeftAccessory={() => (
-                <View className={cn('pl-[15px]')} onPress={() => selectCountryModalRef.current?.show()}>
-                  <View className={cn('flex flex-row items-center gap-1')}>
-                    <Text>{areaCode ? `+${areaCode}` : t('components.select.PlacehodlerSim')}</Text>
-                    <Iconfont name="qiehuanzhanghu-xiala" size={24} />
-                  </View>
-                </View>
-              )}
+              LeftAccessory={() => <CountryCodeButton areaCode={areaCode} onClick={() => selectCountryModalRef.current?.show()} />}
             />
           )}
           {!!errors.phone && <Text className={cn('text-sm !text-red-500 mt-1')}>{errors.phone.message}</Text>}
@@ -341,15 +318,13 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
             autoCapitalize="none"
             autoComplete="password"
             // autoCorrect={false}
-            // secureTextEntry={isAuthPasswordHidden}
             // label="Password"
             // helper={errors?.userPassword}
             // status={errors?.userPassword ? "error" : undefined}
             // onSubmitEditing={() => {
             //   // todo
             // }}
-            type={isAuthPasswordHidden}
-            RightAccessory={PasswordRightAccessory}
+            {...passwordField}
           />
           {errors.password && <Text color="red">{errors.password.message}</Text>}
           <Checkbox
@@ -358,21 +333,21 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
               setValue('remember', event.target.checked)
             }}
           >
-            <Text className={cn('-left-[15px]')}>{t('pages.login.Remember me')}</Text>
+            <Text>{t('pages.login.Remember me')}</Text>
           </Checkbox>
         </View>
         <View className={cn('flex flex-col gap-[15px] text-center')}>
           {getEnv().FORGOT_PASSWORD_MODULE && (
             <View className="self-start">
-              <span className={cn('text-sm text-[#9c9c9c] self-center')}>{t('pages.login.Forgot password')}</span>
-              <span onClick={() => push('/user/reset')} className={cn('text-sm self-center')}>
+              <span className={cn('text-sm text-secondary self-center')}>{t('pages.login.Forgot password')}</span>
+              <span onClick={() => push('/user/reset')} className={cn('text-sm self-center agency-auth-link')}>
                 {t('a.zhaohuimima')}
               </span>
             </View>
           )}
         </View>
       </View>
-      <div className=" fixed bottom-[44px] left-[16px] right-[16px]">
+      <div className="agency-auth-submit">
         <Button
           type="primary"
           loading={false}
@@ -384,7 +359,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
           <span className="text-base"> {t('common.operate.Login')}</span>
         </Button>
       </div>
-      <ModalLoading width={APP_MODAL_WIDTH} ref={loadingRef} tips={loadingTips} />
+      <ModalLoading width={APP_MODAL_WIDTH} ref={loadingRef} tips={t('pages.login.Logining')} />
 
       <SelectCountryModal ref={selectCountryModalRef} onPress={handleSelectCountry} />
     </View>

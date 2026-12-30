@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 
 class SecurityPage extends StatefulWidget {
@@ -28,7 +29,7 @@ class _SecurityPageState extends State<SecurityPage> {
     if (_contact.text.trim().isEmpty ||
         code == null ||
         (_phone && _areaCode.text.trim().isEmpty)) {
-      setState(() => _message = '请填写联系方式和有效验证码');
+      setState(() => _message = context.displayStrings.enterContactCode);
       return;
     }
     setState(() {
@@ -48,7 +49,9 @@ class _SecurityPageState extends State<SecurityPage> {
                   'email': _contact.text.trim(),
                   'emailCode': code,
                 });
-      if (mounted) setState(() => _message = '联系方式绑定成功');
+      if (mounted) {
+        setState(() => _message = context.displayStrings.contactLinked);
+      }
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
     } finally {
@@ -59,7 +62,7 @@ class _SecurityPageState extends State<SecurityPage> {
   Future<void> _changePassword() async {
     final code = int.tryParse(_code.text.trim());
     if (_password.text.length < 6 || code == null) {
-      setState(() => _message = '请输入新密码和有效验证码');
+      setState(() => _message = context.displayStrings.enterPasswordCode);
       return;
     }
     setState(() {
@@ -73,7 +76,9 @@ class _SecurityPageState extends State<SecurityPage> {
             'newPassword': md5.convert(utf8.encode(_password.text)).toString(),
             'validateCode': code
           });
-      if (mounted) setState(() => _message = '密码修改成功');
+      if (mounted) {
+        setState(() => _message = context.displayStrings.passwordChanged);
+      }
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
     } finally {
@@ -92,12 +97,14 @@ class _SecurityPageState extends State<SecurityPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('账户安全')),
+        appBar: AppBar(title: Text(context.displayStrings.security)),
         body: ListView(padding: const EdgeInsets.all(24), children: [
           SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('邮箱')),
-                ButtonSegment(value: true, label: Text('手机号'))
+              segments: [
+                ButtonSegment(
+                    value: false, label: Text(context.displayStrings.email)),
+                ButtonSegment(
+                    value: true, label: Text(context.displayStrings.phone))
               ],
               selected: {
                 _phone
@@ -108,28 +115,34 @@ class _SecurityPageState extends State<SecurityPage> {
           if (_phone) ...[
             TextField(
                 controller: _areaCode,
-                decoration: const InputDecoration(labelText: '区号（如 +86）')),
+                decoration: InputDecoration(
+                    labelText: context.displayStrings.callingCode)),
             const SizedBox(height: 12),
           ],
           TextField(
               controller: _contact,
-              decoration: InputDecoration(labelText: _phone ? '手机号' : '邮箱')),
+              decoration: InputDecoration(
+                  labelText: _phone
+                      ? context.displayStrings.phone
+                      : context.displayStrings.email)),
           const SizedBox(height: 12),
           TextField(
               controller: _code,
-              decoration: const InputDecoration(labelText: '验证码'),
+              decoration: InputDecoration(
+                  labelText: context.displayStrings.verificationCode),
               keyboardType: TextInputType.number),
           FilledButton(
               onPressed: _busy ? null : _bindContact,
-              child: const Text('绑定联系方式')),
+              child: Text(context.displayStrings.linkContact)),
           const Divider(height: 32),
           TextField(
               controller: _password,
-              decoration: const InputDecoration(labelText: '新密码'),
+              decoration: InputDecoration(
+                  labelText: context.displayStrings.newPassword),
               obscureText: true),
           FilledButton(
               onPressed: _busy ? null : _changePassword,
-              child: const Text('修改密码')),
+              child: Text(context.displayStrings.changePassword)),
           if (_message != null)
             Padding(
                 padding: const EdgeInsets.only(top: 12),

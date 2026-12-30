@@ -21,28 +21,42 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
 
   const intl = useIntl()
 
-  const [tabKey, setTabKey] = useState<string>('1')
   const [modeKey, setModeKey] = useState<'rebateConfigVOList' | 'multiLevelConfigVOList'>('multiLevelConfigVOList')
-  const [customerType, setCustomerType] = useState<Agent.UserType>('USER')
+  const [customerType, setCustomerType] = useState<Agent.UserType>()
 
   const [standards, setStandards] = useState<Agent.LevelConfig>({})
   const [value, setValue] = useState<Agent.RebateConfigInfo[]>([])
+  const latestRequestId = useRef(0)
 
   const { uid } = useParams()
 
   const onQuery = useCallback(async () => {
-    if (!uid) {
+    const requestId = ++latestRequestId.current
+    if (typeof uid !== 'string' || !/^\d+$/.test(uid)) {
+      setStandards({})
+      setValue([])
+      setCustomerType(undefined)
       return
     }
-    getRebateStandardsQuery({ userId: uid }).then((res) => {
-      if (res.success && res.data) {
-        setStandards(res.data)
 
-        setValue(res.data[modeKey] || [])
-        setCustomerType(res.data.userType || 'USER')
+    setStandards({})
+    setValue([])
+    setCustomerType(undefined)
+    try {
+      const response = await getRebateStandardsQuery({ userId: uid })
+      if (latestRequestId.current === requestId && response.success && response.data) {
+        setStandards(response.data)
+        setValue(response.data[modeKey] || [])
+        setCustomerType(response.data.userType)
       }
-    })
-  }, [uid])
+    } catch {
+      if (latestRequestId.current === requestId) {
+        setStandards({})
+        setValue([])
+        setCustomerType(undefined)
+      }
+    }
+  }, [uid, modeKey])
 
   useEffect(() => {
     onQuery()
@@ -56,7 +70,7 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
     return (
       <div
         key={item.key}
-        className="mx-3 rounded-2xl border border-[#efefef] p-4 mt-[14px]"
+        className="mx-3 rounded-2xl border border-[var(--agent-border)] bg-[var(--agent-surface)] p-4 mt-[14px]"
         onClick={() => {
           setItem(item)
 
@@ -73,8 +87,8 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
             renderItem: () => {
               return (
                 <div className="flex flex-col items-start gap-1.5 justify-center">
-                  <div className="text-sm text-[#051c2c] font-medium">{intl.formatMessage({ id: 'a.zhanghuzu' })}</div>
-                  <div className="text-sm text-[#051c2c] ">{item.accountGroupName}</div>
+                  <div className="text-sm text-[var(--color-text-primary)] font-medium">{intl.formatMessage({ id: 'a.zhanghuzu' })}</div>
+                  <div className="text-sm text-[var(--color-text-secondary)]">{item.accountGroupName || '—'}</div>
                 </div>
               )
             }
@@ -83,8 +97,10 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
             renderItem: () => {
               return (
                 <div className="flex flex-col items-start gap-1.5 justify-center">
-                  <div className="text-sm text-[#051c2c] font-medium">{intl.formatMessage({ id: 'a.jiaoyipinzhong' })}</div>
-                  <div className="text-sm text-[#051c2c] ">{item.symbol}</div>
+                  <div className="text-sm text-[var(--color-text-primary)] font-medium">
+                    {intl.formatMessage({ id: 'a.jiaoyipinzhong' })}
+                  </div>
+                  <div className="text-sm text-[var(--color-text-secondary)]">{item.symbol || '—'}</div>
                 </div>
               )
             }
@@ -93,8 +109,10 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
             renderItem: () => {
               return (
                 <div className="flex flex-col items-end gap-1.5 justify-center">
-                  <div className="text-sm text-[#051c2c] font-medium">{intl.formatMessage({ id: 'a.leixing' })}</div>
-                  <div className="text-sm text-[#051c2c] ">{getEnum().Enum.RebateType?.[item.rebateType ?? '']?.text}</div>
+                  <div className="text-sm text-[var(--color-text-primary)] font-medium">{intl.formatMessage({ id: 'a.leixing' })}</div>
+                  <div className="text-sm text-[var(--color-text-secondary)]">
+                    {getEnum().Enum.RebateType?.[item.rebateType ?? '']?.text ?? '—'}
+                  </div>
                 </div>
               )
             }
@@ -109,8 +127,10 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
             renderItem: () => {
               return (
                 <div className="flex flex-col items-start gap-1.5 justify-center">
-                  <div className="text-sm text-[#051c2c] font-medium">{intl.formatMessage({ id: 'a.tongjizhouqi' })}</div>
-                  <div className="text-sm text-[#051c2c] ">{getEnum().Enum.StatisticPeriod?.[item.statisticPeriod ?? '']?.text}</div>
+                  <div className="text-sm text-[var(--color-text-primary)] font-medium">{intl.formatMessage({ id: 'a.tongjizhouqi' })}</div>
+                  <div className="text-sm text-[var(--color-text-secondary)]">
+                    {getEnum().Enum.StatisticPeriod?.[item.statisticPeriod ?? '']?.text ?? '—'}
+                  </div>
                 </div>
               )
             }
@@ -119,10 +139,15 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
             renderItem: () => {
               return editable ? (
                 <div className="flex flex-col items-start gap-1.5 justify-center">
-                  <div className="text-sm text-[#051c2c] font-medium">{intl.formatMessage({ id: 'a.zhi' })}</div>
-                  <div className="text-sm text-[#051c2c] ">
-                    {formatNum(item.rebateValue)}&nbsp;
-                    {item?.rebateType === 'FIXED_AMOUNT' ? SOURCE_CURRENCY : '%'}
+                  <div className="text-sm text-[var(--color-text-primary)] font-medium">{intl.formatMessage({ id: 'a.zhi' })}</div>
+                  <div className="text-sm text-[var(--color-text-secondary)]">
+                    {item.rebateValue === null || item.rebateValue === undefined ? (
+                      '—'
+                    ) : (
+                      <>
+                        {formatNum(item.rebateValue)}&nbsp;{item.rebateType === 'FIXED_AMOUNT' ? SOURCE_CURRENCY : '%'}
+                      </>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -134,8 +159,8 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
             renderItem: () => {
               return editable ? (
                 <div className="flex flex-col items-end gap-1.5 justify-center">
-                  <div className="text-sm text-[#051c2c] font-medium">{intl.formatMessage({ id: 'a.beizhu' })}</div>
-                  <div className="text-sm text-[#051c2c] ">
+                  <div className="text-sm text-[var(--color-text-primary)] font-medium">{intl.formatMessage({ id: 'a.beizhu' })}</div>
+                  <div className="text-sm text-[var(--color-text-secondary)]">
                     <>
                       {item?.remark ? (
                         item?.remark
@@ -155,10 +180,15 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
                 </div>
               ) : (
                 <div className="flex flex-col items-end gap-1.5 justify-center">
-                  <div className="text-sm text-[#051c2c] font-medium">{intl.formatMessage({ id: 'a.zhi' })}</div>
-                  <div className="text-sm text-[#051c2c] ">
-                    {formatNum(item.rebateValue)}&nbsp;
-                    {item?.rebateType === 'FIXED_AMOUNT' ? SOURCE_CURRENCY : '%'}
+                  <div className="text-sm text-[var(--color-text-primary)] font-medium">{intl.formatMessage({ id: 'a.zhi' })}</div>
+                  <div className="text-sm text-[var(--color-text-secondary)]">
+                    {item.rebateValue === null || item.rebateValue === undefined ? (
+                      '—'
+                    ) : (
+                      <>
+                        {formatNum(item.rebateValue)}&nbsp;{item.rebateType === 'FIXED_AMOUNT' ? SOURCE_CURRENCY : '%'}
+                      </>
+                    )}
                   </div>
                 </div>
               )
@@ -178,73 +208,29 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
   }
 
   return (
-    <div
-      className=" md:rounded-[28px] rounded-2xl"
-      style={{
-        height: '100%',
-        background: 'linear-gradient(180deg, #161617 0%, #5b5b5b 100%)',
-        backgroundSize: '100% 100%',
-        aspectRatio: 416 / 834,
-        paddingTop: 20,
-        position: 'relative',
-        overflow: 'hidden'
-      }}
-    >
-      <div
-        style={{
-          position: 'absolute',
-          top: -73,
-          left: -20,
-          width: '300px',
-          height: '300px',
-          backgroundImage: 'url(/img/agent/02.png)',
-          backgroundSize: '100% 100%',
-          backgroundRepeat: 'no-repeat'
-        }}
-      ></div>
-      <div className=" h-[150px]"></div>
-      <div className="px-5 absolute top-5 left-0 right-0 z-10">
-        <div className="flex justify-between items-center pb-28">
+    <div className="min-h-full overflow-hidden rounded-2xl bg-[var(--agent-surface)] text-[var(--color-text-primary)] md:rounded-[28px]">
+      <div className="bg-[var(--card-gradient-header-bg)] px-5 pt-5 pb-4">
+        <div className="flex justify-between items-center">
           <div className="flex gap-2 items-center">
             <div
               onClick={() => {
                 history.back()
               }}
-              className="bg-[rgba(94,94,94,0.7)] cursor-pointer w-[38px] h-[38px] rounded-full flex items-center justify-center"
+              className="bg-[var(--agent-surface-subtle)] cursor-pointer w-[38px] h-[38px] rounded-full flex items-center justify-center"
             >
-              <Iconfont name="a-bianzu11" color="white" size={26} />
+              <Iconfont name="a-bianzu11" color="var(--color-text-primary)" size={26} />
             </div>
-            <span className="text-base font-medium  text-white">
+            <span className="text-base font-medium text-[var(--color-text-primary)]">
               <FormattedMessage id="a.duocengjimoshifanyong" />
             </span>
           </div>
 
-          <div className="bg-white rounded text-sm leading-5 text-[#110e23] px-2.5 py-0.5 h-6 align-middle">
-            {getEnum().Enum.UserType[customerType].text}
+          <div className="bg-[var(--agent-surface)] rounded text-sm leading-5 text-[var(--color-text-primary)] px-2.5 py-0.5 min-h-6 align-middle">
+            {customerType ? getEnum().Enum.UserType[customerType]?.text ?? '—' : '—'}
           </div>
         </div>
-        {/* <div className="flex flex-row justify-center items-start gap-[38px] mt-[18px] ">
-          <div className="flex flex-col items-center justify-start mr-2.5">
-            <img src="/img/agent/03.png" alt="" className="w-[143px] h-[143px]" />
-            <div className=" text-sm leading-5 text-white">张三</div>
-            <div className=" text-sm leading-5 text-white mt-1">黃金 LV 3</div>
-          </div>
-          <div className="flex flex-col gap-4 mt-[5px]">
-            <ConditionItems size="mobile" />
-          </div>
-        </div> */}
       </div>
-      {/* <ATabs
-        className="reverse-tabs"
-        defaultActiveKey="1"
-        items={levels}
-        onChange={setTabKey}
-        tabBarGutter={intl.locale === 'zh-TW' ? 52 : 28}
-      /> */}
-      <div className="w-full bg-white pb-[14px] overflow-y-auto h-full">
-        {/* <div className=" text-[#051c2c] text-base font-medium mx-3">
-          <FormattedMessage id="a.zigeyaoqiu" />
-        </div> */}
+      <div className="w-full bg-[var(--agent-surface)] pb-[14px] overflow-y-auto min-h-[calc(100vh-5rem)]">
         <Tabs
           tabList={mode}
           activeKey={modeKey}
@@ -262,7 +248,7 @@ function RebateDetail({ editable = false }: { editable?: boolean }) {
             <View
               className={cn('pt-2 pb-[160px]')}
               style={{
-                backgroundColor: 'white',
+                backgroundColor: 'var(--agent-surface)',
                 borderRadius: 8,
                 paddingTop: 10
               }}

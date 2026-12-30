@@ -1,21 +1,12 @@
 import type { ReactElement } from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { useTheme } from '@/context/themeProvider'
-
-import { default as Iconfont } from '@/components/Base/Iconfont'
-
 import { MOBILE_LOGIN_PAGE } from '@/constants'
-import { getEnv } from '@/env'
 import { getAreaCode } from '@/services/api/common'
-import { goKefu, replace } from '@/utils/navigator'
+import { replace } from '@/utils/navigator'
 import { useLocation, useSearchParams } from '@umijs/max'
-import Header from '../../components/Base/Header'
-import { ModalRef } from '../../components/Base/SheetModal'
-import { View } from '../../components/Base/View'
 import { useI18n } from '../../hooks/useI18n'
-import Basiclayout from '../../layouts/BasicLayout'
-import LngSelectModal from './LngSelectModal'
+import AuthLayout from '../../layouts/AuthLayout'
 import RegisterSection from './RegisterSection'
 
 export const FOOTER_BOTTOM = 100
@@ -50,9 +41,7 @@ export interface SectionProps {
 }
 
 export default function WelcomeScreen() {
-  const ENV = getEnv()
-  const { cn, theme } = useTheme()
-  const { t, loadLocale, locale } = useI18n()
+  const { t } = useI18n()
   const location = useLocation()
   const hash = location.hash.replace('#', '')
 
@@ -116,134 +105,14 @@ export default function WelcomeScreen() {
     register: <RegisterSection ref={sectionRef} startAnimation={startAnimation} countryList={countryList} />
   }
 
-  const lngSelectModalRef = useRef<ModalRef>(null)
-
   const [searchParams] = useSearchParams()
   const accountGroupName = searchParams.get('accountGroupName')
 
   const isAgent = useMemo(() => !accountGroupName, [accountGroupName])
 
   return (
-    <Basiclayout
-      // scrollY
-      fixedHeight
-      scrollY={true}
-      style={{
-        paddingTop: 20,
-        backgroundSize: '100% 100%',
-        backgroundRepeat: 'no-repeat',
-        backgroundPosition: 'center'
-      }}
-      header={
-        <Header
-          style={{
-            zIndex: 100,
-            paddingLeft: 14,
-            paddingRight: 14,
-            paddingTop: 10,
-            paddingBottom: 10,
-            backgroundColor: 'transparent'
-          }}
-          right={
-            <div className="flex flex-row justify-end items-center gap-2">
-              <div onClick={() => lngSelectModalRef.current?.show()}>
-                <Iconfont name="yuyan" size={30} />
-              </div>
-              <div onClick={() => goKefu()}>
-                <Iconfont name="kefu" size={30} />
-              </div>
-            </div>
-          }
-        />
-      }
-    >
-      <View
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: '100%',
-          width: '100%',
-          backgroundImage: 'url(/img/agent/bg-h.png)',
-          backgroundSize: '100% 100%',
-          backgroundRepeat: 'no-repeat',
-          backgroundPosition: 'center'
-          // transform: [{ translateY: coverMov }]
-        }}
-      >
-        {/* <img
-          src="/img/webapp/login-bg.png"
-          style={{
-            width: '100%',
-            height: 188,
-            borderTopRightRadius: 6,
-            borderTopLeftRadius: 6,
-            overflow: 'hidden'
-          }}
-        /> */}
-      </View>
-      {section && (
-        <View
-          style={{
-            // flex: 1,
-            paddingLeft: 14,
-            paddingRight: 14,
-            marginTop: 10,
-            position: 'relative'
-          }}
-        >
-          <View
-            style={
-              {
-                // transform: { translateY: coverMov }
-              }
-            }
-            className={cn('mt-16 px-2 flex flex-col items-start gap-2 bg-transparent')}
-          >
-            <img
-              style={{
-                width: 192,
-                height: 54,
-                left: -12
-              }}
-              src={'/platform/img/logo-text.png'}
-            />
-
-            <div className={cn('flex flex-col gap-[5px]')}>
-              <div className={cn(' text-2xl font-bold')}>{isAgent ? t('a.shenqingdailizhanghu') : t('a.shenqingzhenshizhanghu')}</div>
-            </div>
-          </View>
-
-          <View
-            style={{
-              marginTop: 26,
-              /** 主體內容左右邊距 */
-              marginLeft: 8,
-              marginRight: 8,
-              flex: 1
-              // transform: [{ translateY: coverMov }]
-            }}
-          >
-            {sections?.[section] ?? null}
-          </View>
-        </View>
-      )}
-      {isLoading ? (
-        <View
-          style={{
-            position: 'absolute',
-            width: '100%',
-            height: '100%',
-            backgroundColor: 'rgba(0,0,0,0.01)'
-          }}
-        >
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <Iconfont name="loading" size={36} color="white" />
-          </View>
-        </View>
-      ) : null}
-      <LngSelectModal ref={lngSelectModalRef} />
-    </Basiclayout>
+    <AuthLayout back title={isAgent ? t('a.shenqingdailizhanghu') : t('a.shenqingzhenshizhanghu')} loading={isLoading}>
+      {sections[section]}
+    </AuthLayout>
   )
 }

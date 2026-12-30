@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 
 class RecordsPage extends StatefulWidget {
@@ -29,19 +30,23 @@ class _RecordsPageState extends State<RecordsPage> {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (snapshot.hasError) return Text('加载失败：${snapshot.error}');
+            if (snapshot.hasError) {
+              return Text(context.displayStrings.loadFailed(snapshot.error));
+            }
             final rows = snapshot.data?['records'];
             if (rows is! List || rows.isEmpty) {
-              return const Card(
+              return Card(
                   child: Padding(
-                      padding: EdgeInsets.all(24), child: Text('暂无资金记录')));
+                      padding: const EdgeInsets.all(24),
+                      child: Text(context.displayStrings.noTransactions)));
             }
             return Column(
                 children: rows
                     .whereType<Map>()
                     .map((row) => Card(
                         child: ListTile(
-                            title: Text('${row['type'] ?? '资金变动'}'),
+                            title: Text(
+                                '${row['type'] ?? context.displayStrings.transaction}'),
                             subtitle: Text('${row['createTime'] ?? '—'}'),
                             trailing: Text(
                                 '${row['money'] ?? row['amount'] ?? '—'}'))))
@@ -56,14 +61,14 @@ class _RecordsPageState extends State<RecordsPage> {
                         _future = _load();
                       })
                   : null,
-              child: const Text('上一页')),
+              child: Text(context.displayStrings.previousPage)),
           Text('$_page'),
           TextButton(
               onPressed: () => setState(() {
                     _page++;
                     _future = _load();
                   }),
-              child: const Text('下一页')),
+              child: Text(context.displayStrings.nextPage)),
         ]),
       ]);
 }

@@ -1,3 +1,4 @@
+import '../../core/l10n/app_messages.dart';
 import '../../core/models/order_identity.dart';
 import '../home/assets_page.dart';
 import '../../core/network/lex_api_client.dart';
@@ -15,14 +16,14 @@ class MarketRepository {
       'size': 999
     });
     final records = data['records'];
-    if (records is! List) throw const FormatException('缺少持仓快照');
+    if (records is! List) throw FormatException(_api.strings.missingPositions);
     final rows = _list(records);
     final total = int.tryParse('${data['total']}');
     if (rows.length != records.length ||
         (total != null && total != rows.length) ||
         (total == null && rows.length >= 999) ||
         rows.any((r) => !orderBelongsTo(r, accountId))) {
-      throw const FormatException('持仓快照不完整');
+      throw FormatException(_api.strings.incompletePositions);
     }
     return rows;
   }

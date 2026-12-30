@@ -2,8 +2,10 @@ import common from './en-US/common'
 import menu from './en-US/menu'
 import mt from './en-US/mt'
 import pwa from './en-US/pwa'
+import support from './en-US/support'
 
 export default {
+  ...support,
   'navBar.lang': 'Languages',
   'layout.user.link.help': 'Help',
   'layout.user.link.privacy': 'Privacy',

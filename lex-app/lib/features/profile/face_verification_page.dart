@@ -4,6 +4,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 
 class FaceVerificationPage extends StatefulWidget {
@@ -50,7 +51,9 @@ class _FaceVerificationPageState extends State<FaceVerificationPage> {
       await widget.api.postJson(
           '/api/trade-crm/crmClient/face/updateFaceResult',
           {'bizToken': token});
-      if (mounted) setState(() => _message = '人脸核身结果已提交，等待系统更新状态');
+      if (mounted) {
+        setState(() => _message = context.displayStrings.faceSubmitted);
+      }
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
     } finally {
@@ -81,7 +84,7 @@ class _FaceVerificationPageState extends State<FaceVerificationPage> {
       if (url == null ||
           url.scheme != 'https' ||
           !await launchUrl(url, mode: LaunchMode.externalApplication)) {
-        throw const FormatException('无法打开核身地址');
+        throw LexApiException(widget.api.strings.faceUnavailable);
       }
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
@@ -92,12 +95,12 @@ class _FaceVerificationPageState extends State<FaceVerificationPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('人脸核身')),
+        appBar: AppBar(title: Text(context.displayStrings.faceVerification)),
         body: ListView(padding: const EdgeInsets.all(24), children: [
-          const Card(
+          Card(
               child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('请在光线充足环境中完成核身。核身服务会跳转到安全的第三方页面，完成后返回 LEX。'))),
+                  padding: const EdgeInsets.all(16),
+                  child: Text(context.displayStrings.faceHint))),
           if (_message != null)
             Padding(
                 padding: const EdgeInsets.only(top: 16),
@@ -107,7 +110,7 @@ class _FaceVerificationPageState extends State<FaceVerificationPage> {
               onPressed: _busy ? null : _start,
               child: _busy
                   ? const CircularProgressIndicator()
-                  : const Text('开始人脸核身')),
+                  : Text(context.displayStrings.startFaceVerification)),
         ]),
       );
 }

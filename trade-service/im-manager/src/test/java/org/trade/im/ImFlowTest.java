@@ -43,10 +43,13 @@ class ImFlowTest {
                         "");
         new ResourceDatabasePopulator(new ClassPathResource("db/im-schema.sql")).execute(ds);
         db = new JdbcTemplate(ds);
+        db.execute(
+                "CREATE TABLE blade_user(id BIGINT,tenant_id VARCHAR(32),name"
+                        + " VARCHAR(64),is_deleted INT)");
         tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
         identity = new ImIdentity(db, new ImSites(new ObjectMapper(), "", "000000"));
         faq = new KnowledgeService(db, new ObjectMapper(), "", "");
-        chats = new ConversationService(db, identity, faq, true);
+        chats = new ConversationService(db, identity, faq, true, new RoutingService(db));
         worker = worker(faq);
     }
 
@@ -221,6 +224,35 @@ class ImFlowTest {
         Message reply = commit(() -> chats.send(agent, sid, "agentfile", "", upload));
         assertEquals(upload.info(), reply.attachment());
         assertEquals(sent.seq() + 3, reply.seq());
+    }
+
+    @Test
+    void changingLanguageOnSendDoesNotReopenOrChangeOwnerOnRetry() {
+        faq.save(supervisor, new Faq(null, "ja-JP", "質問", "回答", 0, true));
+        Session session = commit(() -> chats.open(user, "zh-CN"));
+        String id = session.id();
+        Message first = commit(() -> chats.send(user, id, "ask", "質問", null, "ja-JP"));
+        ThreadView result = chats.thread(user, id, 0);
+        assertEquals("ja-JP", result.session().language());
+        assertEquals(session.version(), result.session().version());
+        assertEquals("回答", result.messages().get(1).body());
+        assertEquals(
+                first.seq(), commit(() -> chats.send(user, id, "ask", "質問", null, "en-US")).seq());
+        assertEquals("ja-JP", chats.thread(user, id, 0).session().language());
+        Session queued = commit(() -> chats.action(user, id, "handoff", session.version(), null));
+        Session assigned = commit(() -> chats.action(agent, id, "claim", queued.version(), null));
+        commit(() -> chats.send(agent, id, "reply", "Hello", null, "en-US"));
+        assertEquals("ja-JP", chats.thread(user, id, 0).session().language());
+        commit(() -> chats.send(user, id, "reply2", "Hello", null, "en-US"));
+        Session current = chats.thread(user, id, 0).session();
+        assertEquals("en-US", current.language());
+        assertEquals(assigned.agent(), current.agent());
+        assertEquals(assigned.version(), current.version());
+        commit(() -> chats.action(agent, id, "close", assigned.version(), null));
+        assertThrows(
+                Problem.class,
+                () -> commit(() -> chats.send(user, id, "late", "你好", null, "zh-CN")));
+        assertEquals("en-US", chats.thread(user, id, 0).session().language());
     }
 
     @Test
@@ -586,25 +618,42 @@ class ImFlowTest {
     @Test
     void onlyOwnersAndSupervisorsCanSearchDuringHumanSupport() {
         String sid = commit(() -> chats.open(user, "en-US")).id();
-        assertEquals(403, assertThrows(Problem.class,
-                () -> chats.transferTargets(supervisor, sid, "")).code);
+        assertEquals(
+                403,
+                assertThrows(Problem.class, () -> chats.transferTargets(supervisor, sid, "")).code);
         commit(() -> chats.action(user, sid, "handoff", 0, null));
-        assertEquals(403, assertThrows(Problem.class,
-                () -> chats.transferTargets(agent, sid, "")).code);
+        assertEquals(
+                403, assertThrows(Problem.class, () -> chats.transferTargets(agent, sid, "")).code);
         commit(() -> chats.action(agent, sid, "claim", 1, null));
         Actor other = new Actor(user.tenant(), "u:35", true, false);
         for (Actor unauthorized : java.util.List.of(user, other)) {
-            assertEquals(403, assertThrows(Problem.class,
-                    () -> chats.transferTargets(unauthorized, sid, "")).code);
-            assertEquals(403, assertThrows(Problem.class,
-                    () -> commit(() -> chats.action(unauthorized, sid, "transfer", 2, "22"))).code);
+            assertEquals(
+                    403,
+                    assertThrows(Problem.class, () -> chats.transferTargets(unauthorized, sid, ""))
+                            .code);
+            assertEquals(
+                    403,
+                    assertThrows(
+                                    Problem.class,
+                                    () ->
+                                            commit(
+                                                    () ->
+                                                            chats.action(
+                                                                    unauthorized,
+                                                                    sid,
+                                                                    "transfer",
+                                                                    2,
+                                                                    "22")))
+                            .code);
         }
         Actor outsider = new Actor("other", supervisor.id(), true, true);
-        assertEquals(404, assertThrows(Problem.class,
-                () -> chats.transferTargets(outsider, sid, "")).code);
+        assertEquals(
+                404,
+                assertThrows(Problem.class, () -> chats.transferTargets(outsider, sid, "")).code);
         commit(() -> chats.action(agent, sid, "close", 2, null));
-        assertEquals(403, assertThrows(Problem.class,
-                () -> chats.transferTargets(supervisor, sid, "")).code);
+        assertEquals(
+                403,
+                assertThrows(Problem.class, () -> chats.transferTargets(supervisor, sid, "")).code);
     }
 
     @Test
@@ -622,7 +671,18 @@ class ImFlowTest {
 
     @Test
     void guestHttpFlowAndCredentialExpiry() throws Exception {
-        var mvc = MockMvcBuilders.standaloneSetup(new ImController(chats, identity, faq)).build();
+        var routing = new RoutingService(db);
+        var support = new SupportService(db, chats, routing);
+        var mvc =
+                MockMvcBuilders.standaloneSetup(
+                                new ImController(
+                                        chats,
+                                        identity,
+                                        faq,
+                                        support,
+                                        routing,
+                                        new VisitorIdentity(db, java.util.Optional.empty(), "")))
+                        .build();
         var json = new ObjectMapper();
         String token =
                 json.readTree(
@@ -662,7 +722,7 @@ class ImFlowTest {
                     return true;
                 });
         assertThrows(Problem.class, () -> identity.guest(token));
-        assertEquals(sid, chats.list(user, 0, null).get(0).id());
+        assertEquals(sid, chats.list(user, 0, null).get(0).session().id());
         String expired = commit(() -> identity.issue(new MockHttpServletRequest()));
         db.update("UPDATE im_guest SET expires_at=0 WHERE digest=?", ImIdentity.digest(expired));
         assertThrows(Problem.class, () -> identity.guest(expired));

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/theme/app_theme.dart';
 import '../home/assets_page.dart';
 import '../markets/account_metrics.dart';
 import '../markets/market_book.dart';
+import 'portfolio_tab.dart';
 
 class OrderRow extends StatefulWidget {
   const OrderRow(
@@ -15,7 +17,7 @@ class OrderRow extends StatefulWidget {
       required this.chart,
       super.key});
   final Instrument row;
-  final String kind;
+  final PortfolioTab kind;
   final TradingAccount account;
   final bool hidden;
   final VoidCallback? action, chart;
@@ -30,15 +32,21 @@ class _OrderRowState extends State<OrderRow> {
   Widget build(BuildContext context) {
     final row = widget.row;
     final account = widget.account;
-    final pending = widget.kind == '挂单' || widget.kind == '已撤单';
-    final closed = widget.kind == '已平仓';
-    final cancelled = widget.kind == '已撤单';
-    final side =
-        switch (row['buySell']) { 'BUY' => '买入', 'SELL' => '卖出', _ => '—' };
+    final pending = widget.kind == PortfolioTab.pending ||
+        widget.kind == PortfolioTab.cancelled;
+    final closed = widget.kind == PortfolioTab.closed;
+    final cancelled = widget.kind == PortfolioTab.cancelled;
+    final side = switch (row['buySell']) {
+      'BUY' => context.displayStrings.buy,
+      'SELL' => context.displayStrings.sell,
+      _ => '—'
+    };
     final type = switch (row['type']) {
-      'LIMIT_BUY_ORDER' || 'LIMIT_SELL_ORDER' => '限价',
-      'STOP_LOSS_MARKET_BUY_ORDER' || 'STOP_LOSS_MARKET_SELL_ORDER' => '止损市价',
-      'MARKET_ORDER' => '市价',
+      'LIMIT_BUY_ORDER' || 'LIMIT_SELL_ORDER' => context.displayStrings.limit,
+      'STOP_LOSS_MARKET_BUY_ORDER' ||
+      'STOP_LOSS_MARKET_SELL_ORDER' =>
+        context.displayStrings.stopMarket,
+      'MARKET_ORDER' => context.displayStrings.market,
       _ => ''
     };
     final volume = AccountMetrics.displayDecimal(row['orderVolume']) ?? '—';
@@ -55,9 +63,9 @@ class _OrderRowState extends State<OrderRow> {
     }
 
     String stamp(String field) => '${row[field] ?? '—'}';
-    Color sideColor() => side == '买入'
+    Color sideColor() => row['buySell'] == 'BUY'
         ? context.gain
-        : side == '卖出'
+        : row['buySell'] == 'SELL'
             ? context.loss
             : context.muted;
     final amount = ValueListenableBuilder<AccountMetrics?>(
@@ -83,10 +91,10 @@ class _OrderRowState extends State<OrderRow> {
                               : context.gain)));
         });
     final line = pending
-        ? '委托价 ${price('limitPrice')}'
+        ? context.displayStrings.requestedPrice(price('limitPrice'))
         : closed
             ? "${price('startPrice')}  →  ${price('closePrice')}"
-            : "开仓价 ${price('startPrice')}";
+            : context.displayStrings.openingPrice(price('startPrice'));
     return Material(
         color: context.panel,
         child: Column(children: [
@@ -108,7 +116,8 @@ class _OrderRowState extends State<OrderRow> {
                                             .copyWith(fontSize: 17)),
                                     const SizedBox(height: 3),
                                     Text(
-                                        '${pending ? type : ''}$side · $volume 手',
+                                        context.displayStrings.orderVolume(
+                                            pending ? type : '', side, volume),
                                         style: AppTheme.figures.copyWith(
                                             color: sideColor(), fontSize: 13))
                                   ])),
@@ -117,7 +126,11 @@ class _OrderRowState extends State<OrderRow> {
                               child: Align(
                                   alignment: Alignment.centerRight,
                                   child: pending
-                                      ? Text(cancelled ? '已撤单' : '委托中',
+                                      ? Text(
+                                          cancelled
+                                              ? context.displayStrings.cancelled
+                                              : context
+                                                  .displayStrings.orderPending,
                                           style:
                                               TextStyle(color: context.muted))
                                       : amount)),
@@ -147,20 +160,31 @@ class _OrderRowState extends State<OrderRow> {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 child: Column(children: [
                   for (final e in <String, String>{
-                    '订单号': '${row['id'] ?? '—'}',
-                    pending ? '委托时间' : '开仓时间': stamp('createTime'),
+                    context.displayStrings.orderNumber: '${row['id'] ?? '—'}',
+                    pending
+                        ? context.displayStrings.placedAt
+                        : context.displayStrings.openedAt: stamp('createTime'),
                     if (closed || cancelled)
-                      cancelled ? '撤单时间' : '平仓时间': stamp('finishTime'),
-                    '止损': positivePrice(row['stopLoss']) == null
-                        ? '未设置'
-                        : price('stopLoss'),
-                    '止盈': positivePrice(row['takeProfit']) == null
-                        ? '未设置'
-                        : price('takeProfit'),
-                    if (!pending) '保证金': money('orderMargin'),
-                    if (!pending) '手续费': money('handlingFees'),
-                    if (!pending) '库存费': money('interestFees'),
-                    if (closed) '已实现盈亏': money('profit'),
+                      cancelled
+                              ? context.displayStrings.cancelledAt
+                              : context.displayStrings.closedAt:
+                          stamp('finishTime'),
+                    context.displayStrings.stopLoss:
+                        positivePrice(row['stopLoss']) == null
+                            ? context.displayStrings.unset
+                            : price('stopLoss'),
+                    context.displayStrings.takeProfit:
+                        positivePrice(row['takeProfit']) == null
+                            ? context.displayStrings.unset
+                            : price('takeProfit'),
+                    if (!pending)
+                      context.displayStrings.margin: money('orderMargin'),
+                    if (!pending)
+                      context.displayStrings.fees: money('handlingFees'),
+                    if (!pending)
+                      context.displayStrings.swap: money('interestFees'),
+                    if (closed)
+                      context.displayStrings.realizedPnl: money('profit'),
                   }.entries)
                     Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -176,20 +200,21 @@ class _OrderRowState extends State<OrderRow> {
                                       AppTheme.figures.copyWith(fontSize: 13)))
                         ])),
                   if (widget.chart != null || !closed && !cancelled)
-                    Row(children: [
+                    Wrap(alignment: WrapAlignment.spaceBetween, children: [
                       if (widget.chart != null)
                         TextButton.icon(
                             onPressed: widget.chart,
                             icon: const Icon(Icons.candlestick_chart_outlined,
                                 size: 19),
-                            label: const Text('查看图表')),
-                      const Spacer(),
+                            label: Text(context.displayStrings.viewChart)),
                       if (!closed && !cancelled)
                         TextButton(
                             onPressed: widget.action,
                             style: TextButton.styleFrom(
                                 foregroundColor: context.loss),
-                            child: Text(pending ? '撤单' : '平仓'))
+                            child: Text(pending
+                                ? context.displayStrings.cancelTrade
+                                : context.displayStrings.closePosition))
                     ])
                 ]))
         ]));

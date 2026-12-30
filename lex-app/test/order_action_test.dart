@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lex_app/core/network/lex_api_client.dart';
 import 'package:lex_app/features/portfolio/order_action_page.dart';
+import 'package:lex_app/features/portfolio/portfolio_tab.dart';
 
 void main() {
   const orderId = '9007199254740993';
@@ -13,7 +14,9 @@ void main() {
   late List<http.Request> requests;
 
   Future<void> show(WidgetTester tester,
-      {String kind = '挂单', String owner = accountId, String? response}) async {
+      {PortfolioTab kind = PortfolioTab.pending,
+      String owner = accountId,
+      String? response}) async {
     requests = [];
     final api = LexApiClient(client: MockClient((request) async {
       requests.add(request);
@@ -32,7 +35,7 @@ void main() {
     })));
   }
 
-  for (final kind in ['挂单', '持仓']) {
+  for (final kind in [PortfolioTab.pending, PortfolioTab.positions]) {
     testWidgets('$kind protects a pending write from back and repeated taps',
         (tester) async {
       final response = Completer<http.Response>();
@@ -64,7 +67,7 @@ void main() {
       await tester.pump();
       expect(submits, 1);
       expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
-      if (kind == '持仓') {
+      if (kind == PortfolioTab.positions) {
         expect(
             tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
       }
@@ -120,7 +123,7 @@ void main() {
   testWidgets('close validates decimal lots and requires a finished response',
       (tester) async {
     await show(tester,
-        kind: '持仓',
+        kind: PortfolioTab.positions,
         response: '{"success":true,"data":{"id":"3","status":"ENTRUST"}}');
     for (final invalid in ['NaN', '0', '0.0100000001', '-0.01']) {
       await tester.enterText(find.byType(TextField), invalid);

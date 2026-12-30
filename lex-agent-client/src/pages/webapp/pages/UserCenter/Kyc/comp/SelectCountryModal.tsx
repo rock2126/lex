@@ -1,209 +1,113 @@
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+
 import Iconfont from '@/components/Base/Iconfont'
 import { useTheme } from '@/context/themeProvider'
-import { TextField } from '@/pages/webapp/components/Base/Form/TextField'
-import ListItem from '@/pages/webapp/components/Base/List/ListItem'
+import Search from '@/pages/webapp/components/Base/Search'
 import SheetModal, { SheetRef } from '@/pages/webapp/components/Base/SheetModal'
-import { Text } from '@/pages/webapp/components/Base/Text'
-import { View } from '@/pages/webapp/components/Base/View'
 import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import { getAreaCode } from '@/services/api/common'
-import { observer } from 'mobx-react'
-import type { ForwardedRef } from 'react'
-import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { localizedCountry } from '@/utils/agentLocale'
 
 type IProps = {
-  isSimulate?: boolean
-  header?: React.ReactNode
   onPress?: (item?: Common.AreaCodeItem) => void
-  isRemainAtCurrentPage?: boolean
   title?: string
 }
 
 export type ModalRef = {
-  show: (onPress?: (item?: Common.AreaCodeItem) => void) => void
+  show: () => void
   close: () => void
 }
 
-const renderList = (listData: Common.AreaCodeItem[], onPress: (item: Common.AreaCodeItem) => void) => {
-  const { cn, theme } = useTheme()
-  const { locale } = useI18n()
-  const [current, setCurrent] = useState({} as any)
-
+export function CountryCodeButton({ areaCode, onClick }: { areaCode?: string; onClick: () => void }) {
+  const { t } = useI18n()
   return (
-    <View style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-      {listData.map((item: Common.AreaCodeItem, index: number) => {
-        // const title = locale === 'zh-TW' ? item.nameCn : item.nameEn
-        // const isActive = current.id === item.id
-        const title = locale === 'zh-TW' ? `${item.nameCn} ${item.areaCode} ` : `${item.nameEn} ${item.areaCode}`
-
-        const isActive = current.id === item.id
-        // @ts-ignore
-        item.renderExtraElement = () => {
-          if (isActive) {
-            return <Iconfont name="danchuang-xuanzhong" size={26} />
-          }
-          return <></>
-        }
-
-        return (
-          <ListItem
-            styles={{
-              container: {
-                borderWidth: 1,
-                borderColor: isActive ? theme.colors.textColor.primary : theme.colors.borderColor.weak,
-                borderRadius: 10
-              },
-              iconStyle: {
-                display: 'none'
-              }
-            }}
-            title={title}
-            // renderExtraElement={() => {
-            //   return <Text>{item.areaCode}</Text>
-            // }}
-            key={index}
-            {...item}
-            first={!index}
-            onPress={() => {
-              onPress(item)
-              setCurrent(item)
-            }}
-          />
-        )
-      })}
-    </View>
+    <button
+      type="button"
+      className="agency-auth-country flex items-center gap-1 pl-[15px]"
+      aria-label={t('common.qingxuanzequhao') + (areaCode ? ' +' + areaCode : '')}
+      aria-haspopup="dialog"
+      onClick={onClick}
+    >
+      {areaCode ? '+' + areaCode : t('components.select.PlacehodlerSim')}
+      <Iconfont name="qiehuanzhanghu-xiala" size={24} />
+    </button>
   )
 }
 
-const Children = observer(
-  ({
-    handlePress,
-    searchValue,
-    list
-  }: {
-    handlePress: (item: Common.AreaCodeItem) => void
-    searchValue: string
-    list: Common.AreaCodeItem[]
-  }) => {
-    const { cn, theme } = useTheme()
-    const { t, locale } = useI18n()
-
-    const filteredList = useMemo<Common.AreaCodeItem[]>(() => {
-      if (!searchValue) return list || []
-
-      return (
-        list?.filter((item) => {
-          const title = locale === 'zh-TW' ? item.nameCn : item.nameEn
-          return title.toLowerCase().includes(searchValue.toLowerCase()) || item.areaCode.toLowerCase().includes(searchValue.toLowerCase())
-        }) ?? []
-      )
-    }, [searchValue, list])
-
-    return (
-      <View className={cn('flex-1')}>
-        <View className={cn('flex-1 mx-3 pb-10')}>{renderList(filteredList, handlePress)}</View>
-      </View>
-    )
-  }
-)
-
-/** 选择账户弹窗 */
-function SelectCountryModal({ isSimulate, onPress, isRemainAtCurrentPage, title }: IProps, ref: ForwardedRef<ModalRef>) {
-  const { cn, theme } = useTheme()
+const SelectCountryModal = forwardRef<ModalRef, IProps>(({ onPress, title }, ref) => {
+  const { theme } = useTheme()
   const { t, locale } = useI18n()
+  const [countries, setCountries] = useState<Common.AreaCodeItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [selectedId, setSelectedId] = useState<string>()
+  const sheetRef = useRef<SheetRef>(null)
 
-  const [countryList, setCountryList] = useState<Common.AreaCodeItem[]>([])
-  const getCountryList = async () => {
-    try {
-      const res = await getAreaCode()
-      const list = res.data?.filter((item) => item.areaCode !== '0')
-      setCountryList(list || [])
-    } catch (error) {
-      console.error(error)
-    }
-  }
-
-  useLayoutEffect(() => {
-    getCountryList()
+  useEffect(() => {
+    getAreaCode()
+      .then(({ data }) => setCountries(data?.filter((item) => item.areaCode !== '0') || []))
+      .finally(() => setLoading(false))
   }, [])
-
-  const bottomSheetModalRef = useRef<SheetRef>(null)
 
   useImperativeHandle(ref, () => ({
     show: () => {
-      setSearchValue('')
-      bottomSheetModalRef.current?.sheet?.present()
+      setSearch('')
+      sheetRef.current?.sheet.present()
     },
-    close: () => {
-      bottomSheetModalRef.current?.sheet?.dismiss()
-    }
+    close: () => sheetRef.current?.sheet.dismiss()
   }))
 
-  useEffect(() => {
-    setTimeout(() => {
-      setLoading(false)
-    }, 800)
-  }, [open])
-
-  const handlePress = (item: Common.AreaCodeItem) => {
-    onPress?.(item)
-    bottomSheetModalRef.current?.sheet?.dismiss()
-  }
-
-  const [searchValue, setSearchValue] = useState('')
+  const options = useMemo(() => countries.map((item) => ({ item, name: localizedCountry(item, locale) })), [countries, locale])
+  const query = search.trim().toLowerCase()
+  const matches = options.filter(({ item, name }) =>
+    [name, item.abbr, item.nameCn, item.nameTw, item.nameEn, '+' + item.areaCode].some((value) => value?.toLowerCase().includes(query))
+  )
+  const heading = title || t('pages.login.Residence Country')
 
   return (
     <SheetModal
-      ref={bottomSheetModalRef}
-      // useKeyboardShift={false}
-      height={'90%'}
+      ref={sheetRef}
+      height="90%"
       hiddenFooter
       dragOnContent={false}
-      onOpenChange={(open) => {
-        setOpen(open)
-        setLoading(true)
-      }}
+      aria-label={heading}
       header={
-        <>
-          {!loading && (
-            <View className={cn('mx-3 mb-3')}>
-              <View className={cn('items-center flex-row w-full justify-between')}>
-                <Text className={cn('text-[22px] leading-7')} weight="medium">
-                  {title || t('pages.login.Residence Country')}
-                </Text>
-              </View>
-              <View style={{ marginTop: 10 }}>
-                <TextField
-                  RightAccessory={({ style }) => (
-                    <View style={style}>
-                      <Iconfont name="hangqing-sousuo" size={20} />
-                    </View>
-                  )}
-                  autoComplete="off"
-                  autoFocus={false}
-                  height={44}
-                  placeholder={t('common.operate.Search')}
-                  onChange={(text) => {
-                    setSearchValue(text)
-                    // title or value
-                    // const filteredList = list.filter((item) => {
-                    //   const title = locale === 'zh-TW' ? item.nameCn : item.nameEn
-                    //   return title.toLowerCase().includes(text.toLowerCase()) || item.areaCode.toLowerCase().includes(text.toLowerCase())
-                    // })
-                    // setFilteredList(filteredList)
-                  }}
-                  containerStyle={{ marginBottom: 14 }}
-                />
-              </View>
-            </View>
-          )}
-        </>
+        <div className="mx-3 mb-3">
+          <div className="mb-2 text-[22px] leading-7 font-medium">{heading}</div>
+          <Search autoComplete="off" height={44} placeholder={t('common.operate.Search')} value={search} onChange={setSearch} />
+        </div>
       }
-      children={<Children handlePress={handlePress} searchValue={searchValue} list={countryList} />}
-    />
+    >
+      <div className="flex flex-col gap-2 mx-3 pb-10">
+        {loading ? t('common.Loading') : !matches.length && t('common.noData')}
+        {matches.map(({ item, name }) => {
+          const active = selectedId === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              className="flex items-center gap-2 rounded-lg border px-3 py-3 min-h-[60px] text-left text-base"
+              style={{
+                backgroundColor: theme.colors.backgroundColor.heavy,
+                borderColor: active ? theme.colors.textColor.primary : theme.colors.borderColor.weak,
+                color: theme.colors.textColor.primary
+              }}
+              onClick={() => {
+                setSelectedId(item.id)
+                onPress?.(item)
+                sheetRef.current?.sheet.dismiss()
+              }}
+            >
+              <span className="min-w-0 flex-1 break-words">{name}</span>
+              <span>+{item.areaCode}</span>
+              {active && <Iconfont name="danchuang-xuanzhong" size={26} />}
+            </button>
+          )
+        })}
+      </div>
+    </SheetModal>
   )
-}
+})
 
-export default forwardRef(SelectCountryModal)
+export default SelectCountryModal

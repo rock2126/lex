@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 
 class AccountOperationsPage extends StatefulWidget {
@@ -28,21 +29,23 @@ class _AccountOperationsPageState extends State<AccountOperationsPage> {
   Future<void> _submit() async {
     final amount = double.tryParse(_amount.text);
     if (amount == null || amount <= 0) {
-      setState(() => _message = '请输入有效金额');
+      setState(() => _message = context.displayStrings.enterAmount);
       return;
     }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_mode == 'deposit' ? '确认入金' : '确认出金'),
-        content: Text('金额 ${_amount.text}，提交后请通过记录确认最终状态。'),
+        title: Text(_mode == 'deposit'
+            ? context.displayStrings.confirmDeposit
+            : context.displayStrings.confirmWithdrawal),
+        content: Text(context.displayStrings.amountConfirm(_amount.text)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消')),
+              child: Text(context.displayStrings.cancel)),
           FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('确认')),
+              child: Text(context.displayStrings.confirm)),
         ],
       ),
     );
@@ -59,7 +62,9 @@ class _AccountOperationsPageState extends State<AccountOperationsPage> {
         'tradeAccountId': widget.accountId,
         'baseOrderAmount': _amount.text
       });
-      if (mounted) setState(() => _message = '申请已提交，请在记录中确认状态');
+      if (mounted) {
+        setState(() => _message = context.displayStrings.requestSubmitted);
+      }
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
     } finally {
@@ -71,9 +76,13 @@ class _AccountOperationsPageState extends State<AccountOperationsPage> {
   Widget build(BuildContext context) =>
       ListView(padding: const EdgeInsets.all(16), children: [
         SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'deposit', label: Text('入金')),
-              ButtonSegment(value: 'withdraw', label: Text('出金'))
+            segments: [
+              ButtonSegment(
+                  value: 'deposit',
+                  label: Text(context.displayStrings.deposit)),
+              ButtonSegment(
+                  value: 'withdraw',
+                  label: Text(context.displayStrings.withdraw))
             ],
             selected: {
               _mode
@@ -85,7 +94,8 @@ class _AccountOperationsPageState extends State<AccountOperationsPage> {
         const SizedBox(height: 16),
         TextField(
             controller: _amount,
-            decoration: const InputDecoration(labelText: '金额'),
+            decoration:
+                InputDecoration(labelText: context.displayStrings.amount),
             keyboardType: const TextInputType.numberWithOptions(decimal: true)),
         if (_message != null)
           Padding(
@@ -95,6 +105,8 @@ class _AccountOperationsPageState extends State<AccountOperationsPage> {
             onPressed: _busy ? null : _submit,
             child: _busy
                 ? const CircularProgressIndicator()
-                : Text(_mode == 'deposit' ? '提交入金申请' : '提交出金申请')),
+                : Text(_mode == 'deposit'
+                    ? context.displayStrings.submitDeposit
+                    : context.displayStrings.submitWithdrawal)),
       ]);
 }

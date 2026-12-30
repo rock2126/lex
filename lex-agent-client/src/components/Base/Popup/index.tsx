@@ -1,5 +1,5 @@
 import { CloseOutlined } from '@ant-design/icons'
-import { FormattedMessage } from '@umijs/max'
+import { FormattedMessage, useIntl } from '@umijs/max'
 import { Button, Divider } from 'antd'
 import { Popup } from 'antd-mobile'
 import { PopupBaseProps } from 'antd-mobile/es/components/popup/popup-base-props'
@@ -52,6 +52,7 @@ export default forwardRef(
     }: IProps,
     ref: any
   ) => {
+    const intl = useIntl()
     const [isOpen, setIsOpen] = useState<undefined | boolean>(false)
     const [loading, setLoading] = useState(false)
 
@@ -104,7 +105,11 @@ export default forwardRef(
         <>
           <div className="flex justify-between items-center" style={headerStyle}>
             <h1 className="flex items-center justify-center p-3 text-base font-bold">{title || <FormattedMessage id="common.tips" />}</h1>
-            <CloseOutlined style={{ color: 'var(--color-text-primary)', fontSize: 18, paddingRight: 12 }} onClick={close} />
+            <CloseOutlined
+              aria-label={intl.formatMessage({ id: 'common.close' })}
+              style={{ color: 'var(--color-text-primary)', fontSize: 18, paddingRight: 12 }}
+              onClick={close}
+            />
           </div>
           <Divider style={{ marginBottom: 10, marginTop: 0 }} />
         </>

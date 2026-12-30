@@ -1,19 +1,30 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 import 'funding_repository.dart';
+
+enum FundingPane { methods, history, addresses }
+
+enum FundingMode {
+  deposit,
+  withdraw;
+
+  String title(DisplayStrings strings) =>
+      this == deposit ? strings.deposit : strings.withdraw;
+}
 
 class FundingPage extends StatefulWidget {
   const FundingPage(
       {required this.api,
       required this.accountId,
       this.withdraw = false,
-      this.initialPane = "渠道",
+      this.initialPane = FundingPane.methods,
       super.key});
 
   final LexApiClient api;
   final bool withdraw;
-  final String initialPane;
+  final FundingPane initialPane;
   final String accountId;
 
   @override
@@ -22,32 +33,38 @@ class FundingPage extends StatefulWidget {
 
 class _FundingPageState extends State<FundingPage> {
   late final _repository = FundingRepository(widget.api);
-  late String _mode = widget.withdraw ? '出金' : '入金';
-  late String _pane = widget.initialPane;
+  late FundingMode _mode =
+      widget.withdraw ? FundingMode.withdraw : FundingMode.deposit;
+  late FundingPane _pane = widget.initialPane;
   late Future<List<Map<String, dynamic>>> _future = _load();
 
   Future<List<Map<String, dynamic>>> _load() {
-    if (_pane == '渠道') {
+    if (_pane == FundingPane.methods) {
       return _repository.methods(
-          fundsType: _mode == '入金' ? 1 : 2, accountId: widget.accountId);
+          fundsType: _mode == FundingMode.deposit ? 1 : 2,
+          accountId: widget.accountId);
     }
-    if (_pane == '记录') {
+    if (_pane == FundingPane.history) {
       return _repository.orders(
-          deposit: _mode == '入金', accountId: widget.accountId);
+          deposit: _mode == FundingMode.deposit, accountId: widget.accountId);
     }
-    return _repository.addresses(bank: _mode == '出金');
+    return _repository.addresses(bank: _mode == FundingMode.withdraw);
   }
 
   void _reload() => setState(() => _future = _load());
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(_mode)),
+        appBar: AppBar(title: Text(_mode.title(context.displayStrings))),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: '入金', label: Text('入金')),
-                ButtonSegment(value: '出金', label: Text('出金'))
+          SegmentedButton<FundingMode>(
+              segments: [
+                ButtonSegment(
+                    value: FundingMode.deposit,
+                    label: Text(context.displayStrings.deposit)),
+                ButtonSegment(
+                    value: FundingMode.withdraw,
+                    label: Text(context.displayStrings.withdraw))
               ],
               selected: {
                 _mode
@@ -57,11 +74,17 @@ class _FundingPageState extends State<FundingPage> {
                 _reload();
               }),
           const SizedBox(height: 12),
-          SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: '渠道', label: Text('支付渠道')),
-                ButtonSegment(value: '记录', label: Text('订单记录')),
-                ButtonSegment(value: '地址', label: Text('收款地址'))
+          SegmentedButton<FundingPane>(
+              segments: [
+                ButtonSegment(
+                    value: FundingPane.methods,
+                    label: Text(context.displayStrings.methods)),
+                ButtonSegment(
+                    value: FundingPane.history,
+                    label: Text(context.displayStrings.orderHistory)),
+                ButtonSegment(
+                    value: FundingPane.addresses,
+                    label: Text(context.displayStrings.addresses))
               ],
               selected: {
                 _pane
@@ -81,13 +104,15 @@ class _FundingPageState extends State<FundingPage> {
                 return Card(
                     child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Text('加载失败：${snapshot.error}')));
+                        child: Text(context.displayStrings
+                            .loadFailed(snapshot.error))));
               }
               final rows = snapshot.data ?? const [];
               if (rows.isEmpty) {
-                return const Card(
+                return Card(
                     child: Padding(
-                        padding: EdgeInsets.all(24), child: Text('暂无数据')));
+                        padding: const EdgeInsets.all(24),
+                        child: Text(context.displayStrings.noData)));
               }
               return Column(
                   children: rows
@@ -115,9 +140,9 @@ class _FundingRow extends StatefulWidget {
       required this.onChanged});
 
   final Map<String, dynamic> row;
-  final String mode;
+  final FundingMode mode;
   final String accountId;
-  final String pane;
+  final FundingPane pane;
   final FundingRepository repository;
   final VoidCallback onChanged;
 
@@ -137,7 +162,7 @@ class _FundingRowState extends State<_FundingRow> {
       child: ListTile(
         enabled: !_submitting,
         title: Text(
-            '${row['name'] ?? row['channelName'] ?? row['paymentType'] ?? widget.mode}'),
+            '${row['name'] ?? row['channelName'] ?? row['paymentType'] ?? widget.mode.title(context.displayStrings)}'),
         subtitle: Text(
             '${row['status'] ?? row['remark'] ?? row['address'] ?? ''}\n${row['createTime'] ?? row['updatedAt'] ?? ''}'),
         trailing: _submitting
@@ -149,34 +174,36 @@ class _FundingRowState extends State<_FundingRow> {
                 '${row['money'] ?? row['amount'] ?? row['baseOrderAmount'] ?? ''}'),
         onTap: _submitting
             ? null
-            : widget.pane == '记录' && id.isNotEmpty
-                ? () => _showActions(context, id)
-                : widget.pane == '渠道'
-                    ? () => _createOrder(context)
+            : widget.pane == FundingPane.history && id.isNotEmpty
+                ? () => _showActions(id)
+                : widget.pane == FundingPane.methods
+                    ? _createOrder
                     : null,
       ),
     );
   }
 
-  Future<void> _createOrder(BuildContext context) async {
+  Future<void> _createOrder() async {
     if (_submitting) return;
     final amount = TextEditingController();
     final value = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-                title: Text('创建${widget.mode}订单'),
+                title: Text(context.displayStrings.createFundingOrder(
+                    widget.mode.title(context.displayStrings))),
                 content: TextField(
                     controller: amount,
-                    decoration: const InputDecoration(labelText: '金额'),
+                    decoration: InputDecoration(
+                        labelText: context.displayStrings.amount),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true)),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('取消')),
+                      child: Text(context.displayStrings.cancel)),
                   FilledButton(
                       onPressed: () => Navigator.pop(context, amount.text),
-                      child: const Text('继续'))
+                      child: Text(context.displayStrings.continueAction))
                 ]));
     amount.dispose();
     if (value == null ||
@@ -187,7 +214,7 @@ class _FundingRowState extends State<_FundingRow> {
     if (!mounted) return;
     setState(() => _submitting = true);
     try {
-      if (widget.mode == '入金') {
+      if (widget.mode == FundingMode.deposit) {
         await widget.repository.createDeposit({
           'channelId': widget.row['id'],
           'tradeAccountId': widget.accountId,
@@ -203,28 +230,29 @@ class _FundingRowState extends State<_FundingRow> {
       widget.onChanged();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(this.context)
-            .showSnackBar(SnackBar(content: Text('${widget.mode}提交失败：$error')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.displayStrings.fundingFailed(
+                widget.mode.title(context.displayStrings), error))));
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 
-  Future<void> _showActions(BuildContext context, String id) async {
-    if (_submitting || widget.mode != '入金') return;
+  Future<void> _showActions(String id) async {
+    if (_submitting || widget.mode != FundingMode.deposit) return;
     final cancel = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-                title: const Text('入金订单'),
-                content: Text('订单 $id'),
+                title: Text(context.displayStrings.depositOrder),
+                content: Text(context.displayStrings.orderId(id)),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('关闭')),
+                      child: Text(context.displayStrings.dismiss)),
                   FilledButton(
                       onPressed: () => Navigator.pop(context, true),
-                      child: const Text('取消订单'))
+                      child: Text(context.displayStrings.cancelOrder))
                 ]));
     if (cancel != true || !mounted) return;
     setState(() => _submitting = true);
@@ -233,8 +261,8 @@ class _FundingRowState extends State<_FundingRow> {
       widget.onChanged();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(this.context)
-            .showSnackBar(SnackBar(content: Text('取消订单失败：$error')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.displayStrings.cancelFailed(error))));
       }
     } finally {
       if (mounted) setState(() => _submitting = false);

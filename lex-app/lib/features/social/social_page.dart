@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import 'social_repository.dart';
+
+enum _Section { discover, manage, history }
 
 class SocialPage extends StatefulWidget {
   const SocialPage(
@@ -14,24 +17,30 @@ class SocialPage extends StatefulWidget {
 }
 
 class _SocialPageState extends State<SocialPage> {
-  var _mode = '发现';
+  var _mode = _Section.discover;
   late Future<List<Map<String, dynamic>>> _future = _load();
 
-  Future<List<Map<String, dynamic>>> _load() => _mode == '发现'
+  Future<List<Map<String, dynamic>>> _load() => _mode == _Section.discover
       ? widget.repository.discovery()
-      : _mode == '管理'
+      : _mode == _Section.manage
           ? widget.repository.management()
           : widget.repository.history();
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('跟单交易')),
+        appBar: AppBar(title: Text(context.displayStrings.copyTrading)),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: '发现', label: Text('发现带单人')),
-                ButtonSegment(value: '管理', label: Text('进行中')),
-                ButtonSegment(value: '历史', label: Text('历史'))
+          SegmentedButton<_Section>(
+              segments: [
+                ButtonSegment(
+                    value: _Section.discover,
+                    label: Text(context.displayStrings.findTraders)),
+                ButtonSegment(
+                    value: _Section.manage,
+                    label: Text(context.displayStrings.active)),
+                ButtonSegment(
+                    value: _Section.history,
+                    label: Text(context.displayStrings.history))
               ],
               selected: {
                 _mode
@@ -47,26 +56,31 @@ class _SocialPageState extends State<SocialPage> {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (snapshot.hasError) return Text('加载失败：${snapshot.error}');
+              if (snapshot.hasError) {
+                return Text(context.displayStrings.loadFailed(snapshot.error));
+              }
               final rows = snapshot.data ?? const [];
               if (rows.isEmpty) {
-                return const Card(
+                return Card(
                     child: Padding(
-                        padding: EdgeInsets.all(24), child: Text('暂无跟单数据')));
+                        padding: const EdgeInsets.all(24),
+                        child: Text(context.displayStrings.noCopyTrades)));
               }
               return Column(
                   children: rows
                       .map((row) => Card(
                           child: ListTile(
                               title: Text(
-                                  '${row['name'] ?? row['leadName'] ?? row['nickname'] ?? '带单人'}'),
-                              subtitle: Text(
-                                  '收益 ${row['profit'] ?? row['profitRate'] ?? '—'} · 回撤 ${row['maxDrawdown'] ?? '—'}'),
-                              trailing: _mode == '发现'
+                                  '${row['name'] ?? row['leadName'] ?? row['nickname'] ?? context.displayStrings.leadTrader}'),
+                              subtitle: Text(context.displayStrings
+                                  .returnAndDrawdown(
+                                      row['profit'] ?? row['profitRate'] ?? '—',
+                                      row['maxDrawdown'] ?? '—')),
+                              trailing: _mode == _Section.discover
                                   ? FilledButton(
                                       onPressed: () =>
                                           _showFollow(context, row),
-                                      child: const Text('跟单'))
+                                      child: Text(context.displayStrings.copy))
                                   : const Icon(Icons.chevron_right),
                               onTap: () => _detail(context, row))))
                       .toList());
@@ -86,13 +100,19 @@ class _SocialPageState extends State<SocialPage> {
         builder: (_) => Padding(
             padding: const EdgeInsets.all(24),
             child: ListView(shrinkWrap: true, children: [
-              Text('${detail['name'] ?? detail['leadName'] ?? '带单人'}',
+              Text(
+                  '${detail['name'] ?? detail['leadName'] ?? context.displayStrings.leadTrader}',
                   style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 12),
-              Text('收益：${detail['profit'] ?? detail['profitRate'] ?? '—'}'),
-              Text('最大回撤：${detail['maxDrawdown'] ?? '—'}'),
-              Text('说明：${detail['description'] ?? detail['remark'] ?? '暂无'}'),
-              if (_mode == '管理' && (row['id'] ?? row['followerId']) != null)
+              Text(context.displayStrings.returnValue(
+                  detail['profit'] ?? detail['profitRate'] ?? '—')),
+              Text(context.displayStrings
+                  .maxDrawdown(detail['maxDrawdown'] ?? '—')),
+              Text(context.displayStrings.description(detail['description'] ??
+                  detail['remark'] ??
+                  context.displayStrings.unavailable)),
+              if (_mode == _Section.manage &&
+                  (row['id'] ?? row['followerId']) != null)
                 FilledButton(
                     onPressed: () async {
                       await widget.repository
@@ -102,7 +122,7 @@ class _SocialPageState extends State<SocialPage> {
                         setState(() => _future = _load());
                       }
                     },
-                    child: const Text('结束跟单'))
+                    child: Text(context.displayStrings.stopCopying))
             ])));
   }
 
@@ -113,20 +133,22 @@ class _SocialPageState extends State<SocialPage> {
     final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-                title: const Text('确认跟单'),
-                content: const Text('跟单包含市场风险，请确认账户、跟单比例和风险承受能力。'),
+                title: Text(context.displayStrings.confirmCopy),
+                content: Text(context.displayStrings.copyRisk),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('取消')),
+                      child: Text(context.displayStrings.cancel)),
                   FilledButton(
                       onPressed: () => Navigator.pop(context, true),
-                      child: const Text('确认'))
+                      child: Text(context.displayStrings.confirm))
                 ]));
     if (confirmed == true) {
       await widget.repository
           .follow({'leadId': leadId, 'tradeAccountId': widget.accountId});
-      if (mounted) setState(() => _message(context, '跟单申请已提交'));
+      if (mounted) {
+        setState(() => _message(context, context.displayStrings.copySubmitted));
+      }
     }
   }
 

@@ -6,7 +6,7 @@ import { useI18n } from '@/pages/webapp/hooks/useI18n'
 import { getAgentRebateConfigUpdate } from '@/services/api/agent'
 import { message } from '@/utils/message'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { FormattedMessage, getIntl, useParams } from '@umijs/max'
+import { FormattedMessage, useParams } from '@umijs/max'
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -36,8 +36,8 @@ const PopupRemark = forwardRef(
     const schema = z.object({
       rebateValue: z
         .string()
-        .refine((val) => !isNaN(Number(val)), { message: getIntl().formatMessage({ id: 'a.qingshuruzhengqueshuzhi' }) })
-        .refine((val) => Number(val) > 0.01, { message: getIntl().formatMessage({ id: 'a.budexiaoyu' }, { value: 0.01 }) })
+        .refine((val) => !isNaN(Number(val)), { message: t('a.qingshuruzhengqueshuzhi') })
+        .refine((val) => Number(val) > 0.01, { message: t('a.budexiaoyu', { value: 0.01 }) })
         .optional()
     })
 
@@ -64,7 +64,7 @@ const PopupRemark = forwardRef(
 
     const onConfirm = async (data: FormData) => {
       if (!uid) {
-        message.info(getIntl().formatMessage({ id: 'a.idweikong' }))
+        message.info(t('a.idweikong'))
         return
       }
 
@@ -78,7 +78,7 @@ const PopupRemark = forwardRef(
       })
 
       if (res.success) {
-        message.info(getIntl().formatMessage({ id: 'mt.caozuochenggong' }))
+        message.info(t('mt.caozuochenggong'))
         onSuccess?.()
       }
     }

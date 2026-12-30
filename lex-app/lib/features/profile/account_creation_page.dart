@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/network/lex_api_client.dart';
 
 class AccountCreationPage extends StatefulWidget {
@@ -37,7 +38,7 @@ class _AccountCreationPageState extends State<AccountCreationPage> {
 
   Future<void> _create() async {
     if (_group == null) {
-      setState(() => _message = '请选择账户组');
+      setState(() => _message = context.displayStrings.selectGroup);
       return;
     }
     final selected =
@@ -48,7 +49,7 @@ class _AccountCreationPageState extends State<AccountCreationPage> {
     final accountName =
         _name.text.trim().isNotEmpty ? _name.text.trim() : defaultName;
     if (accountName.isEmpty) {
-      setState(() => _message = '请输入账户名称');
+      setState(() => _message = context.displayStrings.enterAccountName);
       return;
     }
     setState(() {
@@ -61,7 +62,9 @@ class _AccountCreationPageState extends State<AccountCreationPage> {
         'name': accountName,
         'isSimulate': _simulate
       });
-      if (mounted) setState(() => _message = '账户申请已提交');
+      if (mounted) {
+        setState(() => _message = context.displayStrings.accountRequested);
+      }
     } catch (error) {
       if (mounted) setState(() => _message = '$error');
     } finally {
@@ -77,12 +80,16 @@ class _AccountCreationPageState extends State<AccountCreationPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('开立交易账户')),
+        appBar: AppBar(title: Text(context.displayStrings.openTradingAccount)),
         body: ListView(padding: const EdgeInsets.all(24), children: [
           SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('真实账户')),
-                ButtonSegment(value: true, label: Text('模拟账户'))
+              segments: [
+                ButtonSegment(
+                    value: false,
+                    label: Text(context.displayStrings.liveAccount)),
+                ButtonSegment(
+                    value: true,
+                    label: Text(context.displayStrings.demoAccount))
               ],
               selected: {
                 _simulate
@@ -99,12 +106,17 @@ class _AccountCreationPageState extends State<AccountCreationPage> {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                if (snapshot.hasError) return Text('加载账户组失败：${snapshot.error}');
+                if (snapshot.hasError) {
+                  return Text(
+                      context.displayStrings.groupFailed(snapshot.error));
+                }
                 return DropdownButtonFormField<String>(
+                    isExpanded: true,
                     // Flutter 3.24 CI predates the initialValue parameter.
                     // ignore: deprecated_member_use
                     value: _group,
-                    decoration: const InputDecoration(labelText: '账户组'),
+                    decoration: InputDecoration(
+                        labelText: context.displayStrings.accountGroup),
                     items: (snapshot.data ?? const [])
                         .map((row) => DropdownMenuItem(
                             value: '${row['id']}',
@@ -116,8 +128,9 @@ class _AccountCreationPageState extends State<AccountCreationPage> {
           const SizedBox(height: 12),
           TextField(
               controller: _name,
-              decoration: const InputDecoration(
-                  labelText: '账户名称', hintText: '留空将默认使用所选账户组名称')),
+              decoration: InputDecoration(
+                  labelText: context.displayStrings.accountName,
+                  hintText: context.displayStrings.accountNameHint)),
           if (_message != null)
             Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -127,7 +140,7 @@ class _AccountCreationPageState extends State<AccountCreationPage> {
               onPressed: _busy ? null : _create,
               child: _busy
                   ? const CircularProgressIndicator()
-                  : const Text('提交开户')),
+                  : Text(context.displayStrings.submitAccount)),
         ]),
       );
 }

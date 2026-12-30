@@ -1,5 +1,7 @@
 export default {
   // "======= 公共开始 ==========": "",
+  'common.shoujihao': 'Số điện thoại',
+  'common.bangding': 'Liên kết',
   'common.save': 'Lưu',
   'common.logout': 'Đăng xuất',
   'common.cancel': 'Hủy',
@@ -109,7 +111,7 @@ export default {
   'common.CanRelease': 'Thả',
   'common.Refreshing': 'Đang làm mới...',
   'common.Complete': 'Hoàn thành',
-  'common.unset': 'Không được đặt',
+  'common.unset': 'Chưa đặt',
   'common.zhanbu': 'Không ngay lập tức',
   'common.huanjinpeizhiyichang': 'Cấu hình môi trường bị lỗi, vui lòng liên hệ quản trị viên',
   'ui.cookies': 'Tùy chọn cookie',

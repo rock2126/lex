@@ -284,7 +284,7 @@ function Content() {
                   rules={[
                     {
                       required: true,
-                      message: intl.formatMessage({ id: 'mt.youxianggeshibuzhengque' }),
+                      message: <FormattedMessage id="mt.youxianggeshibuzhengque" />,
                       pattern: regEmail
                     }
                   ]}
@@ -311,9 +311,11 @@ function Content() {
                   rules={[
                     {
                       required: true,
-                      message: isLoginTab
-                        ? intl.formatMessage({ id: 'mt.qingshurumima' })
-                        : intl.formatMessage({ id: 'mt.pleaseInputPwdPlaceholder' }),
+                      message: isLoginTab ? (
+                        <FormattedMessage id="mt.qingshurumima" />
+                      ) : (
+                        <FormattedMessage id="mt.pleaseInputPwdPlaceholder" />
+                      ),
                       pattern: isLoginTab ? undefined : regPassword
                     }
                   ]}
@@ -339,9 +341,10 @@ function Content() {
                     //   pattern: regPassword
                     // },
                     {
+                      message: <FormattedMessage id="mt.mimabuyizhi" />,
                       validator: (_, value) => {
                         if (value && value !== form.getFieldValue('password')) {
-                          return Promise.reject(new Error(intl.formatMessage({ id: 'mt.mimabuyizhi' })))
+                          return Promise.reject()
                         }
                         return Promise.resolve()
                       }
@@ -418,12 +421,12 @@ function Content() {
                 />
                 <ProFormCheckbox.Group
                   name="read"
-                  options={[intl.formatMessage({ id: 'a.zhuceshengming' })]}
+                  options={[{ label: intl.formatMessage({ id: 'a.zhuceshengming' }), value: 'read' }]}
                   required={true}
                   rules={[
                     {
                       required: true,
-                      message: intl.formatMessage({ id: 'a.qingyuedushengming' })
+                      message: <FormattedMessage id="a.qingyuedushengming" />
                     }
                   ]}
                 />
@@ -569,6 +572,7 @@ function Content() {
 }
 
 function Login() {
+  const intl = useIntl()
   const { global } = useStores()
   const ENV = getEnv()
   const brandName = global.env?.name || ENV.name || 'LEX'
@@ -581,9 +585,14 @@ function Login() {
         <div className="flex gap-x-4 items-center">
           <SwitchLanguage isAdmin={false} />
           <Tooltip title={<FormattedMessage id="mt.zaixiankefu" />} placement="bottom">
-            <div className=" cursor-pointer md:bg-gray-bg2 md:h-[52px] md:w-[52px] flex items-center justify-center rounded-full hover:bg-white">
-              <Iconfont name="kefu" width={32} height={32} color={theme} onClick={goKefu} />
-            </div>
+            <button
+              type="button"
+              aria-label={intl.formatMessage({ id: 'mt.zaixiankefu' })}
+              onClick={goKefu}
+              className="cursor-pointer md:bg-gray-bg2 md:h-[52px] md:w-[52px] flex items-center justify-center rounded-full hover:bg-white"
+            >
+              <Iconfont name="kefu" width={32} height={32} color={theme} />
+            </button>
           </Tooltip>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lex_app/core/theme/display_preferences.dart';
 import 'package:lex_app/features/markets/market_book.dart';
 import 'package:lex_app/features/markets/market_session.dart';
 import 'package:lex_app/features/markets/quote_stream.dart';
@@ -261,12 +262,29 @@ void main() {
       {'symbol': 'XAUUSD', 'classify': 20}
     ];
     final watch = {'XAUUSD', 'AAPL'};
-    expect(filterSymbols(rows, watch, '自选', '').first['symbol'], 'XAUUSD');
+    expect(
+        filterSymbols(rows, watch, MarketGroup.favorites, '').first['symbol'],
+        'XAUUSD');
     for (final q in ['eur / usd', '欧元美元', 'EuR／uSd']) {
-      expect(filterSymbols(rows, watch, '全部', q).single['symbol'], 'EURUSD');
+      expect(filterSymbols(rows, watch, MarketGroup.all, q).single['symbol'],
+          'EURUSD');
     }
-    expect(filterSymbols(rows, watch, '全部', '黄金').single['symbol'], 'XAUUSD');
-    expect(filterSymbols(rows, watch, '股票', '苹果').single['symbol'], 'AAPL');
+    expect(filterSymbols(rows, watch, MarketGroup.all, '黄金').single['symbol'],
+        'XAUUSD');
+    expect(
+        filterSymbols(rows, watch, MarketGroup.stocks, '苹果').single['symbol'],
+        'AAPL');
+    for (final (tag, query) in [
+      ('en-US', 'Gold'),
+      ('zh-TW', '黃金'),
+      ('ja-JP', '金')
+    ]) {
+      expect(
+          filterSymbols(rows, watch, MarketGroup.commodities, query,
+                  DisplayStrings(tag))
+              .single['symbol'],
+          'XAUUSD');
+    }
   });
   test('SymbolHolidayStatus parses new contract and skips holiday + weekend',
       () {

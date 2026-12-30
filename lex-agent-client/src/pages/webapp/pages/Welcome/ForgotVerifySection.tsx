@@ -98,9 +98,9 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
 
   const [code, setCode] = useState<string>()
 
-  const [error, setError] = useState<string>()
+  const [invalidCode, setInvalidCode] = useState(false)
 
-  const disabled = code?.length !== 6 || !!error
+  const disabled = code?.length !== 6 || invalidCode
 
   // 登录
   const onSubmit = async () => {
@@ -108,7 +108,7 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
 
     // code 必须要是数字
     if (!/^\d+$/.test(code)) {
-      setError(t('pages.login.Verification code is not number'))
+      setInvalidCode(true)
       return
     }
 
@@ -162,13 +162,13 @@ const _Section: ForwardRefRenderFunction<TypeSection, Props> = (
             <CodeInput
               value={code}
               onChange={(value) => {
-                setError(undefined)
+                setInvalidCode(false)
                 setCode(value)
               }}
             />
           </View>
           <CountDown email={email} phone={phone} areaCode={areaCode} onSendCode={onSendCode} defaultSeconds={defaultSeconds} />
-          {error && <Text style={cn('text-start text-sm !text-red-500')}>{error}</Text>}
+          {invalidCode && <Text style={cn('text-start text-sm !text-red-500')}>{t('pages.login.Verification code is not number')}</Text>}
           <View style={cn('flex flex-row justify-end items-center gap-4 self-end')}>
             <Button type="default" loading={false} height={42} className={cn('mt-4 w-[128px] ')} onPress={goback}>
               {t('common.operate.Back')}

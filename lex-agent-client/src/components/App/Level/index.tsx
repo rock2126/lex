@@ -48,10 +48,10 @@ function Level() {
     <div
       className="aspect-auto md:aspect-[416/834] md:rounded-[28px] rounded-[16px]"
       style={{
-        height: '100%',
+        height: isMobileOrIpad ? 'auto' : '100%',
         background: 'linear-gradient(155deg, #152d47 0%, #0f172a 100%)',
         backgroundSize: '100% 100%',
-        aspectRatio: 416 / 834,
+        aspectRatio: isMobileOrIpad ? 'auto' : 416 / 834,
         paddingTop: 30,
         position: 'relative',
         overflow: 'hidden'
@@ -106,10 +106,18 @@ function Level() {
                     <FormattedMessage id="a.dengjiquanyi" />
                   </span>
                 </Button>
-                <span className=" text-lg text-white">
-                  {data.levelConfigCountVO?.levelName} LV {data.levelConfigCountVO?.levelIndex || 1}
+                <span className="text-lg text-white">
+                  {data.levelConfigCountVO?.levelName || '—'}
+                  {data.levelConfigCountVO?.levelIndex !== null && data.levelConfigCountVO?.levelIndex !== undefined && (
+                    <>
+                      {' '}
+                      <FormattedMessage id="agencyMobile.level" values={{ value: data.levelConfigCountVO.levelIndex }} />
+                    </>
+                  )}
                 </span>
-                <img src={`/img/agent/l${agent?.info?.levelIndex || 1}.png`} alt="" className="w-[206px] h-[206px]" />
+                {agent?.info?.levelIndex !== null && agent?.info?.levelIndex !== undefined && (
+                  <img src={`/img/agent/l${agent.info.levelIndex}.png`} alt="" className="w-[206px] h-[206px]" />
+                )}
               </div>
             </div>
           </div>
@@ -154,8 +162,8 @@ function Level() {
               <FormattedMessage id="a.hezuohuopanxinxi" />
             </span>
 
-            <div className=" grid grid-cols-2 mt-5 md:mt-[50px] gap-x-[38px] gap-y-10 text-white items-start">
-              <div className="flex items-center gap-2 w-[135px] h-11">
+            <div className=" grid grid-cols-2 mt-5 md:mt-[50px] gap-x-4 md:gap-x-[38px] gap-y-10 text-white items-start">
+              <div className="flex items-center gap-2 min-w-0 min-h-11 break-words">
                 <Iconfont name="kehu" color="white" size={isMobileOrIpad ? 36 : 40} />
                 <div className="flex flex-col">
                   <span className={cn('font-bold text-lg md:text-xl', isMobileOrIpad ? 'text-lg' : '')}>
@@ -166,7 +174,7 @@ function Level() {
                   </span>
                 </div>
               </div>{' '}
-              <div className="flex items-center gap-2 w-[135px] h-11">
+              <div className="flex items-center gap-2 min-w-0 min-h-11 break-words">
                 <Iconfont name="mingxia" color="white" size={isMobileOrIpad ? 36 : 40} />
                 <div className="flex flex-col">
                   <span className=" font-bold text-lg md:text-xl">{formatNum(data.agentMultiLevelVO?.totalNumberOfClients || 0)}</span>
@@ -175,7 +183,7 @@ function Level() {
                   </span>
                 </div>
               </div>{' '}
-              <div className="flex items-center gap-2 w-[135px] h-11">
+              <div className="flex items-center gap-2 min-w-0 min-h-11 break-words">
                 <Iconfont name="jiaoyiliang" color="white" size={isMobileOrIpad ? 36 : 40} />
                 <div className="flex flex-col">
                   <span className=" font-bold text-lg md:text-xl">{formatNum(data.agentMultiLevelVO?.totalTradeVolume || 0)} </span>
@@ -185,7 +193,7 @@ function Level() {
                   </span>
                 </div>
               </div>{' '}
-              <div className="flex items-center gap-2 w-[135px] h-11">
+              <div className="flex items-center gap-2 min-w-0 min-h-11 break-words">
                 <Iconfont name="yongjin" color="white" size={isMobileOrIpad ? 36 : 40} />
                 <div className="flex flex-col">
                   <span className=" font-bold text-lg md:text-xl">
@@ -197,7 +205,7 @@ function Level() {
                   </span>
                 </div>
               </div>{' '}
-              <div className="flex items-center gap-2 w-[135px] h-11">
+              <div className="flex items-center gap-2 min-w-0 min-h-11 break-words">
                 <Iconfont name="rujin" color="white" size={isMobileOrIpad ? 36 : 40} />
                 <div className="flex flex-col">
                   <span className=" font-bold text-lg md:text-xl">{formatNum(data.agentMultiLevelVO?.totalDeposit || 0)}</span>
@@ -207,7 +215,7 @@ function Level() {
                   </span>
                 </div>
               </div>{' '}
-              <div className="flex items-center gap-2 w-[135px] h-11">
+              <div className="flex items-center gap-2 min-w-0 min-h-11 break-words">
                 <Iconfont name="chujin" color="white" size={isMobileOrIpad ? 36 : 40} />
                 <div className="flex flex-col">
                   <span className=" font-bold text-lg md:text-xl">{formatNum(data.agentMultiLevelVO?.totalWithdrawal || 0)} </span>
@@ -217,7 +225,7 @@ function Level() {
                   </span>
                 </div>
               </div>{' '}
-              <div className="flex items-center gap-2 w-[135px] h-11">
+              <div className="flex items-center gap-2 min-w-0 min-h-11 break-words">
                 <Iconfont name="jingrujin" color="white" size={isMobileOrIpad ? 36 : 40} />
                 <div className="flex flex-col">
                   <span className=" font-bold text-lg md:text-xl">{formatNum(data.agentMultiLevelVO?.netDeposit || 0)}</span>
@@ -249,7 +257,7 @@ function Level() {
         </>
       )}
 
-      <div className="flex flex-col pt-7 px-5 bg-white rounded-t-[28px] pb-[300px]">
+      <div className="flex flex-col pt-7 px-5 bg-white rounded-t-[28px] pb-8 md:pb-[300px]">
         <div className="flex flex-row justify-between">
           <span className="text-lg font-medium ">
             <FormattedMessage id="a.nindehezuohuobanlianjie" />
@@ -279,7 +287,7 @@ function Level() {
               <span className="text-[var(--color-text-secondary)]">{`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`}</span>
             </span>
             <span
-              className="flex items-center cursor-pointer flex-1 flex-shrink-0 text-nowrap"
+              className="flex items-center cursor-pointer shrink-0 text-nowrap"
               onClick={() => copyToClipboard(`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`)}
             >
               <span
@@ -311,7 +319,7 @@ function Level() {
               <span className="text-[var(--color-text-secondary)]">{`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`}</span>
             </span>
             <span
-              className="flex items-center cursor-pointer flex-1 flex-shrink-0 text-nowrap"
+              className="flex items-center cursor-pointer shrink-0 text-nowrap"
               onClick={() => copyToClipboard(`${window.location.origin}/${intl.locale}/user/register${item.invitationLink}`)}
             >
               <span

@@ -21,7 +21,8 @@
       "Select Account": "Chọn tài khoản",
       "Transfer": "Chuyển khoản",
       "Transfer Records": "Lịch sử chuyển khoản",
-      "Message": "Tin nhắn"
+      "Message": "Tin nhắn",
+      "Kyc Authorized": "Xác minh danh tính"
     },
     "account": {
       "Account": "Tài khoản",
@@ -50,7 +51,8 @@
     "Green": "Xanh",
     "Red": "Đỏ",
     "language": {
-      "zh-TW": "繁体中文",
+      "zh-CN": "简体中文",
+      "zh-TW": "繁體中文",
       "en-US": "English",
       "vi-VN": "Tiếng Việt"
     },
@@ -144,7 +146,7 @@
         "CREDIT_CARD": "THẺ TÍN DỤNG"
       },
       "OrderType": {
-        "MARKET_PRICE": "GIÁ THỊ TRƯỜNG",
+        "MARKET_PRICE": "Giá thị trường",
         "STOP_LOSS_ORDER": "LỆNH DỪNG LỖ",
         "TAKE_PROFIT_ORDER": "LỆNH CHỐT LỜI",
         "LIMIT_BUY_ORDER": "LỆNH MUA GIỚI HẠN",
@@ -152,13 +154,15 @@
         "STOP_LOSS_LIMIT_BUY_ORDER": "LỆNH MUA GIỚI HẠN DỪNG LỖ",
         "STOP_LOSS_LIMIT_SELL_ORDER": "LỆNH BÁN GIỚI HẠN DỪNG LỖ",
         "STOP_LOSS_MARKET_BUY_ORDER": "LỆNH MUA THỊ TRƯỜNG DỪNG LỖ",
-        "STOP_LOSS_MARKET_SELL_ORDER": "LỆNH BÁN THỊ TRƯỜNG DỪNG LỖ"
+        "STOP_LOSS_MARKET_SELL_ORDER": "LỆNH BÁN THỊ TRƯỜNG DỪNG LỖ",
+        "MARKET_ORDER": "Giá thị trường"
       },
       "OrderStatus": {
-        "CANCELLED": "ĐÃ HỦY",
+        "CANCELLED": "Đã hủy",
         "ENTRUST": "ỦY THÁC",
         "FAIL": "THẤT BẠI",
-        "FINISH": "HOÀN THÀNH"
+        "FINISH": "HOÀN THÀNH",
+        "CANCEL": "Đã hủy"
       },
       "OrderInOut": {
         "IN": "VÀO",
@@ -196,7 +200,6 @@
     }
   },
   "components": {
-    "============== 组件相关 开始 ==============": "",
     "select": {
       "Placeholder": "chọn",
       "PlacehodlerSim": "chọn"
@@ -208,8 +211,7 @@
       "Name": "Cửa sổ bật lên",
       "OrderSuccess": "Đặt lệnh thành công",
       "OpenPositionSuccess": "Mở vị thế thành công"
-    },
-    "============== 组件相关 结束 ==============": ""
+    }
   },
   "msg": {
     "Loading": "Đang tải...",
@@ -240,7 +242,6 @@
     }
   },
   "pages": {
-    "============== 登录相关 开始 ==============": "",
     "login": {
       "Login": "Đăng nhập",
       "Login Now": "Đăng nhập ngay",
@@ -261,7 +262,6 @@
       "Password number": "Mật khẩu phải chứa số",
       "Password symbol": "Mật khẩu phải chứa ký tự đặc biệt",
       "Remember me": "Nhớ tài khoản và mật khẩu",
-      "=========================": "============== TODO: new at 20241209 ==============",
       "Register new account": "Tạo tài khoản mới",
       "Residence Country": "Quốc gia/Khu vực cư trú",
       "Residence": "Khu vực",
@@ -303,20 +303,15 @@
       "Verification code is required": "Mã xác minh không được để trống",
       "Verification code is not number": "Mã xác minh phải là số",
       "To Login": "Đăng nhập ngay",
-      "Register success": "Đăng ký thành công"
+      "Register success": "Đăng ký thành công",
+      "Registering": "Đang đăng ký"
     },
-    "============== 登录相关 结束 ==============": "",
-
-    "============== 行情相关 开始 ==============": "",
     "quote": {
       "History Search": "Lịch sử tìm kiếm",
       "Symbol List": "Danh sách mã",
       "Favorite Success": "Thêm vào yêu thích thành công",
       "Favorite Cancel Success": "Hủy yêu thích thành công"
     },
-    "============== 行情相关 结束 ==============": "",
-
-    "============== 交易相关 开始 ==============": "",
     "trade": {
       "Close Position Success": "Đóng vị thế thành công",
       "Open Position Success": "Mở vị thế thành công",
@@ -419,9 +414,6 @@
       "Balance Not Enough": "Số dư tài khoản hiện tại không đủ",
       "Input Margin": "Vui lòng nhập ký quỹ"
     },
-    "============== 交易相关 结束 ==============": "",
-
-    "============== 仓位相关 开始 ==============": "",
     "position": {
       "Transfer2": "Chuyển khoản",
       "Balance": "Số dư",
@@ -530,10 +522,6 @@
       "Please Select Start Date": "Vui lòng chọn ngày bắt đầu",
       "Please Select End Date": "Vui lòng chọn ngày kết thúc"
     },
-    "============== 仓位相关 结束 ==============": "",
-
-    "============== 个人中心 开始 ==============": "",
-
     "userCenter": {
       "Quick Trading": "Giao dịch nhanh",
       "Order Confirmation": "Xác nhận lệnh",
@@ -544,7 +532,6 @@
       "Clear Cache": "Xóa bộ nhớ đệm",
       "Trading Preferences": "Sở thích giao dịch",
       "System Settings": "Cài đặt hệ thống",
-      "============== 完善賬戶資料 开始 ==============": "TODO: new at 20241210",
       "weirenzheng": "Chưa xác thực",
       "yirenzheng": "Đã xác thực",
       "qingwanshanziliao": "Xin chào! Cập nhật thông tin của bạn để nạp tiền.",
@@ -609,7 +596,6 @@
       "shenfenrenzhengshenhezhongnaixindengdai": "Đơn xác minh danh tính của bạn đã được gửi thành công, vui lòng kiên nhẫn chờ kết quả kiểm tra.",
       "fangxinguanbi": "Bạn có thể yên tâm đóng trang này.",
       "shenhebutongguo": "Xác thực không thành công",
-      "============== 完善賬戶資料 结束 ==============": "",
       "Certified information": "Thông tin xác thực",
       "wurenzhengxinxi": "Không có thông tin xác thực",
       "qianwangrenzheng": "Đi xác thực",
@@ -625,12 +611,9 @@
       "qurujin": "Đi nạp tiền",
       "tijiaoshenhe": "Gửi xác thực",
       "yigaojirenzheng": "Xác thực cao cấp (Hỗ trợ nạp/rút tiền)",
-      "yichujirenzheng": "Bạn đã hoàn tất xác thực cơ bản, có thể chọn nạp tiền hoặc tiếp tục xác thực cao cấp (mở quyền rút tiền)"
+      "yichujirenzheng": "Bạn đã hoàn tất xác thực cơ bản, có thể chọn nạp tiền hoặc tiếp tục xác thực cao cấp (mở quyền rút tiền)",
+      "kycrenzhengyiwancheng": "Đã xác minh danh tính"
     },
-
-    "============== 个人中心 结束 ==============": "",
-
-    "============== 账号相关 开始 ==============": "",
     "account": {
       "Select Account": "Chọn tài khoản",
       "No Account? Let's create one!": "Không có tài khoản? Hãy tạo một cái!",
@@ -659,15 +642,13 @@
       "Funds Available for New Positions": "Số tiền khả dụng cho các vị thế mới",
       "Funds to Maintain Current Positions": "Số tiền để duy trì các vị thế hiện tại"
     },
-    "============== 账号相关 结束 ==============": ""
+    "Message": {
+      "Deposit Now": "Nạp tiền ngay"
+    }
   },
-  "============== 消息相关 开始 ==============": "",
   "Message": {
     "Deposit Now": "Nạp tiền ngay"
   },
-  "============== 消息相关 结束 ==============": "",
-
-  "============== 20241030 ==============": "",
   "TabScreen": {
     "Create Account": "Tạo tài khoản mới"
   },

@@ -335,7 +335,7 @@ export const getBuySellInfo = (item: any) => {
  */
 export const getDictLabelByLocale = (value: string) => {
   const [zh, en] = (value || '').split(',')
-  return getLocale() === 'zh-TW' ? zh : en || zh
+  return getLocale().startsWith('zh') ? zh || en : en || zh
 }
 
 // 格式化品种数据为字母列表分类

@@ -21,7 +21,7 @@ class ChartWorkspace {
   bool _closed = false;
   static const maxLayout = 512 * 1024;
   Future<ChartAssets> assets() async {
-    if (_closed) throw StateError('行情已关闭');
+    if (_closed) throw StateError('Chart workspace closed');
     try {
       return await (_assets ??= ChartAssets.open());
     } catch (_) {

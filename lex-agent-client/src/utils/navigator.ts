@@ -1,9 +1,9 @@
 import { history } from '@umijs/max'
 import { stringify } from 'qs'
 
-import { DEFAULT_LOCALE, MOBILE_HOME_PAGE, MOBILE_LOGIN_PAGE, WEB_HOME_PAGE, WEB_LOGIN_PAGE } from '@/constants'
+import { MOBILE_HOME_PAGE, MOBILE_LOGIN_PAGE, WEB_HOME_PAGE, WEB_LOGIN_PAGE } from '@/constants'
 
-import { SUPPORTED_LANGUAGES } from '@/constants/enum'
+import { browserLanguage, isAgentLanguage, localizedPath, preferredLanguage, withoutLanguage } from './agentLocale'
 import { isPCByWidth } from '.'
 import {
   STORAGE_GET_TOKEN,
@@ -78,7 +78,7 @@ export const getPathnameLng = () => {
   return {
     pathname,
     pathnameLng,
-    hasPathnameLng: pathnameLng && SUPPORTED_LANGUAGES.includes(pathnameLng)
+    hasPathnameLng: isAgentLanguage(pathnameLng)
   }
 }
 
@@ -87,47 +87,17 @@ export const getPathnameLng = () => {
  * @param pathname 跳转的路径
  * @returns
  */
-export const formatPathname = (pathname: string) => {
-  const lng = localStorage.getItem('umi_locale') || DEFAULT_LOCALE
+export const currentLanguage = () => preferredLanguage(location.pathname, localStorage.getItem('umi_locale'), navigator.language)
 
-  return `/${lng}${pathname}`
-}
+export const formatPathname = (pathname: string) => localizedPath(pathname, currentLanguage())
 
-/**
- * 获取当前路径，不包含/zh-TW多语言路径
- */
-export const getPathname = (path?: string) => {
-  const pathname = path || location.pathname
+export const getPathname = (path?: string) => withoutLanguage(path || location.pathname)
 
-  return pathname.replace(new RegExp(`^/(${SUPPORTED_LANGUAGES.join('|')})`), '').replace(/\/$/, '')
-}
+export const replacePathnameLng = (path: string, lang?: string) => localizedPath(path, isAgentLanguage(lang) ? lang : currentLanguage())
 
-/**
- * 替换地址中的语言
- * @param path 页面路径
- * @returns
- */
-export const replacePathnameLng = (path: string, lang?: string) => {
-  const lng = lang || localStorage.getItem('umi_locale') || DEFAULT_LOCALE
-  const pathname = getPathname(path)
-
-  return `/${lng}${pathname}`
-}
-
-/**
- * 获取浏览器语言
- */
 export const getBrowerLng = () => {
-  const browerLng = navigator.language?.toLocaleLowerCase()
-
-  let locationLng = 'en-US'
-  if (['zh-cn', 'zh-hk', 'zh-tw'].includes(browerLng)) {
-    locationLng = 'zh-TW'
-  }
-  return {
-    browerLng,
-    locationLng
-  }
+  const browerLng = navigator.language?.toLowerCase()
+  return { browerLng, locationLng: browserLanguage(browerLng) }
 }
 
 /**

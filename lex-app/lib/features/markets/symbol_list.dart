@@ -1,60 +1,82 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/app_messages.dart';
 import '../../core/theme/app_theme.dart';
 import 'instrument_icon.dart';
 import 'market_book.dart';
 import 'quote_view.dart';
 
-const marketGroups = {
-  '30': '外汇',
-  '20': '商品',
-  '40': '指数',
-  '50': '股票',
-  '10': '加密'
-};
-const _labels = {
-  'XAUUSD': '黄金',
-  'XAGUSD': '白银',
-  'UKOIL': '布伦特原油',
-  'USOIL': '美原油',
-  'BTC': '比特币',
-  'ETH': '以太坊',
-  'AAPL': '苹果',
-  'NVDA': '英伟达',
-  'MSFT': '微软',
-  'AMZN': '亚马逊',
-  'GOOG': '谷歌',
-  'TSLA': '特斯拉',
-  'META': 'Meta 平台',
-  'AMD': '超威半导体',
-  'NAS100': '纳斯达克 100',
-  'US30': '道琼斯 30',
-  'US500': '标普 500',
-};
-const _currencies = {
-  'USD': '美元',
-  'EUR': '欧元',
-  'JPY': '日元',
-  'CHF': '瑞郎',
-  'GBP': '英镑',
-  'AUD': '澳元',
-  'CAD': '加元',
-  'NZD': '纽元',
-  'HKD': '港元',
-  'CNH': '离岸人民币'
-};
-String symbolLabel(Instrument row) {
+enum MarketGroup {
+  all,
+  favorites,
+  forex('30'),
+  commodities('20'),
+  indices('40'),
+  stocks('50'),
+  crypto('10');
+
+  const MarketGroup([this.code]);
+  final String? code;
+  String title(DisplayStrings strings) => switch (this) {
+        all => strings.all,
+        favorites => strings.favorites,
+        forex => strings.forex,
+        commodities => strings.commodities,
+        indices => strings.indices,
+        stocks => strings.stocks,
+        crypto => strings.crypto
+      };
+}
+
+String? _assetName(String code, DisplayStrings strings) => switch (code) {
+      'XAUUSD' => strings.gold,
+      'XAGUSD' => strings.silver,
+      'UKOIL' => strings.brent,
+      'USOIL' => strings.wti,
+      'BTC' => strings.bitcoin,
+      'ETH' => strings.ethereum,
+      'AAPL' => strings.apple,
+      'NVDA' => strings.nvidia,
+      'MSFT' => strings.microsoft,
+      'AMZN' => strings.amazon,
+      'GOOG' => strings.google,
+      'TSLA' => strings.tesla,
+      'META' => strings.meta,
+      'AMD' => strings.amd,
+      'NAS100' => strings.nasdaq,
+      'US30' => strings.dow,
+      'US500' => strings.sp500,
+      _ => null
+    };
+String? _currencyName(String code, DisplayStrings strings) => switch (code) {
+      'USD' => strings.usd,
+      'EUR' => strings.eur,
+      'JPY' => strings.jpy,
+      'CHF' => strings.chf,
+      'GBP' => strings.gbp,
+      'AUD' => strings.aud,
+      'CAD' => strings.cad,
+      'NZD' => strings.nzd,
+      'HKD' => strings.hkd,
+      'CNH' => strings.cnh,
+      _ => null
+    };
+String symbolLabel(Instrument row, DisplayStrings strings) {
   final name = '${row['symbol']}';
-  if (_labels.containsKey(name)) return _labels[name]!;
+  final asset = _assetName(name, strings);
+  if (asset != null) return asset;
   if (name.length == 6) {
-    final base = _currencies[name.substring(0, 3)];
-    final quote = _currencies[name.substring(3)];
+    final base = _currencyName(name.substring(0, 3), strings);
+    final quote = _currencyName(name.substring(3), strings);
     if (base != null && quote != null) return '$base / $quote';
   }
   for (final value in [
     row['alias'],
     row['remark'],
-    marketGroups['${row['classify']}']
+    MarketGroup.values
+        .where((group) => group.code == '${row['classify']}')
+        .firstOrNull
+        ?.title(strings)
   ]) {
     if (value is String && value.trim().isNotEmpty && value != name) {
       return value.trim();
@@ -66,25 +88,30 @@ String symbolLabel(Instrument row) {
 String searchKey(String input) =>
     input.toUpperCase().replaceAll(RegExp(r'[\s/／._-]+'), '');
 List<Instrument> filterSymbols(
-    List<Instrument> rows, Set<String> watch, String group, String input) {
+    List<Instrument> rows, Set<String> watch, MarketGroup group, String input,
+    [DisplayStrings strings = defaultStrings]) {
   final query = searchKey(input);
   final matches = <Instrument>[];
   for (final row in rows) {
     final name = '${row['symbol']}';
-    if (group == '自选' && !watch.contains(name)) continue;
-    if (group != '自选' &&
-        group != '全部' &&
-        marketGroups['${row['classify']}'] != group) {
+    if (group == MarketGroup.favorites && !watch.contains(name)) continue;
+    if (group != MarketGroup.favorites &&
+        group != MarketGroup.all &&
+        '${row['classify']}' != group.code) {
       continue;
     }
     if (query.isEmpty ||
-        [name, symbolLabel(row), row['alias'], row['remark'], row['subSymbol']]
-            .whereType<String>()
-            .any((s) => searchKey(s).contains(query))) {
+        [
+          name,
+          symbolLabel(row, strings),
+          row['alias'],
+          row['remark'],
+          row['subSymbol']
+        ].whereType<String>().any((s) => searchKey(s).contains(query))) {
       matches.add(row);
     }
   }
-  if (group == '自选') {
+  if (group == MarketGroup.favorites) {
     final order = {for (final item in watch.indexed) item.$2: item.$1};
     matches.sort((a, b) => order[a['symbol']]!.compareTo(order[b['symbol']]!));
   } else if (query.isNotEmpty) {
@@ -120,13 +147,13 @@ class SymbolSearch extends StatelessWidget {
       enableSuggestions: false,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-          hintText: '搜索品种，例如 EUR/USD、黄金',
+          hintText: context.displayStrings.searchHint,
           hintStyle: TextStyle(fontSize: 14, color: context.muted),
           prefixIcon: const Icon(Icons.search, size: 21),
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(
-                  tooltip: '清空搜索',
+                  tooltip: context.displayStrings.clearSearch,
                   icon: const Icon(Icons.close, size: 18),
                   onPressed: () {
                     controller.clear();
@@ -159,10 +186,10 @@ class _SymbolPickerState extends State<SymbolPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final list =
-        filterSymbols(widget.book.rows, widget.watch, '全部', _query.text);
+    final list = filterSymbols(widget.book.rows, widget.watch, MarketGroup.all,
+        _query.text, context.displayStrings);
     if (_query.text.isEmpty) {
-      final fav = filterSymbols(list, widget.watch, '自选', '');
+      final fav = filterSymbols(list, widget.watch, MarketGroup.favorites, '');
       list.removeWhere(fav.contains);
       list.insertAll(0, fav);
     }
@@ -178,7 +205,7 @@ class _SymbolPickerState extends State<SymbolPicker> {
               const SizedBox(height: 8),
               Expanded(
                   child: list.isEmpty
-                      ? const Center(child: Text('没有匹配的品种'))
+                      ? Center(child: Text(context.displayStrings.noMatch))
                       : ListView.builder(
                           key: ValueKey(_query.text),
                           keyboardDismissBehavior:
@@ -190,7 +217,8 @@ class _SymbolPickerState extends State<SymbolPicker> {
                                 instrumentKey(widget.selected);
                             return ListTile(
                                 title: Text('${row['symbol']}', style: prices),
-                                subtitle: Text(symbolLabel(row),
+                                subtitle: Text(
+                                    symbolLabel(row, context.displayStrings),
                                     overflow: TextOverflow.ellipsis,
                                     maxLines: 1),
                                 selected: selected,
@@ -215,7 +243,9 @@ class _SymbolPickerState extends State<SymbolPicker> {
                                                           ? context.ink
                                                           : context.muted)),
                                             if (!price.executable)
-                                              Text(price.label,
+                                              Text(
+                                                  price.title(
+                                                      context.displayStrings),
                                                   style: TextStyle(
                                                       fontSize: 12,
                                                       color: context.muted)),
@@ -242,18 +272,18 @@ class _WatchEditorState extends State<WatchEditor> {
         Padding(
             padding: const EdgeInsets.fromLTRB(18, 0, 12, 5),
             child: Row(children: [
-              const Expanded(
-                  child: Text('编辑自选',
-                      style: TextStyle(
+              Expanded(
+                  child: Text(context.displayStrings.editFavorites,
+                      style: const TextStyle(
                           fontSize: 19, fontWeight: FontWeight.w600))),
               TextButton(
                   onPressed: () => Navigator.pop(context,
                       <String>{for (final r in rows) '${r['symbol']}'}),
-                  child: const Text('完成'))
+                  child: Text(context.displayStrings.done))
             ])),
         Expanded(
             child: rows.isEmpty
-                ? const Center(child: Text('自选已清空，点击完成保存'))
+                ? Center(child: Text(context.displayStrings.emptyFavorites))
                 : ReorderableListView.builder(
                     buildDefaultDragHandles: false,
                     itemCount: rows.length,
@@ -265,14 +295,17 @@ class _WatchEditorState extends State<WatchEditor> {
                       return ListTile(
                           key: ValueKey(instrumentKey(row)),
                           leading: IconButton(
-                              tooltip: "移除 ${row['symbol']}",
+                              tooltip: context.displayStrings
+                                  .removeSymbol(row['symbol']),
                               icon: Icon(Icons.remove_circle_outline,
                                   color: context.loss),
                               onPressed: () =>
                                   setState(() => rows.removeAt(i))),
                           title: Text('${row['symbol']}', style: prices),
-                          subtitle: Text(symbolLabel(row),
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(
+                              symbolLabel(row, context.displayStrings),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
                           trailing: ReorderableDragStartListener(
                               index: i,
                               child: const SizedBox.square(
