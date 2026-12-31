@@ -72,7 +72,7 @@ public class BladePropertySourcePostProcessor implements BeanFactoryPostProcesso
 		Set<Map.Entry<String, Object>> beanEntrySet = beansWithAnnotation.entrySet();
 		// 没有 @YmlPropertySource 注解，跳出
 		if (beanEntrySet.isEmpty()) {
-			log.warn("Not found @BladePropertySource on spring bean class.");
+			log.debug("Not found @BladePropertySource on spring bean class.");
 			return;
 		}
 		// 组装资源

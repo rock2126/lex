@@ -403,8 +403,8 @@ public class WebSocketService extends TextWebSocketHandler {
 					ts = pd.getLong("ts");
 				}
 			}
-			// 若能解析出时间戳，仅在行情 5 分钟内活跃时补订阅，排除休市/停更品种
-			return ts == null || (nowMs - ts) <= 300_000L;
+			// 仅当 Redis 中最新报价仍在活跃窗口内（< QUOTE_STALE_MS）时才补订阅，避免上游断流期间无效重订抖动
+			return ts == null || (nowMs - ts) < QUOTE_STALE_MS;
 		} catch (Exception e) {
 			log.debug("检查主题 {} 活跃行情失败: {}", topic, e.getMessage());
 			return false;

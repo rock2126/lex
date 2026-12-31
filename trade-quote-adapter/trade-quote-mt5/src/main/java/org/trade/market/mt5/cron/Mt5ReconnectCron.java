@@ -36,6 +36,7 @@ public class Mt5ReconnectCron {
 	public static final int DEFAULT_UNHEALTHY_RECONNECT_THRESHOLD = 3;
 	public static final int DEFAULT_UNHEALTHY_STALE_MULTIPLIER = 2;
 	public static final long DEFAULT_ALERT_INTERVAL_MS = 60_000L;
+	public static final long DEFAULT_PING_RECONNECT_COOLDOWN_MS = 60_000L;
 
 	@Autowired
 	@Qualifier("Mt5MarketServiceImpl")
@@ -52,6 +53,9 @@ public class Mt5ReconnectCron {
 
 	@Value("${lex.quote.mt5.alert-interval-ms:" + DEFAULT_ALERT_INTERVAL_MS + "}")
 	private long alertIntervalMs = DEFAULT_ALERT_INTERVAL_MS;
+
+	@Value("${lex.quote.mt5.ping-reconnect-cooldown-ms:" + DEFAULT_PING_RECONNECT_COOLDOWN_MS + "}")
+	private long pingReconnectCooldownMs = DEFAULT_PING_RECONNECT_COOLDOWN_MS;
 
 	public static ConcurrentHashMap<String, Long> syncTimeMap = new ConcurrentHashMap<>();
 	public static ConcurrentHashMap<String, AtomicInteger> reconnectCountMap = new ConcurrentHashMap<>();
@@ -157,6 +161,7 @@ public class Mt5ReconnectCron {
 						unhealthySinceMap.putIfAbsent(key, nowMs);
 						log.error("ALERT[adapter={}, quoteSource={}] MT5 PingPong UNHEALTHY (consecutivePingFailures={})",
 							ADAPTER_NAME, key, pingFails);
+						triggerReconnectOnPingFailure(key, nowMs, pingFails);
 					} else {
 						log.warn("ALERT[adapter={}, quoteSource={}] MT5 PingPong returned false (consecutivePingFailures={})",
 							ADAPTER_NAME, key, pingFails);
@@ -170,7 +175,39 @@ public class Mt5ReconnectCron {
 				}
 				log.error("ALERT[adapter={}, quoteSource={}] MT5 PingPong threw exception (consecutivePingFailures={}): {}",
 					ADAPTER_NAME, key, pingFails, e.getMessage());
+				if (pingFails >= Math.max(1, unhealthyReconnectThreshold)) {
+					triggerReconnectOnPingFailure(key, nowMs, pingFails);
+				}
 			}
+		}
+	}
+
+	private void triggerReconnectOnPingFailure(String quoteSource, long nowMs, int pingFails) {
+		Mt5ConnectInfo info = Mt5ConnectStart.infoMap.get(quoteSource);
+		if (info == null) {
+			return;
+		}
+		long cooldownMs = Math.max(0L, pingReconnectCooldownMs);
+		long lastReconnectMs = lastReconnectTimeMap.getOrDefault(quoteSource, 0L);
+		if (lastReconnectMs > 0L && (nowMs - lastReconnectMs) < cooldownMs) {
+			return;
+		}
+		int reconnectCount = reconnectCountMap.computeIfAbsent(quoteSource, k -> new AtomicInteger(0)).incrementAndGet();
+		int consecutiveReconnects = consecutiveReconnectCountMap.computeIfAbsent(quoteSource, k -> new AtomicInteger(0)).incrementAndGet();
+		lastReconnectTimeMap.put(quoteSource, nowMs);
+		lastReconnectResetTimeMap.put(quoteSource, nowMs);
+		syncTimeMap.put(quoteSource, nowMs);
+
+		long effectiveLastQuoteMs = lastRealQuoteTimeMap.getOrDefault(quoteSource, nowMs);
+		long continuousStaleMs = Math.max(0L, nowMs - effectiveLastQuoteMs);
+		log.warn("ALERT[adapter={}, quoteSource={}] MT5 PingPong 连续失败{}次，立即触发第{}次重连 (连续第{}次, 持续断流{}ms)",
+			ADAPTER_NAME, quoteSource, pingFails, reconnectCount, consecutiveReconnects, continuousStaleMs);
+		try {
+			quoteSourceMarketService.reConnect(info.getQuoteSourceCode());
+		} catch (Exception e) {
+			int failures = reconnectFailureCountMap.computeIfAbsent(quoteSource, k -> new AtomicInteger(0)).incrementAndGet();
+			log.error("ALERT[adapter={}, quoteSource={}] ping-triggered reconnect invocation failed (failures={}, totalReconnects={}, pingFails={}): {}",
+				ADAPTER_NAME, quoteSource, failures, reconnectCount, pingFails, e.getMessage(), e);
 		}
 	}
 

@@ -44,8 +44,11 @@ import org.trade.market.util.SpreadQuoteCalculator;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -71,7 +74,10 @@ public class MarketServiceImpl implements IMarketService {
 	private static final long DEPTH_THROTTLE_MS = 200L;
 	private final ConcurrentHashMap<String, Long> depthLastSentMs = new ConcurrentHashMap<>();
 	private final ConcurrentHashMap<String, Object> priceFilterLocks = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<String, CachedGroupSpread> groupSpreadCache = new ConcurrentHashMap<>();
 	private final QuoteDiscardRecovery discardRecovery = new QuoteDiscardRecovery();
+
+	private record CachedGroupSpread(String rawConf, SpreadQuoteCalculator.ParsedSpread parsedSpread) {}
 
 	@Autowired
 	private BladeRedis bladeRedis;
@@ -114,7 +120,7 @@ public class MarketServiceImpl implements IMarketService {
 					// 发送源数据深度至WS
 					// sendDepthFeign(timestamp, quoteSourceKey, symbolDepthDTO.getBids(), symbolDepthDTO.getAsks(), null, null);
 
-					String priceBook = JSON.toJSONString(symbolDepthDTO);
+					String priceBook = null;
 					// 将行情分发给订阅的交易品种, 加点差后发送至RabbitMQ
 					List<String> subscribeSymbolList = StaticCacheInfo.subscribeSymbolMap.get(quoteSourceKey);
 					if (subscribeSymbolList != null && subscribeSymbolList.size() > 0) {
@@ -161,6 +167,9 @@ public class MarketServiceImpl implements IMarketService {
 												SymbolPriceDTO symbolPriceDTO = new SymbolPriceDTO(quoteSource, symbol, null, new PriceDataDTO(quoteTime, firstAsk, firstAskSize, firstBid, firstBidSize));
 												bladeRedis.getHashOps().put(RedisKey.MARKET_LATEST_PRICE, symbol, JSON.toJSONString(symbolPriceDTO));
 												// Redis 保存未加点深度数据
+												if (priceBook == null) {
+													priceBook = JSON.toJSONString(symbolDepthDTO);
+												}
 												bladeRedis.getHashOps().put(RedisKey.MARKET_LATEST_DEPTH, symbol, priceBook);
 
 												// 插入价格到JSON 500毫秒内相同的价格不存储
@@ -177,12 +186,35 @@ public class MarketServiceImpl implements IMarketService {
 
 											// 获取交易品种所有账户组并解析
 											JSONArray accountGroupIds = symbolInfoJson.getJSONArray("accountGroupIds");
-											for (int i = 0; i < accountGroupIds.size(); i++) {
-												Long groupId = accountGroupIds.getLong(i);
-												Object accountGroupConf = StaticCacheInfo.tradeAccountGroupConfMap.get(symbol + "-" + groupId);
-												if (accountGroupConf != null && JSON.isValidObject(accountGroupConf.toString())) {
-													JSONObject accountGroupConfJson = JSON.parseObject(accountGroupConf.toString());
-													priceBookSpread(accountGroupConfJson.getString("spreadConf"), priceBook, symbolDecimal, lastVary, symbol, groupId);
+											if (accountGroupIds != null && !accountGroupIds.isEmpty()) {
+												Map<Object, Object> spreadPriceBatch = new LinkedHashMap<>(accountGroupIds.size());
+												Map<Object, Object> spreadDepthBatch = new LinkedHashMap<>(accountGroupIds.size());
+												List<SymbolPriceDTO> pricesToPublish = lastVary ? new ArrayList<>(accountGroupIds.size()) : null;
+												List<SymbolDepthDTO> depthsToPublish = new ArrayList<>(accountGroupIds.size());
+												long now = System.currentTimeMillis();
+												for (int i = 0; i < accountGroupIds.size(); i++) {
+													Long groupId = accountGroupIds.getLong(i);
+													String groupKey = symbol + "-" + groupId;
+													SpreadQuoteCalculator.ParsedSpread parsedSpread = resolveGroupSpread(
+														groupKey, StaticCacheInfo.tradeAccountGroupConfMap.get(groupKey));
+													if (parsedSpread != null) {
+														priceBookSpread(parsedSpread, symbolDepthDTO, symbolDecimal,
+															lastVary, symbol, groupId, now, spreadPriceBatch, spreadDepthBatch, pricesToPublish, depthsToPublish);
+													}
+												}
+												if (!spreadPriceBatch.isEmpty()) {
+													bladeRedis.getHashOps().putAll(RedisKey.MARKET_SPREAD_PRICE, spreadPriceBatch);
+												}
+												if (!spreadDepthBatch.isEmpty()) {
+													bladeRedis.getHashOps().putAll(RedisKey.MARKET_SPREAD_DEPTH, spreadDepthBatch);
+												}
+												if (pricesToPublish != null) {
+													for (SymbolPriceDTO priceMsg : pricesToPublish) {
+														marketQuotePublisher.price(priceMsg);
+													}
+												}
+												for (SymbolDepthDTO depthMsg : depthsToPublish) {
+													marketQuotePublisher.depth(depthMsg);
 												}
 											}
 										}
@@ -344,111 +376,92 @@ public class MarketServiceImpl implements IMarketService {
 		return PriceDiscardReasonEnum.NORMAL;
 	}
 
+	private SpreadQuoteCalculator.ParsedSpread resolveGroupSpread(String groupKey, Object accountGroupConf) {
+		if (accountGroupConf == null) {
+			return null;
+		}
+		String raw = accountGroupConf.toString();
+		CachedGroupSpread cached = groupSpreadCache.get(groupKey);
+		if (cached != null && cached.rawConf().equals(raw)) {
+			return cached.parsedSpread();
+		}
+		SpreadQuoteCalculator.ParsedSpread parsed = null;
+		if (JSON.isValidObject(raw)) {
+			JSONObject accountGroupConfJson = JSON.parseObject(raw);
+			parsed = SpreadQuoteCalculator.parse(accountGroupConfJson.getString("spreadConf"));
+		}
+		groupSpreadCache.put(groupKey, new CachedGroupSpread(raw, parsed));
+		return parsed;
+	}
+
 	/**
 	 * 价格薄加点差
-	 * @param spreadConfStr
-	 * @param priceBook
-	 * @param symbolDecimal
-	 * @param lastVary
-	 * @param tradeSymbol
-	 * @param accountGroupId
 	 */
-	private void priceBookSpread(String spreadConfStr, String priceBook, BigDecimal symbolDecimal, Boolean lastVary, String tradeSymbol, Long accountGroupId) {
+	private void priceBookSpread(SpreadQuoteCalculator.ParsedSpread parsedSpread, SymbolDepthDTO baseDepth, BigDecimal symbolDecimal,
+								 boolean lastVary, String tradeSymbol, Long accountGroupId, long now,
+								 Map<Object, Object> spreadPriceBatch, Map<Object, Object> spreadDepthBatch,
+								 List<SymbolPriceDTO> pricesToPublish, List<SymbolDepthDTO> depthsToPublish) {
 		try {
-			JSONObject spreadJson = JSON.parseObject(spreadConfStr);
-			SymbolDepthDTO symbolDepth = JSON.parseObject(priceBook, SymbolDepthDTO.class); // 价格
-			// 加点差
-			if (spreadJson != null && spreadJson.containsKey("type")) {
-				String spreadType = spreadJson.getString("type");
-				JSONObject valueJson = spreadJson.getJSONObject(spreadType);
-				BigDecimal buySpread = valueJson.getBigDecimal("buy");
+			if (parsedSpread == null) {
+				return;
+			}
+			List<DepthDataDTO> baseAsks = baseDepth.getAsks();
+			List<DepthDataDTO> baseBids = baseDepth.getBids();
+			if (baseAsks == null || baseAsks.isEmpty() || baseBids == null || baseBids.isEmpty()) {
+				return;
+			}
+			DepthDataDTO topBid = baseBids.get(0);
+			DepthDataDTO topAsk = baseAsks.get(0);
+			BigDecimal[] topPrices = SpreadQuoteCalculator.applyTopOfBookSpread(
+				parsedSpread, topBid.getPrice(), topAsk.getPrice(), symbolDecimal);
+			if (topPrices == null) {
+				return;
+			}
 
-				List<DepthDataDTO> askList = symbolDepth.getAsks();
-				List<DepthDataDTO> bidList = symbolDepth.getBids();
-				BigDecimal[] topPrices = SpreadQuoteCalculator.applyTopOfBookSpread(
-					spreadConfStr, bidList.get(0).getPrice(), askList.get(0).getPrice(), symbolDecimal);
-				if (topPrices != null && spreadType.equals("fixed")) {
-					// 固定点差
-					// 循环加点差买价深度薄 新卖盘价（买价） = 买盘价（卖一价） + 买价固定点差 + (卖盘当前深度层级卖盘价（买价） - 买一价)
-					BigDecimal askFirst = askList.get(0).getPrice(); // 卖盘（买价）第一个价格
-					BigDecimal adjustedAskFirst = topPrices[1];
-					for (int i = 0; i < askList.size(); i++) {
-						DepthDataDTO ask = askList.get(i);
-						ask.setPrice(adjustedAskFirst.add(ask.getPrice().subtract(askFirst)));
-						askList.set(i, ask);
-					}
-					// 循环加点差卖价深度薄 新买盘价（卖价） = 买盘价（卖价）【无需操作】
-				} else if (topPrices != null && spreadType.equals("float")) {
-					// 浮动点差
-					// 循环加点差买价深度薄 新卖盘价（买价） = 卖盘价（买价） + 买价浮动点差
-					for (int i = 0; i < askList.size(); i++) {
-						DepthDataDTO ask = askList.get(i);
-						ask.setPrice(ask.getPrice().add(buySpread.multiply(symbolDecimal)));
-						askList.set(i, ask);
-					}
-					// 循环加点差卖价深度薄 新买盘价（卖价） = 买盘价（卖价） 【无需操作】
-				} else if (topPrices == null) {
-					return;
+			BigDecimal adjustedAskFirst = topPrices[1];
+			SymbolPriceDTO symbolPriceDTO = new SymbolPriceDTO(baseDepth.getQuoteSourceCode(), tradeSymbol, accountGroupId,
+				new PriceDataDTO(baseDepth.getTs(), adjustedAskFirst, topAsk.getAmount(), topBid.getPrice(), topBid.getAmount()));
+			if (tradeSymbol != null && accountGroupId != null) {
+				spreadPriceBatch.put(tradeSymbol + "-" + accountGroupId, JSON.toJSONString(symbolPriceDTO));
+			}
+			if (lastVary && pricesToPublish != null) {
+				pricesToPublish.add(symbolPriceDTO);
+			}
+
+			// 深度 Redis 写入与 RabbitMQ 推送共用 200ms 节流窗口，避免高频写爆 Redis
+			String depthKey = (tradeSymbol != null ? tradeSymbol : "_") + "-" + accountGroupId;
+			Long lastSent = depthLastSentMs.get(depthKey);
+			if (lastSent == null || now - lastSent >= DEPTH_THROTTLE_MS) {
+				depthLastSentMs.put(depthKey, now);
+				List<DepthDataDTO> adjustedAsks = buildAdjustedAsks(baseAsks, parsedSpread, symbolDecimal, adjustedAskFirst);
+				SymbolDepthDTO spreadDepthDTO = new SymbolDepthDTO(
+					baseDepth.getTs(), baseDepth.getQuoteSourceCode(), tradeSymbol, accountGroupId, adjustedAsks, baseBids);
+				if (tradeSymbol != null && accountGroupId != null) {
+					spreadDepthBatch.put(tradeSymbol + "-" + accountGroupId, JSON.toJSONString(spreadDepthDTO));
 				}
-
-				// 发送加点后报价至RabbitMQ
-				sendPriceRabbit(symbolDepth.getTs(), symbolDepth.getQuoteSourceCode(),
-					bidList.get(0).getPrice(), bidList.get(0).getAmount(), askList.get(0).getPrice(), askList.get(0).getAmount(), lastVary, tradeSymbol, accountGroupId);
-				// 发送加点后深度至RabbitMQ
-				sendDepthRabbit(symbolDepth.getTs(), symbolDepth.getQuoteSourceCode(), bidList, askList, tradeSymbol, accountGroupId);
+				depthsToPublish.add(spreadDepthDTO);
 			}
 		} catch (Exception e) {
 			log.error("价格薄加点差异常：", e);
 		}
 	}
 
-	/**
-	 * 发送价格RabbitMQ
-	 * @param ts
-	 * @param quoteSource
-	 * @param bid
-	 * @param bidSize
-	 * @param ask
-	 * @param askSize
-	 * @param lastVary
-	 * @param tradeSymbol
-	 * @param accountGroupId
-	 */
-	private void sendPriceRabbit(Long ts, String quoteSource, BigDecimal bid, BigDecimal bidSize, BigDecimal ask, BigDecimal askSize, Boolean lastVary, String tradeSymbol, Long accountGroupId) {
-
-		// body 为消息体
-		SymbolPriceDTO symbolPriceDTO = new SymbolPriceDTO(quoteSource, tradeSymbol, accountGroupId, new PriceDataDTO(ts, ask, askSize, bid, bidSize));
-
-		// 加点差后的价格加入交易品种和交易账户组，并保存Redis
-		if (tradeSymbol != null && accountGroupId != null) {
-			// Redis 保存加点后报价数据
-			bladeRedis.getHashOps().put(RedisKey.MARKET_SPREAD_PRICE, tradeSymbol + "-" + accountGroupId, JSON.toJSONString(symbolPriceDTO));
+	private static List<DepthDataDTO> buildAdjustedAsks(List<DepthDataDTO> baseAsks,
+														SpreadQuoteCalculator.ParsedSpread parsedSpread,
+														BigDecimal symbolDecimal,
+														BigDecimal adjustedAskFirst) {
+		List<DepthDataDTO> adjusted = new ArrayList<>(baseAsks.size());
+		if ("fixed".equals(parsedSpread.type())) {
+			BigDecimal askFirst = baseAsks.get(0).getPrice();
+			for (DepthDataDTO ask : baseAsks) {
+				adjusted.add(new DepthDataDTO(adjustedAskFirst.add(ask.getPrice().subtract(askFirst)), ask.getAmount()));
+			}
+		} else {
+			BigDecimal floatOffset = parsedSpread.buySpread().multiply(symbolDecimal);
+			for (DepthDataDTO ask : baseAsks) {
+				adjusted.add(new DepthDataDTO(ask.getPrice().add(floatOffset), ask.getAmount()));
+			}
 		}
-
-		// 推送行情到 RabbitMQ （行情源基础行情）
-//		System.out.println("【Price】" + quoteSourceSymbol + " - " + JSON.toJSONString(topicBody));
-		if (lastVary) { // 价格发生改变推送数据
-			marketQuotePublisher.price(symbolPriceDTO);
-		}
-	}
-
-	private void sendDepthRabbit(Long ts, String quoteSource, List<DepthDataDTO> bids, List<DepthDataDTO> asks, String tradeSymbol, Long accountGroupId) {
-		// body :消息体
-		SymbolDepthDTO symbolDepthDTO = new SymbolDepthDTO(ts, quoteSource, tradeSymbol, accountGroupId, asks, bids);
-
-		// 加点差后的深度加入交易品种和交易账户组，并保存Redis
-		if (tradeSymbol != null && accountGroupId != null) {
-			// Redis 保存加点后深度数据
-			bladeRedis.getHashOps().put(RedisKey.MARKET_SPREAD_DEPTH, tradeSymbol + "-" + accountGroupId, JSON.toJSONString(symbolDepthDTO));
-		}
-
-		// 推送深度到 RabbitMQ（节流：同 symbol 最多每 200ms 推一次）
-		String depthKey = (tradeSymbol != null ? tradeSymbol : "_") + "-" + accountGroupId;
-		long now = System.currentTimeMillis();
-		Long lastSent = depthLastSentMs.get(depthKey);
-		if (lastSent == null || now - lastSent >= DEPTH_THROTTLE_MS) {
-			depthLastSentMs.put(depthKey, now);
-			marketQuotePublisher.depth(symbolDepthDTO);
-		}
+		return adjusted;
 	}
 }

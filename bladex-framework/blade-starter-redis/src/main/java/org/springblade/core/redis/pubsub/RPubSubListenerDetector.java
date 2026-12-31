@@ -30,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.core.tool.utils.ReflectUtil;
 import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
@@ -49,8 +50,8 @@ import java.lang.reflect.Method;
 @Slf4j
 @RequiredArgsConstructor
 public class RPubSubListenerDetector implements BeanPostProcessor {
-	private final RedisMessageListenerContainer redisMessageListenerContainer;
-	private final RedisSerializer<Object> redisSerializer;
+	private final ObjectProvider<RedisMessageListenerContainer> redisMessageListenerContainerProvider;
+	private final ObjectProvider<RedisSerializer<Object>> redisSerializerProvider;
 
 	@Override
 	public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
@@ -67,6 +68,8 @@ public class RPubSubListenerDetector implements BeanPostProcessor {
 				if (paramCount > 1) {
 					throw new IllegalArgumentException("@RPubSubListener on method " + method + " parameter count must less or equal to 1.");
 				}
+				RedisMessageListenerContainer redisMessageListenerContainer = redisMessageListenerContainerProvider.getObject();
+				RedisSerializer<Object> redisSerializer = redisSerializerProvider.getObject();
 				// 精准模式和模糊匹配模式
 				Topic topic = ChannelUtil.getTopic(channel);
 				redisMessageListenerContainer.addMessageListener((message, pattern) -> {

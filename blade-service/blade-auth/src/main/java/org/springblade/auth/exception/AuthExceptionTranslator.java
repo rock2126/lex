@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.util.regex.Pattern;
+
 /**
  * High-priority exception translator for authentication failures in blade-auth.
  * Returns HTTP 400 JSON R.fail(...) instead of falling through to BladeRestExceptionTranslator's HTTP 500 Throwable handler.
@@ -22,11 +24,20 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class AuthExceptionTranslator {
 
+	private static final Pattern LOG_CONTROL_CHARS = Pattern.compile("[\\p{Cntrl}\\p{Cc}\\u2028\\u2029]+");
+
+	static String sanitizeForLog(String value) {
+		if (value == null) {
+			return "";
+		}
+		return LOG_CONTROL_CHARS.matcher(value).replaceAll(" ").trim();
+	}
+
 	@ExceptionHandler(AuthenticationException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public R<Void> handleAuthenticationException(AuthenticationException ex) {
 		String message = Func.isNotBlank(ex.getMessage()) ? ex.getMessage() : ResultCode.UN_AUTHORIZED.getMessage();
-		log.warn("Authentication rejected [{}]: {}", ex.getClass().getSimpleName(), message);
+		log.warn("Authentication rejected [{}]: {}", ex.getClass().getSimpleName(), sanitizeForLog(message));
 		return R.fail(ResultCode.FAILURE, message);
 	}
 
@@ -34,7 +45,7 @@ public class AuthExceptionTranslator {
 	@ResponseStatus(HttpStatus.FORBIDDEN)
 	public R<Void> handleAccessDeniedException(AccessDeniedException ex) {
 		String message = Func.isNotBlank(ex.getMessage()) ? ex.getMessage() : ResultCode.REQ_REJECT.getMessage();
-		log.warn("Access denied [{}]: {}", ex.getClass().getSimpleName(), message);
+		log.warn("Access denied [{}]: {}", ex.getClass().getSimpleName(), sanitizeForLog(message));
 		return R.fail(ResultCode.REQ_REJECT, message);
 	}
 }

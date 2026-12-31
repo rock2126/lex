@@ -1,13 +1,20 @@
 package org.trade.websocket.websocketservice;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.util.AttributeKey;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springblade.common.constant.RedisKey;
 import org.springblade.core.redis.cache.BladeRedis;
 import org.springblade.core.tool.api.R;
 import org.springframework.data.redis.core.HashOperations;
 import org.trade.core.feign.IAccountClient;
+import org.trade.websocket.bo.ServerRespVO;
 import org.trade.websocket.bo.SocketData;
 import org.trade.websocket.bo.SocketHeader;
 import org.trade.websocket.dto.SubscribeBody;
@@ -116,6 +123,51 @@ class SubscribeServiceTest {
             assertNull(subscriptions.findAllSessionIdByTopic("/000000/symbol/UNKNOWN/999"));
         } finally {
             subscriptions.removeAllTopicBySession(session.getId());
+            SessionManager.getInstance().removeBySessionId(session.getId());
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
+    void illegalTopicLogsWarnWithSanitizedTopicAndPreserves20001Response() {
+        var service = new SubscribeService(mock(BladeRedis.class), mock(IAccountClient.class));
+        var channel = new EmbeddedChannel();
+        var session = Session.buildSession(channel, "user-1");
+        session.setTenantId("000000");
+        session.setAuthenticated(true);
+        session.setRoleIds("111,222");
+        SessionManager.getInstance().put(session.getId(), session);
+
+        Logger logger = (Logger) LoggerFactory.getLogger(SubscribeService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            var body = new SubscribeBody();
+            body.setTopic("/000000/role/111,222\r\ninjected");
+            var data = new SocketData(new SocketHeader("flow-20001", "subscribe", "000000", "user-1"), body);
+            data.setChannel(channel);
+
+            assertTrue(service.handle("1", data));
+
+            TextWebSocketFrame frame = channel.readOutbound();
+            assertNotNull(frame);
+            assertTrue(frame.text().contains(String.valueOf(ServerRespVO.subscribe_tenant_error)));
+            frame.release();
+
+            assertEquals(1, appender.list.size());
+            ILoggingEvent event = appender.list.get(0);
+            assertEquals(Level.WARN, event.getLevel());
+            assertTrue(event.getFormattedMessage().contains("222injected"));
+            assertFalse(event.getFormattedMessage().contains("\n"));
+            assertFalse(event.getFormattedMessage().contains("\r"));
+
+            String overlong = "/000000/role/" + "a".repeat(200);
+            String sanitized = SubscribeService.sanitizeTopicForLog(overlong);
+            assertEquals(131, sanitized.length());
+            assertTrue(sanitized.endsWith("..."));
+        } finally {
+            logger.detachAppender(appender);
             SessionManager.getInstance().removeBySessionId(session.getId());
             channel.finishAndReleaseAll();
         }

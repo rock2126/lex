@@ -1,6 +1,7 @@
 package org.trade.core.mq;
 
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONException;
 import com.alibaba.fastjson.JSONObject;
 import com.rabbitmq.client.Channel;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +27,7 @@ import java.io.IOException;
  * @author yangkai.shen
  */
 @Slf4j
-@RabbitListener(queues = RabbitMqConstant.CORE_TRADE_ORDER_QUEUE)
+@RabbitListener(queues = RabbitMqConstant.CORE_TRADE_ORDER_QUEUE, ackMode = "MANUAL")
 @Component
 public class TradeOrderQueueHandler {
 
@@ -41,7 +42,7 @@ public class TradeOrderQueueHandler {
 			log.warn("成交订单队列，手动ACK，接收消息：{}", messageParams);
 
 			JSONObject tradeInfo = JSON.parseObject(messageParams);
-			if (tradeInfo.containsKey("orderId")) {
+			if (tradeInfo != null && tradeInfo.containsKey("orderId")) {
 				Long orderId = tradeInfo.getLong("orderId");
 				JSONObject priceData = tradeInfo.containsKey("priceData") ? tradeInfo.getJSONObject("priceData") : null;
 				OrdersEntity order = ordersService.getById(orderId);
@@ -65,6 +66,15 @@ public class TradeOrderQueueHandler {
 				channel.basicRecover();
 			} catch (IOException e1) {
 				log.error("异常 Exception: ", e1);
+			}
+		} catch (Exception e) {
+			boolean alreadyRedelivered = Boolean.TRUE.equals(message.getMessageProperties().isRedelivered());
+			boolean requeue = !alreadyRedelivered && !(e instanceof JSONException);
+			log.error("成交订单队列处理异常 redelivered={} requeue={}: ", alreadyRedelivered, requeue, e);
+			try {
+				channel.basicNack(deliveryTag, false, requeue);
+			} catch (IOException e1) {
+				log.error("成交订单队列NACK异常 Exception: ", e1);
 			}
 		}
 	}

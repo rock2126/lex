@@ -1,7 +1,11 @@
 package org.springblade.auth.exception;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springblade.auth.endpoint.BladeTokenController;
 import org.springblade.auth.service.BladeClientService;
 import org.springblade.auth.service.BladeUserDetailsServiceImpl;
@@ -11,6 +15,7 @@ import org.springblade.core.redis.cache.BladeRedis;
 import org.springblade.core.social.props.SocialProperties;
 import org.springblade.system.feign.IUserClient;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -21,6 +26,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -128,5 +135,55 @@ class AuthExceptionTranslatorTest {
 		assert result.getCode() == 400;
 		assert !result.isSuccess();
 		assert result.getMsg() != null && !result.getMsg().isBlank();
+	}
+
+	@Test
+	void unsupportedGrantTypeDoesNotEchoUntrustedInputInResponseOrLogs() throws Exception {
+		when(clientService.authenticate("saber", "saber_secret")).thenReturn(Map.of("client_id", "saber"));
+		Logger logger = (Logger) LoggerFactory.getLogger(AuthExceptionTranslator.class);
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		logger.addAppender(appender);
+		try {
+			mockMvc.perform(post("/oauth/token")
+					.param("grant_type", "evil\r\nFAKE WARN\u0000\u001b[31m")
+					.header(HttpHeaders.AUTHORIZATION, basicAuth("saber", "saber_secret")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value(400))
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.msg").value("Unsupported grant_type"));
+
+			assertEquals(1, appender.list.size());
+			String logged = appender.list.get(0).getFormattedMessage();
+			assertEquals("Authentication rejected [BadCredentialsException]: Unsupported grant_type", logged);
+			assertFalse(logged.contains("evil"));
+			assertFalse(logged.contains("FAKE"));
+		} finally {
+			logger.detachAppender(appender);
+		}
+	}
+
+	@Test
+	void translatorStripsControlCharactersFromLoggedMessages() {
+		AuthExceptionTranslator translator = new AuthExceptionTranslator();
+		Logger logger = (Logger) LoggerFactory.getLogger(AuthExceptionTranslator.class);
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		logger.addAppender(appender);
+		try {
+			translator.handleAuthenticationException(
+				new BadCredentialsException("line1\r\nFAKE\tENTRY\u0000\u001b[31m\u2028end"));
+			translator.handleAccessDeniedException(
+				new AccessDeniedException("denied\nforged\u007fmsg"));
+
+			assertEquals(2, appender.list.size());
+			assertEquals("Authentication rejected [BadCredentialsException]: line1 FAKE ENTRY [31m end",
+				appender.list.get(0).getFormattedMessage());
+			assertEquals("Access denied [AccessDeniedException]: denied forged msg",
+				appender.list.get(1).getFormattedMessage());
+			assertEquals("验证码不正确", AuthExceptionTranslator.sanitizeForLog("验证码不正确"));
+		} finally {
+			logger.detachAppender(appender);
+		}
 	}
 }

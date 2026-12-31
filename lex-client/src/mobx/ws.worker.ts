@@ -1,6 +1,7 @@
 import ReconnectingWebSocket from 'reconnecting-websocket'
 
 import { collectQuotes, matchesAccountRows, matchesTradeEvent, sameAccount } from '../utils/quoteFeed'
+import { buildMessageSubscribeTopics, buildSymbolSubscribeTopic } from '../utils/wsSubscribeTopics'
 import {
   IDepth,
   IExpectedMargin,
@@ -365,7 +366,7 @@ function batchSubscribeSymbol({
   list?: Array<{
     accountGroupId?: any
     symbol: string
-    // quoteSourceCode?: any
+    quoteSourceCode?: any
   }>
 } = {}) {
   const symbolList = list
@@ -373,14 +374,11 @@ function batchSubscribeSymbol({
 
   // 一次性订阅
   const topics = symbolList
-    .map((item) => {
-      // const topicNoAccount = `/000000/symbol/${item.quoteSourceCode}/${item.symbol}`
-      const topicAccount = `/000000/symbol/${item.symbol}/${item.accountGroupId}`
-      // 如果有账户id，订阅该账户组下的行情，此时行情会加上点差
-      // return item.accountGroupId ? topicAccount : topicNoAccount
-      return topicAccount
-    })
+    .map((item) => buildSymbolSubscribeTopic('symbol', item))
+    .filter(Boolean)
     .join(',')
+
+  if (!topics) return
 
   send({
     topic: topics,
@@ -390,13 +388,8 @@ function batchSubscribeSymbol({
 
 // 订阅当前打开的品种深度报价
 function subscribeDepth({ cancel, symbolInfo }: { cancel?: boolean; symbolInfo: Account.TradeSymbolListItem }) {
-  if (!symbolInfo?.symbol) return
-
-  // const topicNoAccount = `/000000/depth/${symbolInfo.quoteSourceCode}/${symbolInfo.symbol}`
-  const topicAccount = `/000000/depth/${symbolInfo.symbol}/${symbolInfo?.accountGroupId}`
-  // 区分带账户组id和不带账户组情况
-  // const topic = symbolInfo?.accountGroupId ? topicAccount : topicNoAccount
-  const topic = topicAccount
+  const topic = buildSymbolSubscribeTopic('depth', symbolInfo)
+  if (!topic) return
 
   if (subscribeDepthTimer) clearTimeout(subscribeDepthTimer)
   subscribeDepthTimer = setTimeout(() => {
@@ -409,6 +402,7 @@ function subscribeDepth({ cancel, symbolInfo }: { cancel?: boolean; symbolInfo: 
 
 // 订阅持仓记录、挂单记录、账户余额信息
 function subscribeTrade({ cancel, topic }: { cancel?: boolean; topic: string }) {
+  if (!topic) return
   send({
     topic,
     cancel
@@ -417,32 +411,19 @@ function subscribeTrade({ cancel, topic }: { cancel?: boolean; topic: string }) 
 
 // 订阅消息
 function subscribeMessage({ cancel }: { cancel?: boolean }) {
-  if (!userInfo?.user_id) return
+  const topics = buildMessageSubscribeTopics(userInfo)
+  if (!topics.length) return
 
   // 公共订阅：/{租户ID}/public/1
   // 角色订阅：/{租户ID}/role/{角色ID}
   // 机构订阅：/{租户ID}/dept/{机构ID}
   // 岗位订阅：/{租户ID}/post/{岗位ID}
   // 用户订阅：/{租户ID}/user/{用户ID}
-  send({
-    topic: `/000000/public/1`,
-    cancel
-  })
-  send({
-    topic: `/000000/role/${userInfo.role_id}`,
-    cancel
-  })
-  send({
-    topic: `/000000/dept/${userInfo.dept_id}`,
-    cancel
-  })
-  send({
-    topic: `/000000/post/${userInfo.post_id}`,
-    cancel
-  })
-  send({
-    topic: `/000000/user/${userInfo?.user_id}`,
-    cancel
+  topics.forEach((topic) => {
+    send({
+      topic,
+      cancel
+    })
   })
 }
 

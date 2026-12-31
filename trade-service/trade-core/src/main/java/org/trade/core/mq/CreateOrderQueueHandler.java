@@ -1,6 +1,7 @@
 package org.trade.core.mq;
 
 import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONException;
 import com.rabbitmq.client.Channel;
 import lombok.extern.slf4j.Slf4j;
 import org.springblade.common.constant.RabbitMqConstant;
@@ -26,7 +27,7 @@ import java.io.IOException;
  * @author yangkai.shen
  */
 @Slf4j
-@RabbitListener(queues = RabbitMqConstant.CORE_CREATE_ORDER_QUEUE)
+@RabbitListener(queues = RabbitMqConstant.CORE_CREATE_ORDER_QUEUE, ackMode = "MANUAL")
 @Component
 public class CreateOrderQueueHandler {
 
@@ -40,16 +41,25 @@ public class CreateOrderQueueHandler {
 		try {
 			log.warn("创建订单队列，手动ACK，接收消息：{}", messageParams);
 
-			OrderCreateVO orderCreate = JSON.parseObject(messageParams, OrderCreateVO.class);
 			boolean requeue = false;
+			boolean reject = false;
 			try {
-				OrdersEntity order = orderCreate.getType() == OrderType.MARKET_ORDER ? ordersService.marketOrderLock(orderCreate) : ordersService.limitOrderLock(orderCreate);
-				if (order != null) {
-					log.info("创建订单队列执行成功，orderId={}, tradeAccountId={}, symbol={}", order.getId(), order.getTradeAccountId(), order.getSymbol());
+				OrderCreateVO orderCreate = JSON.parseObject(messageParams, OrderCreateVO.class);
+				if (orderCreate == null) {
+					log.warn("创建订单队列收到空消息，直接拒绝");
+					reject = true;
+				} else {
+					OrdersEntity order = orderCreate.getType() == OrderType.MARKET_ORDER ? ordersService.marketOrderLock(orderCreate) : ordersService.limitOrderLock(orderCreate);
+					if (order != null) {
+						log.info("创建订单队列执行成功，orderId={}, tradeAccountId={}, symbol={}", order.getId(), order.getTradeAccountId(), order.getSymbol());
+					}
 				}
 			} catch (IllegalArgumentException e) {
 				// 业务校验失败（如持仓已平、余额不足等）不可重试，直接确认消费
 				log.error("创建订单队列业务校验失败: {}", e.getMessage());
+			} catch (JSONException e) {
+				log.error("创建订单队列消息格式异常，直接拒绝: {}", e.getMessage());
+				reject = true;
 			} catch (Exception e) {
 				// 瞬时故障（如 DB/Redis/锁/网络异常）：首次失败重新入队重试一次，避免无限循环
 				boolean alreadyRedelivered = Boolean.TRUE.equals(message.getMessageProperties().isRedelivered());
@@ -59,6 +69,8 @@ public class CreateOrderQueueHandler {
 
 			if (requeue) {
 				channel.basicNack(deliveryTag, false, true);
+			} else if (reject) {
+				channel.basicNack(deliveryTag, false, false);
 			} else {
 				channel.basicAck(deliveryTag, false);
 			}

@@ -66,7 +66,7 @@ import java.util.List;
  *
  * @author Chill
  */
-@AutoConfiguration
+@AutoConfiguration(beforeName = "com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration")
 @AllArgsConstructor
 @MapperScan("org.springblade.**.mapper.**")
 @EnableConfigurationProperties(MybatisPlusProperties.class)

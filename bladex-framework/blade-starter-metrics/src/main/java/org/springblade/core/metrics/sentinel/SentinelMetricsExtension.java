@@ -31,6 +31,8 @@ import io.micrometer.core.instrument.Metrics;
 import io.micrometer.core.instrument.Tags;
 import org.springblade.core.auto.service.AutoService;
 
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -48,7 +50,7 @@ public class SentinelMetricsExtension implements MetricExtension {
 	public static final String REQUESTS_LATENCY_SECONDS = "sentinel_requests_latency_seconds";
 	public static final String CURRENT_THREADS = "sentinel_current_threads";
 	public static final String DEFAULT_TAT_NAME = "resource";
-	private final AtomicLong CURRENT_THREAD_COUNT = new AtomicLong(0);
+	private final ConcurrentMap<String, AtomicLong> currentThreadCounts = new ConcurrentHashMap<>();
 
 	@Override
 	public void addPass(String resource, int n, Object... args) {
@@ -57,7 +59,17 @@ public class SentinelMetricsExtension implements MetricExtension {
 
 	@Override
 	public void addBlock(String resource, int n, String origin, BlockException ex, Object... args) {
-		Metrics.counter(BLOCK_REQUESTS_TOTAL, resource, ex.getClass().getSimpleName(), ex.getRuleLimitApp(), origin).increment(n);
+		String safeResource = resource == null ? "" : resource;
+		String exceptionName = ex == null ? "" : ex.getClass().getSimpleName();
+		String ruleLimitApp = ex == null || ex.getRuleLimitApp() == null ? "" : ex.getRuleLimitApp();
+		String safeOrigin = origin == null ? "" : origin;
+		Metrics.counter(
+			BLOCK_REQUESTS_TOTAL,
+			DEFAULT_TAT_NAME, safeResource,
+			"exception", exceptionName,
+			"ruleLimitApp", ruleLimitApp,
+			"origin", safeOrigin
+		).increment(n);
 	}
 
 	@Override
@@ -77,13 +89,19 @@ public class SentinelMetricsExtension implements MetricExtension {
 
 	@Override
 	public void increaseThreadNum(String resource, Object... args) {
-		Tags tags = Tags.of(DEFAULT_TAT_NAME, resource);
-		Metrics.gauge(CURRENT_THREADS, tags, CURRENT_THREAD_COUNT, AtomicLong::incrementAndGet);
+		getThreadCounter(resource).incrementAndGet();
 	}
 
 	@Override
 	public void decreaseThreadNum(String resource, Object... args) {
-		Tags tags = Tags.of(DEFAULT_TAT_NAME, resource);
-		Metrics.gauge(CURRENT_THREADS, tags, CURRENT_THREAD_COUNT, AtomicLong::decrementAndGet);
+		getThreadCounter(resource).decrementAndGet();
+	}
+
+	private AtomicLong getThreadCounter(String resource) {
+		return currentThreadCounts.computeIfAbsent(resource, key -> {
+			AtomicLong counter = new AtomicLong(0);
+			Metrics.gauge(CURRENT_THREADS, Tags.of(DEFAULT_TAT_NAME, key), counter, AtomicLong::doubleValue);
+			return counter;
+		});
 	}
 }

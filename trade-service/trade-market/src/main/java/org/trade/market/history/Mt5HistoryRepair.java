@@ -5,6 +5,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.trade.market.mapper.KlineHistoryMapper;
 import org.trade.market.service.impl.KlineWriter;
+import org.trade.market.utils.BrokerZone;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.zone.ZoneOffsetTransition;
+import java.time.zone.ZoneRules;
 
 /** One persistent anchor, two independent half-open interval cursors, successful windows only. */
 @Slf4j
@@ -87,7 +92,29 @@ public class Mt5HistoryRepair {
             var day = HistoryCalendar.bucket(forward ? from : to - 1, "1day", route.getTimestampZone());
             if (forward) to = Math.min(to, day.end());
             else from = Math.max(from, day.start());
-            var result = source.fetch(route, from, to, properties.getTimeoutMillis());
+            ZoneId zone = BrokerZone.resolve(route.getTimestampZone());
+            long[] overlap = overlapWindow(zone, from, to);
+            if (overlap != null) {
+                if (forward) {
+                    to = from < overlap[0] ? Math.min(to, overlap[0]) : Math.min(to, overlap[1]);
+                } else {
+                    from = to > overlap[1] ? Math.max(from, overlap[1]) : Math.max(from, overlap[0]);
+                }
+            }
+            boolean insideOverlap = overlap != null && from >= overlap[0] && to <= overlap[1]
+                && (!forward || end >= overlap[1]);
+            Mt5HistorySource.Result result;
+            try {
+                result = source.fetch(route, from, to, properties.getTimeoutMillis());
+            } catch (IllegalArgumentException ambiguous) {
+                if (insideOverlap && "AMBIGUOUS_HISTORY_TIMESTAMP".equals(errorCode(ambiguous))) {
+                    log.warn("MT5历史窗口位于夏令时回拨重叠区间且无法消歧，跳过该重叠窗口并推进游标 symbol={} direction={} from={} to={} zone={}",
+                        route.getSymbol(), forward ? "FORWARD" : "BACKWARD", from, to, route.getTimestampZone());
+                    writer.writeHistory(route, new Mt5HistorySource.Result(from, to, identity, java.util.List.of()), forward);
+                    return;
+                }
+                throw ambiguous;
+            }
             if (!identity.equals(result.sourceIdentity()) || result.from() != from || result.to() != to)
                 throw new IllegalStateException("HISTORY_RESULT_MISMATCH");
             writer.writeHistory(route, result, forward);
@@ -116,5 +143,24 @@ public class Mt5HistoryRepair {
                     forward ? "FORWARD" : "BACKWARD", cursor, code);
             }
         }
+    }
+
+    static long[] overlapWindow(ZoneId zone, long from, long to) {
+        ZoneRules rules = zone.getRules();
+        Instant probe = Instant.ofEpochMilli(Math.max(0L, from - 3 * 3_600_000L));
+        long limitMs = to + 3 * 3_600_000L;
+        for (ZoneOffsetTransition transition = rules.nextTransition(probe);
+             transition != null && transition.getInstant().toEpochMilli() < limitMs;
+             transition = rules.nextTransition(transition.getInstant())) {
+            if (!transition.isOverlap()) continue;
+            long length = Math.abs(transition.getDuration().toMillis());
+            long transitionMs = transition.getInstant().toEpochMilli();
+            long overlapStart = transitionMs - length;
+            long overlapEnd = transitionMs + length;
+            if (overlapStart < to && overlapEnd > from) {
+                return new long[] { overlapStart, overlapEnd };
+            }
+        }
+        return null;
     }
 }

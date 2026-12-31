@@ -116,7 +116,7 @@ public class DynamicDataSourceAutoProvider extends AbstractJdbcDataSourceProvide
 	private void executeProcessors(Statement statement, Map<String, DataSourceProperty> dataSourceMap) {
 		// 如果没有配置任何数据源扩展，则直接返回
 		if (processors.isEmpty()) {
-			log.warn("No datasource processors found");
+			log.debug("No datasource processors found");
 			return;
 		}
 		// 遍历所有数据源扩展并执行

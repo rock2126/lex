@@ -1,13 +1,20 @@
 package org.trade.websocket.server.handler;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.handler.codec.http.*;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.trade.websocket.server.session.Session;
 import org.trade.websocket.server.session.SessionManager;
 
+import java.net.SocketException;
+import java.nio.channels.ClosedChannelException;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -44,6 +51,42 @@ class HandshakeLifecycleTest {
             assertNull(SessionManager.getInstance().findBySessionId(Session.buildId(channel)));
         } finally {
             channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test void normalClientDisconnectsAvoidNoisyWarnStacktraces() {
+        Logger logger = (Logger) LoggerFactory.getLogger(WebSocketTextMessageHandler.class);
+        Level originalLevel = logger.getLevel();
+        logger.setLevel(Level.DEBUG);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertTrue(WebSocketTextMessageHandler.isClientDisconnect(new SocketException("Connection reset")));
+            assertTrue(WebSocketTextMessageHandler.isClientDisconnect(new ClosedChannelException()));
+            assertFalse(WebSocketTextMessageHandler.isClientDisconnect(new IllegalStateException("boom")));
+
+            var resetChannel = new EmbeddedChannel(new WebSocketTextMessageHandler());
+            resetChannel.pipeline().fireExceptionCaught(new SocketException("Connection reset"));
+            assertFalse(resetChannel.isActive());
+            resetChannel.finishAndReleaseAll();
+
+            assertEquals(1, appender.list.size());
+            assertEquals(Level.DEBUG, appender.list.get(0).getLevel());
+            assertNull(appender.list.get(0).getThrowableProxy());
+
+            appender.list.clear();
+            var errorChannel = new EmbeddedChannel(new WebSocketTextMessageHandler());
+            errorChannel.pipeline().fireExceptionCaught(new IllegalStateException("unexpected"));
+            assertFalse(errorChannel.isActive());
+            errorChannel.finishAndReleaseAll();
+
+            assertEquals(1, appender.list.size());
+            assertEquals(Level.WARN, appender.list.get(0).getLevel());
+            assertNotNull(appender.list.get(0).getThrowableProxy());
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
         }
     }
 }

@@ -96,7 +96,7 @@ public class BladeTokenController {
 			case GRANT_PASSWORD -> handlePasswordGrant(request, client, username, password);
 			case GRANT_SOCIAL -> handleSocialGrant(request, client, source, code, state);
 			case GRANT_REFRESH -> handleRefreshGrant(request, client, refreshToken);
-			default -> throw new BadCredentialsException("Unsupported grant_type: " + grantType);
+			default -> throw new BadCredentialsException("Unsupported grant_type");
 		};
 	}
 

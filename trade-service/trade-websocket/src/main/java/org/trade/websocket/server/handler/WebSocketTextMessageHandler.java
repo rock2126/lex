@@ -16,6 +16,11 @@ import org.trade.websocket.server.session.Session;
 import org.trade.websocket.server.utils.SocketUtil;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.net.SocketException;
+import java.nio.channels.ClosedChannelException;
+import java.util.Locale;
+
 /**
  * 文本消息处理器
  */
@@ -66,9 +71,33 @@ public class WebSocketTextMessageHandler extends SimpleChannelInboundHandler<Tex
 	 */
 	@Override
 	public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
-		log.warn("WebSocket 连接异常 session={}", Session.buildId(ctx.channel()), cause);
-		SocketUtil.clientDisConnection(Session.buildId(ctx.channel()));
+		String sessionId = Session.buildId(ctx.channel());
+		if (isClientDisconnect(cause)) {
+			log.debug("WebSocket 客户端断开连接 session={} reason={}", sessionId, cause == null ? "unknown" : cause.getMessage());
+		} else {
+			log.warn("WebSocket 连接异常 session={}", sessionId, cause);
+		}
+		SocketUtil.clientDisConnection(sessionId);
 		ctx.close();
+	}
+
+	static boolean isClientDisconnect(Throwable cause) {
+		Throwable current = cause;
+		for (int depth = 0; current != null && depth < 8; depth++, current = current.getCause()) {
+			if (current instanceof ClosedChannelException) {
+				return true;
+			}
+			if (current instanceof SocketException || current instanceof IOException) {
+				String message = current.getMessage();
+				if (message != null) {
+					String lower = message.toLowerCase(Locale.ROOT);
+					if (lower.contains("connection reset") || lower.contains("broken pipe")) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
 	}
 
 	/**

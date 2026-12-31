@@ -3,14 +3,19 @@ package org.trade.core.service;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springblade.common.constant.AppNameConstant;
 import org.springblade.core.tool.api.R;
+import org.springframework.cloud.client.ServiceInstance;
+import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.trade.listener.feign.IStaticCacheClient;
 import org.trade.listener.vo.StaticUpdateBagOrderVO;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -115,5 +120,37 @@ class ListenerCacheSyncServiceTest {
             assertEquals(2, calls.get());
             assertEquals(0, pending());
         } finally { finish.countDown(); pool.shutdownNow(); }
+    }
+
+    @Test void scheduledDrainConfiguresStartupInitialDelay() throws Exception {
+        Scheduled scheduled = ListenerCacheSyncService.class.getMethod("drain").getAnnotation(Scheduled.class);
+        assertNotNull(scheduled);
+        assertEquals(500L, scheduled.fixedDelay());
+        assertEquals(15000L, scheduled.initialDelay());
+    }
+
+    @Test void drainShortCircuitsWhenTradeListenerIsNotDiscoveredWithoutConsumingRetries() {
+        DiscoveryClient discoveryClient = mock(DiscoveryClient.class);
+        when(discoveryClient.getInstances(AppNameConstant.TRADE_LISTENER)).thenReturn(List.of());
+        ListenerCacheSyncService guarded = new ListenerCacheSyncService(jdbc, listener, scheduler, discoveryClient);
+
+        guarded.enqueue(7, request("cold-start"));
+        guarded.drain();
+
+        verifyNoInteractions(listener);
+        assertEquals(1, pending());
+        assertEquals(0, jdbc.queryForObject("SELECT attempts FROM trade_listener_cache_sync WHERE bag_order_id=7", Integer.class));
+
+        doThrow(new IllegalStateException("nacos warming"))
+            .when(discoveryClient).getInstances(AppNameConstant.TRADE_LISTENER);
+        guarded.drain();
+        verifyNoInteractions(listener);
+        assertEquals(0, jdbc.queryForObject("SELECT attempts FROM trade_listener_cache_sync WHERE bag_order_id=7", Integer.class));
+
+        doReturn(List.of(mock(ServiceInstance.class)))
+            .when(discoveryClient).getInstances(AppNameConstant.TRADE_LISTENER);
+        guarded.drain();
+        verify(listener, times(1)).refreshBagOrder(any());
+        assertEquals(0, pending());
     }
 }

@@ -2,8 +2,12 @@ package org.trade.core.service;
 
 import com.alibaba.fastjson.JSON;
 import lombok.extern.slf4j.Slf4j;
+import org.springblade.common.constant.AppNameConstant;
 import org.springblade.core.tool.api.R;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,13 +30,26 @@ public class ListenerCacheSyncService {
     private final JdbcTemplate jdbc;
     private final IStaticCacheClient listener;
     private final TaskScheduler scheduler;
+    private final DiscoveryClient discoveryClient;
     private final AtomicBoolean wakePending = new AtomicBoolean();
 
+    @Autowired
     public ListenerCacheSyncService(JdbcTemplate jdbc, IStaticCacheClient listener,
-        @Qualifier("listenerCacheSyncScheduler") TaskScheduler scheduler) {
+        @Qualifier("listenerCacheSyncScheduler") TaskScheduler scheduler,
+        ObjectProvider<DiscoveryClient> discoveryClient) {
+        this(jdbc, listener, scheduler, discoveryClient == null ? null : discoveryClient.getIfAvailable());
+    }
+
+    public ListenerCacheSyncService(JdbcTemplate jdbc, IStaticCacheClient listener, TaskScheduler scheduler) {
+        this(jdbc, listener, scheduler, (DiscoveryClient) null);
+    }
+
+    ListenerCacheSyncService(JdbcTemplate jdbc, IStaticCacheClient listener, TaskScheduler scheduler,
+        DiscoveryClient discoveryClient) {
         this.jdbc = jdbc;
         this.listener = listener;
         this.scheduler = scheduler;
+        this.discoveryClient = discoveryClient;
     }
 
     public void enqueue(BagOrderEntity position, String redisKey, String hashKey) {
@@ -72,8 +89,12 @@ public class ListenerCacheSyncService {
         }
     }
 
-    @Scheduled(fixedDelay = 500, scheduler = "listenerCacheSyncScheduler")
+    @Scheduled(fixedDelay = 500, initialDelay = 15000, scheduler = "listenerCacheSyncScheduler")
     public void drain() {
+        if (!isListenerAvailable()) {
+            log.debug("Skipping listener cache sync drain: no {} instances discovered", AppNameConstant.TRADE_LISTENER);
+            return;
+        }
         for (int i = 0; i < 32; i++) {
             var ids = jdbc.queryForList("SELECT bag_order_id FROM trade_listener_cache_sync " +
                 "WHERE available_at<=CURRENT_TIMESTAMP(3) AND (lease_until IS NULL OR lease_until<CURRENT_TIMESTAMP(3)) " +
@@ -104,6 +125,18 @@ public class ListenerCacheSyncService {
                 log.warn("Listener cache sync retry position={} attempt={} elapsedMs={} reason={}",
                     id, attempts+1, (System.nanoTime()-start)/1_000_000, failure.getClass().getSimpleName());
             }
+        }
+    }
+
+    private boolean isListenerAvailable() {
+        if (discoveryClient == null) return true;
+        try {
+            var instances = discoveryClient.getInstances(AppNameConstant.TRADE_LISTENER);
+            return instances != null && !instances.isEmpty();
+        } catch (RuntimeException failure) {
+            log.debug("Listener discovery check failed service={} reason={}",
+                AppNameConstant.TRADE_LISTENER, failure.getClass().getSimpleName());
+            return false;
         }
     }
 

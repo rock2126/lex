@@ -128,18 +128,15 @@ public class OrderLimitListenerImpl implements IOrderLimitListener {
 	@Override
 	public void orderLimitThread(JSONObject priceInfo, String symbol, String accountGroupId) {
 		// 仅查询当前 (symbol, accountGroupId) 相关的 12 个已知 Key，避免每笔 Tick 扫描全库 trade:order*
-		List<String> orderKeys = redisService.getKeys("trade:order");
-		if (orderKeys == null || orderKeys.isEmpty()) {
-			orderKeys = new java.util.ArrayList<>(ORDER_TYPE_KEYS.length * 2);
-			for (String typeKey : ORDER_TYPE_KEYS) {
-				String buyKey = typeKey + ":" + symbol + ":" + accountGroupId + ":buy";
-				String sellKey = typeKey + ":" + symbol + ":" + accountGroupId + ":sell";
-				if (Boolean.TRUE.equals(bladeRedis.exists(buyKey))) orderKeys.add(buyKey);
-				if (Boolean.TRUE.equals(bladeRedis.exists(sellKey))) orderKeys.add(sellKey);
-			}
-			if (orderKeys.isEmpty()) {
-				return;
-			}
+		List<String> orderKeys = new java.util.ArrayList<>(ORDER_TYPE_KEYS.length * 2);
+		for (String typeKey : ORDER_TYPE_KEYS) {
+			String buyKey = typeKey + ":" + symbol + ":" + accountGroupId + ":buy";
+			String sellKey = typeKey + ":" + symbol + ":" + accountGroupId + ":sell";
+			if (Boolean.TRUE.equals(bladeRedis.exists(buyKey))) orderKeys.add(buyKey);
+			if (Boolean.TRUE.equals(bladeRedis.exists(sellKey))) orderKeys.add(sellKey);
+		}
+		if (orderKeys.isEmpty()) {
+			return;
 		}
 		for (String orderKey : orderKeys) {
 			if (orderKey == null) {

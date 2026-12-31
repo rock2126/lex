@@ -90,55 +90,51 @@ class QuoteStream {
     }
     _heartbeat = Timer.periodic(
         const Duration(seconds: 15), (_) => _send('heartbeat', {}));
-    _subscription = channel.stream.listen(
-        (message) {
-          try {
-            if (_channel != channel) return;
-            final decoded = jsonDecode('$message');
-            if (decoded is Map && decoded['header']?['msgId'] == 'trade') {
-              final header = decoded['header'] as Map;
-              final body = decoded['body'];
-              if (accountId != null &&
-                  body is Map &&
-                  '${body['accountId']}' == accountId &&
-                  (header['tenantId'] == null ||
-                      header['tenantId'] == LexApiClient.tenantId) &&
-                  const {'ACCOUNT', 'MARKET_ORDER', 'LIMIT_ORDER', 'TRADING'}
-                      .contains(body['type'])) {
-                onTrade?.call(body['type'] as String);
-              }
-              return;
-            }
-            if (decoded is Map &&
-                const {'symbol', 'tick'}
-                    .contains(decoded['header']?['msgId'])) {
-              if (!_ticks.isClosed) {
-                _ticks.add(QuoteTick.fromMessage(decoded));
-              }
-            }
-          } catch (_) {
-            // Invalid upstream frames are ignored so one frame cannot terminate the stream.
+    _subscription = channel.stream.listen((message) {
+      try {
+        if (_channel != channel) return;
+        final decoded = jsonDecode('$message');
+        if (decoded is Map && decoded['header']?['msgId'] == 'trade') {
+          final header = decoded['header'] as Map;
+          final body = decoded['body'];
+          if (accountId != null &&
+              body is Map &&
+              '${body['accountId']}' == accountId &&
+              (header['tenantId'] == null ||
+                  header['tenantId'] == LexApiClient.tenantId) &&
+              const {'ACCOUNT', 'MARKET_ORDER', 'LIMIT_ORDER', 'TRADING'}
+                  .contains(body['type'])) {
+            onTrade?.call(body['type'] as String);
           }
-        },
-        onError: (Object error, StackTrace stackTrace) {
-          if (_channel == channel) {
-            _heartbeat?.cancel();
-            _heartbeat = null;
-            _subscription = null;
-            _channel = null;
+          return;
+        }
+        if (decoded is Map &&
+            const {'symbol', 'tick'}.contains(decoded['header']?['msgId'])) {
+          if (!_ticks.isClosed) {
+            _ticks.add(QuoteTick.fromMessage(decoded));
           }
-          if (!_ticks.isClosed) _ticks.addError(error, stackTrace);
-          onDisconnect?.call();
-        },
-        onDone: () {
-          if (_channel == channel) {
-            _heartbeat?.cancel();
-            _heartbeat = null;
-            _subscription = null;
-            _channel = null;
-            onDisconnect?.call();
-          }
-        });
+        }
+      } catch (_) {
+        // Invalid upstream frames are ignored so one frame cannot terminate the stream.
+      }
+    }, onError: (Object error, StackTrace stackTrace) {
+      if (_channel == channel) {
+        _heartbeat?.cancel();
+        _heartbeat = null;
+        _subscription = null;
+        _channel = null;
+      }
+      if (!_ticks.isClosed) _ticks.addError(error, stackTrace);
+      onDisconnect?.call();
+    }, onDone: () {
+      if (_channel == channel) {
+        _heartbeat?.cancel();
+        _heartbeat = null;
+        _subscription = null;
+        _channel = null;
+        onDisconnect?.call();
+      }
+    });
   }
 
   void _send(String msgId, Map<String, dynamic> body) {

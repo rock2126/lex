@@ -121,28 +121,28 @@ public class RestExceptionTranslator {
 	@ExceptionHandler(NoHandlerFoundException.class)
 	@ResponseStatus(HttpStatus.NOT_FOUND)
 	public R handleError(NoHandlerFoundException e) {
-		log.error("404没找到请求:{}", e.getMessage());
+		log.warn("404没找到请求:{}", e.getMessage());
 		return R.fail(ResultCode.NOT_FOUND, e.getMessage());
 	}
 
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public R handleError(HttpMessageNotReadableException e) {
-		log.error("消息不能读取:{}", e.getMessage());
+		log.warn("消息不能读取:{}", e.getMessage());
 		return R.fail(ResultCode.MSG_NOT_READABLE, e.getMessage());
 	}
 
 	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
 	@ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
 	public R handleError(HttpRequestMethodNotSupportedException e) {
-		log.error("不支持当前请求方法:{}", e.getMessage());
+		log.warn("不支持当前请求方法:{}", e.getMessage());
 		return R.fail(ResultCode.METHOD_NOT_SUPPORTED, e.getMessage());
 	}
 
 	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)
 	@ResponseStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
 	public R handleError(HttpMediaTypeNotSupportedException e) {
-		log.error("不支持当前媒体类型:{}", e.getMessage());
+		log.warn("不支持当前媒体类型:{}", e.getMessage());
 		return R.fail(ResultCode.MEDIA_TYPE_NOT_SUPPORTED, e.getMessage());
 	}
 
@@ -150,7 +150,7 @@ public class RestExceptionTranslator {
 	@ResponseStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
 	public R handleError(HttpMediaTypeNotAcceptableException e) {
 		String message = e.getMessage() + " " + StringUtil.join(e.getSupportedMediaTypes());
-		log.error("不接受的媒体类型:{}", message);
+		log.warn("不接受的媒体类型:{}", message);
 		return R.fail(ResultCode.MEDIA_TYPE_NOT_SUPPORTED, message);
 	}
 

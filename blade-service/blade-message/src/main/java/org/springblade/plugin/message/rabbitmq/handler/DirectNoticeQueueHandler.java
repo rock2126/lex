@@ -16,7 +16,7 @@ import java.io.IOException;
  * @author yangkai.shen
  */
 @Slf4j
-@RabbitListener(queues = RabbitMqMsgConstant.DIRECT_MODE_NOTICE_QUEUE)
+@RabbitListener(queues = RabbitMqMsgConstant.DIRECT_MODE_NOTICE_QUEUE, ackMode = "MANUAL")
 @Component
 public class DirectNoticeQueueHandler {
 

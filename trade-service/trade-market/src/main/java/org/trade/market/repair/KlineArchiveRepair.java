@@ -1,6 +1,7 @@
 package org.trade.market.repair;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -19,7 +20,7 @@ public class KlineArchiveRepair {
     @Value("${market.quotes.required-quote-source:}")
     private String requiredQuoteSource = "";
 
-    private final PriceArchiveReader reader = new PriceArchiveReader();
+    private final PriceArchiveReader reader;
     private final Path root;
     private final boolean enabled;
     private final int filesPerDirection;
@@ -27,15 +28,21 @@ public class KlineArchiveRepair {
     private final long maxBytes;
     private int symbolCursor;
 
+    @Autowired
     public KlineArchiveRepair(KlineWriter writer, KlineArchiveMapper receipts,
         @Value("${market.kline.repair.enabled:true}") boolean enabled,
         @Value("${market.kline.price-root:/price}") String root,
         @Value("${market.kline.repair.files-per-direction:2}") int filesPerDirection,
         @Value("${market.kline.repair.recheck-hours:24}") int recheckHours,
         @Value("${market.kline.repair.max-file-bytes:67108864}") long maxBytes) {
+        this(writer, receipts, new PriceArchiveReader(), enabled, root, filesPerDirection, recheckHours, maxBytes);
+    }
+
+    KlineArchiveRepair(KlineWriter writer, KlineArchiveMapper receipts, PriceArchiveReader reader,
+        boolean enabled, String root, int filesPerDirection, int recheckHours, long maxBytes) {
         if (filesPerDirection < 1 || filesPerDirection > 24 || recheckHours < 1
             || maxBytes < 1 || maxBytes >= Integer.MAX_VALUE) throw new IllegalArgumentException("INVALID_REPAIR_CONFIG");
-        this.writer = writer; this.receipts = receipts; this.enabled = enabled;
+        this.writer = writer; this.receipts = receipts; this.reader = reader; this.enabled = enabled;
         this.root = Path.of(root).toAbsolutePath().normalize(); this.filesPerDirection = filesPerDirection;
         this.recheckMillis = recheckHours * 3_600_000L; this.maxBytes = maxBytes;
     }
@@ -100,16 +107,34 @@ public class KlineArchiveRepair {
                 KlineArchiveMapper.Receipt done = doneByHour.get(file.hour);
                 if (done != null && done.getSize() == size && done.getModified() == modified
                     && done.getClosedUntil() >= closedUntil) continue;
-                PriceArchiveReader.Snapshot snapshot = reader.read(file.path, file.hour, closedUntil, maxBytes, requiredQuoteSource);
+                PriceArchiveReader.Snapshot snapshot = readWithConcurrentAppendRetry(file.path, file.hour, closedUntil);
                 writer.write(symbol, snapshot.bars(), true);
                 receipts.acknowledge(symbol, file.hour, snapshot.size(), snapshot.modified(), closedUntil, now);
                 doneByHour.put(file.hour, new KlineArchiveMapper.Receipt(file.hour, snapshot.size(), snapshot.modified(), closedUntil));
                 processed++;
                 log.info("归档K线修复成功 symbol={} hour={} minutes={}", symbol, file.hour, snapshot.bars().size());
+            } catch (IOException changed) {
+                if ("ARCHIVE_CHANGED_DURING_READ".equals(changed.getMessage())) {
+                    log.warn("归档文件读取期间发生并发写入，跳过等待下轮 symbol={} hour={}", symbol, file.hour);
+                    continue;
+                }
+                log.error("归档修复窗口失败，下轮从该文件重试 symbol={} hour={}", symbol, file.hour, changed);
+                break;
             } catch (Exception failure) {
                 log.error("归档修复窗口失败，下轮从该文件重试 symbol={} hour={}", symbol, file.hour, failure);
                 break;
             }
+        }
+    }
+
+    private PriceArchiveReader.Snapshot readWithConcurrentAppendRetry(Path path, long hour, long closedUntil) throws IOException {
+        try {
+            return reader.read(path, hour, closedUntil, maxBytes, requiredQuoteSource);
+        } catch (IOException first) {
+            if (!"ARCHIVE_CHANGED_DURING_READ".equals(first.getMessage())) {
+                throw first;
+            }
+            return reader.read(path, hour, closedUntil, maxBytes, requiredQuoteSource);
         }
     }
 

@@ -70,9 +70,22 @@ public class SubscribeService implements ISocketService {
 
 		Session session = sessionManager.findBySessionId(Session.buildId(data.getChannel()));
 		var topics = Func.toStrList(subscribeBody.getTopic());
-		if (session == null || topics.isEmpty() || !topics.stream().allMatch(topic -> allowsTopic(session, topic)
-			&& (subscribeBody.isCancel() || (canSubscribeAccount(session, topic) && canSubscribeMarket(session, topic))))) {
-			log.error("WS Server，频道订阅[{}]，租户[{}]，用户[{}]，流水号[{}]，订阅内容非法，返回码[{}]", header.getMsgId(), header.getTenantId(), header.getUserId(), header.getFlowId(), ServerRespVO.subscribe_tenant_error);
+		String rejectedTopic = null;
+		if (session == null || topics.isEmpty()) {
+			rejectedTopic = subscribeBody.getTopic();
+		} else {
+			for (String topic : topics) {
+				if (!allowsTopic(session, topic)
+					|| (!subscribeBody.isCancel() && (!canSubscribeAccount(session, topic) || !canSubscribeMarket(session, topic)))) {
+					rejectedTopic = topic;
+					break;
+				}
+			}
+		}
+		if (rejectedTopic != null) {
+			log.warn("WS Server，频道订阅[{}]，租户[{}]，用户[{}]，流水号[{}]，订阅内容非法，主题[{}]，返回码[{}]",
+				header.getMsgId(), header.getTenantId(), header.getUserId(), header.getFlowId(),
+				sanitizeTopicForLog(rejectedTopic), ServerRespVO.subscribe_tenant_error);
 			SocketUtil.sendMessage(data.getChannel(), new ServerRespVO(header.getMsgId(), header.getFlowId(), ServerRespVO.subscribe_tenant_error));
 			return true;
 		}
@@ -94,6 +107,21 @@ public class SubscribeService implements ISocketService {
 		}
 
 		return true;
+	}
+
+	static String sanitizeTopicForLog(String topic) {
+		if (topic == null) return "";
+		StringBuilder cleaned = new StringBuilder(Math.min(topic.length(), 128));
+		for (int i = 0; i < topic.length(); i++) {
+			char ch = topic.charAt(i);
+			if (Character.isISOControl(ch)) continue;
+			if (cleaned.length() >= 128) {
+				cleaned.append("...");
+				break;
+			}
+			cleaned.append(ch);
+		}
+		return cleaned.toString();
 	}
 
 	static boolean allowsTopic(Session session, String topic) {

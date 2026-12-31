@@ -224,9 +224,11 @@ class ListenerThreadPoolObservabilityTest {
 			return Collections.emptySet();
 		});
 
-		String key = RedisKey.ORDER_LIMIT + ":XAUUSD:1:BUY";
-		// 2 keys: 1 fills queue (capacity=1), 2nd triggers caller-runs backpressure deterministically
-		when(redisService.getKeys("trade:order")).thenReturn(java.util.Arrays.asList(key, key));
+		String limitKey = RedisKey.ORDER_LIMIT + ":XAUUSD:1:buy";
+		String tpKey = RedisKey.ORDER_TAKE_PROFIT + ":XAUUSD:1:buy";
+		// 2 keys: 1 fills queue (capacity=1), 2nd triggers caller-runs backpressure deterministically (without scanning full keyspace)
+		when(bladeRedis.exists(limitKey)).thenReturn(true);
+		when(bladeRedis.exists(tpKey)).thenReturn(true);
 
 		OrderLimitListenerImpl limitListener = new OrderLimitListenerImpl();
 		inject(limitListener, "redisService", redisService);
@@ -239,6 +241,7 @@ class ListenerThreadPoolObservabilityTest {
 		JSONObject priceJson = JSON.parseObject("{\"id\":\"1\",\"sell\":[{\"price\":2500.00,\"amount\":10}],\"buy\":[{\"price\":2499.50,\"amount\":10}]}");
 
 		assertDoesNotThrow(() -> limitListener.orderLimitThread(priceJson, "XAUUSD", "1"));
+		org.mockito.Mockito.verify(redisService, org.mockito.Mockito.never()).getKeys(anyString());
 
 		releaseWorker.countDown();
 		smallPool.shutdown();

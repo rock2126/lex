@@ -308,6 +308,53 @@ class Mt5ReconnectCronTest {
 		assertEquals(Mt5ReconnectCron.HealthStatus.UNHEALTHY, snap.getStatus());
 	}
 
+	@Test
+	void triggersReconnectOnConsecutivePingFailuresWithCooldownBeforeStaleTimeout() throws Exception {
+		RecordingQuoteService stubService = new RecordingQuoteService();
+		Mt5ReconnectCron cron = new Mt5ReconnectCron();
+		inject(cron, "quoteSourceMarketService", stubService);
+		cron.configureForTest(3, 2, 60_000L);
+
+		Mt5ConnectInfo info = new Mt5ConnectInfo();
+		info.setQuoteSourceCode("MT5_DEAD_PING");
+		info.setTimeout(180_000L);
+		Mt5ConnectStart.infoMap.put("MT5_DEAD_PING", info);
+
+		MT5API deadApi = new MT5API(1L, "test", "localhost", 443) {
+			@Override
+			public boolean isTradePingSupported() {
+				return false;
+			}
+		};
+		Mt5ConnectStart.marketMap.put("MT5_DEAD_PING", deadApi);
+
+		long t0 = 1_700_000_000_000L;
+		Mt5ReconnectCron.syncTimeMap.put("MT5_DEAD_PING", t0);
+
+		// 1st and 2nd failures (20s, 40s): below threshold=3 -> no reconnect yet
+		cron.connectMonitor(t0 + 20_000L);
+		cron.connectMonitor(t0 + 40_000L);
+		assertEquals(0, stubService.reconnectedSources.size());
+
+		// 3rd consecutive failure (60s << 180s stale timeout): triggers reconnect #1 immediately
+		cron.connectMonitor(t0 + 60_000L);
+		assertEquals(1, stubService.reconnectedSources.size());
+		assertEquals("MT5_DEAD_PING", stubService.reconnectedSources.get(0));
+
+		// 4th and 5th failures inside 60s cooldown (80s, 100s): throttled, no reconnect storm
+		cron.connectMonitor(t0 + 80_000L);
+		cron.connectMonitor(t0 + 100_000L);
+		assertEquals(1, stubService.reconnectedSources.size());
+
+		// 6th failure after 60s cooldown (120s): triggers reconnect #2
+		cron.connectMonitor(t0 + 120_000L);
+		assertEquals(2, stubService.reconnectedSources.size());
+		Mt5ReconnectCron.QuoteHealthSnapshot snap = cron.getHealthSnapshot(t0 + 120_000L).get("MT5_DEAD_PING");
+		assertEquals(2, snap.getTotalReconnectCount());
+		assertEquals(6, snap.getConsecutivePingFailures());
+		assertEquals(Mt5ReconnectCron.HealthStatus.UNHEALTHY, snap.getStatus());
+	}
+
 	private static void setTradeBuild(MT5API api, int tradeBuild) throws Exception {
 		Field connField = MT5API.class.getDeclaredField("Connection");
 		connField.setAccessible(true);

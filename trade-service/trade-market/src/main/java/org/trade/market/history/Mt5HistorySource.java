@@ -91,19 +91,32 @@ public class Mt5HistorySource {
 
     private static List<SaveKlineVO> normalize(List<Bar> bars, LocalDate date, ZoneId zone, long from, long to) {
         if (bars == null || bars.size() > 1500) throw new IllegalArgumentException("INVALID_HISTORY_DAY");
+        int rollbackIndex = findSingleOverlapRollbackIndex(bars, zone);
         List<SaveKlineVO> result = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
-        for (Bar bar : bars) {
+        for (int i = 0; i < bars.size(); i++) {
+            Bar bar = bars.get(i);
             if (bar.Time == null || !date.equals(bar.Time.toLocalDate()) || bar.Time.getSecond() != 0 || bar.Time.getNano() != 0)
                 throw new IllegalArgumentException("HISTORY_DATE_MISMATCH");
             var offsets = zone.getRules().getValidOffsets(bar.Time);
-            // LocalDateTime cannot distinguish repeated DST minutes. Stop instead of guessing an offset.
-            if (offsets.size() == 2 && offsets.stream().noneMatch(offset -> {
-                long candidate = bar.Time.toInstant(offset).toEpochMilli();
-                return candidate >= from && candidate < to;
-            })) continue;
-            if (offsets.size() != 1) throw new IllegalArgumentException("AMBIGUOUS_HISTORY_TIMESTAMP");
-            long time = bar.Time.toInstant(offsets.get(0)).toEpochMilli();
+            ZoneOffset offset;
+            if (offsets.size() == 1) {
+                offset = offsets.get(0);
+            } else if (offsets.size() == 2) {
+                if (rollbackIndex >= 0) {
+                    offset = i < rollbackIndex ? offsets.get(0) : offsets.get(1);
+                } else {
+                    // LocalDateTime cannot distinguish repeated DST minutes without a chronological rollback.
+                    if (offsets.stream().noneMatch(candidateOffset -> {
+                        long candidate = bar.Time.toInstant(candidateOffset).toEpochMilli();
+                        return candidate >= from && candidate < to;
+                    })) continue;
+                    throw new IllegalArgumentException("AMBIGUOUS_HISTORY_TIMESTAMP");
+                }
+            } else {
+                throw new IllegalArgumentException("AMBIGUOUS_HISTORY_TIMESTAMP");
+            }
+            long time = bar.Time.toInstant(offset).toEpochMilli();
             if (time < from || time >= to) continue;
             if (!seen.add(time)) throw new IllegalArgumentException("DUPLICATE_HISTORY_MINUTE");
             SaveKlineVO value = new SaveKlineVO(time, BigDecimal.valueOf(bar.OpenPrice), BigDecimal.valueOf(bar.HighPrice),
@@ -112,5 +125,23 @@ public class Mt5HistorySource {
             result.add(value);
         }
         return result;
+    }
+
+    private static int findSingleOverlapRollbackIndex(List<Bar> bars, ZoneId zone) {
+        int rollbackIndex = -1;
+        for (int i = 1; i < bars.size(); i++) {
+            LocalDateTime prev = bars.get(i - 1).Time;
+            LocalDateTime curr = bars.get(i).Time;
+            if (prev == null || curr == null) return -1;
+            if (!curr.isAfter(prev)) {
+                if (rollbackIndex != -1
+                        || zone.getRules().getValidOffsets(prev).size() != 2
+                        || zone.getRules().getValidOffsets(curr).size() != 2) {
+                    return -1;
+                }
+                rollbackIndex = i;
+            }
+        }
+        return rollbackIndex;
     }
 }

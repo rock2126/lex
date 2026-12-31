@@ -26,12 +26,16 @@
 package org.springblade.core.cloud.server;
 
 import io.undertow.Undertow;
+import io.undertow.server.DefaultByteBufferPool;
+import io.undertow.websockets.jsr.WebSocketDeploymentInfo;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.web.servlet.ServletWebServerFactoryAutoConfiguration;
 import org.springframework.boot.web.embedded.undertow.UndertowServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 
 import static io.undertow.UndertowOptions.ENABLE_HTTP2;
 
@@ -48,6 +52,24 @@ public class UndertowHttp2Configuration {
 	@Bean
 	public WebServerFactoryCustomizer<UndertowServletWebServerFactory> undertowHttp2WebServerFactoryCustomizer() {
 		return factory -> factory.addBuilderCustomizers(builder -> builder.setServerOption(ENABLE_HTTP2, true));
+	}
+
+	@Bean
+	@Order(Ordered.LOWEST_PRECEDENCE)
+	@ConditionalOnClass(WebSocketDeploymentInfo.class)
+	public WebServerFactoryCustomizer<UndertowServletWebServerFactory> undertowWebSocketDeploymentCustomizer() {
+		return factory -> factory.addDeploymentInfoCustomizers(deploymentInfo -> {
+			Object existing = deploymentInfo.getServletContextAttributes().get(WebSocketDeploymentInfo.ATTRIBUTE_NAME);
+			WebSocketDeploymentInfo webSocketDeploymentInfo = existing instanceof WebSocketDeploymentInfo info
+				? info
+				: new WebSocketDeploymentInfo();
+			if (webSocketDeploymentInfo.getBuffers() == null) {
+				webSocketDeploymentInfo.setBuffers(new DefaultByteBufferPool(false, 1024));
+			}
+			if (existing == null) {
+				deploymentInfo.addServletContextAttribute(WebSocketDeploymentInfo.ATTRIBUTE_NAME, webSocketDeploymentInfo);
+			}
+		});
 	}
 
 }

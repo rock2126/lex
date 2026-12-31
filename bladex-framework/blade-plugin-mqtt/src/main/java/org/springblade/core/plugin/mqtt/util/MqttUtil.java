@@ -9,7 +9,9 @@ import org.springblade.core.tool.utils.SpringUtil;
 import org.springframework.integration.mqtt.inbound.MqttPahoMessageDrivenChannelAdapter;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -140,16 +142,19 @@ public class MqttUtil {
 			log.warn("MQTT插件，取消订阅，操作成功，消费者[{}]，当前未监听任何主题。", clientId);
 			return true;
 		} else {
-			List<String> currentTopicList = Arrays.stream(currentTopics).collect(Collectors.toList());
+			Set<String> currentTopicSet = new HashSet<>(Arrays.asList(currentTopics));
 			// 对比交集，求出交叉部分（被订阅部分）
-			List<String> topicList = topics.stream().filter(item -> currentTopicList.contains(item)).collect(Collectors.toList());
-			if (Func.isNotEmpty(topicList)) {
-				for (String topic: topicList) {
+			List<String> subscribedTopics = topics.stream().filter(currentTopicSet::contains).toList();
+			List<String> unsubscribedTopics = topics.stream().filter(item -> !currentTopicSet.contains(item)).toList();
+			if (Func.isNotEmpty(subscribedTopics)) {
+				for (String topic : subscribedTopics) {
 					adapter.removeTopic(topic);
 				}
-				log.info("MQTT插件，取消订阅，操作成功，消费者[{}]，移除主题[{}]", clientId, topics);
+				log.info("MQTT插件，取消订阅，操作成功，消费者[{}]，移除主题[{}]", clientId, subscribedTopics);
 			}
-			log.warn("MQTT插件，取消订阅，操作成功，消费者[{}]，未订阅主题[{}]", clientId, topics);
+			if (Func.isNotEmpty(unsubscribedTopics)) {
+				log.warn("MQTT插件，取消订阅，操作成功，消费者[{}]，未订阅主题[{}]", clientId, unsubscribedTopics);
+			}
 		}
 		return true;
 	}

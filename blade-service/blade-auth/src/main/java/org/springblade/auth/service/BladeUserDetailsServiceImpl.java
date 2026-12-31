@@ -248,7 +248,11 @@ public class BladeUserDetailsServiceImpl implements UserDetailsService {
 			// 成功更新最后登录时间
 			String ip = WebUtil.getIP();
 			R<Boolean> updateLoginTimeR = userClient.updateUserLogin(user.getId(), ip);
-			log.warn("{} 更新登录时间：{}, IP：{}", user.getId(), JSON.toJSONString(updateLoginTimeR), ip);
+			if (updateLoginTimeR == null || !updateLoginTimeR.isSuccess()) {
+				log.warn("{} 更新登录时间失败：{}, IP：{}", user.getId(), JSON.toJSONString(updateLoginTimeR), ip);
+			} else if (log.isDebugEnabled()) {
+				log.debug("{} 更新登录时间：{}, IP：{}", user.getId(), JSON.toJSONString(updateLoginTimeR), ip);
+			}
 			// 成功则清除登录错误次数
 			delFailCount(tenantId, username, userType);
 			// Synchronize the page locale before enqueueing the login notification.

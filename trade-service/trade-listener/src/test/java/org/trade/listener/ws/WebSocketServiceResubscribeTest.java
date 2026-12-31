@@ -87,6 +87,33 @@ class WebSocketServiceResubscribeTest {
 		verify(session, never()).sendMessage(any(TextMessage.class));
 	}
 
+	@Test
+	@SuppressWarnings("unchecked")
+	void doesNotResubscribeWhenRedisQuoteAgeExceedsStaleWindowDuringUpstreamOutage() throws Exception {
+		BladeRedis bladeRedis = mock(BladeRedis.class);
+		HashOperations<String, Object, Object> hashOps = mock(HashOperations.class);
+		when(bladeRedis.getHashOps()).thenReturn(hashOps);
+
+		WebSocketSession session = mock(WebSocketSession.class);
+		when(session.isOpen()).thenReturn(true);
+
+		WebSocketService service = new WebSocketService();
+		inject(service, "bladeRedis", bladeRedis);
+		inject(service, "session", session);
+
+		long now = 1_700_000_000_000L;
+		String outageTopic = "/000000/depth/BTC/1";
+		SubscribeMarketCron.symbolOldSet.add(outageTopic);
+		WebSocketService.topicLastQuoteTimeMap.put(outageTopic, now - 90_000L);
+
+		// 90s old quote in Redis (> 60s QUOTE_STALE_MS, < old 300s window) must NOT cause false resubscribe churn
+		when(hashOps.get(RedisKey.MARKET_SPREAD_DEPTH, "BTC-1"))
+			.thenReturn("{\"ts\":" + (now - 90_000L) + "}");
+
+		service.resubscribeStaleTopicsIfMarketActive(now);
+		verify(session, never()).sendMessage(any(TextMessage.class));
+	}
+
 	private static void inject(Object target, String name, Object value) throws Exception {
 		Field field = target.getClass().getDeclaredField(name);
 		field.setAccessible(true);

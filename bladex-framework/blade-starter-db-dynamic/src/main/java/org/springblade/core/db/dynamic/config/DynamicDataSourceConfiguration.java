@@ -70,6 +70,7 @@ import java.util.List;
  *
  * @author BladeX
  */
+@Role(BeanDefinition.ROLE_INFRASTRUCTURE)
 @RequiredArgsConstructor
 @EnableConfigurationProperties({DataSourceProperties.class, DynamicDataSourceProperties.class})
 @AutoConfiguration(before = {DruidDataSourceAutoConfigure.class, DynamicDataSourceAutoConfiguration.class})

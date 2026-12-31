@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration(proxyBeanMethods = false)
 @ComponentScan({"org.springblade", "org.trade"})
 @EnableFeignClients({"org.springblade", "org.trade"})
-@MapperScan({"org.springblade.**.mapper.**", "org.trade.**.mapper.**"})
+@MapperScan("org.trade.**.mapper.**")
 @EnableScheduling
 @EnableAsync
 public class TradeMarketConfiguration {

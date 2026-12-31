@@ -29,6 +29,7 @@ package org.springblade.core.cloud.feign;
 
 import org.springblade.core.launch.constant.AppConstant;
 import org.springframework.cloud.openfeign.EnableFeignClients;
+import org.springframework.core.annotation.AliasFor;
 
 import java.lang.annotation.*;
 
@@ -49,7 +50,8 @@ public @interface EnableBladeFeign {
 	 *
 	 * @return the array of 'basePackages'.
 	 */
-	String[] value() default {};
+	@AliasFor(annotation = EnableFeignClients.class, attribute = "value")
+	String[] value() default {AppConstant.BASE_PACKAGES};
 
 	/**
 	 * Base packages to scan for annotated components.
@@ -61,6 +63,7 @@ public @interface EnableBladeFeign {
 	 *
 	 * @return the array of 'basePackages'.
 	 */
+	@AliasFor(annotation = EnableFeignClients.class, attribute = "basePackages")
 	String[] basePackages() default {};
 
 	/**
@@ -72,6 +75,7 @@ public @interface EnableBladeFeign {
 	 *
 	 * @return the array of 'basePackageClasses'.
 	 */
+	@AliasFor(annotation = EnableFeignClients.class, attribute = "basePackageClasses")
 	Class<?>[] basePackageClasses() default {};
 
 	/**
@@ -79,6 +83,7 @@ public @interface EnableBladeFeign {
 	 * <code>@Bean</code> definition for the pieces that make up the client, for instance
 	 * {@link feign.codec.Decoder}, {@link feign.codec.Encoder}, {@link feign.Contract}.
 	 */
+	@AliasFor(annotation = EnableFeignClients.class, attribute = "defaultConfiguration")
 	Class<?>[] defaultConfiguration() default {};
 
 	/**
@@ -86,5 +91,6 @@ public @interface EnableBladeFeign {
 	 *
 	 * @return
 	 */
+	@AliasFor(annotation = EnableFeignClients.class, attribute = "clients")
 	Class<?>[] clients() default {};
 }

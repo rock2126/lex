@@ -1,6 +1,7 @@
 package org.trade.social.handler;
 
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONException;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.rabbitmq.client.Channel;
@@ -29,7 +30,7 @@ import java.util.Map;
  * @author yangkai.shen
  */
 @Slf4j
-@RabbitListener(queues = RabbitMqConstant.FOLLOW_STOP_PROFIT_LOSS_QUEUE)
+@RabbitListener(queues = RabbitMqConstant.FOLLOW_STOP_PROFIT_LOSS_QUEUE, ackMode = "MANUAL")
 @Component
 public class StopProfitLossQueueHandler {
 
@@ -48,34 +49,46 @@ public class StopProfitLossQueueHandler {
         try {
             log.info("跟单止盈止损队列，手动ACK，接收消息：{}", messageParams);
             Map<String, Object> map = JSON.parseObject(messageParams);
-            Object accountId = map.get("accountId");
-            FollowerEntity followerEntity = followerService.getOne(new QueryWrapper<FollowerEntity>()
-                    .eq("trade_account_id", accountId).eq("status", "10"));
-            if (followerEntity != null) {
-                try {
-                    followerService.autoClosePosition(followerEntity.getId());
-                } catch (Exception ex) {
-                    log.error("跟单止盈止损自动平仓失败 followerId={} err={}", followerEntity.getId(), ex.getMessage(), ex);
+            if (map != null) {
+                Object accountId = map.get("accountId");
+                FollowerEntity followerEntity = followerService.getOne(new QueryWrapper<FollowerEntity>()
+                        .eq("trade_account_id", accountId).eq("status", "10"));
+                if (followerEntity != null) {
+                    try {
+                        followerService.autoClosePosition(followerEntity.getId());
+                    } catch (Exception ex) {
+                        log.error("跟单止盈止损自动平仓失败 followerId={} err={}", followerEntity.getId(), ex.getMessage(), ex);
+                    }
+                    UpdateWrapper<FollowerEntity> updateWrapper = new UpdateWrapper<>();
+                    updateWrapper.set("status", FollowerStatusEnum.COMPLETED.getValue());
+                    updateWrapper.set("update_time", LocalDateTime.now());
+                    updateWrapper.set("end_time", LocalDateTime.now());
+                    updateWrapper.eq("id", followerEntity.getId());
+                    followerService.update(updateWrapper);
+                    accountClient.closeFollow(followerEntity.getTradeAccountId());
+
+                    followerRecordService.save(FollowerRecordEntity.init(followerService.getById(followerEntity.getId()), new BigDecimal(map.get("profit").toString())));
+
                 }
-                UpdateWrapper<FollowerEntity> updateWrapper = new UpdateWrapper<>();
-                updateWrapper.set("status", FollowerStatusEnum.COMPLETED.getValue());
-                updateWrapper.set("update_time", LocalDateTime.now());
-                updateWrapper.set("end_time", LocalDateTime.now());
-                updateWrapper.eq("id", followerEntity.getId());
-                followerService.update(updateWrapper);
-                accountClient.closeFollow(followerEntity.getTradeAccountId());
-
-                followerRecordService.save(FollowerRecordEntity.init(followerService.getById(followerEntity.getId()), new BigDecimal(map.get("profit").toString())));
-
             }
             // 通知 MQ 消息已被成功消费,可以ACK了
             channel.basicAck(deliveryTag, false);
         } catch (IOException e) {
+            log.error("跟单止盈止损队列ACK异常: ", e);
             try {
                 // 处理失败,重新压入MQ
                 channel.basicRecover();
             } catch (IOException e1) {
-                e1.printStackTrace();
+                log.error("跟单止盈止损队列恢复异常: ", e1);
+            }
+        } catch (Exception e) {
+            boolean alreadyRedelivered = Boolean.TRUE.equals(message.getMessageProperties().isRedelivered());
+            boolean requeue = !alreadyRedelivered && !(e instanceof JSONException);
+            log.error("跟单止盈止损队列处理异常 redelivered={} requeue={}: ", alreadyRedelivered, requeue, e);
+            try {
+                channel.basicNack(deliveryTag, false, requeue);
+            } catch (IOException e1) {
+                log.error("跟单止盈止损队列NACK异常: ", e1);
             }
         }
     }

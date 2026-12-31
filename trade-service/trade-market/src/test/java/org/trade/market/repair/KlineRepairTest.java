@@ -2,6 +2,7 @@ package org.trade.market.repair;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.trade.market.util.MinuteBars;
 import org.trade.market.utils.KlineUtil;
 import org.trade.market.vo.SaveKlineVO;
@@ -124,6 +125,51 @@ class KlineRepairTest {
         var bars = new PriceArchiveReader().read(file, 0, 120000, 4096, "mt51").bars();
         assertEquals(1, bars.size());
         assertEquals(new java.math.BigDecimal("10"), bars.get(0).getHigh());
+    }
+
+    @Test void concurrentArchiveAppendRetriesOnceAndContinuesToNextFileOnPersistentRace() throws Exception {
+        long baseHour = System.currentTimeMillis() / 3_600_000 * 3_600_000;
+        long prevHour = baseHour - 3_600_000;
+        long currentHour = baseHour;
+        archive("NZDJPY", prevHour);
+        archive("NZDJPY", currentHour);
+
+        KlineWriter writer = mock(KlineWriter.class);
+        KlineArchiveMapper receipts = mock(KlineArchiveMapper.class);
+        PriceArchiveReader reader = mock(PriceArchiveReader.class);
+        PriceArchiveReader realReader = new PriceArchiveReader();
+
+        // First file hits persistent ARCHIVE_CHANGED_DURING_READ (2 attempts) -> skipped at WARN and continues to second file.
+        // Second file hits transient ARCHIVE_CHANGED_DURING_READ once -> succeeds on immediate retry.
+        Path prevPath = root.resolve("NZDJPY").resolve("price-NZDJPY-" + prevHour + ".json");
+        Path currPath = root.resolve("NZDJPY").resolve("price-NZDJPY-" + currentHour + ".json");
+        PriceArchiveReader.Snapshot currSnap = realReader.read(currPath, currentHour, currentHour + 3_600_000, 4096);
+        when(reader.read(eq(prevPath), eq(prevHour), anyLong(), eq(4096L), anyString()))
+            .thenThrow(new IOException("ARCHIVE_CHANGED_DURING_READ"));
+        when(reader.read(eq(currPath), eq(currentHour), anyLong(), eq(4096L), anyString()))
+            .thenThrow(new IOException("ARCHIVE_CHANGED_DURING_READ"))
+            .thenReturn(currSnap);
+
+        KlineArchiveRepair repair = new KlineArchiveRepair(writer, receipts, reader, true, root.toString(), 2, 24, 4096);
+
+        repair.repair();
+
+        // prevHour attempted twice then skipped without breaking; currHour retried once (2 attempts) and succeeded.
+        verify(reader, times(2)).read(eq(prevPath), eq(prevHour), anyLong(), eq(4096L), anyString());
+        verify(reader, times(2)).read(eq(currPath), eq(currentHour), anyLong(), eq(4096L), anyString());
+        verify(writer, times(1)).write(eq("NZDJPY"), eq(currSnap.bars()), eq(true));
+        verify(receipts, never()).acknowledge(eq("NZDJPY"), eq(prevHour), anyLong(), anyLong(), anyLong(), anyLong());
+        verify(receipts, times(1)).acknowledge(eq("NZDJPY"), eq(currentHour), anyLong(), anyLong(), anyLong(), anyLong());
+    }
+
+    @Test void springInstantiatesKlineArchiveRepairUnambiguously() {
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.getBeanFactory().registerSingleton("klineWriter", mock(KlineWriter.class));
+            context.getBeanFactory().registerSingleton("klineArchiveMapper", mock(KlineArchiveMapper.class));
+            context.register(KlineArchiveRepair.class);
+            context.refresh();
+            assertNotNull(context.getBean(KlineArchiveRepair.class));
+        }
     }
 
     private void archive(String symbol, long hour) throws IOException {

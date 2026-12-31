@@ -99,6 +99,54 @@ class Mt5HistorySourceTest {
         LocalDate fall=LocalDate.of(2026,10,25);
         assertThrows(IllegalArgumentException.class,()->Mt5HistorySource.normalize(List.of(bar(fall.atTime(3,30))),fall,ZoneId.of("Europe/Helsinki")));
     }
+
+    @Test void disambiguatesOrderedTwoPassFallbackOnNewYorkClose20261101AndRejectsCollapsedPass() throws Exception {
+        var route = route();
+        route.setTimestampZone("Broker/NewYorkClose");
+        route.setCalendarZone("Broker/NewYorkClose");
+        LocalDate fallDay = LocalDate.of(2026, 11, 1);
+
+        // Two-pass chronological fall-back bars: 07:59 (+03), 08:00..08:59 (+03), 08:00..08:59 (+02), 09:00 (+02)
+        List<Bar> twoPass = new ArrayList<>();
+        twoPass.add(bar(fallDay.atTime(7, 59)));
+        for (int m = 0; m < 60; m++) twoPass.add(bar(fallDay.atTime(8, m)));
+        for (int m = 0; m < 60; m++) twoPass.add(bar(fallDay.atTime(8, m)));
+        twoPass.add(bar(fallDay.atTime(9, 0)));
+
+        var twoPassSource = new Mt5HistorySource() {
+            protected List<Bar> readDay(long l, String p, String h, int port, String s, LocalDate d, int timeout, Double ref) {
+                return twoPass;
+            }
+        };
+        long from = Instant.parse("2026-11-01T04:59:00Z").toEpochMilli();
+        long to = Instant.parse("2026-11-01T07:01:00Z").toEpochMilli();
+        var result = twoPassSource.fetch(route, from, to, 1000);
+        assertEquals(122, result.bars().size());
+        assertEquals(Instant.parse("2026-11-01T04:59:00Z").toEpochMilli(), result.bars().get(0).getTimestamp());
+        assertEquals(Instant.parse("2026-11-01T05:00:00Z").toEpochMilli(), result.bars().get(1).getTimestamp());
+        assertEquals(Instant.parse("2026-11-01T06:00:00Z").toEpochMilli(), result.bars().get(61).getTimestamp());
+        assertEquals(Instant.parse("2026-11-01T07:00:00Z").toEpochMilli(), result.bars().get(121).getTimestamp());
+
+        // Single collapsed pass: non-overlapping windows succeed, overlapping window throws AMBIGUOUS_HISTORY_TIMESTAMP
+        List<Bar> collapsed = new ArrayList<>();
+        collapsed.add(bar(fallDay.atTime(7, 59)));
+        for (int m = 0; m < 60; m++) collapsed.add(bar(fallDay.atTime(8, m)));
+        collapsed.add(bar(fallDay.atTime(9, 0)));
+        var collapsedSource = new Mt5HistorySource() {
+            protected List<Bar> readDay(long l, String p, String h, int port, String s, LocalDate d, int timeout, Double ref) {
+                return collapsed;
+            }
+        };
+        long afterOverlapStart = Instant.parse("2026-11-01T07:00:00Z").toEpochMilli();
+        long afterOverlapEnd = Instant.parse("2026-11-01T13:40:00Z").toEpochMilli();
+        assertEquals(1, collapsedSource.fetch(route, afterOverlapStart, afterOverlapEnd, 1000).bars().size());
+
+        long overlapStart = Instant.parse("2026-11-01T05:00:00Z").toEpochMilli();
+        long overlapEnd = Instant.parse("2026-11-01T07:00:00Z").toEpochMilli();
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            () -> collapsedSource.fetch(route, overlapStart, overlapEnd, 1000));
+        assertEquals("AMBIGUOUS_HISTORY_TIMESTAMP", ex.getMessage());
+    }
     @Test void calendarUsesVenueDaysWeeksMonthsAndDst() {
         long time=Instant.parse("2026-01-04T23:00:00Z").toEpochMilli();
         assertEquals(Instant.parse("2026-01-03T22:00:00Z").toEpochMilli(),HistoryCalendar.bucket(time,"1week","Europe/Helsinki").start());

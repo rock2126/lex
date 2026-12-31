@@ -46,11 +46,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.servlet.DispatcherServlet;
 
 import jakarta.servlet.Servlet;
-
-import java.util.Objects;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * 未知异常转译和发送，方便监听，对未知异常统一处理。Order 排序优先级低
@@ -82,19 +83,31 @@ public class BladeRestExceptionTranslator {
 		return ResponseEntity.status(status).body(R.fail(e.getResultCode(), e.getMessage()));
 	}
 
+	@ExceptionHandler(AsyncRequestNotUsableException.class)
+	public ResponseEntity<Void> handleError(AsyncRequestNotUsableException e) {
+		log.debug("客户端连接已断开: {}", e.getMessage());
+		return null;
+	}
+
 	@ExceptionHandler(Throwable.class)
-	@ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-	public R handleError(Throwable e) {
+	public ResponseEntity<R<?>> handleError(Throwable e, HttpServletResponse response) {
 		log.error("服务器异常", e);
-		if (requestLogProperties.getErrorLog()) {
+		if (requestLogProperties != null && requestLogProperties.getErrorLog()) {
 			//发送服务异常事件
-			ErrorLogPublisher.publishEvent(e, UrlUtil.getPath(Objects.requireNonNull(WebUtil.getRequest()).getRequestURI()));
+			HttpServletRequest request = WebUtil.getRequest();
+			if (request != null) {
+				ErrorLogPublisher.publishEvent(e, UrlUtil.getPath(request.getRequestURI()));
+			}
+		}
+		if (response != null && response.isCommitted()) {
+			log.warn("响应已提交，跳过异常响应写入: {}", e.getMessage());
+			return null;
 		}
 		// 生产环境屏蔽具体异常信息返回
-		if (bladeProperties.isProd()) {
-			return R.fail(ResultCode.INTERNAL_SERVER_ERROR);
-		}
-		return R.fail(ResultCode.INTERNAL_SERVER_ERROR, (Func.isEmpty(e.getMessage()) ? ResultCode.INTERNAL_SERVER_ERROR.getMessage() : e.getMessage()));
+		R<?> body = bladeProperties != null && bladeProperties.isProd()
+			? R.fail(ResultCode.INTERNAL_SERVER_ERROR)
+			: R.fail(ResultCode.INTERNAL_SERVER_ERROR, (Func.isEmpty(e.getMessage()) ? ResultCode.INTERNAL_SERVER_ERROR.getMessage() : e.getMessage()));
+		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
 	}
 
 }

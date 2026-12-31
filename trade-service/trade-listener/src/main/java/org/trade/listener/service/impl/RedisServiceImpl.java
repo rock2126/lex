@@ -14,6 +14,7 @@ import org.trade.core.enums.MarginType;
 import org.trade.listener.conf.StaticCache;
 import org.trade.listener.service.IRedisService;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -34,13 +35,17 @@ public class RedisServiceImpl implements IRedisService {
 	@Autowired
 	private RedisScript deleteBagOrder;
 
+	private static final long SCAN_BATCH_COUNT = 200L;
+
 	@Override
 	public List<String> getKeys(String key) {
 		List<String> orderKeys = bladeRedis.getRedisTemplate().execute((RedisCallback<List<String>>) connection -> {
 			List<String> keys = new ArrayList<>();
-			Cursor<byte[]> cursor = connection.scan(ScanOptions.scanOptions().count(Integer.MAX_VALUE).match(key + ":*").build());
-			while (cursor.hasNext()) {
-				keys.add(new String(cursor.next()));
+			try (Cursor<byte[]> cursor = connection.keyCommands().scan(
+				ScanOptions.scanOptions().count(SCAN_BATCH_COUNT).match(key + ":*").build())) {
+				while (cursor.hasNext()) {
+					keys.add(new String(cursor.next(), StandardCharsets.UTF_8));
+				}
 			}
 			return keys;
 		});

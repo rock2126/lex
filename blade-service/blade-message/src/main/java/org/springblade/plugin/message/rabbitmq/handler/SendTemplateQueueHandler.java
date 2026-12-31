@@ -21,7 +21,7 @@ import java.io.IOException;
  * @author yangkai.shen
  */
 @Slf4j
-@RabbitListener(queues = RabbitMqConstant.MESSAGE_SEND_TEMPLATE_QUEUE)
+@RabbitListener(queues = RabbitMqConstant.MESSAGE_SEND_TEMPLATE_QUEUE, ackMode = "MANUAL")
 @Component
 public class SendTemplateQueueHandler {
 

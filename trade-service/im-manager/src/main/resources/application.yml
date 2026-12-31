@@ -3,6 +3,10 @@ server:
   forward-headers-strategy: none
   shutdown: graceful
 spring:
+  autoconfigure:
+    exclude:
+      - com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration
+      - org.springblade.core.mp.config.MybatisPlusConfiguration
   servlet:
     multipart:
       max-file-size: 5242880B

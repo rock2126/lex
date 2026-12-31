@@ -32,6 +32,7 @@ import org.springblade.core.redis.pubsub.RPubSubListenerDetector;
 import org.springblade.core.redis.pubsub.RPubSubListenerLazyFilter;
 import org.springblade.core.redis.pubsub.RPubSubPublisher;
 import org.springblade.core.redis.pubsub.RedisPubSubPublisher;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -64,9 +65,10 @@ public class RedisPubSubConfiguration {
 
 	@Bean
 	@ConditionalOnBean(RedisSerializer.class)
-	public RPubSubListenerDetector topicListenerDetector(RedisMessageListenerContainer redisMessageListenerContainer,
-														 RedisSerializer<Object> redisSerializer) {
-		return new RPubSubListenerDetector(redisMessageListenerContainer, redisSerializer);
+	public static RPubSubListenerDetector topicListenerDetector(
+		ObjectProvider<RedisMessageListenerContainer> redisMessageListenerContainerProvider,
+		ObjectProvider<RedisSerializer<Object>> redisSerializerProvider) {
+		return new RPubSubListenerDetector(redisMessageListenerContainerProvider, redisSerializerProvider);
 	}
 
 	@Bean

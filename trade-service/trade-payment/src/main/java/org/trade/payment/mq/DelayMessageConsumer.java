@@ -29,7 +29,7 @@ import java.io.IOException;
 
 @Component
 @Slf4j
-@RabbitListener(queues = RabbitMqConstant.DLX_QUEUE)
+@RabbitListener(queues = RabbitMqConstant.DLX_QUEUE, ackMode = "MANUAL")
 public class DelayMessageConsumer {
 
 	@Resource
@@ -83,7 +83,10 @@ public class DelayMessageConsumer {
 				}
 			}
 			channel.basicAck(deliveryTag, false);
+		} catch (IOException e) {
+			throw e;
 		} catch (Exception e) {
+			log.error("处理延时订单取消消息异常 orderNo={}", param, e);
 			if (e instanceof OptimisticLockingFailureException) {
 				channel.basicNack(deliveryTag, false, true);
 			} else {

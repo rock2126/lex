@@ -8,6 +8,6 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 @ComponentScan({"org.springblade", "org.trade"})
 @EnableFeignClients({"org.springblade", "org.trade"})
-@MapperScan({"org.springblade.**.mapper.**", "org.trade.**.mapper.**"})
+@MapperScan("org.trade.**.mapper.**")
 public class TradeWebsocketConfiguration {
 }

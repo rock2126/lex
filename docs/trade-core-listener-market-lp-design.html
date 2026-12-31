@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LEX 交易核心、监听器、行情与 LP 对接设计文档</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --surface: #fff;
+      --ink: #172033;
+      --muted: #5b667a;
+      --line: #d9dfeb;
+      --blue: #2457d6;
+      --blue-soft: #edf3ff;
+      --green: #1f8a5b;
+      --green-soft: #eaf8f1;
+      --orange: #ad6300;
+      --orange-soft: #fff4df;
+      --red: #b42318;
+      --red-soft: #fff0ee;
+      --shadow: 0 10px 28px rgba(32, 47, 82, .08);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+    aside {
+      position: sticky; top: 0; height: 100vh; overflow: auto;
+      padding: 24px 18px; background: #111a2e; color: #eef3ff;
+    }
+    aside h1 { font-size: 18px; line-height: 1.35; margin: 0 0 18px; }
+    aside p { color: #aebbd5; font-size: 12px; margin: 0 0 18px; }
+    aside nav a { display: block; padding: 7px 10px; border-radius: 7px; color: #d9e3fb; font-size: 13px; }
+    aside nav a:hover { background: #1d2b4a; text-decoration: none; }
+    main { max-width: 1440px; width: 100%; margin: 0 auto; padding: 38px 42px 80px; }
+    .hero { padding: 34px; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(135deg, #fff, #f0f5ff); box-shadow: var(--shadow); }
+    .eyebrow { color: var(--blue); font-weight: 700; letter-spacing: .08em; font-size: 12px; }
+    h1 { font-size: clamp(28px, 4vw, 46px); line-height: 1.2; margin: 8px 0 12px; }
+    h2 { margin-top: 54px; padding-bottom: 9px; border-bottom: 2px solid var(--line); font-size: 26px; }
+    h3 { margin-top: 30px; font-size: 20px; }
+    h4 { margin-bottom: 8px; }
+    .lead { max-width: 920px; color: var(--muted); font-size: 17px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 22px; }
+    .pill { display: inline-flex; padding: 4px 10px; border: 1px solid #cbd7f4; border-radius: 999px; background: var(--blue-soft); color: #214aaf; font-size: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .card { padding: 19px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 4px 15px rgba(32, 47, 82, .04); }
+    .card h3, .card h4 { margin-top: 0; }
+    .card p:last-child { margin-bottom: 0; }
+    .note { margin: 18px 0; padding: 14px 17px; border-left: 4px solid var(--blue); border-radius: 7px; background: var(--blue-soft); }
+    .warning { border-left-color: var(--orange); background: var(--orange-soft); }
+    .danger { border-left-color: var(--red); background: var(--red-soft); }
+    .success { border-left-color: var(--green); background: var(--green-soft); }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0 22px; background: var(--surface); border: 1px solid var(--line); }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+    th { background: #eef2f9; font-weight: 700; }
+    tr:last-child td { border-bottom: 0; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    code { padding: 1px 4px; border-radius: 4px; background: #edf0f5; color: #28344d; font-size: .92em; }
+    pre { overflow: auto; padding: 16px; border-radius: 9px; background: #111827; color: #e6edf7; font-size: 12px; line-height: 1.55; }
+    .formula { margin: 12px 0; padding: 13px 16px; border: 1px solid #cdd7eb; border-radius: 8px; background: #f8faff; font: 15px/1.8 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .diagram { margin: 18px 0; padding: 16px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    svg { display: block; min-width: 760px; width: 100%; height: auto; }
+    .svg-title { font-size: 16px; font-weight: 700; fill: #172033; }
+    .svg-label { font-size: 12px; fill: #25324a; }
+    .svg-small { font-size: 10px; fill: #5b667a; }
+    .svg-box { fill: #fff; stroke: #7590c7; stroke-width: 1.5; rx: 9; }
+    .svg-core { fill: #edf3ff; stroke: #416bd0; }
+    .svg-data { fill: #eefaf4; stroke: #42a878; }
+    .svg-ext { fill: #fff5e5; stroke: #c78322; }
+    .svg-line { stroke: #62708a; stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+    .svg-dash { stroke-dasharray: 6 5; }
+    details { margin: 12px 0; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+    summary { cursor: pointer; padding: 11px 0; font-weight: 700; }
+    .small { color: var(--muted); font-size: 12px; }
+    .status { display: inline-block; min-width: 78px; padding: 2px 7px; border-radius: 5px; text-align: center; font-size: 12px; font-weight: 700; }
+    .s-green { color: #116b44; background: var(--green-soft); }
+    .s-orange { color: #875100; background: var(--orange-soft); }
+    .s-red { color: #982017; background: var(--red-soft); }
+    .s-blue { color: #214aaf; background: var(--blue-soft); }
+    .checklist { padding-left: 22px; }
+    .checklist li { margin: 6px 0; }
+    footer { margin-top: 58px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    @media (max-width: 900px) {
+      .shell { display: block; }
+      aside { position: relative; height: auto; }
+      aside nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 2px; }
+      main { padding: 22px 16px 55px; }
+      .hero { padding: 23px; }
+    }
+    @media print {
+      aside { display: none; }
+      main { max-width: none; padding: 0; }
+      .hero, .card, .diagram, table { box-shadow: none; break-inside: avoid; }
+      h2 { break-before: page; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <h1>LEX 交易链路设计文档</h1>
+    <p>trade-core · trade-listener · trade-market · 外部 LP</p>
+    <nav>
+      <a href="#scope">1. 产品目标与范围</a>
+      <a href="#architecture">2. 总体架构</a>
+      <a href="#modules">3. 产品域与模块</a>
+      <a href="#order-flow">4. 订单流程</a>
+      <a href="#market-flow">5. 行情流程</a>
+      <a href="#lp-flow">6. LP 对接</a>
+      <a href="#data">7. 数据与状态</a>
+      <a href="#formula">8. 业务公式</a>
+      <a href="#failure">9. 故障与对账</a>
+      <a href="#security">10. 安全与一致性</a>
+      <a href="#ops">11. 运行与监控</a>
+      <a href="#implementation">12. 实施路径</a>
+      <a href="#open">13. 验收与待确认项</a>
+    </nav>
+  </aside>
+
+  <main>
+    <header class="hero" id="scope">
+      <div class="eyebrow">LEX ENGINEERING DESIGN DOCUMENT</div>
+      <h1>交易核心、监听器、行情与外部 LP 对接</h1>
+      <p class="lead">本文档定义 LEX 交易系统从行情接入、客户下单、风险控制、内部成交到外部 LP 对冲的产品模型、业务规则、技术架构和分阶段实施方案。</p>
+      <div class="meta">
+        <span class="pill">文档版本：1.0</span>
+        <span class="pill">基线时间：2026-12-30</span>
+        <span class="pill">Java 17 / Spring / RabbitMQ / Redis / MySQL / MQTT</span>
+        <span class="pill">离线单文件 HTML</span>
+      </div>
+      <div class="note warning"><strong>设计原则：</strong>客户成交体验与外部 LP 网络状态解耦；所有资金变化以交易核心事务为准；所有外部执行都必须可追踪、可重试、可撤销或可人工对账。</div>
+    </header>
+
+    <section id="product-goals">
+      <h2>1. 产品目标与范围</h2>
+      <h3>1.1 产品目标</h3>
+      <div class="grid">
+        <div class="card"><h3>统一交易体验</h3><p>客户只感知统一的报价、订单、持仓、盈亏和保证金，不需要理解 MT5、PrimeXM、OneZero 或不同 LP 的协议差异。</p></div>
+        <div class="card"><h3>可控的执行模式</h3><p>平台可以按账户组、交易品种、订单类型、客户属性和交易时段选择 B-Book 内部成交、A-Book 外部对冲或拒单。</p></div>
+        <div class="card"><h3>可运营的 LP 管理</h3><p>运营人员能够管理行情源、品种映射、优先级、点差、交易权限、连接状态、LP 订单和异常回报。</p></div>
+        <div class="card"><h3>可审计的资金链路</h3><p>每一笔客户成交都能关联到内部成交、持仓变化、资金流水、对冲指令、LP 订单和最终执行回报。</p></div>
+      </div>
+      <h3>1.2 产品角色</h3>
+      <table>
+        <thead><tr><th>角色</th><th>核心诉求</th><th>产品能力</th></tr></thead>
+        <tbody>
+          <tr><td>客户</td><td>看到稳定报价，快速下单，及时知道订单和持仓结果</td><td>市价单、限价单、止盈止损、持仓、保证金提醒、强平通知</td></tr>
+          <tr><td>交易运营</td><td>控制交易产品和执行规则</td><td>品种配置、交易时段、账户组、点差、路由规则、A/B-Book 开关</td></tr>
+          <tr><td>做市/风控</td><td>控制价格质量、风险暴露和强平行为</td><td>行情源优先级、跳价过滤、保证金阈值、强平队列、风险告警</td></tr>
+          <tr><td>LP/技术运营</td><td>维护连接、处理回报、完成日终核对</td><td>LP 连接管理、FIX 状态、订单查询、回报重试、未知结果对账</td></tr>
+          <tr><td>客服/审计</td><td>根据客户订单号还原完整事实</td><td>订单时间线、成交明细、资金变化、LP 关联信息和操作日志</td></tr>
+        </tbody>
+      </table>
+      <h3>1.3 产品边界</h3>
+      <table>
+        <thead><tr><th>纳入本方案</th><th>不在本方案内</th></tr></thead>
+        <tbody>
+          <tr><td>报价源接入、标准化、优先级、过滤、点差和推送</td><td>LP 商务准入、费率谈判、授信合同和法律条款</td></tr>
+          <tr><td>市价/限价/止损/止盈、持仓、保证金、强平和内部成交</td><td>支付、充值、提现、KYC 和代理返佣的详细设计</td></tr>
+          <tr><td>A-Book/B-Book 路由、对冲指令、LP 回报和对账</td><td>LP 内部撮合算法和外部 LP 的最终清算系统</td></tr>
+          <tr><td>产品配置、运营流程、故障恢复和上线验收</td><td>具体生产机器规格、网络专线合同和真实凭据</td></tr>
+        </tbody>
+      </table>
+      <div class="note success"><strong>核心产品承诺：</strong>客户订单的内部状态、资金和持仓必须先形成可审计事实；LP 对冲状态是独立维度，不能用“已发送”替代“已成交”，也不能用“LP 未回报”直接否定客户已经完成的内部成交。</div>
+    </section>
+
+    <section id="architecture">
+      <h2>2. 总体架构</h2>
+      <p>系统采用交易核心与行情/连接适配分离的结构。<code>trade-core</code> 拥有客户订单、持仓、成交、账户和对冲账本；<code>trade-listener</code> 消费行情并执行挂单触发与保证金监控；<code>trade-market</code> 管理行情源连接、报价标准化、点差、K 线及 LP 回报；外部连接由 MT5、PrimeXM、OneZero 适配器承载。</p>
+      <div class="diagram" aria-label="LEX交易架构图">
+        <svg viewBox="0 0 1180 570" role="img">
+          <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#62708a"/></marker></defs>
+          <text x="590" y="28" text-anchor="middle" class="svg-title">LEX 交易、行情与 LP 对接架构</text>
+          <rect x="30" y="65" width="160" height="58" class="svg-box"/><text x="110" y="91" text-anchor="middle" class="svg-label">Web / App / CRM</text><text x="110" y="110" text-anchor="middle" class="svg-small">客户与运营入口</text>
+          <rect x="230" y="65" width="160" height="58" class="svg-core svg-box"/><text x="310" y="91" text-anchor="middle" class="svg-label">blade-gateway</text><text x="310" y="110" text-anchor="middle" class="svg-small">认证、路由、边界</text>
+          <rect x="430" y="55" width="210" height="78" class="svg-core svg-box"/><text x="535" y="84" text-anchor="middle" class="svg-label">trade-core : 6001</text><text x="535" y="104" text-anchor="middle" class="svg-small">订单 / 成交 / 持仓 / 账户</text><text x="535" y="121" text-anchor="middle" class="svg-small">A/B-Book 路由与对冲账本</text>
+          <rect x="680" y="55" width="210" height="78" class="svg-core svg-box"/><text x="785" y="84" text-anchor="middle" class="svg-label">trade-listener : 6005</text><text x="785" y="104" text-anchor="middle" class="svg-small">挂单触发 / 保证金 / 强平</text><text x="785" y="121" text-anchor="middle" class="svg-small">WebSocket 行情订阅</text>
+          <rect x="930" y="55" width="210" height="78" class="svg-core svg-box"/><text x="1035" y="84" text-anchor="middle" class="svg-label">trade-market : 6003</text><text x="1035" y="104" text-anchor="middle" class="svg-small">报价标准化 / 点差 / K线</text><text x="1035" y="121" text-anchor="middle" class="svg-small">LP 对冲入口 / 回报收件箱</text>
+          <path d="M190 94 H230" class="svg-line"/><path d="M390 94 H430" class="svg-line"/><path d="M640 94 H680" class="svg-line"/><path d="M890 94 H930" class="svg-line"/>
+          <rect x="335" y="205" width="205" height="74" class="svg-data svg-box"/><text x="437" y="232" text-anchor="middle" class="svg-label">MySQL</text><text x="437" y="252" text-anchor="middle" class="svg-small">订单、成交、对冲账本</text><text x="437" y="268" text-anchor="middle" class="svg-small">LP 回报投递表</text>
+          <rect x="575" y="205" width="205" height="74" class="svg-data svg-box"/><text x="677" y="232" text-anchor="middle" class="svg-label">Redis</text><text x="677" y="252" text-anchor="middle" class="svg-small">报价 / 深度 / 挂单 ZSet</text><text x="677" y="268" text-anchor="middle" class="svg-small">账户锁、领导租约、缓存</text>
+          <rect x="815" y="205" width="205" height="74" class="svg-data svg-box"/><text x="917" y="232" text-anchor="middle" class="svg-label">RabbitMQ</text><text x="917" y="252" text-anchor="middle" class="svg-small">创建订单队列</text><text x="917" y="268" text-anchor="middle" class="svg-small">成交订单队列</text>
+          <rect x="1055" y="205" width="95" height="74" class="svg-data svg-box"/><text x="1102" y="232" text-anchor="middle" class="svg-label">MQTT</text><text x="1102" y="252" text-anchor="middle" class="svg-small">价格 / 深度</text><text x="1102" y="268" text-anchor="middle" class="svg-small">实时推送</text>
+          <path d="M535 133 V205" class="svg-line"/><path d="M785 133 V205" class="svg-line"/><path d="M1035 133 V205" class="svg-line"/><path d="M1090 133 V205" class="svg-line"/>
+          <path d="M535 205 C535 175 535 175 535 133" class="svg-line svg-dash"/><path d="M785 205 C785 175 785 175 785 133" class="svg-line svg-dash"/>
+          <rect x="80" y="365" width="190" height="82" class="svg-ext svg-box"/><text x="175" y="393" text-anchor="middle" class="svg-label">MT5 Adapter</text><text x="175" y="414" text-anchor="middle" class="svg-small">OnQuote / 历史 K线</text><text x="175" y="431" text-anchor="middle" class="svg-small">报价源类型：MT5</text>
+          <rect x="330" y="365" width="190" height="82" class="svg-ext svg-box"/><text x="425" y="393" text-anchor="middle" class="svg-label">PrimeXM Adapter</text><text x="425" y="414" text-anchor="middle" class="svg-small">FIX MassQuote / ExecutionReport</text><text x="425" y="431" text-anchor="middle" class="svg-small">报价源类型：PRIMEXM</text>
+          <rect x="580" y="365" width="190" height="82" class="svg-ext svg-box"/><text x="675" y="393" text-anchor="middle" class="svg-label">OneZero Adapter</text><text x="675" y="414" text-anchor="middle" class="svg-small">FIX W/X / ExecutionReport</text><text x="675" y="431" text-anchor="middle" class="svg-small">报价源类型：ONEZERO</text>
+          <rect x="830" y="365" width="290" height="82" class="svg-ext svg-box"/><text x="975" y="393" text-anchor="middle" class="svg-label">外部 LP / 流动性聚合网关</text><text x="975" y="414" text-anchor="middle" class="svg-small">FIX NewOrderSingle / Cancel / Report</text><text x="975" y="431" text-anchor="middle" class="svg-small">网络、LP订单号、成交回报</text>
+          <path d="M1035 133 C900 165 675 310 675 365" class="svg-line"/><path d="M1035 133 C900 165 425 310 425 365" class="svg-line"/><path d="M1035 133 C900 165 175 310 175 365" class="svg-line"/>
+          <path d="M770 406 H830" class="svg-line"/><path d="M830 430 H770" class="svg-line svg-dash"/>
+          <rect x="175" y="500" width="790" height="42" class="svg-box"/><text x="570" y="526" text-anchor="middle" class="svg-small">实线：请求 / 数据流　虚线：回报 / 订阅或异步回写　所有金额与数量在边界使用 BigDecimal</text>
+        </svg>
+      </div>
+      <div class="note success"><strong>关键边界：</strong>客户内部成交不等待 LP 网络回报；LP 对冲是成交事务后异步派单。LP 回报不直接修改客户资金，而是经过 <code>trade-market</code> 持久化、顺序投递和 <code>trade-core</code> 对冲账本核对。</div>
+    </section>
+
+    <section id="modules">
+      <h2>3. 产品域与模块职责</h2>
+      <p>产品按“行情域、交易域、风险域、执行域、运营域”拆分，服务边界围绕业务事实划分，而不是围绕单个协议划分。行情域负责产生可交易价格，交易域负责客户事实，执行域负责把需要外部成交的风险暴露转换为 LP 指令。</p>
+      <table>
+        <thead><tr><th>产品域</th><th>业务对象</th><th>业务负责人</th><th>关键结果</th></tr></thead>
+        <tbody>
+          <tr><td>行情域</td><td>行情源、品种映射、价格、深度、K 线、点差</td><td>做市/行情运营</td><td>每个可交易品种都有明确的来源、时间戳、报价质量和展示价格</td></tr>
+          <tr><td>交易域</td><td>订单、成交、持仓、账户、资金流水</td><td>交易产品</td><td>订单状态可解释，资金与持仓变更可回放</td></tr>
+          <tr><td>风险域</td><td>保证金、杠杆、交易权限、交易时段、强平</td><td>风控/交易运营</td><td>风险阈值可配置，触发动作可追踪且不会重复执行</td></tr>
+          <tr><td>执行域</td><td>A/B-Book 路由、对冲批次、LP 指令、LP 回报</td><td>交易执行/LP 运营</td><td>客户成交与外部对冲分层管理，未知结果可对账</td></tr>
+          <tr><td>运营域</td><td>连接管理、告警、人工处置、报表、审计</td><td>运营/客服/审计</td><td>从客户订单号可以定位到全链路状态和责任动作</td></tr>
+        </tbody>
+      </table>
+      <table>
+        <thead><tr><th>模块</th><th>主要职责</th><th>关键入口/组件</th><th>依赖与边界</th></tr></thead>
+        <tbody>
+          <tr><td><code>trade-core</code></td><td>订单校验、成交、持仓、余额、费用、盈亏、止盈止损、路由、A-Book 账本</td><td><code>OrdersServiceImpl</code>、<code>TradeServiceImpl</code>、<code>HedgeFillLedger</code>、<code>HedgeDispatchService</code></td><td>拥有交易事实和资金事务；通过 Redis/RabbitMQ/Feign 使用外围能力</td></tr>
+          <tr><td><code>trade-listener</code></td><td>接收价格/深度 WebSocket，触发挂单，计算浮动盈亏，检查保证金比例并发起强平</td><td><code>OrderLimitListenerImpl</code>、<code>OrderServiceImpl</code>、<code>MarginJobHandler</code></td><td>只做监听和决策；强平通过创建订单队列交给 <code>trade-core</code></td></tr>
+          <tr><td><code>trade-market</code></td><td>管理 QuoteSource、连接适配器、行情源优先级、报价过滤、点差、Redis 快照、MQTT 发布、K线、LP 回报投递</td><td><code>MarketServiceImpl</code>、<code>QuoteSourceServiceImpl</code>、<code>LpReportDeliveryService</code></td><td>不拥有客户资金；对外 LP 请求仅由内部 Feign/管理员边界进入</td></tr>
+          <tr><td><code>trade-quote-adapter</code></td><td>把 MT5、PrimeXM、OneZero 的协议转换为统一行情和执行回报接口</td><td><code>IQuoteSourceMarketService</code>、各 <code>StreamInitiator</code></td><td>连接凭据来自 QuoteSource 配置；不在文档中暴露具体值</td></tr>
+          <tr><td><code>trade-websocket</code></td><td>将 MQTT 主题按客户端订阅分发</td><td><code>SubscribeService</code>、主题 <code>/000000/symbol</code> 与 <code>/000000/depth</code></td><td>实时行情是瞬态消息；客户端重连后需要重新订阅</td></tr>
+        </tbody>
+      </table>
+      <div class="grid">
+        <div class="card"><h3>服务端口</h3><p><code>trade-core</code>：6001；<code>trade-listener</code>：6005；<code>trade-market</code>：6003。部署入口见仓库 <a href="../Makefile">Makefile</a> 与各模块 Dockerfile。</p></div>
+        <div class="card"><h3>共享契约</h3><p><a href="../trade-service-api/trade-core-api/src/main/java/org/trade/core/">trade-core-api</a> 负责订单、账户、成交与 LP 回调；<a href="../trade-service-api/trade-market-api/src/main/java/org/trade/market/">trade-market-api</a> 负责行情源、对冲 VO 和统一监听接口。</p></div>
+        <div class="card"><h3>消息通道</h3><p>创建订单：<code>queue.trade.create-order</code>；成交订单：<code>queue.trade.trade-order</code>；实时价格和深度由 <code>MarketQuotePublisher</code> 通过 MQTT 发布。</p></div>
+      </div>
+    </section>
+
+    <section id="order-flow">
+      <h2>4. 订单、成交与监听流程</h2>
+      <h3>4.1 市价单与限价单主流程</h3>
+      <div class="diagram" aria-label="客户订单流程图">
+        <svg viewBox="0 0 1180 520" role="img">
+          <defs><marker id="arrow2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#62708a"/></marker></defs>
+          <text x="590" y="28" text-anchor="middle" class="svg-title">客户订单与挂单触发流程</text>
+          <rect x="30" y="65" width="160" height="55" class="svg-box"/><text x="110" y="88" text-anchor="middle" class="svg-label">客户端 / 管理端</text><text x="110" y="106" text-anchor="middle" class="svg-small">REST 或业务调用</text>
+          <rect x="225" y="65" width="180" height="55" class="svg-core svg-box"/><text x="315" y="88" text-anchor="middle" class="svg-label">trade-core 校验</text><text x="315" y="106" text-anchor="middle" class="svg-small">账户、品种、时段、报价、保证金</text>
+          <rect x="445" y="65" width="170" height="55" class="svg-core svg-box"/><text x="530" y="88" text-anchor="middle" class="svg-label">创建委托订单</text><text x="530" y="106" text-anchor="middle" class="svg-small">OrderStatus=ENTRUST</text>
+          <rect x="655" y="65" width="170" height="55" class="svg-box"/><text x="740" y="88" text-anchor="middle" class="svg-label">是否立即成交？</text><text x="740" y="106" text-anchor="middle" class="svg-small">Market / Limit / Stop</text>
+          <rect x="865" y="35" width="180" height="55" class="svg-data svg-box"/><text x="955" y="58" text-anchor="middle" class="svg-label">立即成交</text><text x="955" y="76" text-anchor="middle" class="svg-small">按 ask/bid 深度生成成交记录</text>
+          <rect x="865" y="125" width="180" height="55" class="svg-box"/><text x="955" y="148" text-anchor="middle" class="svg-label">Redis 挂单集合</text><text x="955" y="166" text-anchor="middle" class="svg-small">trade:order ZSet</text>
+          <path d="M190 92 H225" class="svg-line"/><path d="M405 92 H445" class="svg-line"/><path d="M615 92 H655" class="svg-line"/><path d="M825 83 H865" class="svg-line"/><path d="M740 120 V152 H865" class="svg-line"/>
+          <rect x="655" y="250" width="170" height="55" class="svg-core svg-box"/><text x="740" y="273" text-anchor="middle" class="svg-label">trade-listener</text><text x="740" y="291" text-anchor="middle" class="svg-small">行情到达后扫描相关挂单</text>
+          <rect x="865" y="250" width="180" height="55" class="svg-box"/><text x="955" y="273" text-anchor="middle" class="svg-label">原子摘除挂单</text><text x="955" y="291" text-anchor="middle" class="svg-small">避免重复触发</text>
+          <rect x="865" y="340" width="180" height="55" class="svg-data svg-box"/><text x="955" y="363" text-anchor="middle" class="svg-label">成交订单队列</text><text x="955" y="381" text-anchor="middle" class="svg-small">queue.trade.trade-order</text>
+          <path d="M955 180 V250" class="svg-line"/><path d="M825 278 H865" class="svg-line"/><path d="M955 305 V340" class="svg-line"/>
+          <rect x="445" y="425" width="360" height="55" class="svg-core svg-box"/><text x="625" y="448" text-anchor="middle" class="svg-label">trade-core 成交事务</text><text x="625" y="466" text-anchor="middle" class="svg-small">账户、资金流水、trade_records、orders、bag_orders、对冲账本</text>
+          <path d="M955 395 C955 455 805 455 805 452" class="svg-line"/><path d="M865 62 C820 10 680 10 615 65" class="svg-line svg-dash"/>
+        </svg>
+      </div>
+      <h3>4.2 成交事务边界</h3>
+      <ol class="checklist">
+        <li>在账户维度使用 Redis 锁，加载账户、账户组、品种、品种配置和最新报价；报价时间超过配置阈值时拒绝交易。</li>
+        <li>按买卖方向取对手价：买入取 ask/sell，卖出取 bid/buy；深度交易按档位拆分成交记录，深度不足时使用最后一档的剩余量。</li>
+        <li>在一个事务中更新账户余额、资金流水、成交记录、委托订单、持仓订单，并调用 <code>HedgeFillLedger.record</code> 登记 A-Book/B-Book 事实。</li>
+        <li>提交后再更新 Redis 持仓、挂单集合和 WebSocket 同步，避免事务回滚后缓存出现脏写。</li>
+      </ol>
+      <div class="note danger"><strong>财务一致性约束：</strong>客户成交与 LP 成交不是同一事务。客户成交成功时，LP 可能尚未确认、部分成交、拒绝或网络结果未知；对账必须同时检查 <code>trade_records</code>、<code>trade_hedge_* </code>、<code>trade_lp_report_delivery</code> 和订单 LP 字段。</div>
+      <h3>4.3 限价、止盈止损与强平</h3>
+      <p><code>trade-listener</code> 从 WebSocket 接收按账户组加点差后的价格/深度，按品种和账户组定位 Redis ZSet。限价买单比较 ask，限价卖单比较 bid；止损限价单先从未触发集合原子迁移到已触发集合，止损市价单直接投递成交队列。队列消费者再次读取订单状态并在核心锁内成交。</p>
+      <p>保证金任务由 XXL-Job 触发。全仓按账户聚合浮动盈亏，优先选择亏损最大的持仓发起反向市价强平；逐仓按单个持仓计算。每个持仓有 15 秒本地强平冷却窗口，强平订单通过创建订单队列，成交后由核心清理缓存。</p>
+    </section>
+
+    <section id="market-flow">
+      <h2>5. 行情接入、过滤、点差与推送</h2>
+      <h3>5.1 行情数据流程图</h3>
+      <div class="diagram" aria-label="行情流程图">
+        <svg viewBox="0 0 1180 430" role="img">
+          <defs><marker id="arrow3" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#62708a"/></marker></defs>
+          <text x="590" y="28" text-anchor="middle" class="svg-title">外部行情到交易端与交易校验</text>
+          <rect x="35" y="80" width="180" height="70" class="svg-ext svg-box"/><text x="125" y="108" text-anchor="middle" class="svg-label">MT5 / PrimeXM / OneZero</text><text x="125" y="129" text-anchor="middle" class="svg-small">Tick、快照、增量、MassQuote</text>
+          <rect x="270" y="80" width="190" height="70" class="svg-core svg-box"/><text x="365" y="108" text-anchor="middle" class="svg-label">统一 SymbolDepthDTO</text><text x="365" y="129" text-anchor="middle" class="svg-small">quoteSourceCode + bids/asks + ts</text>
+          <rect x="515" y="80" width="205" height="70" class="svg-core svg-box"/><text x="617" y="108" text-anchor="middle" class="svg-label">MarketServiceImpl</text><text x="617" y="129" text-anchor="middle" class="svg-small">优先级、交易时段、报价过滤</text>
+          <rect x="775" y="42" width="165" height="70" class="svg-data svg-box"/><text x="857" y="70" text-anchor="middle" class="svg-label">Redis 原始快照</text><text x="857" y="91" text-anchor="middle" class="svg-small">latest price / depth</text>
+          <rect x="775" y="145" width="165" height="70" class="svg-data svg-box"/><text x="857" y="173" text-anchor="middle" class="svg-label">Redis 加点差快照</text><text x="857" y="194" text-anchor="middle" class="svg-small">spread price / depth</text>
+          <rect x="995" y="42" width="150" height="70" class="svg-data svg-box"/><text x="1070" y="70" text-anchor="middle" class="svg-label">MQTT → WebSocket</text><text x="1070" y="91" text-anchor="middle" class="svg-small">客户实时订阅</text>
+          <rect x="995" y="145" width="150" height="70" class="svg-core svg-box"/><text x="1070" y="173" text-anchor="middle" class="svg-label">trade-core / listener</text><text x="1070" y="194" text-anchor="middle" class="svg-small">成交与挂单触发</text>
+          <rect x="515" y="270" width="205" height="70" class="svg-data svg-box"/><text x="617" y="298" text-anchor="middle" class="svg-label">价格归档与 K 线</text><text x="617" y="319" text-anchor="middle" class="svg-small">500ms 去重、M1、父周期重算</text>
+          <path d="M215 115 H270" class="svg-line"/><path d="M460 115 H515" class="svg-line"/><path d="M720 100 H775" class="svg-line"/><path d="M720 135 H775" class="svg-line"/><path d="M940 77 H995" class="svg-line"/><path d="M940 180 H995" class="svg-line"/><path d="M617 150 V270" class="svg-line"/>
+        </svg>
+      </div>
+      <h3>5.2 QuoteSource 与适配器</h3>
+      <table>
+        <thead><tr><th>来源类型</th><th>连接与报价事件</th><th>下单/撤单</th><th>特殊行为</th></tr></thead>
+        <tbody>
+          <tr><td>MT5</td><td><code>MT5API</code> 连接，<code>OnQuote</code> 回调转为一档 bids/asks；支持服务器品种目录同步与历史 K 线。</td><td>当前适配器未实现统一 A-Book <code>placeOrder</code>。</td><td>订阅前解析 MT5 合约目录；报价时间按配置时区转换。</td></tr>
+          <tr><td>PrimeXM</td><td>FIX 4.4；<code>MassQuote 35=i</code> 和快照构建深度。</td><td><code>NewOrderSingle</code>、<code>OrderCancelRequest</code>，ExecutionReport 回调。</td><td>登录后查询 SecurityList；FIX 管理消息刷新重连心跳时间。</td></tr>
+          <tr><td>OneZero</td><td>FIX 4.4；<code>MarketDataSnapshotFullRefresh 35=W</code>、<code>MarketDataIncrementalRefresh 35=X</code>。</td><td><code>NewOrderSingle</code>、<code>OrderCancelRequest</code>，ExecutionReport 回调。</td><td>市场数据拒绝时对权限不足品种加入 session 黑名单，避免反复订阅。</td></tr>
+        </tbody>
+      </table>
+      <h3>5.3 行情标准化与分发规则</h3>
+      <ul class="checklist">
+        <li>QuoteSource 配置加载到 Redis 与 <code>StaticCacheInfo</code>；订阅映射以 <code>quoteSourceCode-原始品种</code> 为键，原子发布，避免刷新期间清空在线路由。</li>
+        <li>品种按行情源优先级选择。启用源、交易时段开关、报价有效性、点差范围和异常跳价过滤均在分发前判断。</li>
+        <li>相同买一/卖一不重复推送；价格落盘最短间隔 500ms；深度推送按交易品种最多每 200ms 一次。</li>
+        <li>原始报价写入 <code>market:latest:price/depth</code>；账户组加点差后写入 <code>market:spread:price/depth</code>，并通过 MQTT 发布价格与深度。</li>
+        <li>行情服务可记录 <code>NORMAL</code>、最小/最大点差、跳价丢弃、普通过滤等原因；丢弃恢复需要显式启用恢复配置，并按连续确认建立新基准。</li>
+      </ul>
+    </section>
+
+    <section id="lp-flow">
+      <h2>6. A-Book 对冲与外部 LP 对接</h2>
+      <h3>6.1 对冲时序图</h3>
+      <div class="diagram" aria-label="LP对冲时序图">
+        <svg viewBox="0 0 1180 700" role="img">
+          <defs><marker id="arrow4" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#62708a"/></marker></defs>
+          <text x="590" y="27" text-anchor="middle" class="svg-title">内部成交、对冲派单与 LP 执行回报</text>
+          <g class="svg-label"><text x="90" y="62" text-anchor="middle">trade-core</text><text x="300" y="62" text-anchor="middle">HedgeFillLedger</text><text x="510" y="62" text-anchor="middle">HedgeDispatch</text><text x="720" y="62" text-anchor="middle">trade-market</text><text x="930" y="62" text-anchor="middle">FIX Adapter</text><text x="1090" y="62" text-anchor="middle">LP</text></g>
+          <g stroke="#aab6c9" stroke-dasharray="4 5"><path d="M90 75 V650"/><path d="M300 75 V650"/><path d="M510 75 V650"/><path d="M720 75 V650"/><path d="M930 75 V650"/><path d="M1090 75 V650"/></g>
+          <path d="M90 105 H300" class="svg-line"/><text x="195" y="98" text-anchor="middle" class="svg-small">同一成交事务 record(fill, book, source)</text>
+          <path d="M510 170 H300" class="svg-line"/><text x="405" y="163" text-anchor="middle" class="svg-small">定时扫描 ready legs，claim 0→7</text>
+          <path d="M510 205 H720" class="svg-line"/><text x="615" y="198" text-anchor="middle" class="svg-small">submitHedge(HedgeOrderVO)</text>
+          <path d="M720 240 H930" class="svg-line"/><text x="825" y="233" text-anchor="middle" class="svg-small">NewOrderSingle，ClOrdID=VH+legId</text>
+          <path d="M930 275 H1090" class="svg-line"/><text x="1010" y="268" text-anchor="middle" class="svg-small">外部 LP 接单</text>
+          <path d="M1090 340 H930" class="svg-line svg-dash"/><text x="1010" y="333" text-anchor="middle" class="svg-small">ExecutionReport / CancelReject</text>
+          <path d="M930 375 H720" class="svg-line svg-dash"/><text x="825" y="368" text-anchor="middle" class="svg-small">ILpResultListener：先入 durable journal</text>
+          <path d="M720 430 H90" class="svg-line svg-dash"/><text x="405" y="423" text-anchor="middle" class="svg-small">LpReportDeliveryService 按 streamKey 顺序、租约、退避投递</text>
+          <path d="M90 485 H300" class="svg-line svg-dash"/><text x="195" y="478" text-anchor="middle" class="svg-small">lpCallback(dto)</text>
+          <path d="M300 540 H90" class="svg-line svg-dash"/><text x="195" y="533" text-anchor="middle" class="svg-small">核对来源、ClOrdID、订单号、累计数量并 summarize</text>
+          <path d="M300 600 H510" class="svg-line svg-dash"/><text x="405" y="593" text-anchor="middle" class="svg-small">状态完成后允许新的关闭分配或进入对账</text>
+        </svg>
+      </div>
+      <h3>6.2 对冲账本设计</h3>
+      <table>
+        <thead><tr><th>表</th><th>粒度</th><th>作用</th><th>关键一致性规则</th></tr></thead>
+        <tbody>
+          <tr><td><code>trade_hedge_fill</code></td><td>内部成交</td><td>以 <code>fill_id</code> 去重并关联持仓/订单</td><td>重复成交回放不重复创建对冲事实</td></tr>
+          <tr><td><code>trade_hedge_lot</code></td><td>开仓批次</td><td>记录开仓方向、来源、合约大小、手数和已内部平仓量</td><td>A-Book 开仓必须有来源；B-Book 来源为空</td></tr>
+          <tr><td><code>trade_hedge_allocation</code></td><td>内部平仓分配</td><td>按开仓成交顺序把平仓量分配到开仓批次</td><td>已有 LP 开仓确认量决定可外部平仓的上限</td></tr>
+          <tr><td><code>trade_hedge_leg</code></td><td>外部 LP 指令</td><td>保存开/平方向、来源、请求量、已成交量、LP 订单号和原始回报</td><td>每条 leg 有稳定 ID；回报按 leg 核对并累计</td></tr>
+          <tr><td><code>trade_lp_report_delivery</code></td><td>回报事件</td><td>持久化原始回报、幂等摘要、流顺序、租约、重试和错误</td><td>先落库再返回 FIX 回调；同一 streamKey 前序未完成时不越序</td></tr>
+        </tbody>
+      </table>
+      <h3>6.3 派单与回报语义</h3>
+      <ol class="checklist">
+        <li><code>HedgeDispatchService</code> 每 250ms 扫描最多 32 条 <code>state=0</code> 的 leg，<code>claim</code> 将状态改为 7 后才进行网络 I/O。</li>
+        <li>提交成功必须返回与 <code>HedgeLegId.encode(legId)</code> 相同的 ClOrdID。匹配后将 leg 改为已发送；超时或回执不匹配保留未确认状态，禁止盲目重复下单。</li>
+        <li>适配器收到 ExecutionReport 后调用 <code>ILpResultListener</code>，<code>LpReportDeliveryService</code> 以 SHA-256 去重键持久化，然后通过 <code>IOrdersClient.lpCallback</code> 投递。</li>
+        <li>核心回调同时检查 leg ID、来源代码、订单号、状态和累计成交量；基础单位回报需要按 <code>contractSize</code> 转换为手数。</li>
+        <li>回报可重复到达。已处理的回报应返回幂等成功；顺序、租约和指数退避保证服务重启或短暂网络故障不会丢失回报。</li>
+      </ol>
+      <div class="note warning"><strong>状态 7 的含义：</strong><code>UNCONFIRMED</code> 不是失败。它表示提交结果未知，必须用 ClOrdID/LP 侧订单查询或人工对账确认后再决定是否补发或撤销。</div>
+    </section>
+
+    <section id="data">
+      <h2>7. 关键实体与状态机</h2>
+      <h3>7.1 客户订单状态</h3>
+      <table>
+        <thead><tr><th>状态</th><th>含义</th><th>进入条件</th><th>下一步</th></tr></thead>
+        <tbody>
+          <tr><td><span class="status s-blue">ENTRUST 20</span></td><td>委托中</td><td>订单创建成功，或限价未完全成交</td><td>行情触发成交、人工撤单、过期、失败</td></tr>
+          <tr><td><span class="status s-green">FINISH 10</span></td><td>已完成</td><td>成交量达到订单量</td><td>只读；持仓可能继续存在或已完成</td></tr>
+          <tr><td><span class="status s-orange">CANCEL 30</span></td><td>已取消</td><td>人工撤单、过期或止盈止损联动取消</td><td>清理 Redis 挂单并推送变更</td></tr>
+          <tr><td><span class="status s-red">FAIL 40</span></td><td>失败</td><td>成交队列处理异常后显式取消为失败</td><td>记录原因，进入运营排查</td></tr>
+        </tbody>
+      </table>
+      <h3>7.2 LP 对冲状态</h3>
+      <table>
+        <thead><tr><th>代码</th><th>名称</th><th>语义</th><th>是否终态</th></tr></thead>
+        <tbody>
+          <tr><td>0</td><td>NONE</td><td>待派单</td><td>否</td></tr>
+          <tr><td>7</td><td>UNCONFIRMED</td><td>已领取但提交回执未知，或结果需要核对</td><td>否</td></tr>
+          <tr><td>1</td><td>SENT</td><td>LP 已接受请求/已发送，等待最终回报</td><td>否</td></tr>
+          <tr><td>4</td><td>PARTIAL</td><td>部分成交，仍有活动量</td><td>否</td></tr>
+          <tr><td>2</td><td>FILLED</td><td>累计成交达到目标量</td><td>是</td></tr>
+          <tr><td>3</td><td>REJECTED</td><td>LP 拒绝</td><td>是</td></tr>
+          <tr><td>6</td><td>CANCELED</td><td>撤销或过期且无成交余量</td><td>是</td></tr>
+          <tr><td>8</td><td>PARTIAL_CLOSED</td><td>部分成交后余量被撤销/关闭</td><td>是</td></tr>
+        </tbody>
+      </table>
+      <h3>7.3 主要 Redis 键</h3>
+      <table>
+        <thead><tr><th>键</th><th>用途</th></tr></thead>
+        <tbody>
+          <tr><td><code>market:latest:price</code> / <code>market:latest:depth</code></td><td>未加点差的最新源行情</td></tr>
+          <tr><td><code>market:spread:price</code> / <code>market:spread:depth</code></td><td>按交易品种与账户组加点差后的行情，交易校验和监听器使用</td></tr>
+          <tr><td><code>market:quote-source:conf</code> / <code>market:quote-source:subscribe</code></td><td>行情源配置与订阅映射</td></tr>
+          <tr><td><code>trade:order*</code></td><td>限价、止盈止损、止损触发订单 ZSet</td></tr>
+          <tr><td><code>trade:bag-order*</code></td><td>全仓/逐仓持仓缓存与实时浮动盈亏</td></tr>
+          <tr><td><code>lex:trade-listener:leader</code></td><td>监听器 Redis 租约领导锁，默认 30 秒租约、5 秒续期</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="formula">
+      <h2>8. 业务公式与计算约定</h2>
+      <p>下列公式是产品和交易引擎的计算口径。金额、价格、数量使用高精度十进制定点数；部分中间结果按 8 位小数向下取整，最终以品种配置、汇率和账户结算货币为准。</p>
+      <h3>8.1 点差与成交价</h3>
+      <div class="formula">价格最小单位 = 10<sup>-symbolDecimal</sup><br>原始点差点数 = (ask - bid) / 价格最小单位<br>固定点差：平台 ask = 原始 bid + buySpread × 价格最小单位<br>浮动点差：平台 ask = 原始 ask + buySpread × 价格最小单位<br>平台 bid = 原始 bid</div>
+      <p>买单按平台 ask/sell 成交，卖单按平台 bid/buy 成交。点差配置无效、价格非正或调整后的 ask 小于 bid 时不生成加点差报价。</p>
+      <h3>8.2 成交额、盈亏和费用</h3>
+      <div class="formula">总交易额 = 成交价格 × 委托手数 × 合约单位<br>单条成交额 = (本条成交手数 / 委托手数) × 总交易额<br>多头盈亏 = (平仓价 - 开仓均价) × 平仓手数 × 合约单位<br>空头盈亏 = (开仓均价 - 平仓价) × 平仓手数 × 合约单位<br>订单净盈亏 = 价格盈亏 + 手续费 + 库存费</div>
+      <p>盈利货币与账户结算货币不一致时，通过对应外汇交易品种的最新 sell 价换算；反向货币对使用除法并按 8 位小数向下取整。</p>
+      <h3>8.3 保证金</h3>
+      <div class="formula">固定保证金：基础保证金 = 手数 × initial_margin<br>固定/浮动杠杆（外汇）：基础保证金 = 手数 × 合约单位 / 杠杆<br>固定/浮动杠杆（非外汇）：基础保证金 = 手数 × 合约单位 × 开仓价 / 杠杆<br>全仓净值 = 账户余额 - 逐仓占用保证金 + 全仓浮动盈亏<br>全仓保证金比例 = 全仓净值 / 全仓已用基础保证金 × 100%<br>逐仓净值 = 逐仓占用保证金 + 该持仓浮动盈亏<br>逐仓保证金比例 = 逐仓净值 / 该持仓基础保证金 × 100%</div>
+      <p>保证金比例低于追加预付款阈值时产生高危提醒；低于强平阈值时生成反向市价强平订单。无有效保证金占用时，代码以净值小于等于 0 作为强平条件。</p>
+      <h3>8.4 K 线与时间</h3>
+      <div class="formula">M1 桶起点 = floor(UTC 时间 / 60,000ms) × 60,000ms<br>父周期 OHLC = 受影响子柱的 open、max(high)、min(low)、close<br>历史确认区间优先于晚到实时 tick，已确认历史柱不可被实时数据覆盖</div>
+    </section>
+
+    <section id="failure">
+      <h2>9. 故障处理、重试与对账</h2>
+      <table>
+        <thead><tr><th>故障场景</th><th>当前行为</th><th>排查顺序</th><th>恢复原则</th></tr></thead>
+        <tbody>
+          <tr><td>创建订单业务校验失败</td><td>Rabbit 消费直接 ACK，不重试</td><td>账户、品种配置、报价时间、余额、交易时段</td><td>修正输入或配置后重新发起新订单，不重放原消息</td></tr>
+          <tr><td>创建订单瞬时异常</td><td>首次异常 requeue；已 redelivered 时 ACK，避免无限循环</td><td>DB、Redis、锁、Feign、连接池</td><td>确认订单是否已落库，再决定补偿，避免重复下单</td></tr>
+          <tr><td>成交队列异常</td><td>记录异常并将订单改为 FAIL</td><td>订单、成交记录、账户流水、事务提交日志</td><td>以资金与成交事实为准做人工/补偿对账</td></tr>
+          <tr><td>行情源断线</td><td>连接时间与心跳监控，适配器可重连；禁用源触发优先级切换</td><td>QuoteSource 状态、连接日志、最后行情时间、订阅映射</td><td>先恢复连接和订阅，再确认价格时间新鲜度</td></tr>
+          <tr><td>报价跳变/异常点差</td><td>按配置丢弃、连续过滤或恢复确认；记录丢弃原因</td><td>原始报价、过滤配置、基准价、恢复序列</td><td>不得直接清空基准或手工改价，先确认来源与价格单位</td></tr>
+          <tr><td>LP 提交超时</td><td>leg 保持 UNCONFIRMED，日志要求按 ClOrdID 对账</td><td>trade_hedge_leg、LP 侧订单、网络请求/响应</td><td>确认 LP 是否已接单后再重试或撤单</td></tr>
+          <tr><td>LP 回报投递失败</td><td>回报已在 delivery 表，租约过期后指数退避重试，最多 60 秒间隔</td><td>delivery state、attempts、last_error、core callback</td><td>修复依赖后等待自动重试；不重复制造 LP 请求</td></tr>
+          <tr><td>LP 部分成交/拒绝</td><td>累计数量更新；终态后按剩余量计划关闭 leg，超过补发上限需对账</td><td>开仓确认量、allocation、leg state、LP raw report</td><td>只允许按账本可分配量补发，禁止按客户订单量盲目补单</td></tr>
+          <tr><td>trade-listener 多实例</td><td>Redis 租约选主，只有 leader 处理订阅、触发和保证金</td><td>leader key、leader metrics、实例日志</td><td>租约丢失立即降为 standby；不要让备用实例继续处理</td></tr>
+        </tbody>
+      </table>
+      <h3>9.1 对账最小查询集合</h3>
+      <pre>sql
+-- 1. 客户订单与内部成交
+SELECT id, status, order_volume, trading_volume, lp_name, lp_order_id, lp_status, hedge_status
+FROM trade_orders WHERE id = ?;
+
+-- 2. 对冲 leg 及累计成交
+SELECT id, lot_id, opening, source_code, lots, filled, state, lp_order_id, exec_price
+FROM trade_hedge_leg WHERE order_id = ? ORDER BY id;
+
+-- 3. 回报收件箱是否积压或重试
+SELECT id, stream_key, lp_status, attempts, state, next_attempt_at, last_error
+FROM trade_lp_report_delivery WHERE order_id = ? ORDER BY id;
+
+-- 4. 关联同一持仓的内部开平分配
+SELECT * FROM trade_hedge_allocation WHERE close_order_id = ? ORDER BY close_fill_id;</pre>
+    </section>
+
+    <section id="security">
+      <h2>10. 安全、授权与一致性设计</h2>
+      <div class="grid">
+        <div class="card"><h3>访问控制</h3><p>订单管理控制器和 LP 对冲控制器使用管理员角色注解；LP 路径设计为内部 Feign/平台管理员调用，网关还应封锁直接外部访问。业务层仍需校验账户和对象归属。</p></div>
+        <div class="card"><h3>资金安全</h3><p>订单创建、成交、账户更新、资金流水、持仓和对冲事实在核心事务中完成；外部网络 I/O 放在事务外，避免持有数据库锁等待 LP。</p></div>
+        <div class="card"><h3>幂等与防重</h3><p>账户锁、挂单 ZSet 原子摘除、成交状态判断、fill 去重、leg 稳定 ClOrdID、回报 SHA-256 去重和 delivery 租约共同防止重复成交/重复对冲。</p></div>
+        <div class="card"><h3>精度与敏感信息</h3><p>价格、手数、金额使用 <code>BigDecimal</code>；大 ID 保持 Long/字符串边界精度。连接密码、token、原始客户敏感资料不得写入设计文档、日志或源码。</p></div>
+      </div>
+      <div class="note warning"><strong>外部 LP 联调前置条件：</strong>确认 FIX SenderCompID/TargetCompID、登录方式、ResetOnLogon、订单数量单位、合约大小、ExecutionReport 状态映射、撤单拒绝语义、时区和网络超时。本文档不包含任何真实凭据。</div>
+    </section>
+
+    <section id="ops">
+      <h2>11. 运行、容量与监控</h2>
+      <h3>11.1 线程与节流边界</h3>
+      <table>
+        <thead><tr><th>组件</th><th>默认参数</th><th>目的</th><th>监控信号</th></tr></thead>
+        <tbody>
+          <tr><td>行情异步执行器</td><td>core 4 / max 8 / queue 128</td><td>隔离高频报价任务，队列满时 CallerRuns 形成反压</td><td>执行器队列、处理耗时、报价丢弃</td></tr>
+          <tr><td>trade-listener 限价线程池</td><td>core 5 / max 10 / queue 10,000</td><td>并行处理挂单触发，饱和时调用线程执行</td><td><code>lex.listener.pool.*</code> 指标、失败数、告警数</td></tr>
+          <tr><td>LP 派单</td><td>fixedDelay 250ms，批量 32</td><td>事务外发送并限制每轮外部请求量</td><td>state=0/7 数量、最老 leg 年龄、提交耗时</td></tr>
+          <tr><td>LP 回报投递</td><td>fixedDelay 250ms，批量 32，租约 30s</td><td>持久化回报的 at-least-once 传递</td><td>delivery backlog、attempts、last_error、最老未完成回报</td></tr>
+          <tr><td>行情深度推送</td><td>每品种至少 200ms</td><td>控制 MQTT/WebSocket 深度消息量</td><td>发布失败、订阅数、消息延迟</td></tr>
+          <tr><td>价格落盘</td><td>相同价格至少 500ms 去重</td><td>降低价格表写入量，保留变化与时间序列</td><td>落盘批次、写入耗时、积压</td></tr>
+        </tbody>
+      </table>
+      <h3>11.2 发布检查清单</h3>
+      <ul class="checklist">
+        <li>确认 MySQL 已存在对冲账本和 LP 回报投递表，索引与字符集符合基线。</li>
+        <li>确认 Redis、RabbitMQ、MQTT、Nacos/服务发现和 Feign 路由健康；不打印或复制任何凭据。</li>
+        <li>确认 QuoteSource 配置为启用、连接成功、订阅映射非空、最后行情时间持续更新。</li>
+        <li>确认模拟账户不会进入外部对冲；真实账户 A-Book 路由有明确来源代码，缺失来源时成交事务应失败。</li>
+        <li>确认 LP 对账页可以按客户订单、内部成交、leg、ClOrdID、LP 订单号和回报原文追踪。</li>
+      </ul>
+    </section>
+
+    <section id="implementation">
+      <h2>12. 实施路径</h2>
+      <p>实施采用“先建立统一业务事实，再逐步接入外部执行”的路径。每个阶段都有独立可验收结果，阶段之间通过数据契约和状态机衔接，避免行情、交易、LP 连接同时变更导致无法定位问题。</p>
+      <h3>12.1 分阶段计划</h3>
+      <table>
+        <thead><tr><th>阶段</th><th>目标</th><th>主要工作</th><th>交付标准</th></tr></thead>
+        <tbody>
+          <tr><td>Phase 0：产品建模</td><td>确定规则和可运营参数</td><td>定义账户组、品种、交易时段、点差、杠杆、保证金阈值、A/B-Book 路由、LP 状态码和人工处置权限</td><td>产品规则表、状态字典、参数字典、异常处置责任人确认</td></tr>
+          <tr><td>Phase 1：统一行情</td><td>形成稳定的可交易价格</td><td>接入报价源；完成品种映射、来源优先级、报价过滤、点差、Redis 快照、MQTT/WebSocket、K 线和行情监控</td><td>客户端看到的价格与交易校验使用同一份账户组行情；断线和异常报价可降级</td></tr>
+          <tr><td>Phase 2：内部交易</td><td>完成客户订单到内部成交闭环</td><td>实现订单校验、订单状态、深度成交、持仓、资金流水、手续费、盈亏、限价触发、止盈止损和强平</td><td>市价、限价、止盈止损、全仓、逐仓和强平场景通过验收；重复消息不重复成交</td></tr>
+          <tr><td>Phase 3：路由与账本</td><td>把交易结果转换为可执行的风险暴露</td><td>实现 B-Book 内部记录、A-Book 路由快照、开仓 lot、平仓 allocation、LP leg 和对冲摘要</td><td>每笔真实账户成交都有明确执行模式和来源；缺失路由时可拒绝或进入人工处置</td></tr>
+          <tr><td>Phase 4：单 LP 联调</td><td>完成一个 LP 的安全闭环</td><td>实现 FIX 登录、心跳、下单、撤单、ExecutionReport、数量单位转换、回报收件箱、重试和查询对账</td><td>测试环境可完成成交、部分成交、拒单、撤单、回报重复、网络超时和重启恢复</td></tr>
+          <tr><td>Phase 5：灰度上线</td><td>控制风险扩大范围</td><td>先模拟账户，再内部白名单账户；按品种/账户组/路由规则逐步放量；保留 B-Book 和备用 LP 作为降级方案</td><td>连续观察周期内无资金差异、无重复对冲、无未知结果积压超阈值</td></tr>
+          <tr><td>Phase 6：多 LP 与优化</td><td>提升可用性和执行质量</td><td>增加 LP、报价聚合、故障切换、执行质量统计、滑点分析、LP 评分和自动路由策略</td><td>完成多 LP 容量压测、故障演练、日终对账和运营报表</td></tr>
+        </tbody>
+      </table>
+      <h3>12.2 开发任务拆分</h3>
+      <table>
+        <thead><tr><th>工作包</th><th>实现内容</th><th>依赖</th><th>输出</th></tr></thead>
+        <tbody>
+          <tr><td>行情源管理</td><td>QuoteSource CRUD、连接状态、品种目录、订阅映射、优先级和启停</td><td>行情源配置表、适配器接口</td><td>运营配置页/API、连接状态和订阅刷新</td></tr>
+          <tr><td>行情标准化</td><td>MT5/FIX 输入转换为统一报价，校验时间戳、价格、数量和品种</td><td>各 LP 协议字段映射</td><td>统一 tick/depth 事件、异常原因、来源时间</td></tr>
+          <tr><td>报价应用层</td><td>来源选择、跳价过滤、点差、交易时段、快照、MQTT、K 线</td><td>统一行情事件、品种配置</td><td>客户展示价、交易校验价、行情质量指标</td></tr>
+          <tr><td>交易核心</td><td>订单校验、成交事务、持仓、账户、盈亏、保证金和订单状态</td><td>账户/品种/资金模型</td><td>客户订单闭环和可回放交易事实</td></tr>
+          <tr><td>执行路由</td><td>根据账户组/品种/客户/订单条件决定 B-Book、A-Book 或拒单</td><td>路由规则和 LP 可用性</td><td>路由快照、路由日志、执行模式</td></tr>
+          <tr><td>对冲账本</td><td>fill、lot、allocation、leg、对冲状态汇总和可分配量控制</td><td>交易成交事务</td><td>可重试的外部执行任务和对账关系</td></tr>
+          <tr><td>LP 适配器</td><td>连接、NewOrderSingle、Cancel、ExecutionReport、状态映射和数量转换</td><td>LP 联调协议</td><td>一个可替换的 LP Adapter，不把 FIX 细节泄漏到核心</td></tr>
+          <tr><td>回报与运营</td><td>回报收件箱、顺序投递、重试、人工确认、订单时间线和告警</td><td>对冲账本与订单查询</td><td>异常可恢复、可操作、可审计</td></tr>
+        </tbody>
+      </table>
+      <h3>12.3 接口与数据契约</h3>
+      <div class="grid">
+        <div class="card"><h3>行情事件</h3><p>字段至少包括：<code>quoteSource</code>、平台品种、原始品种、来源时间、接收时间、bid/ask、深度、数量、质量状态。交易校验必须使用带账户组上下文的价格快照。</p></div>
+        <div class="card"><h3>客户订单</h3><p>字段至少包括：账户、账户组、品种、方向、订单类型、数量、请求价/限价、保证金类型、杠杆、止盈止损、创建原因和路由快照。</p></div>
+        <div class="card"><h3>LP 指令</h3><p>字段至少包括：legId、客户订单号、持仓批次、LP 来源、品种、方向、手数、合约大小、价格、ClOrdID 和当前状态。</p></div>
+        <div class="card"><h3>LP 回报</h3><p>字段至少包括：ClOrdID、LP 订单号、状态、累计成交量、成交价、拒绝原因、来源、原始报文、接收时间和投递状态。</p></div>
+      </div>
+      <h3>12.4 上线策略</h3>
+      <ol class="checklist">
+        <li><strong>影子模式：</strong>接收行情并计算路由、报价和对冲计划，但不向 LP 发送真实订单；比较内部成交与预期 LP 指令。</li>
+        <li><strong>模拟账户：</strong>验证订单、保证金、强平和 LP 回报状态，不产生真实资金风险。</li>
+        <li><strong>白名单灰度：</strong>限定账户组和品种，按固定比例或指定客户启用 A-Book；每笔订单保留人工查询和撤回开关。</li>
+        <li><strong>扩大范围：</strong>满足回报延迟、未知结果、对冲差额和行情质量指标后逐步扩大，不以单次成功联调作为全量上线依据。</li>
+        <li><strong>降级：</strong>LP 连接或回报异常时停止新增 A-Book，保留已有 leg 的对账和撤单能力；是否切换 B-Book 必须由预设规则和运营权限控制。</li>
+      </ol>
+    </section>
+
+    <section id="open">
+      <h2>13. 验收标准与待确认项</h2>
+      <h3>13.1 产品验收标准</h3>
+      <table>
+        <thead><tr><th>场景</th><th>验收结果</th></tr></thead>
+        <tbody>
+          <tr><td>正常市价单</td><td>客户得到明确的订单结果；账户、资金流水、成交、持仓和对冲计划一致；价格和数量精度符合品种配置。</td></tr>
+          <tr><td>限价单触发</td><td>订单只在触发条件满足时成交；同一 tick 或重复消息不会重复成交；未成交部分继续可监控或可撤销。</td></tr>
+          <tr><td>保证金风险</td><td>追加保证金和强平阈值可配置；强平动作幂等；客户通知、订单反向成交和持仓收敛。</td></tr>
+          <tr><td>A-Book 完整链路</td><td>路由、LP 指令、ClOrdID、LP 订单号、成交量和回报可以在一个订单时间线中查看。</td></tr>
+          <tr><td>LP 部分成交</td><td>客户成交量、LP 已成交量和剩余风险分别展示；余量有明确的等待、撤单、补发或人工处理状态。</td></tr>
+          <tr><td>网络超时</td><td>不重复下单；状态进入未知结果；恢复后可以通过稳定标识完成核对并继续处理。</td></tr>
+          <tr><td>服务重启</td><td>重启后未完成订单、对冲 leg 和 LP 回报可以继续处理；不丢失、不重复制造客户成交或 LP 指令。</td></tr>
+          <tr><td>行情源故障</td><td>故障行情不继续驱动交易；按照优先级切换或暂停交易；客户和运营能看到行情源状态。</td></tr>
+        </tbody>
+      </table>
+      <h3>13.2 待确认项与联调输入</h3>
+      <p>以下内容需要产品、交易运营、风控和外部 LP 在联调前定稿。</p>
+      <ol class="checklist">
+        <li><strong>路由优先级：</strong>当 symbol 配置、账户组配置和 routing rule 同时存在时，最终 A/B-Book 选择以哪一层为准，是否允许运营热更新。</li>
+        <li><strong>LP 数量单位：</strong>每个 LP 的 <code>OrderQty</code> 是手数还是基础单位；<code>contractSize</code> 的来源和变更策略。</li>
+        <li><strong>价格滑点：</strong>A-Book 下单使用内部成交价、最新报价、请求价还是 VWAP；LP 拒绝/滑点超过阈值后客户侧是否需要补偿或重算。</li>
+        <li><strong>部分成交策略：</strong>部分成交后的余量是否立即撤单、继续等待、补发同源 LP，还是切换备用 LP。</li>
+        <li><strong>超时策略：</strong>FIX Session、Feign、LP 报回和回报投递的超时、最大重试、人工确认 SLA。</li>
+        <li><strong>对账来源：</strong>LP 是否提供订单查询、成交查询和日终报表；未知结果的最终裁决系统是哪一个。</li>
+        <li><strong>时区与交易日：</strong>MT5 历史时间、报价时间、交易时段和日/月 K 线日历的业务时区。</li>
+        <li><strong>容量目标：</strong>每秒报价数、品种数、账户组数、挂单数、LP 并发数、回报延迟目标和允许的积压上限。</li>
+      </ol>
+      <div class="note success"><strong>上线门禁：</strong>完成产品规则表、LP 字段和状态码映射、故障演练、对账报表、灰度范围、回滚规则和责任人确认后，才进入真实 LP 订单灰度。</div>
+    </section>
+
+    <footer>
+      本文档用于产品评审、技术设计、开发实施、LP 联调、上线验收和运营排障；涉及真实 LP 参数、账户数据、凭据和生产拓扑时，应使用受控配置和权限系统，不应把敏感值复制到文档中。
+    </footer>
+  </main>
+</div>
+</body>
+</html>
