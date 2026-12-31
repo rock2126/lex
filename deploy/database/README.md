@@ -24,7 +24,7 @@
 | `init.sh` / `docker-init.sh` | MySQL 容器首次启动的唯一入口 |
 | `manage.py` / `bootstrap.sh` | 主机侧初始化、只读审计、既有库登记工具，仅依赖 Python 标准库与 Docker |
 
-开发、测试和生产 Compose 使用同一入口。生产使用外部 MySQL，由一次性 `database-init` 客户端任务执行检查和初始化，20 个应用依赖其成功完成后再启动。
+开发、测试和生产 Compose 使用同一入口。生产使用外部 MySQL，由一次性 `database-init` 客户端任务执行检查和初始化，20 个应用（外挂 JAR 独立服务目录，见 [`docker-compose/README.md`](../../docker-compose/README.md)）依赖其成功完成后再启动。
 
 ## 市价单请求报价升级
 

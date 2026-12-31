@@ -163,6 +163,7 @@ public class KycAuthServiceImpl extends ServiceImpl<KycAuthMapper, KycAuthEntity
 		if (count >= 10) {
 			throw new IllegalArgumentException("人脸核身验证频繁,请明天再试");
 		}
+		ensureTencentFaceIdConfigured();
 		Credential cred = new Credential(tencentFaceidProperties.getSecretId(), tencentFaceidProperties.getSecretKey());
 		FaceidClient client = new FaceidClient(cred, tencentFaceidProperties.getRegion());
 		DetectAuthRequest req = new DetectAuthRequest();
@@ -180,6 +181,14 @@ public class KycAuthServiceImpl extends ServiceImpl<KycAuthMapper, KycAuthEntity
 		clientEntity.setBizToken(resp.getBizToken());
 		clientService.saveOrUpdate(clientEntity);
 		return resp;
+	}
+
+	private void ensureTencentFaceIdConfigured() {
+		if (tencentFaceidProperties == null
+			|| !StringUtils.hasText(tencentFaceidProperties.getSecretId())
+			|| !StringUtils.hasText(tencentFaceidProperties.getSecretKey())) {
+			throw new IllegalArgumentException("人脸核身服务未启用");
+		}
 	}
 
 	@Override
@@ -212,6 +221,7 @@ public class KycAuthServiceImpl extends ServiceImpl<KycAuthMapper, KycAuthEntity
 	}
 
 	public GetDetectInfoEnhancedResponse queryFaceIdResult(String bizToken) {
+		ensureTencentFaceIdConfigured();
 		try {
 			// 1. 初始化认证对象（从配置获取）
 			Credential cred = new Credential(tencentFaceidProperties.getSecretId(), tencentFaceidProperties.getSecretKey());

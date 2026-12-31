@@ -1,0 +1,10 @@
+# 本地部署密钥，绝不提交（改用 .env.example 作为模板）
+.env
+.env.*.local
+
+# 运行时外挂 JAR 与日志/数据目录
+blade-auth/*.jar
+blade-auth/*.jar.sha256
+blade-auth/*.jar.tmp.*
+blade-auth/logs/
+blade-auth/files/

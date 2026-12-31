@@ -1,0 +1,43 @@
+services:
+
+  trade-market:
+    build:
+      context: ./trade-market
+      args:
+        JAVA_BASE_IMAGE: "${JAVA_BASE_IMAGE:-eclipse-temurin:17-jre-alpine}"
+    hostname: "trade-market"
+    container_name: "trade-market"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - JAVA_OPTS
+      - SPRING_CLOUD_NACOS_DISCOVERY_IP
+      - SPRING_RABBITMQ_USERNAME
+      - SPRING_RABBITMQ_PASSWORD
+      - LEX_GATEWAY_SECRET_KEY
+      - INSIGHTS_WORKER_BASE_URL
+      - INSIGHTS_WORKER_API_TOKEN
+      - INSIGHTS_WORKER_PROXY_URL
+      - MARKET_KLINE_REPAIR_ENABLED
+      - MARKET_MT5_HISTORY_ENABLED
+      - MARKET_MT5_HISTORY_QUOTE_SOURCE_CODE
+      - MARKET_MT5_HISTORY_TIMESTAMP_ZONE
+      - MARKET_MT5_HISTORY_CALENDAR_ZONE
+    command:
+      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR:?Set NACOS_ADDR}
+      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR:?Set NACOS_ADDR}
+      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE:?Set NACOS_NAMESPACE}
+      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE:?Set NACOS_NAMESPACE}
+      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE:-prod}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./trade-market:/data
+      - ./trade-market/logs:/logs
+      - ./trade-market/files:/files
+      - ./trade-market/price:/price
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    restart: always
+    network_mode: "host"

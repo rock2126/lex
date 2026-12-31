@@ -1,0 +1,33 @@
+services:
+
+  blade-message:
+    build:
+      context: ./blade-message
+      args:
+        JAVA_BASE_IMAGE: "${JAVA_BASE_IMAGE:-eclipse-temurin:17-jre-alpine}"
+    hostname: "blade-message"
+    container_name: "blade-message"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - JAVA_OPTS
+      - SPRING_CLOUD_NACOS_DISCOVERY_IP
+      - SPRING_RABBITMQ_USERNAME
+      - SPRING_RABBITMQ_PASSWORD
+    command:
+      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR:?Set NACOS_ADDR}
+      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR:?Set NACOS_ADDR}
+      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE:?Set NACOS_NAMESPACE}
+      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE:?Set NACOS_NAMESPACE}
+      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE:-prod}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./blade-message:/data
+      - ./blade-message/logs:/logs
+      - ./blade-message/files:/files
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    restart: always
+    network_mode: "host"

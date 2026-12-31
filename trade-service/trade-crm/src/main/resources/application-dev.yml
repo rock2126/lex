@@ -15,12 +15,12 @@ sms:
     size: 1000
 tencent:
   faceid:
-    secretId: ${TENCENT_SECRET_ID:your-secret-id}
-    secretKey: ${TENCENT_SECRET_KEY:your-secret-key}
+    secretId: ${TENCENT_SECRET_ID:}
+    secretKey: ${TENCENT_SECRET_KEY:}
     region: ap-guangzhou
     ruleId: 1
   kyc:
-    open: false
+    open: ${TENCENT_KYC_OPEN:false}
 cancel:
   order:
     time: 30

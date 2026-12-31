@@ -1,0 +1,14 @@
+# 本地部署密钥与覆盖配置，绝不提交（各服务目录改用 .env.example 作为模板）
+.env
+.env.*.local
+*/.env
+*/.env.*.local
+
+# 运行时外挂 JAR、校验文件与日志/数据目录（位于 <service>/<service>/ 下）
+*/*/*.jar
+*/*/*.jar.sha256
+*/*/*.jar.tmp.*
+*/*/logs/
+*/*/logs-replica/
+*/*/files/
+trade-market/trade-market/price/

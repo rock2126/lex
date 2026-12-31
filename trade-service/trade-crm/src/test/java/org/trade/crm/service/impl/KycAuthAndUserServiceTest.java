@@ -198,6 +198,29 @@ class KycAuthAndUserServiceTest {
 	}
 
 	@Test
+	void getFaceAuthUrlFailsCleanlyWhenTencentCredentialsUnconfigured() {
+		FaceAuthDTO dto = new FaceAuthDTO();
+		dto.setRedirectUrl("https://app.test/callback");
+
+		ClientEntity client = new ClientEntity();
+		client.setId(8802L);
+
+		when(clientService.getClientInfo(8802L)).thenReturn(client);
+		when(redisTemplate.opsForValue()).thenReturn(valueOps);
+		when(valueOps.increment(KeyConstant.VALIDATE_FACE_COUNT + 8802L, 1)).thenReturn(1L);
+
+		try (MockedStatic<AuthUtil> auth = mockStatic(AuthUtil.class)) {
+			auth.when(AuthUtil::getUserId).thenReturn(8802L);
+
+			IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> kycAuthService.getFaceAuthUrl(dto));
+			assertEquals("人脸核身服务未启用", ex.getMessage());
+		}
+
+		IllegalArgumentException queryEx = assertThrows(IllegalArgumentException.class, () -> kycAuthService.queryFaceIdResult("token-1"));
+		assertEquals("人脸核身服务未启用", queryEx.getMessage());
+	}
+
+	@Test
 	void updateFaceResultReturnsFalseWhenBizTokenIsEmpty() {
 		FaceAuthUpdateDTO emptyToken = new FaceAuthUpdateDTO();
 		emptyToken.setBizToken("");

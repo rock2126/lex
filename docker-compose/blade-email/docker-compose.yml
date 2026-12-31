@@ -1,0 +1,37 @@
+services:
+
+  blade-email:
+    build:
+      context: ./blade-email
+      args:
+        JAVA_BASE_IMAGE: "${JAVA_BASE_IMAGE:-eclipse-temurin:17-jre-alpine}"
+    hostname: "blade-email"
+    container_name: "blade-email"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - JAVA_OPTS
+      - SPRING_CLOUD_NACOS_DISCOVERY_IP
+      - LEX_EMAIL_CLOUDFLARE_TOKEN=${LEX_EMAIL_CLOUDFLARE_TOKEN:-}
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-}
+      - LEX_EMAIL_CLOUDFLARE_FROM=${LEX_EMAIL_CLOUDFLARE_FROM:-}
+      - LEX_EMAIL_CLOUDFLARE_SMTP_HOST=${LEX_EMAIL_CLOUDFLARE_SMTP_HOST:-smtp.mx.cloudflare.net}
+      - LEX_EMAIL_CLOUDFLARE_SMTP_PORT=${LEX_EMAIL_CLOUDFLARE_SMTP_PORT:-465}
+      - LEX_EMAIL_CLOUDFLARE_USERNAME=${LEX_EMAIL_CLOUDFLARE_USERNAME:-api_token}
+    command:
+      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR:?Set NACOS_ADDR}
+      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR:?Set NACOS_ADDR}
+      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE:?Set NACOS_NAMESPACE}
+      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE:?Set NACOS_NAMESPACE}
+      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE:-prod}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./blade-email:/data
+      - ./blade-email/logs:/logs
+      - ./blade-email/files:/files
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    restart: always
+    network_mode: "host"

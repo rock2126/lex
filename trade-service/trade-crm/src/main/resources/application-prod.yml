@@ -22,9 +22,9 @@ cancel:
     time: 30
 tencent:
   faceid:
-    secretId: ${TENCENT_SECRET_ID:your-secret-id}
-    secretKey: ${TENCENT_SECRET_KEY:your-secret-key}
+    secretId: ${TENCENT_SECRET_ID:}
+    secretKey: ${TENCENT_SECRET_KEY:}
     region: ap-guangzhou
     ruleId: 1
   kyc:
-    open: true
+    open: ${TENCENT_KYC_OPEN:false}

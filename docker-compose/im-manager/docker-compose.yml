@@ -1,0 +1,91 @@
+services:
+
+  im-manager:
+    build:
+      context: ./im-manager
+      args:
+        JAVA_BASE_IMAGE: "${JAVA_BASE_IMAGE:-eclipse-temurin:17-jre-alpine}"
+    hostname: "im-manager"
+    container_name: "im-manager"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - JAVA_OPTS
+      - SPRING_CLOUD_NACOS_DISCOVERY_IP
+      - IM_OPENAI_BASE_URL=${IM_OPENAI_BASE_URL:-}
+      - IM_MODEL_KEY_FILE=${IM_MODEL_KEY_FILE:-}
+      - IM_MODEL_URL=${IM_MODEL_URL:-}
+      - IM_MODEL=${IM_MODEL:-}
+      - IM_MODEL_TIMEOUT=${IM_MODEL_TIMEOUT:-45s}
+      - IM_DB_POOL_SIZE=${IM_DB_POOL_SIZE:-32}
+      - IM_AI_MAX_WAIT=${IM_AI_MAX_WAIT:-60s}
+      - IM_AI_WORKERS=${IM_AI_WORKERS:-4}
+      - IM_AI_ENABLED=${IM_AI_ENABLED:-true}
+      - IM_SCHEMA_INIT=${IM_SCHEMA_INIT:-never}
+      - IM_SITES=${IM_SITES:-}
+      - IM_TRUSTED_PROXIES=${IM_TRUSTED_PROXIES:-}
+      - IM_GUEST_TENANT=${IM_GUEST_TENANT:-000000}
+    command:
+      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR:?Set NACOS_ADDR}
+      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR:?Set NACOS_ADDR}
+      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE:?Set NACOS_NAMESPACE}
+      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE:?Set NACOS_NAMESPACE}
+      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE:-prod}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./im-manager:/data
+      - ./im-manager/logs:/logs
+      - ./im-manager/files:/files
+    stop_grace_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    restart: always
+    network_mode: "host"
+
+  im-manager-replica:
+    profiles: ["im-ha"]
+    build:
+      context: ./im-manager
+      args:
+        JAVA_BASE_IMAGE: "${JAVA_BASE_IMAGE:-eclipse-temurin:17-jre-alpine}"
+    hostname: "im-manager-replica"
+    container_name: "im-manager-replica"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - JAVA_OPTS
+      - SPRING_CLOUD_NACOS_DISCOVERY_IP
+      - IM_OPENAI_BASE_URL=${IM_OPENAI_BASE_URL:-}
+      - IM_MODEL_KEY_FILE=${IM_MODEL_KEY_FILE:-}
+      - IM_MODEL_URL=${IM_MODEL_URL:-}
+      - IM_MODEL=${IM_MODEL:-}
+      - IM_MODEL_TIMEOUT=${IM_MODEL_TIMEOUT:-45s}
+      - IM_DB_POOL_SIZE=${IM_DB_POOL_SIZE:-32}
+      - IM_AI_MAX_WAIT=${IM_AI_MAX_WAIT:-60s}
+      - IM_AI_WORKERS=${IM_AI_WORKERS:-4}
+      - IM_AI_ENABLED=${IM_AI_ENABLED:-true}
+      - IM_SCHEMA_INIT=${IM_SCHEMA_INIT:-never}
+      - IM_SITES=${IM_SITES:-}
+      - IM_TRUSTED_PROXIES=${IM_TRUSTED_PROXIES:-}
+      - IM_GUEST_TENANT=${IM_GUEST_TENANT:-000000}
+      - SERVER_PORT=${IM_REPLICA_PORT:-6013}
+    command:
+      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR:?Set NACOS_ADDR}
+      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR:?Set NACOS_ADDR}
+      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE:?Set NACOS_NAMESPACE}
+      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE:?Set NACOS_NAMESPACE}
+      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE:-prod}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./im-manager:/data:ro
+      - ./im-manager/logs-replica:/logs
+      - ./im-manager/files:/files
+    stop_grace_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    restart: always
+    network_mode: "host"

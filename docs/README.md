@@ -25,7 +25,8 @@
 |---|---|---|
 | 本地开发 | [`deploy/docker-compose/docker-compose_dev.yml`](../deploy/docker-compose/docker-compose_dev.yml) | OrbStack/Docker Compose，含本地依赖和服务 |
 | 测试环境 | [`deploy/docker-compose/docker-compose_test.yml`](../deploy/docker-compose/docker-compose_test.yml) | Compose 配置及测试环境参数由部署环境提供 |
-| 生产应用 | [`deploy/docker-compose/docker-compose_prod.yml`](../deploy/docker-compose/docker-compose_prod.yml) | 使用外部 MySQL，启动前运行 `database-init`，并核对[当前基线内容](../deploy/database/README.md#当前基线内容) |
+| 生产发布（外挂 JAR） | [`docker-compose/`](../docker-compose/README.md) | 20 个核心后端服务按服务拆分独立目录（外挂 JAR 模式），支持多机按需拷贝和单服务更新 |
+| 生产应用（含数据库门禁） | [`deploy/docker-compose/docker-compose_prod.yml`](../deploy/docker-compose/docker-compose_prod.yml) | 继承各 `docker-compose/<service>/docker-compose.yml`，使用外部 MySQL，启动前运行 `database-init`，并核对[当前基线内容](../deploy/database/README.md#当前基线内容) |
 | 数据库初始化与审计 | [`deploy/database/README.md`](../deploy/database/README.md) | 空库初始化、既有库审计和登记流程 |
 | Nacos 配置 | [`docs/nacos/README.md`](nacos/README.md) | 开发、测试配置导入脚本及路由说明 |
 | K 线维护说明 | [`docs/kline-upgrade-20261201.md`](kline-upgrade-20261201.md) | 结构、采集与验证背景，历史核对数据已标明日期 |

@@ -1,4 +1,5 @@
 # External MySQL is prepared before any production application starts.
+# Each service definition is inherited from its standalone folder under ../../docker-compose/<service>/.
 x-database-ready: &database-ready
   depends_on:
     database-init:
@@ -23,453 +24,137 @@ services:
     volumes:
       - "${LEX_DATABASE_BUNDLE:-../database}:/opt/lex-database:ro"
 
-
   ####################################################################################################
-  ###=================================  以下为BladeX服务模块  ========================================###
+  ###=================================  BladeX 基础服务模块 (9)  ==================================###
   ####################################################################################################
 
   blade-gateway:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/blade-gateway:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "blade-gateway"
-    container_name: "blade-gateway"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/blade-gateway:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/blade-gateway/docker-compose.yml
+      service: blade-gateway
 
   blade-admin:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/blade-admin:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "blade-admin"
-    container_name: "blade-admin"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/blade-admin:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/blade-admin/docker-compose.yml
+      service: blade-admin
 
   blade-auth:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/blade-auth:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "blade-auth"
-    container_name: "blade-auth"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/blade-auth:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/blade-auth/docker-compose.yml
+      service: blade-auth
 
   blade-log:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/blade-log:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "blade-log"
-    container_name: "blade-log"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/blade-log:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/blade-log/docker-compose.yml
+      service: blade-log
 
   blade-resource:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/blade-resource:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "blade-resource"
-    container_name: "blade-resource"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/blade-resource:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/blade-resource/docker-compose.yml
+      service: blade-resource
 
   blade-system:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/blade-system:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "blade-system"
-    container_name: "blade-system"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/blade-system:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/blade-system/docker-compose.yml
+      service: blade-system
 
   blade-email:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/blade-email:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "blade-email"
-    container_name: "blade-email"
-    environment:
-      - LEX_EMAIL_CLOUDFLARE_TOKEN=${LEX_EMAIL_CLOUDFLARE_TOKEN:-}
-      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-}
-      - LEX_EMAIL_CLOUDFLARE_FROM=${LEX_EMAIL_CLOUDFLARE_FROM:-}
-      - LEX_EMAIL_CLOUDFLARE_SMTP_HOST=${LEX_EMAIL_CLOUDFLARE_SMTP_HOST:-smtp.mx.cloudflare.net}
-      - LEX_EMAIL_CLOUDFLARE_SMTP_PORT=${LEX_EMAIL_CLOUDFLARE_SMTP_PORT:-465}
-      - LEX_EMAIL_CLOUDFLARE_USERNAME=${LEX_EMAIL_CLOUDFLARE_USERNAME:-api_token}
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/blade-email:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/blade-email/docker-compose.yml
+      service: blade-email
 
   blade-message:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/blade-message:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "blade-message"
-    container_name: "blade-message"
-    environment:
-      - TZ=Asia/Shanghai
-      - SPRING_RABBITMQ_USERNAME
-      - SPRING_RABBITMQ_PASSWORD
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/blade-message:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/blade-message/docker-compose.yml
+      service: blade-message
 
   blade-swagger:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/blade-swagger:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "blade-swagger"
-    container_name: "blade-swagger"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/blade-swagger:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/blade-swagger/docker-compose.yml
+      service: blade-swagger
 
   ####################################################################################################
-  ###=================================  以下为交易平台服务模块  ======================================###
+  ###=================================  交易平台服务模块 (11)  ====================================###
   ####################################################################################################
 
   trade-core:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/trade-core:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "trade-core"
-    container_name: "trade-core"
-    environment:
-      - TZ=Asia/Shanghai
-      - SPRING_RABBITMQ_USERNAME
-      - SPRING_RABBITMQ_PASSWORD
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/trade-core:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/trade-core/docker-compose.yml
+      service: trade-core
 
   trade-crm:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/trade-crm:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "trade-crm"
-    container_name: "trade-crm"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/trade-crm:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/trade-crm/docker-compose.yml
+      service: trade-crm
 
   trade-market:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/trade-market:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "trade-market"
-    container_name: "trade-market"
-    environment:
-      - TZ=Asia/Shanghai
-      - SPRING_RABBITMQ_USERNAME
-      - SPRING_RABBITMQ_PASSWORD
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/trade-market:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/trade-market/docker-compose.yml
+      service: trade-market
 
   trade-websocket:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/trade-websocket:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "trade-websocket"
-    container_name: "trade-websocket"
-    environment:
-      - TZ=Asia/Shanghai
-      - SPRING_RABBITMQ_USERNAME
-      - SPRING_RABBITMQ_PASSWORD
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/trade-websocket:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/trade-websocket/docker-compose.yml
+      service: trade-websocket
 
   trade-social:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/trade-social:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "trade-social"
-    container_name: "trade-social"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/trade-social:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/trade-social/docker-compose.yml
+      service: trade-social
 
   trade-operation:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/trade-operation:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "trade-operation"
-    container_name: "trade-operation"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/trade-operation:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/trade-operation/docker-compose.yml
+      service: trade-operation
 
   trade-payment:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/trade-payment:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "trade-payment"
-    container_name: "trade-payment"
-    environment:
-      - TZ=Asia/Shanghai
-      - SPRING_RABBITMQ_USERNAME
-      - SPRING_RABBITMQ_PASSWORD
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/trade-payment:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/trade-payment/docker-compose.yml
+      service: trade-payment
 
   trade-listener:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/trade-listener:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "trade-listener"
-    container_name: "trade-listener"
-    environment:
-      - TZ=Asia/Shanghai
-      - SPRING_RABBITMQ_USERNAME
-      - SPRING_RABBITMQ_PASSWORD
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/trade-listener:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/trade-listener/docker-compose.yml
+      service: trade-listener
 
-  im-manager: &im-manager-service
+  im-manager:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/im-manager:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "im-manager"
-    container_name: "im-manager"
-    environment: &im-manager-env
-      IM_OPENAI_BASE_URL: "${IM_OPENAI_BASE_URL:-}"
-      IM_MODEL_KEY_FILE: "${IM_MODEL_KEY_FILE:-}"
-      IM_MODEL_URL: "${IM_MODEL_URL:-}"
-      IM_MODEL: "${IM_MODEL:-}"
-      IM_DB_POOL_SIZE: "${IM_DB_POOL_SIZE:-32}"
-      IM_AI_MAX_WAIT: "${IM_AI_MAX_WAIT:-60s}"
-      IM_AI_WORKERS: "${IM_AI_WORKERS:-4}"
-      IM_AI_ENABLED: "${IM_AI_ENABLED:-true}"
-      IM_SCHEMA_INIT: "${IM_SCHEMA_INIT:-never}"
-      IM_SITES: "${IM_SITES:-}"
-      IM_TRUSTED_PROXIES: "${IM_TRUSTED_PROXIES:-}"
-      IM_GUEST_TENANT: "${IM_GUEST_TENANT:-000000}"
-      TZ: Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/im-manager:/logs
-    stop_grace_period: 45s
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/im-manager/docker-compose.yml
+      service: im-manager
 
   im-manager-replica:
-    <<: *im-manager-service
+    <<: *database-ready
     profiles: ["im-ha"]
-    hostname: "im-manager-replica"
-    container_name: "im-manager-replica"
-    environment:
-      <<: *im-manager-env
-      SERVER_PORT: "${IM_REPLICA_PORT:-6013}"
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/im-manager-replica:/logs
+    extends:
+      file: ../../docker-compose/im-manager/docker-compose.yml
+      service: im-manager-replica
 
   trade-activity:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/trade-activity:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "trade-activity"
-    container_name: "trade-activity"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/trade-activity:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/trade-activity/docker-compose.yml
+      service: trade-activity
 
   trade-agent:
     <<: *database-ready
-    image: "${IMAGE_REGISTRY:-lex}/trade-agent:${IMAGE_VERSION:-4.7.0.RELEASE}"
-    hostname: "trade-agent"
-    container_name: "trade-agent"
-    environment:
-      - TZ=Asia/Shanghai
-    command:
-      - --spring.cloud.nacos.config.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.server-addr=${NACOS_ADDR}
-      - --spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
-      - --spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
-      - --spring.profiles.active=${SPRING_PROFILES_ACTIVE}
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./logs/trade-agent:/logs
-    privileged: true
-    restart: always
-    network_mode: "host"
+    extends:
+      file: ../../docker-compose/trade-agent/docker-compose.yml
+      service: trade-agent

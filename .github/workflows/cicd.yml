@@ -8,14 +8,21 @@ on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: Deploy the published images to the configured host
+        description: Deploy the published runtime images and JARs to configured host(s)
         required: true
         default: false
         type: boolean
+      services:
+        description: Comma or space separated service names to update (use "all" for every service enabled on each host)
+        required: false
+        default: all
+        type: string
   workflow_call:
     secrets:
       DEPLOY_HOST:
-        required: true
+        required: false
+      DEPLOY_HOSTS:
+        required: false
       DEPLOY_USER:
         required: true
       DEPLOY_DIR:
@@ -135,7 +142,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and publish service images
+      - name: Collect backend release JARs
+        run: bash docker-compose/sync-jars.sh --dest /tmp/lex-backend-jars
+
+      - name: Upload backend release JARs
+        if: env.PUBLISH_IMAGES == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lex-backend-jars
+          path: /tmp/lex-backend-jars
+          retention-days: 7
+
+      - name: Validate backend runtime Dockerfiles and publish frontend images
         run: |
           set -eu
           # Frontend images copy the compiled dist directories only.
@@ -158,68 +176,163 @@ jobs:
             df -h .
           }
 
-          for service in blade-gateway blade-admin blade-auth blade-log blade-resource blade-system blade-email blade-message blade-swagger; do
-            build_image "$service" "blade-service/$service"
-          done
-
-          for service in trade-core trade-crm trade-market trade-websocket trade-social trade-operation trade-payment trade-listener trade-activity trade-agent im-manager; do
-            build_image "$service" "trade-service/$service"
-          done
+          # Backend services use per-service standalone docker-compose/<service>/ folders (external-JAR mode).
+          # Smoke-build the standard Java 17 template and the ffmpeg-enabled im-manager template.
+          docker buildx build --load -t lex-smoke/blade-gateway:ci docker-compose/blade-gateway/blade-gateway
+          docker image rm lex-smoke/blade-gateway:ci
+          docker buildx build --load -t lex-smoke/im-manager:ci docker-compose/im-manager/im-manager
+          docker image rm lex-smoke/im-manager:ci
+          docker builder prune --force --all
 
           build_image web-trade-system lex-client
           build_image web-trade-agent lex-agent-client
           build_image web-trade-crm-manager lex-crm-manager
 
   deploy:
-    name: Deploy published images
+    name: Deploy standalone services and JARs
     needs: build-and-publish
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy)
     runs-on: ubuntu-latest
     environment: production
     env:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_HOSTS: ${{ secrets.DEPLOY_HOSTS }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
-      GHCR_USERNAME: ${{ github.actor }}
-      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DEPLOY_SERVICES: ${{ github.event_name == 'workflow_dispatch' && inputs.services || 'all' }}
 
     steps:
       - name: Check out deployment files
         uses: actions/checkout@v5
+
+      - name: Download backend release JARs
+        uses: actions/download-artifact@v4
+        with:
+          name: lex-backend-jars
+          path: /tmp/lex-backend-jars
 
       - name: Configure SSH
         uses: webfactory/ssh-agent@v0.10.0
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
 
-      - name: Trust deployment host
-        run: ssh-keyscan -H "$DEPLOY_HOST" >> "$HOME/.ssh/known_hosts"
-
-      - name: Upload Compose files
+      - name: Deploy to target host(s)
         run: |
-          sed \
-            -e "s|^IMAGE_REGISTRY=.*|IMAGE_REGISTRY=${IMAGE_REGISTRY}|" \
-            -e "s|^IMAGE_VERSION=.*|IMAGE_VERSION=${IMAGE_VERSION}|" \
-            deploy/docker-compose/.env.prod > /tmp/lex.env.prod
+          set -eu
+          targets="${DEPLOY_HOSTS:-${DEPLOY_HOST:-}}"
+          if [ -z "$targets" ]; then
+            echo "Error: set DEPLOY_HOSTS (comma-separated) or DEPLOY_HOST secret" >&2
+            exit 1
+          fi
+
+          all_services="$(bash docker-compose/sync-jars.sh --list)"
+          requested_services="$(printf '%s' "${DEPLOY_SERVICES:-all}" | tr ',' ' ')"
+          if [ "$requested_services" = "all" ]; then
+            requested_list="$all_services"
+          else
+            for svc in $requested_services; do
+              if ! printf '%s\n' "$all_services" | grep -Fxq "$svc"; then
+                echo "Error: unknown service '$svc'" >&2
+                exit 1
+              fi
+            done
+            requested_list="$requested_services"
+          fi
+
           bundle="database-$GITHUB_SHA"
-          printf '\nLEX_DATABASE_BUNDLE=./%s\n' "$bundle" >> /tmp/lex.env.prod
-          ssh "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_DIR/$bundle'"
-          tar -czf - -C deploy/database init.sh check-schema.sql schema-check.sha256 baseline.id baseline.checksum SHA256SUMS baseline |
-            ssh "$DEPLOY_USER@$DEPLOY_HOST" "tar -xzf - -C '$DEPLOY_DIR/$bundle'"
-          scp deploy/docker-compose/docker-compose_prod.yml "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/docker-compose.yml"
-          scp /tmp/lex.env.prod "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/.env"
 
-      - name: Pull and restart services
-        run: |
-          printf '%s' "$GHCR_TOKEN" | ssh "$DEPLOY_USER@$DEPLOY_HOST" \
-            "docker login ghcr.io --username '$GHCR_USERNAME' --password-stdin"
-          ssh "$DEPLOY_USER@$DEPLOY_HOST" "cd '$DEPLOY_DIR' && sh -se" <<'REMOTE'
-          set -- --env-file .env
-          for config in .env.database.prod.local .env.email .env.im; do
-            if [ -f "$config" ]; then
-              set -- "$@" --env-file "$config"
+          for raw_target in $(printf '%s' "$targets" | tr ',' ' '); do
+            case "$raw_target" in
+              *@*)
+                ssh_target="$raw_target"
+                host_only="${raw_target#*@}"
+                ;;
+              *)
+                ssh_target="${DEPLOY_USER}@${raw_target}"
+                host_only="$raw_target"
+                ;;
+            esac
+
+            echo "=== Checking host ${ssh_target} (requested=${requested_services}) ==="
+            ssh-keyscan -H "$host_only" >> "$HOME/.ssh/known_hosts"
+
+            # A service is considered assigned to this host when $DEPLOY_DIR/<service>/.env exists.
+            deploy_list="$(ssh "$ssh_target" "cd '$DEPLOY_DIR' 2>/dev/null && sh -se" <<HOST_CHECK
+            set -eu
+            for svc in $(printf '%s ' $requested_list); do
+              if [ -f "\$svc/.env" ]; then
+                printf '%s\n' "\$svc"
+              fi
+            done
+          HOST_CHECK
+            )"
+
+            deploy_list="$(printf '%s' "$deploy_list" | xargs || true)"
+            if [ -z "$deploy_list" ]; then
+              echo "Skipping ${ssh_target}: no matching <service>/.env found under ${DEPLOY_DIR}."
+              continue
             fi
-          done
-          docker compose "$@" -f docker-compose.yml pull
-          docker compose "$@" -f docker-compose.yml up -d --remove-orphans
+
+            echo "Target services on ${ssh_target}: ${deploy_list}"
+            staging=".staging-jars-$GITHUB_SHA"
+            ssh "$ssh_target" "mkdir -p '$DEPLOY_DIR/$staging'"
+
+            if [ "$requested_services" = "all" ]; then
+              ssh "$ssh_target" "mkdir -p '$DEPLOY_DIR/$bundle'"
+              tar -czf - -C deploy/database init.sh check-schema.sql schema-check.sha256 baseline.id baseline.checksum SHA256SUMS baseline |
+                ssh "$ssh_target" "tar -xzf - -C '$DEPLOY_DIR/$bundle'"
+            fi
+
+            cfg_paths=""
+            jar_paths=""
+            manifest="/tmp/SHA256SUMS-${GITHUB_SHA}"
+            : > "$manifest"
+            for svc in $deploy_list; do
+              cfg_paths="${cfg_paths} ${svc}/docker-compose.yml ${svc}/.env.example ${svc}/.gitignore ${svc}/${svc}/Dockerfile"
+              jar_rel="${svc}/${svc}/${svc}.jar"
+              jar_paths="${jar_paths} ${jar_rel} ${jar_rel}.sha256"
+              (cd /tmp/lex-backend-jars && sha256sum "$jar_rel") >> "$manifest"
+            done
+
+            tar -czf - -C docker-compose $cfg_paths |
+              ssh "$ssh_target" "tar -xzf - -C '$DEPLOY_DIR'"
+            tar -czf - -C /tmp/lex-backend-jars $jar_paths |
+              ssh "$ssh_target" "tar -xzf - -C '$DEPLOY_DIR/$staging'"
+            ssh "$ssh_target" "cat > '$DEPLOY_DIR/$staging/SHA256SUMS'" < "$manifest"
+
+            ssh "$ssh_target" "cd '$DEPLOY_DIR' && sh -se" <<REMOTE
+            set -eu
+            cleanup() { rm -rf "${staging}"; }
+            trap cleanup EXIT
+
+            (
+              cd "${staging}"
+              sha256sum -c SHA256SUMS
+              for svc in ${deploy_list}; do
+                jar_rel="\$svc/\$svc/\$svc.jar"
+                if command -v unzip >/dev/null 2>&1; then
+                  unzip -tqq "\$jar_rel"
+                elif command -v jar >/dev/null 2>&1; then
+                  jar tf "\$jar_rel" >/dev/null
+                fi
+              done
+            )
+
+            for svc in ${deploy_list}; do
+              mkdir -p "\$svc/\$svc"
+              mv -f "${staging}/\$svc/\$svc/\$svc.jar" "\$svc/\$svc/\$svc.jar"
+              mv -f "${staging}/\$svc/\$svc/\$svc.jar.sha256" "\$svc/\$svc/\$svc.jar.sha256"
+            done
+
+            if [ "${requested_services}" = "all" ] && [ -f ".env.database.prod.local" ]; then
+              docker run --rm --network host \
+                --env-file .env.database.prod.local \
+                -v "${DEPLOY_DIR}/${bundle}:/opt/lex-database:ro" \
+                --entrypoint /bin/sh mysql:8.0 /opt/lex-database/init.sh
+            fi
+
+            for svc in ${deploy_list}; do
+              (cd "\$svc" && docker compose up -d --build --force-recreate)
+            done
           REMOTE
+          done

@@ -1,0 +1,29 @@
+# 网络问题无法下载可在 .env 中将 JAVA_BASE_IMAGE 改为阿里云镜像：
+# registry.cn-hangzhou.aliyuncs.com/bladex-repo/alpine-java:openjdk17_cn_slim
+ARG JAVA_BASE_IMAGE=eclipse-temurin:17-jre-alpine
+FROM ${JAVA_BASE_IMAGE}
+
+LABEL maintainer="lex-team"
+LABEL service="trade-websocket"
+
+ENV TZ=Asia/Shanghai
+RUN if [ -f "/usr/share/zoneinfo/$TZ" ]; then ln -snf "/usr/share/zoneinfo/$TZ" /etc/localtime && echo "$TZ" > /etc/timezone; fi
+
+RUN mkdir -p /app/trade-websocket
+WORKDIR /app/trade-websocket
+
+ENV JAVA_OPTS="-Xms512m -Xmx1024m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 \
+  --add-opens java.base/java.lang=ALL-UNNAMED \
+  --add-opens java.base/java.lang.invoke=ALL-UNNAMED \
+  --add-opens java.base/java.lang.reflect=ALL-UNNAMED \
+  --add-opens java.base/java.util=ALL-UNNAMED \
+  --add-opens java.base/java.util.concurrent=ALL-UNNAMED \
+  --add-opens java.base/java.io=ALL-UNNAMED \
+  --add-opens java.base/java.net=ALL-UNNAMED \
+  --add-opens java.base/java.math=ALL-UNNAMED \
+  --add-opens java.base/java.text=ALL-UNNAMED \
+  --add-opens java.management/sun.management=ALL-UNNAMED"
+
+EXPOSE 6004 19109
+
+ENTRYPOINT ["sh", "-c", "if [ -f /data/trade-websocket.jar.sha256 ]; then (cd /data && sha256sum -c trade-websocket.jar.sha256) || { echo 'ERROR: /data/trade-websocket.jar checksum verification failed!' >&2; exit 1; }; fi; exec java $JAVA_OPTS -Djava.security.egd=file:/dev/./urandom -jar /data/trade-websocket.jar \"$@\"", "--"]
